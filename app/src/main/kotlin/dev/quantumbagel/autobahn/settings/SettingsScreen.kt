@@ -43,7 +43,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -60,10 +59,7 @@ import dev.quantumbagel.autobahn.assistant.android.settings.AssistantSettingsScr
 import dev.quantumbagel.autobahn.day.DayPage
 import dev.quantumbagel.autobahn.home.HomeIntent
 import dev.quantumbagel.autobahn.home.HomeUiState
-import dev.quantumbagel.autobahn.media.MusicSettings
-import dev.quantumbagel.autobahn.onboarding.SetupDevice
 import dev.quantumbagel.autobahn.onboarding.SetupPage
-import dev.quantumbagel.autobahn.places.ParkingSettings
 import dev.quantumbagel.autobahn.prefs.SettingsPage
 import dev.quantumbagel.autobahn.theme.Dash
 import dev.quantumbagel.autobahn.theme.LocalPalette
@@ -98,8 +94,6 @@ fun SettingsScreen(
     onOpen: (SettingsPage) -> Unit,
     onBack: () -> Unit,
     onExit: () -> Unit,
-    /** The first-launch steps again; they come back to the Setup page. */
-    onRunSetup: () -> Unit = {},
     /** To Home with Talk open and this in its text field; null where Home isn't what comes next. */
     onTalk: ((String) -> Unit)? = null,
 ) {
@@ -127,7 +121,7 @@ fun SettingsScreen(
                         PageFor(
                             shown, ui, container, onOpen,
                             if (!twoPane || shown.parent != null) onBack else null,
-                            onRunSetup, appPackage,
+                            appPackage,
                             onApp = { packageName ->
                                 appPackage = packageName
                                 onOpen(SettingsPage.APP)
@@ -317,7 +311,6 @@ private fun PageFor(
     container: AppContainer,
     onOpen: (SettingsPage) -> Unit,
     onBack: (() -> Unit)?,
-    onRunSetup: () -> Unit,
     appPackage: String?,
     onApp: (String) -> Unit,
     license: String?,
@@ -332,7 +325,7 @@ private fun PageFor(
     if (container.safeStart && SafeStart.leavesOut(page)) return scrolling { SafeStartPage(container::startNormally) }
     when (page) {
         SettingsPage.SETUP -> scrolling {
-            SetupPage(container, onOpen, onRunSetup)
+            SetupPage(container, onOpen)
             AppWindowsRow(container, onOpen)
         }
 
@@ -356,9 +349,6 @@ private fun PageFor(
 
         SettingsPage.CAR_SCREEN -> scrolling {
             CarScreenContent(container, onReport = { onOpen(SettingsPage.REPORT) }) { onOpen(SettingsPage.APP_WINDOWS) }
-            MusicSettings(container.musicPreferences)
-            val context = LocalContext.current
-            ParkingSettings(container.parking, container.locationAccess) { SetupDevice(context).appInfo() }
         }
 
         // The library's own screen, with its own pages and Back; it reads the app's MaterialTheme.

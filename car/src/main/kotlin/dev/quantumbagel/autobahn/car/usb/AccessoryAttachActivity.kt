@@ -31,7 +31,7 @@ class AccessoryAttachActivity : Activity() {
             isCar = { AccessoryFilter.matches(it.manufacturer, it.model) },
             linkLive = false, // decided by the service, which notes it
         )
-        if (check.verdict == AttachVerdict.ACCEPTED && CarProjection.carModeAllowed()) {
+        if (check.verdict == AttachVerdict.ACCEPTED) {
             // A refusal is recorded for the app to show (CarProjection.state), not thrown.
             CarProjectionService.startForAccessory(this, check.accessory)
         }

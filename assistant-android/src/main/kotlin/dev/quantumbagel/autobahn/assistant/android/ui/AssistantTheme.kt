@@ -109,14 +109,12 @@ internal fun BigButton(
     padding: Dp = 16.dp,
     description: String? = null,
     enabled: Boolean = true,
-    /** It stands on a raised row, whose color it would otherwise have. */
-    onCard: Boolean = false,
 ) {
     val c = MaterialTheme.colorScheme
     val (container, content) = when {
         !enabled -> c.surfaceVariant.copy(alpha = 0.5f) to c.onSurfaceVariant
         primary -> c.primary to c.onPrimary
-        else -> (if (onCard) c.surface else c.surfaceVariant) to c.onSurface
+        else -> c.surfaceVariant to c.onSurface
     }
     Row(
         modifier

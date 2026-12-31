@@ -22,19 +22,19 @@ location, storage or camera permission, none to read text messages or the call l
 | Permission | From | What it is for, and when it is first used |
 | --- | --- | --- |
 | `INTERNET` | `:car`, `:assistant-android` | Local TCP to the car during wireless projection. Requests to the AI and search services you configured and to the [open ones for the weather and places](#weather-and-places-near-you), when the assistant is on or you test a connection, and to the site of a web page the assistant reads for you |
-| `RECORD_AUDIO` | `:assistant-android` | Speech input. Android asks the first time you press Talk with the assistant on, answer a message by voice, or tap **Allow** in Settings → Setup or on **Ready for the car**. Never because of something you did in the car. While projecting, the car's microphone is used instead |
+| `RECORD_AUDIO` | `:assistant-android` | Speech input. Android asks the first time you press Talk with the assistant on, answer a message by voice, or tap **Allow** in Settings → Setup. Never because of something you did in the car. While projecting, the car's microphone is used instead |
 | `READ_CONTACTS` | `:assistant-android` | Finds who you name when you ask the assistant to call or write to somebody. Read for that request, compared on the phone and not kept |
 | `CALL_PHONE`, `ANSWER_PHONE_CALLS` | `:assistant-android` | Places a call you asked for, and answers, declines or ends one where the call's notification has no button for it. Never an emergency number |
 | `SEND_SMS` | `:assistant-android` | Sends a text message you asked for. Android keeps it in your messages app. It gives no access to messages you have. From Android 15, a copy from outside a store needs **Allow restricted settings** first |
-| `READ_CALENDAR`, `WRITE_CALENDAR` | `:assistant-android` | Telling you what is next, going to an event, and adding, moving or deleting one. Android asks on **Ready for the car**, or the first time you ask about your calendar on the phone, never because of something you did in the car. Nothing is read until you ask |
+| `READ_CALENDAR`, `WRITE_CALENDAR` | `:assistant-android` | Telling you what is next, going to an event, and adding, moving or deleting one. Android asks in Settings → Setup, or the first time you ask about your calendar on the phone, never because of something you did in the car. Nothing is read until you ask |
 | `ACCESS_NOTIFICATION_POLICY` | `:app` | Turning Do Not Disturb on and off by voice. It only puts Autobahn on Android's list of apps that may; you turn it on there |
 | `FOREGROUND_SERVICE`, `FOREGROUND_SERVICE_CONNECTED_DEVICE` | `:car` | Keeps projection running. Starts when you plug in a car, tap **Connect via USB** or select a paired wireless device |
 | `CHANGE_NETWORK_STATE` | `:car` | Requests temporary car Wi-Fi. Android 14+ also requires it for the foreground service |
 | `ACCESS_NETWORK_STATE`, `ACCESS_WIFI_STATE` | `:car`, `:assistant-android` | Whether there is a network, and whether Wi-Fi is on |
 | `BLUETOOTH` (API ≤30), `BLUETOOTH_CONNECT` (API 31+) | `:car` | Lists paired devices and their cached services, publishes a pairing record if you ask for one, and connects to the device you select. The app does no discovery |
 | `ACCESS_COARSE_LOCATION` | `:car` | Where you are, approximately, when you ask for the weather or something near you. See [where you are](#where-you-are) |
-| `ACCESS_FINE_LOCATION` | `:car` | Only to remember where you parked, or to save the place you are at. Asked when you turn on **Remember where I parked** |
-| Both, on API ≤32 | `:car` | Wireless setup needs precise location to join the car's Wi-Fi. Connecting doesn't read where you are. From Android 13 it asks for nearby devices instead, never for location |
+| `ACCESS_FINE_LOCATION` | `:car` | Only to remember where you parked, or to save the place you are at. Asked by the card **Location** in Settings → Setup, which says so |
+| Both, on API ≤32 | `:car` | Wireless setup needs precise location to join the car's Wi-Fi, and says that Autobahn then also remembers where you parked. Connecting doesn't read where you are. From Android 13 it asks for nearby devices instead, never for location |
 | `FOREGROUND_SERVICE_LOCATION` | `:car` | Lets a car session look up where you are while the phone is locked, if you allowed location |
 | `NEARBY_WIFI_DEVICES` (API 33+) | `:car` | Joins the car's Wi-Fi (`neverForLocation`) |
 | `ACCESS_LOCAL_NETWORK` (API 37+) | `:car` | Connects to the car's local TCP endpoint |
@@ -55,7 +55,6 @@ location, storage or camera permission, none to read text messages or the call l
   control. A press on their card in Autobahn enables the component, so that Android lists it. Android's switch then turns it on, and off again.
 - **The notifications listener** (`:app`, not exported), also declared disabled: see [notification access](#notification-access-alerts-calls-and-the-next-turn).
 - **Autobahn as the home app** (`:app`): an activity alias, declared disabled. The switch in Settings → Display enables it and opens Android's own chooser; only Android can make Autobahn the home app.
-- **The charging job** (`:app`, not exported): only while **Open Autobahn when charging starts** is on. It learns only that the device is charging.
 - **Timers and reminders** (`:app`, none of it exported): `DayReceiver`, `ClockReceiver` (declared disabled) and `RingService`, which runs while something rings.
 - **The place sharing activity** (`:app`, `PlaceShareActivity`, exported): another app can hand Autobahn text or a `geo:` place. It reads at most 2,000 characters, opens no file, follows no link and makes no network request. Nothing is kept or
   opened until you press Save or Go.
@@ -110,18 +109,18 @@ only when you ask to end navigation, and only a button whose whole label says so
 
 Autobahn has one place in its code that looks up a position (`:app`'s `places/Here.kt`).
 
-- **When.** When you ask for the weather, for something near you or on your way, how far away you parked, or to save the place you are at. And if you turned on **Remember where I parked**, when the car says it's in Park or a session with it ends. It
+- **When.** When you ask for the weather, for something near you or on your way, how far away you parked, or to save the place you are at. And if you allowed your precise location, when the car says it's in Park or a session with it ends. It
   never follows you, and never looks in the background: only while Autobahn is on your phone's screen or a car is connected.
 - **How.** It takes the last position your phone knew if that is fresh enough, else it asks once, for up to 8 seconds. It uses Android's own location service, not a library of Google's.
-- **What is kept.** Nothing, except the last parking spot: its position, accuracy and time, on this phone, until the next one replaces it, you ask the assistant to forget it or turn the switch off.
+- **What is kept.** Nothing, except the last parking spot: its position, accuracy and time, on this phone, until the next one replaces it, you ask the assistant to forget it or take the precise location back in Android's settings.
 - **Who gets it.** The [weather and places services](#weather-and-places-near-you), rounded to about a kilometer, or as squares of the map about 2 km wide. Your AI service never gets the coordinates. If you ask for places near you, it gets how far and in
   which direction they are, which tells it about where you are. Turn off **Where you are** to keep that on your phone.
 
 ### Media
 
 - **Artwork.** The edge can show the cover of what plays, also on the car display: a thumbnail of at most 256 × 256 pixels, in memory only. Autobahn does not fetch artwork URLs or send covers to the assistant.
-- **Resuming music.** Autobahn remembers the package name of the app that played last, never what it played. Resume asks that app's media library service to play, or sends one media play key through Android. **Resume music when the car connects** (off by
-  default) does this once per connection, after checking whether anything plays and whether there is a call, and stores none of that.
+- **Resuming music.** Autobahn remembers the package name of the app that played last, never what it played. Resume asks that app's media library service to play, or sends one media play key through Android. An automation such as "play music when my
+  car connects" waits for the car's sound, and does it only if nothing plays and there is no call.
 
 ## What is stored on the device, and where
 
@@ -130,7 +129,7 @@ Everything is private to the app. An unreadable file is moved aside, never delet
 | What | Where | Notes |
 | --- | --- | --- |
 | Screens: layout, edge, theme, named screens, up to 50 earlier versions for Undo | `files/screens/screens.json`, with `.bak`, `.tmp` and `.corrupt-<time>` | |
-| Your first-launch choice | Preferences `autobahn-prefs` | One value |
+| Whether App windows ran here and is to be kept on, and whether you put away the car's line on Home | Preferences `autobahn-prefs` | Three switches |
 | Per car: its current layout and Undo history | `screens/cars/<digest>/` | Keyed by what the car calls itself (make, model, year) or, if it says nothing, by picture size. Autobahn does not log it. **Forget this car** on its row in Settings → Car removes what this row and the next five keep about it |
 | Cars that connected over wireless (at most 8): Bluetooth address, name, when last used | Preferences `autobahn-known-cars` | For connecting with one tap. **Forget** removes it, under **Other wireless options** or with the car. Never exported, logged or shared |
 | Your answer for each car, whether it may be used while your phone is locked (at most 24) | Preferences `autobahn-cars-while-locked` | The car's name, when it last connected, and numbers computed from its certificate, names and Bluetooth addresses. Never exported, logged or shared |
@@ -139,7 +138,6 @@ Everything is private to the app. An unreadable file is moved aside, never delet
 | Per car: how it reports its gear, and how long Park is kept without movement data | `noBackupFilesDir/vehicle/gear-delivery.json` | Verdict, a small amount of evidence and the reason for each change |
 | The last 20 attempts to connect to a car: times, codes, message ids and sizes, steps taken for heat or memory, what kinds of services the car listed, and its make, model, year and head unit | `noBackupFilesDir/car-history/attempts.bin` | No names, addresses, serials, network data or contents. **Clear this list** deletes it. Part of the [report](#the-report) |
 | A counter for car session ids | Preferences `autobahn-car-sessions` | Doesn't identify the car |
-| Whether Autobahn opens when charging starts | Preferences `autobahn-mounted` | |
 | Saved places, and the last eight you went to without saving | `files/places/places.json` | Address or position. Ask the assistant to correct, rename or forget one, or to clear the recent ones |
 | Projection identity | `noBackupFilesDir/car-identity/` | Encrypted; its key is in Android Keystore. See [credentials](#how-the-credentials-are-stored) |
 | AI provider key, search key and access | `noBackupFilesDir/assistant/vault-<name>.bin` | One encrypted file and one Keystore key per credential |
@@ -153,8 +151,8 @@ Everything is private to the app. An unreadable file is moved aside, never delet
 | Your lists and notes | `files/day/lists.json` | Settings → Reminders and lists shows and removes all of it, and shares a list as text with an app you choose |
 | The last 20 failures of Autobahn itself: time, version, the exceptions' class names, and up to 12 stack frames each of Autobahn's own code and of the libraries in it | `noBackupFilesDir/health/crashes` | Never an exception's message or another app's frames. Part of the [report](#the-report) |
 | Failed starts in a row, and the running start's process id and time | `noBackupFilesDir/health/starts` | Used to decide on a safe start |
-| Where you parked last, and whether to remember it | Preferences `parking` | One spot. Turning **Remember where I parked** off deletes it |
-| The map app you chose for routes; the app that played music last, and whether to resume it | Preferences `map-app`, `music` | Package names and a switch |
+| Where you parked last | Preferences `parking` | One spot, only while Autobahn may know your precise location. Taking that back deletes it |
+| The map app you chose for routes; the app that played music last | Preferences `map-app`, `music` | Package names |
 | App windows | Nothing | The companion keeps no data and records nothing |
 
 Autobahn writes outside app-private storage only when you save the certificate made on this phone, without its key, to a file. A recording leaves the app only when you share it. Uninstalling deletes everything Autobahn stored.
@@ -198,12 +196,12 @@ Nothing goes to a provider until you turn the assistant on or test the connectio
 | Android speech (default) | `RECORD_AUDIO`; Android asks when you first press Talk | Audio stays on the phone if an on-device recognizer is available. Otherwise it goes to the installed recognition service, under its terms. Recognized text goes to the provider, [sometimes a moment before you are done](#words-sent-early) |
 | Listening after a question | With the assistant on, only after you asked it something by voice | As for Android speech. The microphone opens once by itself for the answer to a question the assistant asked aloud, with Talk's sound and sign, while Talk is open on a screen. It closes after 8 s of silence. It never opens for anything else |
 | Timers, reminders, lists and notes | Nothing to turn on | Plain English requests such as "timer for ten minutes" stay on the phone. For others, what your AI service needs of them, unless **Lists, notes and reminders** is off under **Privacy** |
-| Media notification access | **Music** on Ready for the car or in Setup, then Android's switch. Allowing Autobahn's notifications covers it too | Nothing by itself. The media listener does not read notification content |
+| Media notification access | **Music** in Settings → Setup, then Android's switch. Allowing Autobahn's notifications covers it too | Nothing by itself. The media listener does not read notification content |
 | Notifications | The [one yes](#notification-access-alerts-calls-and-the-next-turn) in Settings → Apps or in Setup, then Android's switch | The car gets them as part of the dashboard picture. Your AI service gets nothing until you ask the assistant |
 | Messages for the assistant | The same yes, and the assistant on | [What you asked for](#messages-calls-and-contacts-with-the-assistant), if **Messages** is on under Privacy. A reply goes to the app that posted the message |
-| Contacts, calls, text messages | Their rows on Ready for the car | [The names that fit](#messages-calls-and-contacts-with-the-assistant), if **Calls and contacts** is on. A text message goes to your carrier |
-| Calendar | **Allow** on **Ready for the car**, or Android's question the first time you ask on the phone | What you ask about goes to your AI service [unless you keep it on the phone](#private-data-by-kind). An event you add, move or delete syncs as your calendar account does, and its provider may tell the guests. A route sends the event's place to your map app |
-| Accessibility (assisted control) | **Using apps for you** on Ready for the car, then Android's accessibility switch | That app's screen text goes to the provider, unless **Share its screen with your provider** is off for it. It comes on when you allow the app, or name it in a request |
+| Contacts, calls, text messages | Their cards in Settings → Setup | [The names that fit](#messages-calls-and-contacts-with-the-assistant), if **Calls and contacts** is on. A text message goes to your carrier |
+| Calendar | **Calendar** in Settings → Setup, or Android's question the first time you ask on the phone | What you ask about goes to your AI service [unless you keep it on the phone](#private-data-by-kind). An event you add, move or delete syncs as your calendar account does, and its provider may tell the guests. A route sends the event's place to your map app |
+| Accessibility (assisted control) | **Using apps for you** in Settings → Setup, then Android's accessibility switch | That app's screen text goes to the provider, unless **Share its screen with your provider** is off for it. It comes on when you allow the app, or name it in a request |
 
 #### Private data, by kind
 
@@ -405,7 +403,7 @@ What you are trusting:
 - **USB debugging and Shizuku each open a way in.** With USB debugging on, any computer you have authorized can run the same command, or any other adb command. Any app you allow in Shizuku's dialog gets Shizuku's identity and could start the companion. The companion answers only Autobahn,
   whichever way it was started. If you do not accept an extra process with the shell user's privileges, do not use Autobahn. When you are not using it, turn off App windows and USB debugging, and stop Shizuku or remove Autobahn's permission in it.
 
-**To turn it off,** tap **Turn off** in Settings → Apps → App windows, restart the phone, or run `adb shell pkill autobahn-appwin`. Only **Turn off** also keeps Autobahn from starting it again through Shizuku.
+**To turn it off,** tap **Turn off** in Settings → Setup → App windows, restart the phone, or run `adb shell pkill autobahn-appwin`. Only **Turn off** also keeps Autobahn from starting it again through Shizuku.
 
 **To keep it from being started again,** turn USB debugging off, so no computer can start it, and stop Shizuku. If you keep Shizuku running, remove Autobahn's permission in Shizuku's own app, and remove any other app you do not trust with it.
 

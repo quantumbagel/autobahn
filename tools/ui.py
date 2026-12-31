@@ -384,10 +384,9 @@ def setup(j):
     if j.shell(f"pm clear {PACKAGE}") != "Success":
         raise RuntimeError("Could not reset Autobahn on emulator")
     j.shell(f"am start -W -n {PACKAGE}/.MainActivity")
-    j.wait("setup_where_device", seconds=30)
-    j.shot("start")
     # Home with nothing open is the apps to open.
-    j.step("device", "setup_where_device", "Clock", record=False)
+    j.wait("Clock", seconds=30)
+    j.shot("start")
     for name, pkg in HOSTED.items():
         if name != "Clock":
             j.step("apps", "Apps", SETS, record=False)

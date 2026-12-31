@@ -1,9 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package dev.quantumbagel.autobahn.prefs
 
-import kotlinx.coroutines.flow.filterNotNull
-import kotlinx.coroutines.flow.first
-
 /**
  * The settings pages. A top-level destination ([parent] null) is one row of the settings list; a sub-page opens from
  * its [parent]'s page.
@@ -41,97 +38,24 @@ enum class SettingsPage {
     }
 }
 
-/** Where the activity is. */
+/** Where the activity is. App windows has a page of its own, which stands in front of all of this until it is on. */
 sealed interface Route {
-    /**
-     * The first frame, before the first-launch answer is read (off the main thread, see [PreloadedAppPrefs]): the
-     * background only, then the real first screen. Never a guess.
-     */
-    data object Starting : Route
-
-    /**
-     * A step of first-launch setup: Where, then (for a car display) the car. Each step is a route of its own, so Back, rotation and a restored activity keep it. The App windows prerequisite
-     * is checked independently of these routes, including after activity restoration.
-     */
-    sealed interface Setup : Route
-
-    /** Step 1: where Autobahn will be used. */
-    data object Choose : Setup
-
-    /** Step 2, after choosing Car display: the certificate a car connection needs, then on. */
-    data object CarSetup : Setup
-
-    /** A settings page opened from the setup step [from]; Back returns to that step. */
-    data class SetupPage(val page: SettingsPage, val from: Setup) : Route
-
     data object Home : Route
 
     /** The settings list ([page] null) or one page. */
     data class Settings(val page: SettingsPage? = null) : Route
-}
-
-/**
- * The activity's screen flow as a plain state machine; it remembers the first-launch choice in [prefs]. With
- * [PreloadedAppPrefs] the first screen is decided without reading the disk on the calling thread: [start] says
- * [Route.Starting] until the answer was read, and [awaitStart] waits for it.
- */
-class Navigator(private val prefs: AppPrefs) {
-    fun start(): Route {
-        val choice = if (prefs is PreloadedAppPrefs) {
-            (prefs.answer.value ?: return Route.Starting).choice
-        } else {
-            prefs.startChoice
-        }
-        return if (choice == null) Route.Choose else Route.Home
-    }
-
-    /** The first screen once the first-launch answer is known; suspends (without blocking) until then. */
-    suspend fun awaitStart(): Route {
-        if (prefs is PreloadedAppPrefs) prefs.answer.filterNotNull().first()
-        return start()
-    }
-
-    /** The stored choice if it is already in memory; never reads the disk (null while unknown). */
-    fun knownChoice(): StartChoice? =
-        if (prefs is PreloadedAppPrefs) prefs.answer.value?.choice else prefs.startChoice
-
-    /** Stores [choice] at once (the car connection follows it from now on) and goes to the next setup step. */
-    fun choose(choice: StartChoice): Route {
-        prefs.startChoice = choice
-        return when (choice) {
-            StartChoice.THIS_DEVICE -> Route.Home
-            StartChoice.CAR_SCREEN -> Route.CarSetup
-        }
-    }
-
-    /** The step after [step]. Step 1 needs an answer, so it stays until [choose]. */
-    fun next(step: Route.Setup): Route = when (step) {
-        Route.Choose -> Route.Choose
-        Route.CarSetup -> Route.Home
-    }
-
-    /** A settings page opened from setup step [from]. */
-    fun open(page: SettingsPage, from: Route.Setup): Route = Route.SetupPage(page, from)
 
     /**
-     * Back from [route]; null when the activity should finish (Home and the first-launch question). [again]: the first
-     * steps were opened from Settings, so the question goes back to its Setup page. [twoPane] says that
-     * settings show the list beside the page (a wide window): there a top-level page is the list level, so Back leaves.
+     * Back from here; null when the activity should finish. [twoPane] says that settings show the list beside the page (a wide
+     * window): there a top-level page is the list level, so Back leaves.
      */
-    fun back(route: Route, twoPane: Boolean = false, again: Boolean = false): Route? = when (route) {
-        Route.Starting, Route.Home -> null
-        Route.Choose -> if (again) Route.Settings(SettingsPage.SETUP) else null
-        Route.CarSetup -> Route.Choose
-        // An app's page is opened from Apps even when the surrounding settings came from setup.
-        is Route.SetupPage -> if (route.page == SettingsPage.APP) route.copy(page = SettingsPage.APPS) else route.from
-        // Back to the first-launch question if settings opened before anything was chosen.
-        is Route.Settings -> when {
-            route.page == SettingsPage.APP -> Route.Settings(SettingsPage.APPS)
-            prefs.startChoice == null -> Route.Choose
-            route.page == null -> Route.Home
-            route.page.parent != null -> Route.Settings(route.page.parent)
-            twoPane -> Route.Home
-            else -> Route.Settings()
+    fun back(twoPane: Boolean = false): Route? = when (this) {
+        Home -> null
+        is Settings -> when {
+            page == null -> Home
+            page.parent != null -> Settings(page.parent)
+            twoPane -> Home
+            else -> Settings()
         }
     }
 }

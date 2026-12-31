@@ -45,9 +45,7 @@ import dev.quantumbagel.autobahn.home.HomeEffect
 import dev.quantumbagel.autobahn.home.Notice
 import dev.quantumbagel.autobahn.home.NoticeKind
 import dev.quantumbagel.autobahn.home.ShellIntent
-import dev.quantumbagel.autobahn.onboarding.SetupRouteKeys
 import dev.quantumbagel.autobahn.panes.openStore
-import dev.quantumbagel.autobahn.prefs.Navigator
 import dev.quantumbagel.autobahn.prefs.Route
 import dev.quantumbagel.autobahn.prefs.SettingsPage
 import dev.quantumbagel.autobahn.settings.SettingsScreen
@@ -62,37 +60,25 @@ import kotlinx.coroutines.withContext
 private val RouteSaver = Saver<Route, String>(
     save = {
         when (it) {
-            Route.Starting -> "starting"
-            is Route.Setup -> SetupRouteKeys.save(it)
-            is Route.SetupPage -> SetupRouteKeys.save(it)
             Route.Home -> "home"
             is Route.Settings -> "settings:" + (it.page?.name ?: "")
         }
     },
     restore = { s ->
-        when {
-            s == "starting" -> Route.Starting
-            // A page this build does not know (renamed or removed since) opens the list.
-            s.startsWith("settings:") -> Route.Settings(SettingsPage.fromSavedName(s.removePrefix("settings:")))
-            else -> SetupRouteKeys.restore(s) ?: Route.Home
-        }
+        // A page this build does not know (renamed or removed since) opens the list.
+        if (s.startsWith("settings:")) Route.Settings(SettingsPage.fromSavedName(s.removePrefix("settings:"))) else Route.Home
     },
 )
 
 /** The activity's content: routes, theme from the document, notices, Back, and launching apps. */
 @Composable
-fun AutobahnApp(container: AppContainer, navigator: Navigator) {
+fun AutobahnApp(container: AppContainer) {
     val controller = container.controller
     val ui by controller.state.collectAsStateWithLifecycle()
     val hostDark = isSystemInDarkTheme()
     val theme = ui.document?.theme ?: ThemeRef()
     val palette = remember(theme.mode, hostDark) { ThemeResolver.resolve(theme, hostDark) }
-    var route by rememberSaveable(stateSaver = RouteSaver) { mutableStateOf(navigator.start()) }
-    // The first steps were opened again from Settings, so Back leads there and not out of the app.
-    var stepsAgain by rememberSaveable { mutableStateOf(false) }
-    if (stepsAgain && (route == Route.Home || route is Route.Settings)) LaunchedEffect(route) { stepsAgain = false }
-    // The first-launch answer is read on a worker; until it is, the frame shows the background only.
-    if (route == Route.Starting) LaunchedEffect(navigator) { route = navigator.awaitStart() }
+    var route by rememberSaveable(stateSaver = RouteSaver) { mutableStateOf<Route>(Route.Home) }
     val forced = container.developer?.forcedProfile?.collectAsStateWithLifecycle()?.value
     val snackbar = remember { SnackbarHostState() }
     val context = LocalContext.current
@@ -111,8 +97,8 @@ fun AutobahnApp(container: AppContainer, navigator: Navigator) {
     val talkOpen by container.assistant.openOn.collectAsStateWithLifecycle()
     // A page asked for elsewhere (Turn on in a window on the car display), also while this was not in front.
     val asked by container.phonePages.request.collectAsStateWithLifecycle()
-    LaunchedEffect(asked, route == Route.Starting) {
-        val page = asked.takeIf { route != Route.Starting } ?: return@LaunchedEffect
+    LaunchedEffect(asked) {
+        val page = asked ?: return@LaunchedEffect
         route = Route.Settings(page)
         container.phonePages.shown(page)
     }
@@ -122,32 +108,16 @@ fun AutobahnApp(container: AppContainer, navigator: Navigator) {
         ui.document?.let { container.solver.solve(it, forced ?: ui.profile).rail }
     } else null
     val railAtBottom = dashboardRail?.dock == DockPosition.BOTTOM
-    if (route is Route.Settings || route is Route.SetupPage || ui.sheetFor(onCar = false) != null) {
+    if (route is Route.Settings || ui.sheetFor(onCar = false) != null) {
         RecoverHardwareKeyboard()
     }
 
     if (route == Route.Home || car.projecting) KeepsScreenOn(carRuns = car.projecting)
     AutobahnTheme(palette) {
         // Home is the field the windows sit on; every other screen is a page of paper.
-        val ground = if (route == Route.Home || route == Route.Starting) palette.background else palette.surface
+        val ground = if (route == Route.Home) palette.background else palette.surface
         Box(Modifier.fillMaxSize().background(ground.toColor())) {
             when (val r = route) {
-                Route.Starting -> Unit
-
-                is Route.Setup -> SetupScreen(r, container, ui, navigator) { route = it }
-
-                // A settings page opened from a setup step: Back returns to that step.
-                is Route.SetupPage -> SettingsScreen(
-                    page = r.page,
-                    ui = ui,
-                    container = container,
-                    palette = palette,
-                    onOpen = { route = navigator.open(it, r.from) },
-                    onBack = { route = navigator.back(r) ?: Route.Home },
-                    onExit = { route = r.from },
-                    onRunSetup = { route = Route.Choose },
-                )
-
                 Route.Home -> if (onCompanion) {
                     PersonalTextSize(theme) {
                         CarCompanion(
@@ -178,12 +148,8 @@ fun AutobahnApp(container: AppContainer, navigator: Navigator) {
                         container = container,
                         palette = palette,
                         onOpen = { route = Route.Settings(it) },
-                        onBack = { route = navigator.back(r, twoPane) ?: Route.Home },
-                        onExit = { route = navigator.back(Route.Settings()) ?: Route.Home },
-                        onRunSetup = {
-                            stepsAgain = true
-                            route = Route.Choose
-                        },
+                        onBack = { route = r.back(twoPane) ?: Route.Home },
+                        onExit = { route = Route.Home },
                         onTalk = {
                             container.assistant.writeTalk(it)
                             route = Route.Home
@@ -200,13 +166,9 @@ fun AutobahnApp(container: AppContainer, navigator: Navigator) {
     }
 
     val settingsTwoPane = settingsTwoPane()
-    val setupHasBack = route is Route.Setup && (route != Route.Choose || stepsAgain)
-    BackHandler(enabled = route is Route.Settings || route is Route.SetupPage || setupHasBack) {
-        if (route is Route.Settings && ui.sheet != null) {
-            controller.onIntent(ShellIntent.CloseSheet)
-        } else {
-            route = navigator.back(route, settingsTwoPane, stepsAgain) ?: Route.Home
-        }
+    BackHandler(enabled = route is Route.Settings) {
+        if (ui.sheet != null) controller.onIntent(ShellIntent.CloseSheet)
+        else route = route.back(settingsTwoPane) ?: Route.Home
     }
     // Only what the phone opened: a question on the car display is the car's to leave.
     val phoneHasStep = ui.sheetFor(onCar = false) != null || ui.document?.fullscreen != null

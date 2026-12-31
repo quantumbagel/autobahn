@@ -30,12 +30,17 @@ and voice operation. A shortcut, widget, screenshot, mirror or imitation doesn't
 arbitrary apps this way, so the companion is a prerequisite. Since 2026-12-31 there is no other way to show an app, in the
 code and in what is stored either: while App windows is off, one that is asked for is refused with how to turn it on.
 
-- Wait for a live connection before the first question or Home. No skip or shortcut-only dashboard. On loss, Turn off,
+- Wait for a live connection before Home. No skip or shortcut-only dashboard. On loss, Turn off,
   reboot or update, show setup on the phone and directions on the car display. Resume the previous destination on
   reconnection. Keep Stop, Android's Home-app chooser and crash recovery reachable.
 - The user starts the companion from the same APK, through Shizuku or a computer over `adb`. No boot hook, background start,
   persistent installer, root or disabled lock screen. The APK's minimum is API 29, but normal use needs Android 12+ because
   the companion depends on newer task and display APIs.
+- **Then Home, without a question, 2026-12-31.** A stored certificate says that somebody uses Autobahn in a car, since no car connects without one. While nothing is
+  open, one line on Home leads to what isn't set up: first the car, which can be put away, then the assistant.
+- **One Setup page, 2026-12-31.** A card for each thing that is still missing, with what it is for and one button, gone once it is there. What nothing would use yet has
+  no card. Below the cards is only App windows, whose page can end it. Two pages, a list of what is done and a second round of the first steps answered the same question.
+- **Autobahn doesn't open when charging starts, 2026-12-31.** Android lets only the home app do that, and as the home app it is there anyway.
 - **Starting again, 2026-12-29.** Once the user has turned App windows on, the setup page starts the companion again through
   Shizuku without a tap, while the page is in front. Repeating a tap after every restart and update added no consent.
   Turn off holds until the user turns it on. One automatic try, then a tap, unless the companion had run for a minute.
@@ -167,7 +172,7 @@ simulation or parked.
   in Talk on the phone until the first request, and on the Voice page at any time.
 - **Talk is on the phone's edge before the assistant is set up,** because nobody would look in the settings for something they don't know of. It listens to nothing then.
   Whoever set it up and turned it off doesn't see it, and the car display has it only while the assistant is on.
-- **Each thing has one place in the assistant's settings:** what Android allows on **Ready for the car**, what goes to the provider on **Privacy**, what the assistant may do in which app
+- **Each thing has one place in the assistant's settings:** what Android allows on Autobahn's **Setup**, what goes to the provider on **Privacy**, what the assistant may do in which app
   on that app's page in Settings, Apps.
 - **Android's permission is the only switch for using apps and for what plays,** decided 2026-12-31. A second one of Autobahn's asked the same thing twice. Android lists the two services only after a press on their card,
   and each app keeps its own permission.
@@ -180,7 +185,7 @@ simulation or parked.
 **In the car**
 
 - **The phone is away.** Everything there works by voice, touch or knob, and no question or permission waits for the phone. What a feature needs from Android is allowed beforehand,
-  on **Ready for the car**. A missing permission is said once in the car, with where to allow it.
+  on **Setup**. A missing permission is said once in the car, with where to allow it.
 - **Nothing pressed on the car display opens on the phone,** because nobody would see it until the drive is over. **Open on phone**, **Install** and App windows' setup are only on the
   phone's own screen. Answering a call is up to the calling app, which may still show its own screen on the phone.
 - **The assistant changes only the display Talk was opened on.**
@@ -249,7 +254,7 @@ simulation or parked.
 - **Music plays by name only where one thing is clearly meant.** Otherwise the person chooses. An app that plays something else than it was told to is reported as that.
 - **A changed route is always the whole route,** because map apps take a stop only with a new route. Autobahn asks for the destination rather than guess. It ends a route only by OsmAnd's command or the map app's own, clearly
   labeled button.
-- **The position is looked up on request and kept only as the last parking spot,** with a switch of its own. No background location and no history.
+- **The position is looked up on request and kept only as the last parking spot.** Android's precise location is the yes to remembering that, decided 2026-12-31: Setup asks for it with those words, and once it is taken back the spot is deleted. No background location and no history.
 - **A rule for one time pauses itself, right before it runs.** Deleting it would hide what became of it, and pausing it afterwards could let it run twice after a crash.
 - **No recorded or named series of steps.** Saved layouts, automations and the ways through apps that it learns by itself do that already.
 

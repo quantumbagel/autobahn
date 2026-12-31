@@ -71,7 +71,7 @@ internal fun DisplayPage(ui: HomeUiState, container: AppContainer, onOpen: (Sett
             onChange = display::setKeepScreenOn,
         )
     }
-    MountedSection(container.homeApp, container.openOnPower)
+    MountedSection(container.homeApp)
     SettingsGroup {
         SettingRow(stringResource(R.string.dashboard_layouts), value = ui.namedScreens.size.takeIf { it > 0 }?.toString()) {
             onOpen(SettingsPage.LAYOUTS)

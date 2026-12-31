@@ -123,7 +123,7 @@ internal fun connectedKey(status: CarStatus): String? = if (status.phase == CarL
  * Whether wireless can be started, and cars it remembers forgotten. A missing certificate is no reason to hide that: pairing
  * and forgetting need none, and the page says what connecting needs.
  */
-internal fun offersWireless(carOn: Boolean, simulated: Boolean, connecting: Boolean): Boolean = carOn && !simulated && !connecting
+internal fun offersWireless(certificate: Boolean, simulated: Boolean, connecting: Boolean): Boolean = certificate && !simulated && !connecting
 
 /**
  * Whether the shared state is about the car of now. While wireless is still being set up it can describe the car before;

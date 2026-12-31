@@ -2,11 +2,7 @@
 package dev.quantumbagel.autobahn.it
 
 import android.Manifest
-import android.accessibilityservice.AccessibilityServiceInfo
 import android.content.pm.PackageManager
-import android.graphics.Rect
-import android.os.Build
-import android.view.accessibility.AccessibilityNodeInfo
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import dev.quantumbagel.autobahn.R
 import dev.quantumbagel.autobahn.core.screen.DefaultScreens
@@ -17,8 +13,6 @@ import dev.quantumbagel.autobahn.developer.TestTiles
 import dev.quantumbagel.autobahn.home.EditIntent
 import dev.quantumbagel.autobahn.home.SurfaceIntent
 import dev.quantumbagel.autobahn.it.Device.observe
-import dev.quantumbagel.autobahn.onboarding.SetupTags
-import dev.quantumbagel.autobahn.prefs.StartChoice
 import dev.quantumbagel.autobahn.render.EdgePlace
 import dev.quantumbagel.autobahn.talk.TalkSurfaceKind
 import dev.quantumbagel.autobahn.windows.ModeState
@@ -33,24 +27,17 @@ import org.junit.runner.RunWith
 import org.junit.runners.MethodSorters
 
 /**
- * Scenario 1, before App windows is on: a fresh install shows the required App windows page instead of the first
- * question. Run first, in its own instrumentation, after `adb shell pkill autobahn-appwin` and `adb shell pm clear
- * dev.quantumbagel.autobahn`. It ends by starting the companion, and answers nothing, so [S1_FirstLaunchTest] can follow
- * without clearing again.
+ * Scenario 1, before App windows is on: a fresh install shows the required App windows page instead of Home. Run first, in
+ * its own instrumentation, after `adb shell pkill autobahn-appwin` and `adb shell pm clear dev.quantumbagel.autobahn`. It
+ * ends by starting the companion, and [S1_FirstLaunchTest] can follow without clearing again.
  */
 @RunWith(AndroidJUnit4::class)
 class S1a_FirstLaunchBlockedTest {
     private val name = "S1a"
 
-    private fun assertUnanswered(at: String) = assertNull(
-        "$at: no first-launch answer; run `adb shell pm clear dev.quantumbagel.autobahn` before this test",
-        Device.container.prefs.startChoice,
-    )
-
     @Test
-    fun theFirstQuestionWaitsForAppWindowsAndComesWhenTheCompanionConnects() {
+    fun homeWaitsForAppWindowsAndComesWhenTheCompanionConnects() {
         Device.requireNoCompanion()
-        assertUnanswered("fresh install")
         val blocked = Device.launch(appWindows = false)
         Device.awaitRequiredPage()
         observe(name, "required page texts", Device.texts())
@@ -61,13 +48,11 @@ class S1a_FirstLaunchBlockedTest {
 
         val scenario = Device.backAndRelaunchToRequiredPage(blocked)
         assertEquals(ModeState.Off, Device.container.windows.mode.value)
-        assertUnanswered("after Back and a second launch")
 
-        // The same activity goes on to the first question, with no tap.
+        // The same activity goes on to Home, with no tap and no question.
         Device.startCompanion()
-        Device.awaitNode(Device.string(R.string.first_title))
+        Device.awaitDashboard()
         Device.await("the required page is gone") { !Device.requiredPageShown() }
-        assertUnanswered("once connected")
         scenario.close()
     }
 }
@@ -84,69 +69,18 @@ class S1a_FirstLaunchBlockedTest {
 class S1_FirstLaunchTest {
     private val name = "S1"
 
-    /** Autobahn's own window, with view ids reported (setup exposes its test tags as resource ids). */
-    private fun ownRoot(): AccessibilityNodeInfo? {
-        val ui = Device.ui
-        val info = ui.serviceInfo
-        val flags =
-            AccessibilityServiceInfo.FLAG_RETRIEVE_INTERACTIVE_WINDOWS or AccessibilityServiceInfo.FLAG_REPORT_VIEW_IDS
-        if (info.flags and flags != flags) {
-            info.flags = info.flags or flags
-            ui.serviceInfo = info
-        }
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) ui.clearCache()
-        val own = Device.instrumentation.targetContext.packageName
-        return ui.windows.mapNotNull { it.root }.firstOrNull { it.packageName?.toString() == own }
-            ?: ui.rootInActiveWindow?.takeIf { it.packageName?.toString() == own }
-    }
-
-    /** Autobahn's own node with the test tag [tag], or null. */
-    private fun tagged(tag: String): Rect? = ownRoot()?.let { root -> find(root) { it.viewIdResourceName == tag } }
-
-    private fun find(n: AccessibilityNodeInfo, match: (AccessibilityNodeInfo) -> Boolean): Rect? {
-        val r = Rect()
-        n.getBoundsInScreen(r)
-        if (match(n) && !r.isEmpty) return r
-        for (i in 0 until n.childCount) {
-            val c = n.getChild(i) ?: continue
-            find(c, match)?.let { return it }
-        }
-        return null
-    }
-
-    private fun awaitTag(tag: String): Rect {
-        var found: Rect? = null
-        Device.await("node tagged '$tag'") { tagged(tag)?.also { found = it } != null }
-        return found!!
-    }
-
-    private fun tapTag(tag: String) {
-        val r = awaitTag(tag)
-        Device.tap(r.exactCenterX(), r.exactCenterY())
-    }
-
     @Test
-    fun t1_firstLaunchChoiceThenHomeWithItsEdgeAndWindowsAndARealCounterTap() {
+    fun t1_homeAtOnceWithItsEdgeAndWindowsAndARealCounterTap() {
         val ctx = Device.instrumentation.targetContext
         for (p in listOf(Manifest.permission.RECORD_AUDIO, Manifest.permission.POST_NOTIFICATIONS)) {
             val granted = ctx.checkSelfPermission(p) == PackageManager.PERMISSION_GRANTED
             observe(name, "permission $p granted", granted)
             assertFalse("$p must not be granted on a fresh install: run `adb shell pm clear dev.quantumbagel.autobahn` first (the test never revokes a permission)", granted)
         }
-        assertNull("fresh install: no first-launch answer yet; run `adb shell pm clear dev.quantumbagel.autobahn` first", Device.container.prefs.startChoice)
         val scenario = Device.launch()
         val activity = Device.activity(scenario)
-        // Setup on this device is one question: Where, then Home.
-        awaitTag(SetupTags.WHERE_DEVICE)
-        awaitTag(SetupTags.WHERE_CAR)
         assertFalse("App windows is on: no required page", Device.requiredPageShown())
-        observe(name, "first-launch texts", Device.texts())
-        tapTag(SetupTags.WHERE_DEVICE)
-        Device.await("the start choice is stored when it is made") {
-            Device.container.prefs.startChoice == StartChoice.THIS_DEVICE
-        }
         Device.await("Home ready with a document") { Device.home.ready && Device.home.document != null }
-        assertEquals(StartChoice.THIS_DEVICE, Device.container.prefs.startChoice)
 
         Device.awaitDashboard()
         val solved = Device.solved()
@@ -169,7 +103,14 @@ class S1_FirstLaunchTest {
         // (`testLayout`), so the empty one is put there first.
         Device.container.controller.onIntent(EditIntent.UseLayout(DefaultScreens.empty().layout, announce = false))
         Device.await("nothing is open") { Device.home.document!!.layout.isBare }
+        // One line at a time leads to what isn't set up: the car's, and once that is put away the assistant's.
+        val (car, assistant) = listOf(R.string.home_car, R.string.home_assistant).map(Device::string)
+        Device.awaitNode(car)
+        assertNull(Device.node(assistant))
         Device.screenshot("s1-home-first", activity)
+        Device.tapNode(Device.string(R.string.home_line_close))
+        Device.awaitNode(assistant)
+        assertNull(Device.node(car))
         Device.awaitStill(Device.string(R.string.sets_apps))
 
         // The developer test layout for the rest: each window drawn in its solved pane.

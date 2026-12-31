@@ -38,16 +38,11 @@ class LastMusic(private val store: LastPlayerStore) {
     }
 }
 
-/** The last player and the one choice about music. Its file is opened on first use, on a worker. */
+/** The last player. Its file is opened on first use, on a worker. */
 class MusicPreferences(open: () -> SharedPreferences) : LastPlayerStore {
     private val prefs by lazy(open)
     override fun read(): String? = prefs.getString("last-player", null)
     override fun write(packageName: String) = prefs.edit { putString("last-player", packageName) }
-
-    /** Resume music when the car connects. Off until the person turns it on. */
-    var onConnect: Boolean
-        get() = prefs.getBoolean("resume-on-connect", false)
-        set(value) = prefs.edit { putBoolean("resume-on-connect", value) }
 
     companion object {
         const val FILE: String = "music"

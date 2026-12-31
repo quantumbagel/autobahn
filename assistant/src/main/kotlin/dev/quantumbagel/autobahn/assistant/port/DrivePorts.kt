@@ -97,11 +97,11 @@ interface RoutePort {
 
 /** Why it isn't known where the person is, in a sentence that says what to do. */
 enum class NotHere(val words: String) {
-    NOT_ALLOWED("Autobahn may not see where you are. You can allow it on your phone, in Assistant settings, Ready for the car."),
+    NOT_ALLOWED("Autobahn may not see where you are. You can allow it on your phone, in Settings, Setup."),
     OFF("Location is turned off on your phone."),
 
     /** The person allowed the approximate position only, which can be off by a mile. */
-    ROUGH_ONLY("Autobahn only knows roughly where you are. For this it needs your precise location, which you can allow in Android's settings."),
+    ROUGH_ONLY("Autobahn only knows roughly where you are. For this it needs your precise location. You can allow it on your phone, in Settings, Setup."),
 
     /** Neither is Autobahn on screen nor a car connected in a way that lets it look. */
     NOT_NOW("Android doesn't let Autobahn see where you are right now. Open Autobahn on your phone once."),
@@ -137,7 +137,7 @@ data class ParkedSpot(
 
 /** The last spot only, on the phone only. */
 interface ParkedCarPort {
-    /** The person wants it remembered. */
+    /** The phone may know the precise position, which is all it takes to remember the spot. */
     val on: Boolean
 
     /** The phone is connected to the car now. */

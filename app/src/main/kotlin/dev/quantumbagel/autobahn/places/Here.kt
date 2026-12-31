@@ -27,7 +27,7 @@ import kotlinx.coroutines.withTimeoutOrNull
 internal class LocationAccess(private val context: Context) {
     val rough: Boolean get() = granted(Manifest.permission.ACCESS_COARSE_LOCATION)
 
-    /** To within a street. Only the parking spot needs it. */
+    /** To within a street. Giving it is the yes to remembering the parking spot, so whoever asks for it says that. */
     val precise: Boolean get() = granted(Manifest.permission.ACCESS_FINE_LOCATION)
     private val mutable = MutableStateFlow(false)
 
@@ -62,7 +62,7 @@ internal class AndroidHere(
     /** Android's question, while there is a screen in the person's hands to show it on. True once it is allowed. */
     private val ask: () -> (suspend () -> Boolean)?,
 ) : HerePort {
-    /** Asked once in the life of the process. After that the page "Ready for the car" is the way. */
+    /** Asked once in the life of the process. After that the page Setup is the way. */
     private var asked = false
 
     override suspend fun now(precise: Boolean): Here = look(precise, if (precise) PRECISE_AGE_MS else ROUGH_AGE_MS, LOOK_MS)

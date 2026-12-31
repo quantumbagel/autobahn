@@ -38,7 +38,6 @@ import dev.quantumbagel.autobahn.panes.AppDisplay
 import dev.quantumbagel.autobahn.panes.AppPaneControl
 import dev.quantumbagel.autobahn.panes.AppPaneTracker
 import dev.quantumbagel.autobahn.panes.PaneReport
-import dev.quantumbagel.autobahn.prefs.AppPrefs
 import dev.quantumbagel.autobahn.render.DeskMemory
 import dev.quantumbagel.autobahn.render.DeskPlans
 import dev.quantumbagel.autobahn.talk.OutcomeReports
@@ -86,7 +85,6 @@ class HomeController(
     private val openStore: () -> OpenedStore,
     private val registry: TileRegistry,
     private val compat: CompatProfiles,
-    private val prefs: AppPrefs,
     private val clock: Clock,
     private val capability: CapabilityCheck,
     initialProfile: DisplayProfile,

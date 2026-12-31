@@ -7,96 +7,51 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 
-/** The first-launch answer: where Autobahn will mainly be used. */
-enum class StartChoice { THIS_DEVICE, CAR_SCREEN }
+/**
+ * How far this device is with Autobahn, which is not part of the screen document: layout, rail and theme live there and change only
+ * through the editor. None of this moves to a new phone, where App windows is set up anew.
+ */
+data class AppPrefs(
+    /** App windows was turned on, and not turned off since: its helper may be started again when Autobahn is opened. */
+    val keepAppWindowsOn: Boolean = false,
+    /** Its helper has run here. Being turned on doesn't say that: the first press on Get Shizuku counts as well. */
+    val appWindowsRan: Boolean = false,
+    /** The line on Home that leads to the car's certificate was put away. */
+    val carLineClosed: Boolean = false,
+)
 
 /**
- * Device preferences that are not part of the screen document. Layout, rail and theme live in the document and change
- * only through the editor. These do not move to a new phone: App windows is set up on each.
+ * Keeps [AppPrefs] in the file that [open] opens. [preload] reads it once, on a worker that `Application.onCreate` starts first; until
+ * then [state] is null and nothing here touches the disk. From then on it is in memory, and a change is written behind it.
  */
-interface AppPrefs {
-    /** Null until the first-launch question is answered. */
-    var startChoice: StartChoice?
+class AppPreferences(open: () -> SharedPreferences) {
+    private val file by lazy(open)
+    private val known = MutableStateFlow<AppPrefs?>(null)
+    val state: StateFlow<AppPrefs?> = known.asStateFlow()
 
-    /** App windows was turned on, and not turned off since: its helper may be started again when Autobahn is opened. */
-    var keepAppWindowsOn: Boolean
-}
+    /** Reads what is stored, once. Call off the main thread. */
+    @Synchronized
+    fun preload(): AppPrefs = known.value ?: AppPrefs(
+        file.getBoolean(KEEP_WINDOWS, false), file.getBoolean(WINDOWS_RAN, false), file.getBoolean(CAR_LINE_CLOSED, false),
+    ).also { known.value = it }
 
-class InMemoryAppPrefs(
-    override var startChoice: StartChoice? = null,
-    override var keepAppWindowsOn: Boolean = false,
-) : AppPrefs
-
-/** [AppPrefs] in a private [SharedPreferences] file, opened by [open] on first use. Reads the disk: not on Main. */
-class SharedPreferencesAppPrefs(open: () -> SharedPreferences) : AppPrefs {
-    private val prefs by lazy(open)
-
-    override var startChoice: StartChoice?
-        get() = prefs.getString(KEY_START, null)?.let { v -> StartChoice.entries.firstOrNull { it.name == v } }
-        set(value) {
-            prefs.edit { if (value == null) remove(KEY_START) else putString(KEY_START, value.name) }
+    @Synchronized
+    fun update(change: (AppPrefs) -> AppPrefs) {
+        val old = preload()
+        val new = change(old)
+        if (new == old) return
+        known.value = new
+        file.edit {
+            putBoolean(KEEP_WINDOWS, new.keepAppWindowsOn)
+            putBoolean(WINDOWS_RAN, new.appWindowsRan)
+            putBoolean(CAR_LINE_CLOSED, new.carLineClosed)
         }
-
-    override var keepAppWindowsOn: Boolean
-        get() = prefs.getBoolean(KEY_APP_WINDOWS, false)
-        set(value) = prefs.edit { putBoolean(KEY_APP_WINDOWS, value) }
+    }
 
     companion object {
         const val FILE: String = "autobahn-prefs"
-        private const val KEY_START = "start_choice"
-        private const val KEY_APP_WINDOWS = "keep_app_windows_on"
+        private const val KEEP_WINDOWS = "keep_app_windows_on"
+        private const val WINDOWS_RAN = "app_windows_ran"
+        private const val CAR_LINE_CLOSED = "car_line_closed"
     }
-}
-
-/**
- * The preferences the first screen needs, read once by [preload] on a worker that `Application.onCreate` starts
- * first. Until then [answer] is null and nothing here touches the disk: the activity shows its background frame
- * ([Route.Starting]) and waits, it never guesses. Afterwards the answer is in memory; an answer the person gives is
- * kept at once and written through ([SharedPreferences.edit] applies asynchronously).
- *
- * [open] builds the stored preferences; it is called once, on the preloading thread.
- */
-class PreloadedAppPrefs(open: () -> AppPrefs) : AppPrefs {
-    /** What is stored: [choice] null means the first-launch question was never answered. */
-    data class Answer(val choice: StartChoice?, val keepAppWindowsOn: Boolean = false)
-
-    private val stored by lazy(open)
-    private val known = MutableStateFlow<Answer?>(null)
-
-    /** Null until [preload] has read the stored answer. */
-    val answer: StateFlow<Answer?> = known.asStateFlow()
-
-    /** Reads the stored answer, once. Call off the main thread. */
-    @Synchronized
-    fun preload() {
-        if (known.value != null) return
-        known.value = Answer(stored.startChoice, stored.keepAppWindowsOn)
-    }
-
-    /** The stored answer; reads it here if [preload] has not run yet (so call off the main thread until it has). */
-    override var startChoice: StartChoice?
-        get() = known.value?.choice ?: run {
-            preload()
-            known.value?.choice
-        }
-        set(value) {
-            synchronized(this) {
-                preload()
-                known.value = known.value?.copy(choice = value)
-                stored.startChoice = value
-            }
-        }
-
-    override var keepAppWindowsOn: Boolean
-        get() {
-            preload()
-            return known.value?.keepAppWindowsOn == true
-        }
-        set(value) {
-            synchronized(this) {
-                preload()
-                known.value = known.value?.copy(keepAppWindowsOn = value)
-                stored.keepAppWindowsOn = value
-            }
-        }
 }

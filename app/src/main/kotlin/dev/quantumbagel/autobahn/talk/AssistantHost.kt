@@ -175,8 +175,10 @@ class AssistantHost(
     private val phoneControls: PhoneControlsPort? = null,
     /** Autobahn's own settings, alerts, connection and pages, for the assistant. */
     private val own: AutobahnPort? = null,
-    /** What the app's own features need from Android, for the page "Ready for the car". */
+    /** What the app's own features need from Android, for the page Setup. */
     private val needs: List<CarNeed> = emptyList(),
+    /** Messages can be answered by voice with the assistant off as well. */
+    private val repliesByVoice: () -> Boolean = { false },
     private val version: String = "dev",
     /** Talk was pressed in the car, and Android doesn't let Autobahn use the microphone: says so, and where that can be allowed later. */
     private val sayMicrophoneNotAllowed: () -> Unit = {},
@@ -394,6 +396,7 @@ class AssistantHost(
             phoneControls = phoneControls,
             autobahn = own,
             needs = needs,
+            repliesByVoice = repliesByVoice,
             version = version,
             journal = journal,
         ),

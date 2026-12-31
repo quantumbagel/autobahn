@@ -131,7 +131,7 @@ class CallStartTool internal constructor(private val port: CallsPort, private va
     }
 
     /** It is there without the permission, because it also says what to do in an emergency. */
-    override fun lacks(): Availability.Unavailable? = port.placeOff?.let { Availability.Unavailable(it, where = OwnPage.READY_FOR_THE_CAR) }
+    override fun lacks(): Availability.Unavailable? = port.placeOff?.let { Availability.Unavailable(it, where = OwnPage.SETUP) }
 
     override suspend fun execute(args: ToolArgs, ctx: ToolContext): ToolResult {
         val who = found.take(ctx) ?: return ctx.result(this, ResultStatus.REJECTED, "Nobody was called.")

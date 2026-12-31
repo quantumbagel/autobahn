@@ -4,9 +4,6 @@
 <resources>
     <string name="media_nothing">Nothing playing</string>
 
-    <string name="music_settings">Music</string>
-    <string name="music_on_connect">Resume music when the car connects</string>
-    <string name="music_on_connect_detail">Resumes on car audio, a headset or an external speaker. Never on the phone speaker, during calls or over other playback. Without media access, Android picks the player and Autobahn can’t verify playback.</string>
     <string name="music_no_speaker">Music didn\'t resume. Your phone\'s audio isn\'t connected to the car.</string>
     <string name="music_silent">Your last player didn\'t start. Open it to play.</string>
 </resources>

@@ -149,15 +149,15 @@ class PlacesAndParkingTest {
 
     @Test
     fun theSpotIsNotedInParkOrAtTheEndAndAWrongOneIsNeverToldAsRight() = runTest {
+        var allowed = true
         val store = object : ParkingStore {
-            override var on = true
             override var spot: ParkedSpot? = null
         }
         val car = MutableStateFlow(false)
         val decision = MutableStateFlow<DrivingDecision>(DrivingDecision.OffTrip)
         var position: Here = Here.At(40.0, -83.0, 5.0, 1)
         val looks = ArrayList<Boolean>()
-        val parking = Parking(store, StandardTestDispatcher(testScheduler)) { car.value }
+        val parking = Parking(store, StandardTestDispatcher(testScheduler), { allowed }) { car.value }
         backgroundScope.launch { ParkingWatch(parking, car, decision) { ending -> looks += ending; position }.follow() }
         val park = DrivingDecision.VerifiedPark(ParkBasis.TRUSTED_GEAR_PARK)
         fun now(connected: Boolean, d: DrivingDecision, ms: Long = 5_000) {
@@ -188,10 +188,10 @@ class PlacesAndParkingTest {
         position = Here.At(41.0, -83.0, 5.0, 2)
         now(false, DrivingDecision.OffTrip)
         assertEquals(41.0 to false, store.spot!!.let { it.latitude to it.sure })
-        parking.turn(false)
-        assertNull("off keeps nothing", store.spot)
+        allowed = false
         looks.clear()
         now(true, DrivingDecision.Driving(DrivingReason.SPEED_ABOVE_ZERO))
+        assertNull("taken back, nothing stays", store.spot)
         now(true, park)
         assertFalse(looks.any())
     }

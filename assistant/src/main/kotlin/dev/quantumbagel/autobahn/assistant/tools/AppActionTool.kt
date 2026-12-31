@@ -325,7 +325,7 @@ class AppActionTool(
         run?.let { if (it.ended == null && it.binding.pane == pane) it.ended = RunEnd.MANUAL_TAKEOVER }
     }
 
-    override fun availability(): Availability = control.off?.let { Availability.Unavailable(it, where = OwnPage.READY_FOR_THE_CAR) } ?: Availability.Available
+    override fun availability(): Availability = control.off?.let { Availability.Unavailable(it, where = OwnPage.SETUP) } ?: Availability.Available
 
     override fun assess(args: ToolArgs, ctx: ToolContext): Assessment {
         val pkg = run?.takeIf { it.ended == null && args.string("op") in setOf("act", "finish") }?.binding?.packageName

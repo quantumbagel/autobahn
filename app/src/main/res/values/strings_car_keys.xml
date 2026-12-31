@@ -2,9 +2,7 @@
 <!-- SPDX-License-Identifier: GPL-3.0-or-later -->
 <!-- What the car display says about the car's own keys: one that could not do its job, and the knob in an app. -->
 <resources>
-    <string name="car_key_media_access">Set up Now playing later, on your phone.</string>
-    <!-- The same while the assistant is on: its page Ready for the car has the button. -->
-    <string name="car_key_media_ready">You can allow this later in Ready for the car.</string>
+    <string name="car_key_media_access">Autobahn may not control music yet. You can allow it later on your phone, in Settings, Setup.</string>
     <string name="car_key_media_declined">%1$s can\'t do that right now.</string>
     <!-- Shown for a moment in an app's window when the car's knob goes into the app. -->
     <string name="hosted_keys_inside">The knob now works in this app. Back returns to the dashboard.</string>

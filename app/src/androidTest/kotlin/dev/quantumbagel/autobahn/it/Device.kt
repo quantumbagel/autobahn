@@ -187,9 +187,9 @@ object Device {
 
     fun requiredPageShown(): Boolean = node(string(R.string.windows_required_title)) != null
 
-    private fun pastRequiredPage(): Boolean = node(string(R.string.first_title)) != null || edgeShown()
+    private fun pastRequiredPage(): Boolean = edgeShown()
 
-    /** The required App windows page is on screen, with neither the first question nor Home. */
+    /** The required App windows page is on screen, and not Home. */
     fun awaitRequiredPage(timeoutMs: Long = 10_000) =
         await("the required App windows page, alone", timeoutMs) { requiredPageShown() && !pastRequiredPage() }
 

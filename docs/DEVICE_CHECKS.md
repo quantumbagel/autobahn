@@ -33,8 +33,8 @@ results in [TESTED.md](TESTED.md). Nobody has done either walk yet, so the minut
 ### 2. The settings (10 minutes)
 
 1. Settings → Assistant → **Privacy** → **Record what happens**: turn it on for the rest of the hour. The main page says so.
-2. **Ready for the car.** What's missing comes first. On the card for notifications and music, uncheck notifications, allow the rest and come back: only music is on. Then allow notifications, too. What is allowed is one line at the end.
-3. **Settings → Apps.** Read the sentence above the button for notifications: is it clear what you say yes to? Allow it, and choose how much a message shows. Open an app, make its text larger and look at its window. Let the assistant use it: while Android doesn't allow that, a row leads to Setup.
+2. **Settings → Setup.** A card for each thing that is missing, and each goes once it is allowed. Read the sentence above the button for **Notifications from your apps**: is it clear what you say yes to? Allow it: the card for music goes with it. With everything allowed only App windows is left.
+3. **Settings → Apps.** Choose how much a message shows. Open an app, make its text larger and look at its window. Let the assistant use it: while Android doesn't allow that, a row leads to Setup.
 4. **When to ask.** Open **Choose one by one**. Is each label on one line? Turn off **Using a new app**: a second line appears, and nothing jumps under your finger. Turn it on again. Open **Changing automations** and choose each of the three: the line on top of the page says "Custom", and with **Only for what matters** it goes back to that.
 5. By voice: "open media access", "open private data", "open record what happens". Each opens the page that has it now, the last one at its place on it.
 6. Set the largest letters in Android and look at the setup, these four pages and Talk once more. Is anything cut off?
@@ -88,14 +88,14 @@ Settings → About → Developer tools → **Simulated head unit**, **Connect co
 
 **Before you start,** at home
 
-- An Android phone or tablet with a debug build and App windows on, and everything under **Ready for the car** allowed. For step 6 a phone with a SIM and a second phone of your own.
+- An Android phone or tablet with a debug build and App windows on, and everything in Settings → Setup allowed. For step 6 a phone with a SIM and a second phone of your own.
 - A certificate and key the car accepts. **Without them step 1 ends with L05 or L06.** That is a result too: note the code and stop.
 - Somebody to come along. **Stay parked, except in step 5. There the passenger does everything and writes it down.**
 - Turn on **Record what happens**, and make a saved layout with a map and music.
 
 ### 1. Plugging in (10 minutes)
 
-1. Open Settings → Car display and note what its checks say. Plug in. Which app opens, and what do you have to press? Choose Autobahn, **Always**.
+1. Open Settings → Car and note what its checks say. Plug in. Which app opens, and what do you have to press? Choose Autobahn, **Always**.
 2. Is there a picture? If not, keep what Settings → About → **Report a problem** says, and go to [Car over USB](#car-over-usb).
 3. The phone asks whether this car may be used while the phone is locked. Did you find that question? Say yes.
 
@@ -224,7 +224,7 @@ first blocker: L06 when none is set up, L05 when the car rejects it. Repeat with
 Turn on App windows first. Stay in Park with the phone unlocked and USB unplugged.
 
 1. Turn on Bluetooth and Wi-Fi, stop any other projection and enable wireless Android Auto on the car if available.
-   In **Settings → Car display**, turn the car display on and import a certificate the car accepts under **Certificate**. Tap
+   In **Settings → Car**, import a certificate the car accepts under **Certificate**. Tap
    **Connect wirelessly** (**Other wireless options**, then **Another car**, once a car has worked before) and grant the
    requested permissions: precise location up to Android 12L, nearby devices from Android 13.
 2. If the car is already paired, select it directly first. If it only offers audio, compare a fresh pairing. This loses
@@ -364,7 +364,7 @@ Then the whole chain, still without a car or anyone speaking: [requests by voice
 
 ### Messages and calls
 
-This has only run [on an emulator](evidence/assistant/emulator-api37-20261230-people/README.md), without a microphone. Use a phone with a SIM, your own second phone and contacts made up for this, never anybody else's. Allow the rows on **Ready for the car**. For a copy installed from a file, note what Android
+This has only run [on an emulator](evidence/assistant/emulator-api37-20261230-people/README.md), without a microphone. Use a phone with a SIM, your own second phone and contacts made up for this, never anybody else's. Allow the cards in Settings → Setup. For a copy installed from a file, note what Android
 shows for text messages before and after **Allow restricted settings**. Then on the phone and in a car, with the phone open and with it locked in a pocket:
 
 1. Have messages from two apps waiting, **then** start Autobahn: they are listed without a banner. "Read my messages", "next", "all of it", "stop". Do pictures and voice messages have a word? Which apps offer a reply, and which don't?
@@ -379,8 +379,8 @@ shows for text messages before and after **Allow restricted settings**. Then on 
 
 ### Screens and settings
 
-1. **Ready for the car,** with a copy installed from a file and no permission given: a card each for Talk, contacts, calls, text messages, the calendar, using apps, the weather and places, and Do Not Disturb, and one for notifications
-   and music. Refuse the microphone twice: the card says that Android doesn't ask again, and App info opens. For music: the list opens, Autobahn is grey, come back, allow restricted settings in App info, try again.
+1. **Settings → Setup,** with a copy installed from a file, no permission given and the assistant on: a card each for the car's display, Talk, music, contacts, calls, text messages, the calendar, using apps, your apps' notifications,
+   the location and Autobahn's own notifications. Refuse the microphone twice: the card says that Android doesn't ask again, and App info opens. For music: the list opens, Autobahn is grey, come back, allow restricted settings in App info, try again.
 2. **Privacy.** The service's name is right, also for a server of your own. With a Google address the note about the free tier is there, and in the setup too. Turn **Places and route** off and ask for a café: the card shows, the
    answer is read out, and "take me to the second one" goes there.
 3. **Every card on the phone,** and each assistant page on a phone on its side.
@@ -390,7 +390,7 @@ shows for text messages before and after **Allow restricted settings**. Then on 
 1. **A touch of yours stops it.** Start a run on an app opened full screen and touch it. Repeat with the app in a window. A browser writes into its own address bar as it starts: that must not stop the run.
 2. **Apps made for televisions,** whose buttons offer no click: a tap lands in the middle of what was named, also after the window was resized.
 3. **The accessibility service.** Install the same build over itself a few times with Autobahn in front (`adb install -r`). `adb shell dumpsys accessibility` may show the
-   service under "Binding services" at first. With App windows on it should be under "Bound services" a few seconds later, and other services on the list must stay as they were. With App windows off, Ready for the car says to turn it off and on again.
+   service under "Binding services" at first. With App windows on it should be under "Bound services" a few seconds later, and other services on the list must stay as they were. With App windows off, Settings → Setup says to turn it off and on again.
 4. **A question on a short display,** with large text: all of it and its answers must be in reach of touch and knob. Stop during a pending edit: the dashboard and the saved layouts are as before.
 5. **"Which apps do I have?"** gives the same list as Home's app picker, minus Autobahn.
 
@@ -413,7 +413,7 @@ shows for text messages before and after **Allow restricted settings**. Then on 
 3. **Places:** a gas station, a pharmacy that is open, coffee on the way, a shop by its name, a restaurant by its cuisine, in a town and in the country. Compare with the map app. Then in another language, and
    without a network. "Which one closes later?" uses the list without another search, and unknown hours don't win.
 4. **Weather** for here, a town, home and a trip of more than 30 km. Compare with another source, and press the source line on the phone's card. Look for a place with an official warning and ask there. Ask for warnings in Europe: it says that it has none from there, searches, and names the page and how old it is.
-5. **Parking.** Allow precise location and turn on **Remember where I parked**. Drive, stop at a light, park, unplug: the time and distance are right, and **Show the way** opens a walking route. Park in a garage without reception.
+5. **Parking.** Allow your precise location in Settings → Setup. Drive, stop at a light, park, unplug: the time and distance are right, and **Show the way** opens a walking route. Park in a garage without reception.
    Unplug while moving: it says that it doesn't know. Do it with a car that doesn't report Park.
 
 ### The web

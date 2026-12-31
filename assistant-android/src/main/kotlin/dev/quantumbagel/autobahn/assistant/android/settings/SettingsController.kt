@@ -38,7 +38,7 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
 
-enum class SettingsPage { MAIN, SAYINGS, READY, VOICE, PROVIDER, SEARCH, ASKING, MEMORY, PRIVACY }
+enum class SettingsPage { MAIN, SAYINGS, VOICE, PROVIDER, SEARCH, ASKING, MEMORY, PRIVACY }
 
 enum class EndpointField { PROVIDER, SEARCH, HOURS }
 
@@ -99,7 +99,7 @@ data class AssistantSettingsUiState(
     val mediaAccess: Boolean = false,
     val assistedControl: ServiceState = ServiceState.OFF,
     val restrictedSettingsLikely: Boolean = false,
-    /** What each feature needs from Android, and how far that is. */
+    /** What each feature in use needs from Android, and how far that is. */
     val needs: List<NeedRow> = emptyList(),
     /** The kinds that some tool can bring in. */
     val privateData: Set<PrivateData> = emptySet(),
@@ -176,15 +176,11 @@ sealed interface SettingsIntent {
     /** Looks again at what can change outside these pages: Android's switches, after returning from its settings. */
     data object Refresh : SettingsIntent
 
-    /** The button of a card on "Ready for the car", where Android doesn't ask in place. [ids]: what of the card the person wants. */
-    data class OpenNeeds(val ids: Set<String>) : SettingsIntent
+    /** The button of the card on Setup for the [CarNeed] called [id], where Android doesn't ask in place. */
+    data class OpenNeed(val id: String) : SettingsIntent
 
     /** Android's questions were answered. [refusedSilently]: those permissions it didn't even ask about any more. */
     data class PermissionsAnswered(val refusedSilently: Set<String>) : SettingsIntent
-
-    data object OpenNotificationAccess : SettingsIntent
-
-    data object OpenAppInfo : SettingsIntent
 
     /** One press on what isn't set up yet: the page where it is, of the assistant's or of the app's. */
     data class SetUp(val page: OwnPage) : SettingsIntent
@@ -223,12 +219,14 @@ class SettingsController(
     privateData: Set<PrivateData> = emptySet(),
     /** What the host's features need from Android. */
     moreNeeds: List<CarNeed> = emptyList(),
+    /** Messages can be answered by voice without the assistant, too. */
+    repliesByVoice: () -> Boolean = { false },
     private val recordings: Recordings? = null,
     /** What the tools there are say about themselves. */
     private val sayings: () -> List<TopicSayings> = { emptyList() },
     private val openPage: (OwnPage) -> Unit = {},
 ) {
-    private val needs = CarNeeds(ownNeeds(access, screens) + moreNeeds, access::permitted)
+    private val needs = CarNeeds(ownNeeds(access, screens, repliesByVoice) + moreNeeds, { store.state.value.enabled }, access::permitted)
     private val mutable = MutableStateFlow(snapshot(AssistantSettingsUiState(privateData = privateData)))
     val state: StateFlow<AssistantSettingsUiState> = mutable.asStateFlow()
     private var probe: Job? = null
@@ -359,8 +357,8 @@ class SettingsController(
                 refresh()
             }
 
-            is SettingsIntent.OpenNeeds -> {
-                needs.press(intent.ids, screens::appInfo)
+            is SettingsIntent.OpenNeed -> {
+                needs.press(intent.id, screens::appInfo)
                 refresh()
             }
 
@@ -368,8 +366,6 @@ class SettingsController(
                 needs.answered(intent.refusedSilently)
                 refresh()
             }
-            SettingsIntent.OpenNotificationAccess -> screens.notificationAccess()
-            SettingsIntent.OpenAppInfo -> screens.appInfo()
             is SettingsIntent.SetUp -> openPage(intent.page)
             is SettingsIntent.ForgetMemory -> forget { memory.forget(intent.key) }
             is SettingsIntent.ForgetName -> forget { people.forget(intent.called) }

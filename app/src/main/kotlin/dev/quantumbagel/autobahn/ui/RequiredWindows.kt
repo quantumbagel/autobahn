@@ -31,7 +31,7 @@ import dev.quantumbagel.autobahn.app.AppContainer
 import dev.quantumbagel.autobahn.car.CarProjection
 import dev.quantumbagel.autobahn.carlink.CarStatus
 import dev.quantumbagel.autobahn.mounted.HomeApp
-import dev.quantumbagel.autobahn.prefs.PreloadedAppPrefs
+import dev.quantumbagel.autobahn.prefs.AppPrefs
 import dev.quantumbagel.autobahn.windows.ModeState
 import dev.quantumbagel.autobahn.windows.ui.TurnOnAppWindowsPage
 
@@ -45,16 +45,16 @@ internal fun requiredWindowSetup(mode: ModeState, applied: Boolean, safeStart: B
 
 /**
  * App windows ran before and nobody turned it off, so an update of Autobahn or a restart of the phone ended the helper. After either, all that is left
- * is [ModeState.Off]. [PreloadedAppPrefs.Answer.keepAppWindowsOn] alone doesn't say it ran: the first press on Get Shizuku stores that, too.
+ * is [ModeState.Off].
  */
-internal fun startsAgain(mode: ModeState, answer: PreloadedAppPrefs.Answer?): Boolean =
-    mode == ModeState.Off && answer?.choice != null && answer.keepAppWindowsOn
+internal fun startsAgain(mode: ModeState, prefs: AppPrefs?): Boolean =
+    mode == ModeState.Off && prefs?.appWindowsRan == true && prefs.keepAppWindowsOn
 
 @Composable
 internal fun RequiredWindows(container: AppContainer, mode: ModeState, car: CarStatus) {
     val context = LocalContext.current
-    val answer by container.prefs.answer.collectAsState()
-    val again = startsAgain(mode, answer)
+    val prefs by container.prefs.state.collectAsState()
+    val again = startsAgain(mode, prefs)
     Surface(Modifier.fillMaxSize()) {
         Column(Modifier.safeDrawingPadding(), horizontalAlignment = Alignment.CenterHorizontally) {
             val width = Modifier.widthIn(max = 640.dp).fillMaxWidth()

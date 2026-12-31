@@ -444,7 +444,7 @@ class MediaControlTool internal constructor(
 
             PlayerAnswer.NeedsAccess -> ctx.result(
                 this, ResultStatus.NOT_PERMITTED,
-                "Autobahn can't see what plays yet. Turn on Now playing in Settings, under Setup, or say the app's name.", facts = facts,
+                "Autobahn can't see what plays yet. Allow Music in Settings, Setup, or say the app's name.", facts = facts,
             )
 
             PlayerAnswer.NothingPlaying ->

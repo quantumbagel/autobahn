@@ -3,7 +3,6 @@
 <!-- Settings, Apps: notifications, and what Autobahn and the assistant may do with each app. -->
 <resources>
     <!-- The one consent. It names all that the yes covers, and stands above every button that asks for it. -->
-    <string name="notifications_need">Notifications</string>
     <string name="notifications_consent">Autobahn reads your phone’s notifications to show which app has a message for you, who’s calling on the car display, your next turn, and what’s playing, with its controls. When you ask, the assistant reads and answers your messages.\n\nIn the car, passengers see and hear this, even while your phone is locked. What you ask the assistant about goes to your AI provider, unless you turn that off in Assistant, Privacy.</string>
     <string name="notifications_allow">Allow in Android</string>
     <!-- Android allows it already. -->

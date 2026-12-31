@@ -166,7 +166,6 @@ internal class OwnAutobahn(
             OwnPage.PROVIDER_AND_KEY -> AssistantPage.PROVIDER
             OwnPage.WHEN_TO_ASK -> AssistantPage.ASKING
             OwnPage.PRIVATE_DATA, OwnPage.RECORDINGS -> AssistantPage.PRIVACY
-            OwnPage.READY_FOR_THE_CAR -> AssistantPage.READY
             OwnPage.SEARCH -> AssistantPage.SEARCH
             OwnPage.WHAT_CAN_I_SAY -> AssistantPage.SAYINGS
             OwnPage.ASSISTANT -> AssistantPage.MAIN
@@ -182,8 +181,8 @@ internal class OwnAutobahn(
             OwnPage.AUTOMATIONS -> SettingsPage.AUTOMATIONS
             OwnPage.REPORT_A_PROBLEM -> SettingsPage.REPORT
             OwnPage.PRIVACY -> SettingsPage.PRIVACY
-            OwnPage.ASSISTANT, OwnPage.PROVIDER_AND_KEY, OwnPage.WHEN_TO_ASK, OwnPage.PRIVATE_DATA, OwnPage.RECORDINGS,
-            OwnPage.READY_FOR_THE_CAR, OwnPage.SEARCH, OwnPage.WHAT_CAN_I_SAY -> SettingsPage.ASSISTANT
+            OwnPage.ASSISTANT, OwnPage.PROVIDER_AND_KEY, OwnPage.WHEN_TO_ASK, OwnPage.PRIVATE_DATA, OwnPage.RECORDINGS, OwnPage.SEARCH,
+            OwnPage.WHAT_CAN_I_SAY -> SettingsPage.ASSISTANT
         }
         pages.open(wanted)
         withTimeoutOrNull(TAKES_MS) { pages.request.first { it == null } }

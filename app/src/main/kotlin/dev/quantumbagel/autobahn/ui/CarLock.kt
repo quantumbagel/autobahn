@@ -98,13 +98,6 @@ internal fun AskAboutCar(container: AppContainer) {
     )
 }
 
-/** Said in the setup, before there is a car. Nothing is answered beforehand: the first car could be a rental. */
-@Composable
-internal fun FirstCarWhileLocked(container: AppContainer) {
-    val known = container.carsWhileLocked.state.collectAsState().value ?: return
-    if (known.rules.isEmpty()) Body(stringResource(R.string.car_locked_first))
-}
-
 /** The switches of the car called [key] on the Car page. [connected]: it is the one that is connected. */
 @Composable
 internal fun CarLockSwitches(container: AppContainer, key: String?, connected: Boolean) {

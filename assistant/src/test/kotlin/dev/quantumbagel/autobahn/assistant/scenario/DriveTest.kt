@@ -377,7 +377,7 @@ class DriveTest {
         val r = drive()
         r.session.localFirst = true
         r.parked.on = false
-        assertTrue(r.ask("Where did I park?").reply.contains("doesn't note where you park"))
+        assertTrue(r.ask("Where did I park?").reply.contains("may not remember where you park yet"))
         r.parked.on = true
         assertTrue(r.ask("Where did I park?").reply.startsWith("No parking spot is known yet."))
 

@@ -74,7 +74,7 @@
 #   :app (first launch, edit round trip, simulated drive, car bench, App windows off and on, assistant off)
 #     It runs inside the real app process on the app's real data: before S1a, clear Autobahn's own data
 #     (adb shell pm clear dev.quantumbagel.autobahn), and only that package's.
-#     Autobahn requires App windows: without the companion a full-screen setup page replaces the first question and Home.
+#     Autobahn requires App windows: without the companion a full-screen setup page replaces Home.
 #     So every class needs the companion running, except S1a and S5a, which need it stopped.
 #     ./gradlew :app:assembleDebug :app:assembleDebugAndroidTest
 #     adb install -r -t app/build/outputs/apk/debug/app-debug.apk

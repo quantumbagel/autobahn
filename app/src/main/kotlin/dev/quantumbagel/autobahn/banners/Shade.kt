@@ -11,9 +11,6 @@ import android.service.notification.StatusBarNotification
 import android.telecom.TelecomManager
 import androidx.core.app.NotificationCompat
 import dev.quantumbagel.autobahn.R
-import dev.quantumbagel.autobahn.assistant.android.settings.AndroidSwitch
-import dev.quantumbagel.autobahn.assistant.android.settings.CarNeed
-import dev.quantumbagel.autobahn.assistant.android.settings.SharedAccess
 import dev.quantumbagel.autobahn.assistant.port.Handed
 import dev.quantumbagel.autobahn.assistant.port.MessagesPort
 import dev.quantumbagel.autobahn.assistant.port.MissedCall
@@ -141,25 +138,6 @@ internal class ShadeMessages(
         fun sha(text: String): String =
             MessageDigest.getInstance("SHA-256").digest(text.toByteArray()).take(8).joinToString("") { "%02x".format(it) }
     }
-}
-
-/** The card of the one consent, on the page "Ready for the car". */
-internal fun notificationNeed(context: Context, restricted: () -> Boolean): CarNeed {
-    val access = BannerAccess(context)
-    return CarNeed(
-        "notifications", R.string.notifications_need, BannerAccess.ASKS,
-        switch = object : AndroidSwitch {
-            override fun on() = access.on
-
-            override fun open() {
-                access.allow()
-            }
-
-            override val shared = SharedAccess.NOTIFICATIONS
-
-            override val restricted get() = restricted()
-        },
-    )
 }
 
 /** What a notification says of a conversation. */

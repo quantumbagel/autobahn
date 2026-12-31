@@ -121,9 +121,9 @@ internal class SetsSeen(
     val way: HomeWay? = null,
 )
 
-/** One line under the apps while nothing is open: something that isn't set up yet, and the way there. */
+/** One line under the apps while nothing is open: something that isn't set up yet, and the way there. [close]: what the person doesn't want can go. */
 @Immutable
-class HomeWay(val words: String, val icon: Int, val go: () -> Unit)
+class HomeWay(val words: String, val icon: Int, val close: (() -> Unit)? = null, val go: () -> Unit)
 
 internal const val HEAD_DP = 60.0
 
@@ -225,16 +225,22 @@ internal fun SetView(strip: Strip, shown: SetsSeen, images: DashboardImages, act
         else Run(strip, plan, run, images, carry, actions)
         shown.way?.let { way ->
             val ink = LocalPalette.current.onSurface.toColor()
-            Pressed(
-                RectDp(run.view.x, run.view.bottom + 6, run.view.width, WAY_DP - 6), Modifier.beside(strip, plan, run), way.words, way.go, tag = "home_way",
-            ) {
+            val room = RectDp(run.view.x, run.view.bottom + 6, run.view.width, WAY_DP - 6)
+            Pressed(room, Modifier.beside(strip, plan, run), way.words, way.go, tag = "home_way") {
                 Row(
-                    Modifier.fillMaxSize().padding(horizontal = 8.dp).clip(RoundedCornerShape(14.dp)).background(LocalPalette.current.surface.toColor()).padding(horizontal = 16.dp),
+                    Modifier.fillMaxSize().padding(horizontal = 8.dp).clip(RoundedCornerShape(14.dp)).background(LocalPalette.current.surface.toColor())
+                        .padding(start = 16.dp, end = if (way.close == null) 16.dp else (room.height + 8).dp),
                     verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp),
                 ) {
                     Icon(painterResource(way.icon), null, Modifier.size(24.dp), ink)
                     Text(way.words, style = MaterialTheme.typography.titleMedium, color = ink, maxLines = labelLines(), overflow = TextOverflow.Ellipsis)
                 }
+            }
+            way.close?.let { close ->
+                Pressed(
+                    RectDp(room.right - 8 - room.height, room.y, room.height, room.height), Modifier.beside(strip, plan, run), stringResource(R.string.home_line_close), close,
+                    tag = "home_way_close",
+                ) { Icon(painterResource(R.drawable.ic_close), null, Modifier.size(22.dp), LocalPalette.current.onSurfaceMuted.toColor()) }
             }
         }
     }

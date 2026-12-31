@@ -220,10 +220,10 @@ session, HTTP port, recognizer, speech engine, media connection or accessibility
 | Messages | The app's notification listener | Reading and answering what waits in the notifications |
 | Accessibility (assisted control) | The card for it enables a disabled service and opens Android's switch (for sideloads on 13+, "Allow restricted settings" first) | Operating apps that have the per-app control grant |
 
-**Ready for the car** (`settings/ReadyForCarPage.kt`) is where the user allows all of this beforehand, because in the car nobody can be asked.
-Register a `CarNeed` and it is on the page: in `ownNeeds` (`settings/CarNeeds.kt`), or in `AssistantDeps.needs` for one of the app's. It names
-permissions, an `AndroidSwitch`, or both. Features with the same `SharedAccess` share a card. Don't ask for a permission because of something
-done in the car.
+The app's page Settings, Setup is where the user allows all of this beforehand, because in the car nobody can be asked.
+Register a `CarNeed` and it has a card there: in `ownNeeds` (`settings/CarNeeds.kt`), or in `AssistantDeps.needs` for one of the app's. It names
+permissions, an `AndroidSwitch`, or both, and when something would use it: what nothing uses has no card. Don't ask for a permission because of
+something done in the car.
 
 The per-app switches for control and screen sharing are on the app's own page among the host's settings (`SettingsIntent.SetGrant`), both off by default; turning on control turns on both.
 **When to ask** (`settings/AskingSettings.kt`) has eleven topics, each a switch or a few choices ([rules](../assistant/README.md#when-to-ask)); a choice that can't be read

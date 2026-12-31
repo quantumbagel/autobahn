@@ -48,7 +48,7 @@ import dev.quantumbagel.autobahn.display.AppProfile
 import dev.quantumbagel.autobahn.display.AppSize
 import dev.quantumbagel.autobahn.display.DisplayPreferences
 import dev.quantumbagel.autobahn.home.LaunchableApp
-import dev.quantumbagel.autobahn.onboarding.SetupDevice
+import dev.quantumbagel.autobahn.onboarding.openAppInfo
 import dev.quantumbagel.autobahn.prefs.SettingsPage
 import dev.quantumbagel.autobahn.render.NamedAppFace
 import dev.quantumbagel.autobahn.theme.Dash
@@ -236,7 +236,7 @@ private fun NotificationSettings(container: AppContainer) {
                 },
                 Modifier.fillMaxWidth(),
             )
-            if (restricted) SecondaryButton(stringResource(R.string.setup_do_restricted), { SetupDevice(context).appInfo() }, Modifier.fillMaxWidth())
+            if (restricted) SecondaryButton(stringResource(R.string.setup_do_restricted), { context.openAppInfo() }, Modifier.fillMaxWidth())
             if (unavailable) Body(stringResource(R.string.notifications_unavailable))
             return@Column
         }

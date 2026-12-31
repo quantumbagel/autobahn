@@ -165,7 +165,7 @@ internal class PhoneControls(
         private const val SETTLE_MS = 200L
         private const val TORCH_MS = 500L
 
-        /** Do Not Disturb is a switch in Android's settings, for the page "Ready for the car". */
+        /** Do Not Disturb is a switch in Android's settings, for the page Setup. */
         fun need(context: Context): CarNeed = CarNeed(
             "do_not_disturb", R.string.need_quiet, R.string.need_quiet_why,
             switch = object : AndroidSwitch {
@@ -177,8 +177,10 @@ internal class PhoneControls(
                     }
                 }
 
+                override val how = dev.quantumbagel.autobahn.assistant.android.R.string.assistant_need_switch
+
                 override val restricted = false
             },
-        )
+        ) { it }
     }
 }

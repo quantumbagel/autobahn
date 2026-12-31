@@ -30,16 +30,15 @@ import dev.quantumbagel.autobahn.assistant.android.ports.IntentNavigation
 import dev.quantumbagel.autobahn.assistant.android.ports.MapApp
 import dev.quantumbagel.autobahn.assistant.android.ports.MapHost
 import dev.quantumbagel.autobahn.assistant.android.ports.ViewIntent
-import dev.quantumbagel.autobahn.assistant.android.settings.CarNeed
 import dev.quantumbagel.autobahn.assistant.android.settings.SettingsIntent
 import dev.quantumbagel.autobahn.assistant.journal.Journal
 import dev.quantumbagel.autobahn.assistant.voice.MicState
 import dev.quantumbagel.autobahn.banners.AssistantCalls
 import dev.quantumbagel.autobahn.banners.BannerAccess
+import dev.quantumbagel.autobahn.banners.BannerDetail
 import dev.quantumbagel.autobahn.banners.BannerReach
 import dev.quantumbagel.autobahn.banners.ProjectionSpeaker
 import dev.quantumbagel.autobahn.banners.ShadeMessages
-import dev.quantumbagel.autobahn.banners.notificationNeed
 import dev.quantumbagel.autobahn.banners.Urgency
 import dev.quantumbagel.autobahn.banners.SpokenMessages
 import dev.quantumbagel.autobahn.banners.TalkActivity
@@ -53,6 +52,7 @@ import dev.quantumbagel.autobahn.car.CarProjection
 import dev.quantumbagel.autobahn.car.CarProjectionConfig
 import dev.quantumbagel.autobahn.car.CarUi
 import dev.quantumbagel.autobahn.car.identity.AndroidIdentityVault
+import dev.quantumbagel.autobahn.car.identity.IdentityStatus
 import dev.quantumbagel.autobahn.car.identity.IdentityVault
 import dev.quantumbagel.autobahn.car.input.CarKeyListener
 import dev.quantumbagel.autobahn.car.input.MediaKey
@@ -104,7 +104,6 @@ import dev.quantumbagel.autobahn.home.AppPaneIntent
 import dev.quantumbagel.autobahn.home.CapabilityMessages
 import dev.quantumbagel.autobahn.home.HomeController
 import dev.quantumbagel.autobahn.day.DayOnPhone
-import dev.quantumbagel.autobahn.day.DayPermissions
 import dev.quantumbagel.autobahn.assistant.android.audio.TalkSound
 import dev.quantumbagel.autobahn.home.HomeIntent
 import dev.quantumbagel.autobahn.home.InstalledPackages
@@ -119,13 +118,11 @@ import dev.quantumbagel.autobahn.media.ConnectMusic
 import dev.quantumbagel.autobahn.media.LastMusic
 import dev.quantumbagel.autobahn.media.MediaConsent
 import dev.quantumbagel.autobahn.media.MediaFeed
-import dev.quantumbagel.autobahn.media.MusicOnConnect
 import dev.quantumbagel.autobahn.media.MusicPreferences
 import dev.quantumbagel.autobahn.media.MusicResume
 import dev.quantumbagel.autobahn.media.awaitAway
 import dev.quantumbagel.autobahn.media.Transport
 import dev.quantumbagel.autobahn.mounted.HomeApp
-import dev.quantumbagel.autobahn.mounted.OpenOnPower
 import dev.quantumbagel.autobahn.panes.AppDisplay
 import dev.quantumbagel.autobahn.panes.AppPaneControllers
 import dev.quantumbagel.autobahn.panes.AppPaneTracker
@@ -137,6 +134,7 @@ import dev.quantumbagel.autobahn.panes.PhoneLock
 import dev.quantumbagel.autobahn.panes.PhoneLockWatch
 import dev.quantumbagel.autobahn.panes.WindowTurnOn
 import dev.quantumbagel.autobahn.panes.WindowsAppPanes
+import dev.quantumbagel.autobahn.onboarding.setupNeeds
 import dev.quantumbagel.autobahn.places.AndroidHere
 import dev.quantumbagel.autobahn.places.AppRoutes
 import dev.quantumbagel.autobahn.places.FilePlaces
@@ -154,10 +152,8 @@ import dev.quantumbagel.autobahn.places.among
 import dev.quantumbagel.autobahn.places.pinName
 import dev.quantumbagel.autobahn.places.routeAhead
 import dev.quantumbagel.autobahn.places.shownWindows
-import dev.quantumbagel.autobahn.prefs.PreloadedAppPrefs
+import dev.quantumbagel.autobahn.prefs.AppPreferences
 import dev.quantumbagel.autobahn.prefs.SettingsPage
-import dev.quantumbagel.autobahn.prefs.SharedPreferencesAppPrefs
-import dev.quantumbagel.autobahn.prefs.StartChoice
 import dev.quantumbagel.autobahn.render.DashboardEnvironment
 import dev.quantumbagel.autobahn.render.DeskPlans
 import dev.quantumbagel.autobahn.render.RailTalk
@@ -209,6 +205,7 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
@@ -220,7 +217,9 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
@@ -283,10 +282,7 @@ class AppContainer(
 
     /** Media sessions through `:assistant-android`'s notification-access consent; nothing is read at construction. */
     private val mediaSessions: AndroidMediaSessions by lazy { AndroidMediaSessions(context, lastMusic) }
-    val musicPreferences: MusicPreferences = MusicPreferences {
-        context.getSharedPreferences(MusicPreferences.FILE, Context.MODE_PRIVATE)
-    }
-    private val lastMusic = LastMusic(musicPreferences)
+    private val lastMusic = LastMusic(MusicPreferences { context.getSharedPreferences(MusicPreferences.FILE, Context.MODE_PRIVATE) })
     private val phoneSound by lazy { AndroidPhoneSound(context) }
     private val musicResume: MusicResume by lazy {
         MusicResume(
@@ -339,13 +335,8 @@ class AppContainer(
     /** True while a simulated drive or the debug bench feeds [deviceMonitor]; Home says so. */
     val vehicleSimulated: MutableStateFlow<Boolean> = MutableStateFlow(false)
 
-    /**
-     * The first-launch answer and driving restrictions. [preloadPrefs] reads both on a worker first thing in
-     * `Application.onCreate`, and the first frame waits for them without blocking the main thread.
-     */
-    val prefs: PreloadedAppPrefs = PreloadedAppPrefs {
-        SharedPreferencesAppPrefs { context.getSharedPreferences(SharedPreferencesAppPrefs.FILE, Context.MODE_PRIVATE) }
-    }
+    /** How far this device is with Autobahn. [preloadPrefs] reads it on a worker first thing in `Application.onCreate`. */
+    val prefs: AppPreferences = AppPreferences { context.getSharedPreferences(AppPreferences.FILE, Context.MODE_PRIVATE) }
 
     /** Reads [prefs] on a worker. Called first in `Application.onCreate`. */
     fun preloadPrefs() {
@@ -478,10 +469,11 @@ class AppContainer(
         )
     }
 
-    /** Where the car was left, if the person wants that noted. */
+    /** Where the car was left. The precise position is all it takes: whoever asks for that says so. */
     internal val parking: Parking by lazy {
         Parking(
             SharedPreferencesParking { context.getSharedPreferences(SharedPreferencesParking.FILE, Context.MODE_PRIVATE) }, Dispatchers.IO,
+            allowed = locationAccess::precise,
         ) { car.state.value.run { phase != CarLinkPhase.NONE && !simulated } }
     }
 
@@ -490,9 +482,6 @@ class AppContainer(
         locationAccess.refresh()
         CarProjection.onInUse()
     }
-
-    /** What the weather needs for the car, on the page "Ready for the car". */
-    private val weatherNeed = CarNeed("location", R.string.need_location, R.string.need_location_why, LocationAccess.ROUGH)
 
     /** The map app Android would give a route to; else one that guides. */
     private fun usualMap(maps: List<MapApp>): MapApp? {
@@ -537,11 +526,6 @@ class AppContainer(
     val homeApp: HomeApp = HomeApp(context)
     private val phone = AndroidPhone(context, homeApp)
 
-    /** Opens Autobahn when charging starts, if the person turned that on. */
-    val openOnPower: OpenOnPower by lazy {
-        OpenOnPower(context.applicationContext as Application, scope, homeApp, phone::bringToFront, phone::offerDashboard)
-    }
-
     /** Pages of the phone's settings asked for from outside them. */
     val phonePages: PhonePages = PhonePages()
 
@@ -550,10 +534,12 @@ class AppContainer(
         WindowTurnOn(
             ShizukuController(ShizukuClient(context), windows.guide.apkPath, scope), windows.mode, scope,
             choice = object : WindowTurnOn.Choice {
-                override suspend fun keepOn() = prefs.answer.filterNotNull().first().keepAppWindowsOn
+                override suspend fun keepOn() = prefs.state.filterNotNull().first().keepAppWindowsOn
                 override fun setKeepOn(on: Boolean) {
-                    prefs.keepAppWindowsOn = on
+                    prefs.update { it.copy(keepAppWindowsOn = on) }
                 }
+
+                override fun ran() = prefs.update { it.copy(appWindowsRan = true) }
             },
             stopHelper = windows::stopCompanion,
             openPage = { phonePages.open(SettingsPage.APP_WINDOWS) },
@@ -679,7 +665,6 @@ class AppContainer(
         },
         registry = tileRegistry,
         compat = compat,
-        prefs = prefs,
         clock = clock,
         capability = capability,
         initialProfile = deviceProfile(),
@@ -803,6 +788,14 @@ class AppContainer(
 
     /** The projection identity. Opening it reads a file: call only off the main thread. */
     val identityVault: IdentityVault by lazy { AndroidIdentityVault.create(context) }
+
+    /** The certificate a car needs, as it is stored. Null until it was read, for which the first look at this asks. */
+    val certificate: StateFlow<IdentityStatus?> by lazy {
+        flow { emitAll(identityVault.status) }.flowOn(Dispatchers.IO).stateIn(scope, SharingStarted.Eagerly, null)
+    }
+
+    /** There is a certificate, in whatever state: this phone is for a car as well. Without one no car can connect. */
+    val forCar: Boolean get() = certificate.value.let { it != null && it != IdentityStatus.None }
 
     /** Where the car link is read from; the debug bench can replace the USB service with itself. */
     val carSources: MutableStateFlow<CarSource> = MutableStateFlow(
@@ -1025,8 +1018,8 @@ class AppContainer(
                 scope.launch { spokenMessages.announcer.say(words, Urgency.PASSING) }
             },
             day = { day.day },
-            needs = DayPermissions(context).needs() + notificationNeed(context) { assistant.runtime.settings.value.restrictedSettingsLikely } +
-                    PhoneControls.need(context) + weatherNeed,
+            needs = setupNeeds(context, ::forCar) { assistant.runtime.settings.value.restrictedSettingsLikely } + PhoneControls.need(context),
+            repliesByVoice = { bannerAccess.on && bannerAccess.shows == BannerDetail.TEXT },
             version = appVersion(context),
             journal = journal,
             openPage = { url, app -> pageWindows.open(url, app) },
@@ -1093,12 +1086,6 @@ class AppContainer(
                 withAssistant { if (openOn.value != null) closeTalk() }
             }
         }
-        if (!safeStart) scope.launchKept {
-            MusicOnConnect(
-                enabled = { withContext(Dispatchers.IO) { musicPreferences.onConnect } }, sound = phoneSound,
-                resume = { musicResume.resume() }, tell = ::explainMusic, now = SystemClock::elapsedRealtime,
-            ).follow(car.state.map { it.projecting && !it.simulated })
-        }
     }
 
     private fun talkSurface(onCar: Boolean) = if (onCar) TalkSurfaceKind.CAR else TalkSurfaceKind.PHONE
@@ -1144,7 +1131,7 @@ class AppContainer(
             mediaSessions, { mediaFeed.state.value }, mediaFeed::refresh, scope, Dispatchers.IO.limitedParallelism(1),
             resume = musicResume::resume,
         ) {
-            it.message(context.resources, assistant.enabled.value)?.let(controller::explain)
+            it.message(context.resources)?.let(controller::explain)
         }
     }
 
@@ -1191,8 +1178,7 @@ class AppContainer(
 
     /**
      * Hands the car screen to `:car`. Called from `Application.onCreate`, so it is in place again after process death
-     * before the next cable attach. Does no I/O: the vault is opened only when a session asks for the identity. A car
-     * attach is ignored when the person chose "This device".
+     * before the next cable attach. Does no I/O: the vault is opened only when a session asks for the identity.
      */
     fun installCar() {
         val open = PendingIntent.getActivity(
@@ -1206,7 +1192,6 @@ class AppContainer(
                 ui = carUi,
                 session = CarProjectionConfig.DEFAULT_SESSION.copy(correctionFor = carPictures::forCar),
                 identitySource = { withContext(Dispatchers.IO) { identityVault.loadForSession() } },
-                carModeEnabled = { prefs.startChoice != StartChoice.THIS_DEVICE },
                 openApp = open,
                 onFailure = problems::record,
                 locate = locationAccess.allowed,

@@ -18,7 +18,7 @@ enum class OwnSetting(val says: String, vararg val values: String) {
  * with the names of pages that went into it. Whoever asks for one of these gets there.
  */
 enum class OwnPage(val where: String, val also: String? = null) {
-    SETUP("Settings, Setup"),
+    SETUP("Settings, Setup", "ready for the car, what Android allows, assisted control, using apps for you, media access"),
     DISPLAY("Settings, Display", "appearance, dashboard"),
     LAYOUTS("Settings, Display, Layouts"),
     APPS("Settings, Apps", "notifications, one app's alerts and text size, which apps the assistant may use"),
@@ -32,7 +32,6 @@ enum class OwnPage(val where: String, val also: String? = null) {
     WHEN_TO_ASK("Settings, Assistant, When to ask"),
     PRIVATE_DATA("Settings, Assistant, Privacy", "the assistant's privacy, what the provider gets"),
     RECORDINGS("Settings, Assistant, Privacy, Record what happens", "record what happens, recordings of the assistant"),
-    READY_FOR_THE_CAR("Settings, Assistant, Ready for the car", "assisted control, using apps for you, media access"),
     SEARCH("Settings, Assistant, Search"),
     WHAT_CAN_I_SAY("Settings, Assistant, What can I say?"),
 }

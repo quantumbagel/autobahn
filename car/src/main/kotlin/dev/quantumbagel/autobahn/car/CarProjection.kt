@@ -60,8 +60,6 @@ class CarProjectionConfig(
      * healthy link is heard from at least once a second and [CarProjection.liveness] can drive a link watchdog.
      */
     val session: SessionConfig = DEFAULT_SESSION,
-    /** False = the user chose "This device": a car attach is ignored. Read on every attach. */
-    val carModeEnabled: () -> Boolean = { true },
     /** What to do after a connection that was up drops; [ReconnectPolicy.NONE] ends it. */
     val reconnect: ReconnectPolicy = ReconnectPolicy.DEFAULT,
     /** Opened from the notification (for example the app's settings screen). */
@@ -192,8 +190,6 @@ object CarProjection {
     fun install(config: CarProjectionConfig) {
         this.config = config
     }
-
-    fun carModeAllowed(): Boolean = config?.carModeEnabled?.invoke() ?: false
 
     /**
      * "Look for a connected car": for when Android handed the attach to another app or the event was missed. A start

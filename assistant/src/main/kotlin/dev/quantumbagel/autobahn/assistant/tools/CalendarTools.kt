@@ -54,7 +54,7 @@ internal sealed class CalendarTool(protected val calendar: CalendarPort) : Tool 
     override val ownMessages = true
 
     override fun availability(): Availability =
-        if (calendar.access() == CalendarAccess.CLOSED) Availability.Unavailable(NOT_ALLOWED, where = OwnPage.READY_FOR_THE_CAR) else Availability.Available
+        if (calendar.access() == CalendarAccess.CLOSED) Availability.Unavailable(NOT_ALLOWED, where = OwnPage.SETUP) else Availability.Available
 
     override fun told(result: ToolResult): String = result.message
 
@@ -174,7 +174,7 @@ internal sealed class CalendarTool(protected val calendar: CalendarPort) : Tool 
     companion object {
         const val KIND: String = "event"
         const val NOT_ALLOWED: String =
-            "Autobahn may not use your calendar yet. You can allow it later on your phone, in Settings, Assistant, Ready for the car."
+            "Autobahn may not use your calendar yet. You can allow it later on your phone, in Settings, Setup."
         internal const val ITEM = "event:"
         internal const val YEAR = 365L
         internal const val DAY_MS = 86_400_000L

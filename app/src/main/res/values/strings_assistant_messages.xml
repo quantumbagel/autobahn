@@ -3,7 +3,7 @@
 <!-- The assistant and the messages in the phone's notifications. -->
 <resources>
     <!-- Said by the assistant, in the car too. -->
-    <string name="assistant_messages_off">Autobahn may not read your messages yet. You can allow it later on your phone, in Settings, Apps.</string>
+    <string name="assistant_messages_off">Autobahn may not read your messages yet. You can allow it later on your phone, in Settings, Setup.</string>
     <string name="assistant_messages_locked">Your phone is locked. Unlock it to hear your messages.</string>
     <string name="assistant_messages_not_yet">Android hasn’t connected Autobahn to your notifications yet. Try again in a moment.</string>
 </resources>

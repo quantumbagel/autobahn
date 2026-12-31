@@ -146,20 +146,20 @@ Talk is **as big as what it says**, and the apps stay in sight around it. It sta
 ## Home with nothing open
 
 The Apps page stays out for as long as nothing is open, with nothing to close and no **New set**. The first window takes its place. On an upright display it is an
-ordinary grid that scrolls up and down. On a display on its side it is one run that goes sideways from the sets. On a phone where the assistant was never set up,
-one line under the apps leads there.
+ordinary grid that scrolls up and down. On a display on its side it is one run that goes sideways from the sets. On the phone one
+line under the apps leads to what was never set up: the car, until there is a certificate or the line is put away, and then the assistant. Never two.
 
 ## App windows first, and setup
 
-The [required setup](../DECISIONS.md#app-windows) fills the phone before the first question or Home: the live connection state and one button for the next Shizuku
+The [required setup](../DECISIONS.md#app-windows) fills the phone before Home: the live connection state and one button for the next Shizuku
 step, with a line above it on the access it gives. Everything else waits behind **What is this?** and **Use a computer instead**. After an update or a restart of the phone, say that this is why
 it stopped, and open the computer's steps if there's no Shizuku. Keep Stop accessible, and point anyone at the car display to the phone.
 
-On first launch, choose where to use Autobahn, and configure the car if you chose one. The car step's main action is importing a certificate, and skipping it is always
-possible. That production cars will probably refuse a certificate made on the phone stands beside the button that makes it. In Settings, Setup lists items that need
-attention first.
+Then Home opens, without a question. That production cars will probably refuse a certificate made on the phone stands beside the button that makes it. In Settings, Setup has a
+card for each thing that is still missing, with what it is for and one button. A card goes once its thing is there. Below them is only App windows, whose page can end it.
 
 - Apart from App windows, something that's just off isn't a problem. Use amber only for what you turned on and Android or a restart is holding back.
+- What nothing would use yet has no card: those of the assistant come once it is on, the car's once there is a certificate.
 - Ask once for notifications. The sentence above the button names all that the yes covers, in plain words, wherever it is asked for.
 - The assistant is one screen in three steps: the service, where to make its key, and one button that saves, tests and turns it on. Write it for somebody who has never
   heard of a key. The next step after that is a first question, not another setting.

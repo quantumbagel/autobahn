@@ -16,15 +16,12 @@ import androidx.activity.result.ActivityResultLauncher
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.produceState
 import androidx.core.content.ContextCompat
 import dev.quantumbagel.autobahn.assistant.android.audio.MicPermissionRequester
 import dev.quantumbagel.autobahn.assistant.android.ports.PermissionRequester
 import dev.quantumbagel.autobahn.places.LocationAccess
-import dev.quantumbagel.autobahn.prefs.Navigator
 import dev.quantumbagel.autobahn.mounted.HomeApp
 import dev.quantumbagel.autobahn.mounted.OneDashboard
-import dev.quantumbagel.autobahn.prefs.Route
 import dev.quantumbagel.autobahn.talk.WindowBrightness
 import dev.quantumbagel.autobahn.ui.AutobahnApp
 import kotlinx.coroutines.CompletableDeferred
@@ -104,25 +101,16 @@ class MainActivity : ComponentActivity() {
         }
         enableEdgeToEdge()
         container.controller.start()
-        val navigator = Navigator(container.prefs)
-        // reportFullyDrawn() and the startup line come after the first frame drawn with the saved screens on the real
-        // first screen: not before, and not on the background-only frame shown while the first-launch answer is read.
+        // reportFullyDrawn() and the startup line come after the first frame drawn with the saved screens.
         fullyDrawnReporter.addOnReportDrawnListener {
-            val route = if (!container.safeStart && !container.controller.state.value.appWindowsOn) {
-                "app-windows"
-            } else when (navigator.start()) {
-                Route.Home -> "home"
-                Route.Choose -> "choose"
-                else -> "starting"
-            }
+            val route = if (!container.safeStart && !container.controller.state.value.appWindowsOn) "app-windows" else "home"
             app.startup.firstHomeFrame(route)?.let { Log.d(STARTUP_TAG, it) }
             container.recovery.homeDrawn()
         }
         setContent {
-            AutobahnApp(container, navigator)
+            AutobahnApp(container)
             val ui by container.controller.state.collectAsState()
-            val first by produceState(navigator.start()) { value = navigator.awaitStart() }
-            ReportDrawnWhen { first != Route.Starting && ui.ready && ui.document != null }
+            ReportDrawnWhen { ui.ready && ui.document != null }
         }
     }
 

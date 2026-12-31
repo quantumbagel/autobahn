@@ -67,16 +67,13 @@ private enum class ImportWay { PKCS12, PEM }
 /**
  * The certificate a car connection needs: one row with its state and until when it is valid, and under it the ways to get
  * or replace one and a quiet Remove. A certificate that is ready keeps all of that folded. A warning about it does not fold
- * away. Emits its rows into the caller's column. Used by the Car settings page and by first-launch setup.
+ * away, and without a usable one all of it is open. Emits its rows into the caller's column.
  *
- * [compact] (setup): the state and the import only; Remove stays on the Car settings page.
- * [needed]: open without a press while there is no usable certificate. [refused]: the car just turned this one down, so
+ * [refused]: the car just turned this one down, so
  * replacing it is what to do next. [onStored] is called once another one is stored.
  */
 @Composable
-fun CertificateSetup(
-    container: AppContainer, compact: Boolean = false, needed: Boolean = true, refused: Boolean = false, onStored: () -> Unit = {},
-) {
+fun CertificateSetup(container: AppContainer, refused: Boolean = false, onStored: () -> Unit = {}) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val vault by produceState<IdentityVault?>(null) { value = withContext(Dispatchers.IO) { container.identityVault } }
@@ -171,8 +168,8 @@ fun CertificateSetup(
 
     val replacing = status !is IdentityStatus.None
     val ready = status is IdentityStatus.Ready
-    val open = opened ?: (busy || refused || (needed && !ready))
-    CertificateRow(status, needed, open) {
+    val open = opened ?: (busy || refused || !ready)
+    CertificateRow(status, open) {
         opened = it
         // What was typed or chosen does not wait out of sight.
         if (!it && !busy) cancelImport()
@@ -180,7 +177,7 @@ fun CertificateSetup(
     note?.let { CertificateNoteLine(it) }
     if (open) Folded {
         if (importing && !busy) BackHandler { cancelImport() }
-        if (!compact && !ready) Body(stringResource(R.string.car_certificate_lead))
+        if (!ready) Body(stringResource(R.string.car_certificate_lead))
         if ((status as? IdentityStatus.Ready)?.metadata?.madeHere == true) Body(stringResource(R.string.certificate_own_ready), muted = true)
         if (busy) {
             Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.heightIn(min = Dash.TARGET)) {
@@ -195,7 +192,7 @@ fun CertificateSetup(
             }
             val tagged = Modifier.fillMaxWidth().testTag(SetupTags.CERTIFICATE_IMPORT)
             // A certificate that works needs no main action here.
-            if (needed && (!ready || refused)) PrimaryButton(label, start, tagged, icon = R.drawable.ic_key)
+            if (!ready || refused) PrimaryButton(label, start, tagged, icon = R.drawable.ic_key)
             else SecondaryButton(label, start, tagged, icon = R.drawable.ic_key)
             SecondaryButton(
                 stringResource(R.string.certificate_own_create), { confirmCreate = true },
@@ -246,9 +243,9 @@ fun CertificateSetup(
                 onCancel = ::cancelImport,
             )
         }
-        if (!compact || importing) Body(stringResource(R.string.certificate_kept), muted = true)
+        Body(stringResource(R.string.certificate_kept), muted = true)
 
-        if (!compact && replacing && !busy) {
+        if (replacing && !busy) {
             TextButton(
                 onClick = { confirmRemove = true },
                 modifier = Modifier.heightIn(min = Dash.TARGET),
@@ -374,10 +371,10 @@ private fun FileRow(@StringRes title: Int, chosen: Boolean, onPick: () -> Unit) 
 
 /** The certificate, until when it is valid and its state in a word, which opens the rest. A warning stands below it whether open or not. */
 @Composable
-private fun CertificateRow(status: IdentityStatus, needed: Boolean, open: Boolean, onOpen: (Boolean) -> Unit) {
+private fun CertificateRow(status: IdentityStatus, open: Boolean, onOpen: (Boolean) -> Unit) {
     val line = CertificateWords.line(status)
     val palette = LocalPalette.current
-    val calm = if (status is IdentityStatus.Ready) !status.expiringSoon else status == IdentityStatus.None && !needed
+    val calm = status is IdentityStatus.Ready && !status.expiringSoon
     val until = CertificateWords.validUntil(status)?.let { stringResource(R.string.certificate_valid_until, it) }
     FoldRow(stringResource(R.string.car_identity_title), open, onOpen, detail = until, icon = R.drawable.ic_key, state = {
         Text(

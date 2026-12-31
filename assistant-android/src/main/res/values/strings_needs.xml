@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<!-- What Android has to allow before the phone can stay in a pocket: the host's page Settings, Setup, and the way there. -->
+<resources>
+    <string name="assistant_setup_page">Setup</string>
+    <plurals name="assistant_setup_page_waiting">
+        <item quantity="one">%1$d thing isn’t allowed yet</item>
+        <item quantity="other">%1$d things aren’t allowed yet</item>
+    </plurals>
+
+    <!-- One card per feature: what it is, and what it’s for. -->
+    <string name="assistant_need_microphone">Talk</string>
+    <string name="assistant_need_microphone_why">Needs the microphone, also when you talk to your car.</string>
+    <string name="assistant_need_music">Music</string>
+    <string name="assistant_need_music_why">Shows and controls what plays. It doesn’t read your notifications.</string>
+    <string name="assistant_need_apps">Using apps for you</string>
+    <string name="assistant_need_apps_why">Needs Android’s accessibility access to tap and type in apps you allow.</string>
+    <!-- Where a card leads to a switch in Android's settings, on a page of its own or in a list. -->
+    <string name="assistant_need_switch">Android’s settings open. Turn on Autobahn there, then come back.</string>
+</resources>

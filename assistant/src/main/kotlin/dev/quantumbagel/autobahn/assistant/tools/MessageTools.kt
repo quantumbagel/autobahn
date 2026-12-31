@@ -55,7 +55,7 @@ import kotlinx.serialization.json.JsonPrimitive
 
 private const val CONVERSATION = "conversation"
 
-internal fun off(reason: String?): Availability = reason?.let { Availability.Unavailable(it, where = OwnPage.READY_FOR_THE_CAR) } ?: Availability.Available
+internal fun off(reason: String?): Availability = reason?.let { Availability.Unavailable(it, where = OwnPage.SETUP) } ?: Availability.Available
 
 /** "Which Sam?": the choices, which "the second one" finds afterwards. */
 internal fun ToolContext.which(tool: Tool, desk: PeopleDesk, which: Meant.Which): ToolResult = desk.offer(which.among).let { items ->

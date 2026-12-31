@@ -94,9 +94,7 @@ object WirelessProjection {
 
     @MainThread
     fun start(context: Context, car: PairedCar): Boolean {
-        if (state.value.active || CarProjection.state.value.link.isLive || !CarProjection.carModeAllowed() ||
-            !permitted(context)
-        ) return false
+        if (state.value.active || CarProjection.state.value.link.isLive || !permitted(context)) return false
         pending = car
         selectedAt = SystemClock.elapsedRealtime()
         status.value = WirelessStatus(WirelessStage.BLUETOOTH)

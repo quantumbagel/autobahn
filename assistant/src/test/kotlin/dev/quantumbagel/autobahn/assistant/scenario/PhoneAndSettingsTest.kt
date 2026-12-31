@@ -97,7 +97,7 @@ class PhoneAndSettingsTest {
         }
         assertEquals("It's open: Settings, Display, Layouts.", r.use("autobahn", "action" to "open_page", "page" to "layouts").second)
         val page = r.registry["autobahn"]!!.params.single { it.name == "page" }.description
-        for ((old, now) in mapOf("record what happens" to "recordings", "notifications" to "apps", "media access" to "ready_for_the_car", "assisted control" to "ready_for_the_car")) {
+        for ((old, now) in mapOf("record what happens" to "recordings", "notifications" to "apps", "media access" to "setup", "assisted control" to "setup", "ready for the car" to "setup")) {
             assertTrue("$old is found by its old name: $page", Regex("$now is also: [^.]*$old").containsMatchIn(page))
         }
         r.own.onCar = true
@@ -117,7 +117,7 @@ class PhoneAndSettingsTest {
         assertEquals("what goes on comes first, and what isn't set up isn't offered", "How long until we arrive?", now().first())
         assertFalse(now().toString(), "Read my messages" in now())
         val read = WhatToSay.byTopic(r.registry.all).flatMap { it.sayings }.single { it.words == "Read my messages" }
-        assertEquals("it is on the page all the same, with the way to it", OwnPage.READY_FOR_THE_CAR, read.missing?.where)
+        assertEquals("it is on the page all the same, with the way to it", OwnPage.SETUP, read.missing?.where)
 
         val onPhone = r.session.submit(UserInput.Speech("What can you do?"))
         assertEquals("I can arrange your apps, play music, find places and set timers and reminders. You can see all of it on the screen now, in words to say.", onPhone.reply)

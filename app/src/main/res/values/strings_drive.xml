@@ -2,18 +2,7 @@
 <!-- SPDX-License-Identifier: GPL-3.0-or-later -->
 <!-- Where the phone and the car are. -->
 <resources>
-    <!-- Settings, Assistant, Ready for the car: a row each. -->
-    <string name="need_location">Weather and places near you</string>
-    <string name="need_location_why">Needs your approximate location, only when you ask for something that depends on it.</string>
-
     <!-- Settings, About. The licences ask for these words. -->
     <string name="about_places">Places from OpenFreeMap (https://openfreemap.org), \u00a9 OpenMapTiles (https://www.openmaptiles.org), \u00a9 OpenStreetMap contributors (https://www.openstreetmap.org/copyright), under the Open Database License. Opening hours through Private.coffee (https://overpass.private.coffee) or Nominatim (https://nominatim.org).</string>
     <string name="about_weather">Weather data by Open-Meteo.com (https://open-meteo.com), town names by GeoNames (https://www.geonames.org), both under CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/). Autobahn rounds and sums up the data. Warnings by the US National Weather Service.</string>
-
-    <!-- Settings, Car. -->
-    <string name="parking_settings">Parking</string>
-    <string name="parking_note">Remember where I parked</string>
-    <string name="parking_note_detail">Keeps the last spot, only on this phone. Ask \u201cWhere did I park?\u201d. Turning this off deletes the spot.</string>
-    <string name="parking_needs_precise">This needs your precise location. Without it the spot could be a mile off.</string>
-    <string name="parking_allow">Allow precise location</string>
 </resources>

@@ -77,7 +77,7 @@
     <string name="action_navigate">navigate to %1$s</string>
     <string name="action_navigate_unset">navigate to a place</string>
     <string name="action_no_place">Choose a place.</string>
-    <string name="action_music_access">Turn on Now playing in Settings under Setup.</string>
+    <string name="action_music_access">Allow Music in Settings, Setup.</string>
     <string name="action_music_nothing">No app had music to play.</string>
     <string name="action_music_last_app">Uses the app that played last, opening it if needed.</string>
     <string name="action_music_waits">Music starts once your car\'s sound is connected.</string>

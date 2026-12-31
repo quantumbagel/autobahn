@@ -5,7 +5,6 @@ import android.content.Context
 import android.media.AudioDeviceInfo
 import android.media.AudioManager
 import android.view.KeyEvent
-import dev.quantumbagel.autobahn.app.kept
 import dev.quantumbagel.autobahn.assistant.android.ports.BrowserConnect
 import dev.quantumbagel.autobahn.assistant.android.ports.MediaBrowserGateway
 import dev.quantumbagel.autobahn.assistant.android.ports.MediaBrowserHandle
@@ -15,9 +14,6 @@ import dev.quantumbagel.autobahn.assistant.port.PlaybackStatus
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.collectLatest
-import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.withContext
@@ -164,42 +160,3 @@ class AndroidPhoneSound(context: Context) : PhoneSound {
 
 /** Why music did not start with the car. */
 enum class ConnectMusic { NO_SPEAKER, SILENT }
-
-/**
- * Resumes the last player when a car starts to show Autobahn, if the person turned that on: once per connection, only
- * when nothing plays and nobody calls, and never from the phone's own speaker ([awaitAway]).
- */
-class MusicOnConnect(
-    private val enabled: suspend () -> Boolean,
-    private val sound: PhoneSound,
-    private val resume: suspend () -> ResumeResult?,
-    private val tell: (ConnectMusic) -> Unit,
-    private val now: () -> Long,
-) {
-    private var settled = false
-    private var endedAt: Long? = null
-
-    suspend fun follow(projecting: Flow<Boolean>) {
-        projecting.distinctUntilChanged().collectLatest { on ->
-            // A failure is not tried again on this connection: starting over would look like a new one.
-            if (on) kept { connected() } else if (settled) endedAt = now()
-        }
-    }
-
-    private suspend fun connected() {
-        // A connection that slipped for a moment is the same trip: whoever paused the music meant it.
-        val same = endedAt?.let { now() - it < SAME_TRIP_MS } == true
-        if ((settled && same) || !enabled()) return
-        settled = false
-        val routed = sound.awaitAway()
-        settled = true
-        if (!routed) return tell(ConnectMusic.NO_SPEAKER)
-        if (sound.busy()) return
-        val result = resume()
-        if (result is ResumeResult.Silent && result.canSee) tell(ConnectMusic.SILENT)
-    }
-
-    private companion object {
-        const val SAME_TRIP_MS = 120_000L
-    }
-}

@@ -10,7 +10,6 @@ import dev.quantumbagel.autobahn.core.store.InMemoryScreenStore
 import dev.quantumbagel.autobahn.core.tile.CounterState
 import dev.quantumbagel.autobahn.core.tile.TestTiles
 import dev.quantumbagel.autobahn.core.tile.TileRegistry
-import dev.quantumbagel.autobahn.prefs.InMemoryAppPrefs
 import dev.quantumbagel.autobahn.vehicle.policy.DrivingMonitor
 import dev.quantumbagel.autobahn.vehicle.policy.inMemoryGearDelivery
 import dev.quantumbagel.autobahn.vehicle.signals.SignalRegistry
@@ -40,7 +39,6 @@ class HomeFixture(
     val optional: List<OptionalService> = emptyList(),
     val profile: DisplayProfile = DisplayProfiles.TABLET,
     installed: Set<String> = setOf("com.example.music"),
-    val prefs: InMemoryAppPrefs = InMemoryAppPrefs(),
     /** Whether App windows mode is on, as the capability check sees it. */
     var appWindowsOn: Boolean = false,
 ) {
@@ -78,7 +76,6 @@ class HomeFixture(
         openStore = openStore,
         registry = registry,
         compat = CompatProfiles.builtIn(),
-        prefs = prefs,
         clock = Clock { 1_000L },
         capability = capability,
         initialProfile = profile,

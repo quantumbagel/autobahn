@@ -17,18 +17,12 @@ import kotlinx.coroutines.withContext
 
 /** At most one spot, which stays on this phone. */
 internal interface ParkingStore {
-    /** The person wants the spot noted. Off until they turn it on. */
-    var on: Boolean
     var spot: ParkedSpot?
 }
 
 /** Reads its file on first use, so on a worker. */
 internal class SharedPreferencesParking(open: () -> SharedPreferences) : ParkingStore {
     private val prefs by lazy(open)
-
-    override var on: Boolean
-        get() = prefs.getBoolean("on", false)
-        set(value) = prefs.edit { putBoolean("on", value) }
 
     override var spot: ParkedSpot?
         get() = prefs.getString("spot", null)?.split(' ')?.let { p ->
@@ -46,9 +40,11 @@ internal class SharedPreferencesParking(open: () -> SharedPreferences) : Parking
     }
 }
 
-/** Where the car was left: the last spot only. */
-internal class Parking(private val store: ParkingStore, private val io: CoroutineDispatcher, private val connected: () -> Boolean) : ParkedCarPort {
-    override val on: Boolean get() = store.on
+/** Where the car was left: the last spot only. [allowed]: Android gives Autobahn the precise position, which is the person's yes to this. */
+internal class Parking(
+    private val store: ParkingStore, private val io: CoroutineDispatcher, private val allowed: () -> Boolean, private val connected: () -> Boolean,
+) : ParkedCarPort {
+    override val on: Boolean get() = allowed()
     override val inCar: Boolean get() = connected()
 
     override suspend fun spot(): ParkedSpot? = withContext(io) { store.spot }
@@ -65,12 +61,6 @@ internal class Parking(private val store: ParkingStore, private val io: Coroutin
     suspend fun drivenOn() = withContext(io) { store.spot?.takeIf { !it.movedOn }?.let { store.spot = it.copy(movedOn = true) } }
 
     override suspend fun forget() = withContext(io) { store.spot = null }
-
-    /** Turned off, nothing of it stays. */
-    suspend fun turn(on: Boolean) = withContext(io) {
-        store.on = on
-        if (!on) store.spot = null
-    }
 }
 
 /**
@@ -90,6 +80,8 @@ internal class ParkingWatch(
 
     suspend fun follow() = combine(car, decisions, ::Pair).distinctUntilChanged().collectLatest { (here, decision) ->
         if (!parking.on) {
+            // Taken back in Android's settings, which ends Autobahn. When it starts again nothing of it stays.
+            parking.forget()
             driven = false
             return@collectLatest
         }

@@ -21,7 +21,6 @@ import dev.quantumbagel.autobahn.vehicle.policy.GearDeliverySetting
 import dev.quantumbagel.autobahn.windows.ModeState
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.FixMethodOrder
 import org.junit.Test
@@ -30,7 +29,7 @@ import org.junit.runners.MethodSorters
 import kotlin.math.abs
 
 /**
- * Scenario 5, part one: a normal launch (the first question was answered in S1) with App windows off. Run in its own
+ * Scenario 5, part one: a normal launch (App windows ran in S1) with App windows off. Run in its own
  * instrumentation after `adb shell pkill autobahn-appwin`. It ends by starting the companion, which opens Home.
  */
 @RunWith(AndroidJUnit4::class)
@@ -40,7 +39,7 @@ class S5a_AppWindowsOffTest {
     @Test
     fun offTheRequiredPageReplacesHomeAndShowsThisInstallsCommandUntilTheCompanionConnects() {
         Device.requireNoCompanion()
-        assertNotNull("a normal launch: run S1 first", Device.container.prefs.startChoice)
+        assertTrue("a normal launch: run S1 first", Device.container.prefs.preload().appWindowsRan)
         val blocked = Device.launch(appWindows = false)
         val activity = Device.activity(blocked)
         Device.await("the layout is loaded") { Device.home.ready && Device.home.document != null }
@@ -298,11 +297,11 @@ class S5b_AppWindowsOnTest {
                 l.filter { it.contains("mWakefulness=") || it.contains("Display Power") }.map { it.trim() }
             })
         Device.await("Clock interactive", 30_000) { interactive(pane) }
-        // Settings, App windows, Turn off: the page's own button.
+        // Settings, Setup, App windows, Turn off: the page's own button.
         Device.openSettings()
-        // Apps & windows, then the App windows row, which says the mode is on, opens the page.
-        Device.openSettingsPage(activity, R.string.settings_page_apps)
-        Device.awaitNode(Device.string(R.string.apps_state_on))
+        // The App windows row, which says the mode is on, opens the page.
+        Device.openSettingsPage(activity, R.string.settings_setup)
+        Device.scrollTo(activity, Device.string(R.string.apps_state_on))
         Device.scrollToAndTap(activity, Device.string(R.string.apps_windows_detail))
         Device.awaitNode(Device.string(dev.quantumbagel.autobahn.windows.R.string.windows_guide_turn_off))
         Device.scrollTo(activity, Device.string(dev.quantumbagel.autobahn.windows.R.string.windows_guide_turn_off))

@@ -44,6 +44,9 @@ class WindowTurnOn(
     interface Choice {
         suspend fun keepOn(): Boolean
         fun setKeepOn(on: Boolean)
+
+        /** The helper runs, whoever started it. */
+        fun ran() = Unit
     }
 
     private var press: Job? = null
@@ -71,6 +74,7 @@ class WindowTurnOn(
         scope.launchKept {
             mode.map { it is ModeState.On }.distinctUntilChanged().collectLatest { on ->
                 if (!on) return@collectLatest
+                choice.ran()
                 // Also when it was started from a computer.
                 if (!choice.keepOn()) choice.setKeepOn(true)
                 delay(STEADY_MS)

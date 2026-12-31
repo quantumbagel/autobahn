@@ -30,7 +30,7 @@ open class AutobahnApplication : Application() {
         val building = SystemClock.uptimeMillis()
         val c = container
         startup.containerBuilt(building)
-        // First: the one preference the first screen needs, on a worker (building the container opened no file).
+        // First: the preferences the first screen needs, on a worker (building the container opened no file).
         c.preloadPrefs()
         // In place before any car attach, also after process death. None of these blocks: the saved screens are read
         // on the editor's worker first; the automation stores, the assistant runtime and the identity vault after or
@@ -43,7 +43,6 @@ open class AutobahnApplication : Application() {
         c.installAppList()
         c.installClockRefresh()
         c.day.start()
-        c.openOnPower.install()
         // Not on the main thread: there the mark would wait behind the first frame's own work and be missed by the
         // startup line (seen on a tablet: "saved Home published unknown" on every start that opened Home).
         c.scope.launch(Dispatchers.Default) {

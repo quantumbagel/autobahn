@@ -174,8 +174,7 @@ sealed interface EditIntent : HomeIntent {
 
     /**
      * Replaces the whole live layout with [layout] (a starting layout, the developer's test layout), keeping the rail
-     * and the look; Undo brings the old one back. [announce] false skips the "Layout changed" notice (first-launch
-     * setup applies a layout while another screen is in front).
+     * and the look; Undo brings the old one back. [announce] false skips the "Layout changed" notice.
      */
     data class UseLayout(
         val layout: dev.quantumbagel.autobahn.core.screen.ScreenLayout,

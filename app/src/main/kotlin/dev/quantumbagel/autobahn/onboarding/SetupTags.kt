@@ -1,19 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package dev.quantumbagel.autobahn.onboarding
 
-/**
- * Stable test tags of the first-launch flow, exposed as resource ids, so instrumented tests walk the flow without
- * depending on its words.
- */
+/** Stable test tags of the certificate's buttons, exposed as resource ids, so instrumented tests don't depend on the words. */
 object SetupTags {
-    const val WHERE_DEVICE = "setup_where_device"
-    const val WHERE_CAR = "setup_where_car"
-    const val BACK = "setup_back"
-
-    /** The one primary action of a step (Continue, Skip for now, Go to Home). */
-    const val PRIMARY = "setup_primary"
-    const val MORE_CAR_SETTINGS = "setup_more_car_settings"
-
     const val CERTIFICATE_IMPORT = "certificate_import"
     const val CERTIFICATE_CREATE = "certificate_create"
     const val CERTIFICATE_P12 = "certificate_p12"

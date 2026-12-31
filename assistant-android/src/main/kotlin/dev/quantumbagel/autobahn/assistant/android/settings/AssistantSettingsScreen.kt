@@ -74,6 +74,7 @@ import dev.quantumbagel.autobahn.assistant.android.ui.PHONE_TARGET
 import dev.quantumbagel.autobahn.assistant.android.ui.Title
 import dev.quantumbagel.autobahn.assistant.android.ui.labelLines
 import dev.quantumbagel.autobahn.assistant.android.ui.recognitionText
+import dev.quantumbagel.autobahn.assistant.port.OwnPage
 import kotlinx.coroutines.delay
 import java.util.Locale
 
@@ -81,7 +82,7 @@ import java.util.Locale
  * The assistant's settings: state in, [SettingsIntent]s out. [onBack] leaves the main page (null: the main page has
  * no back arrow, for a host that shows it as a column beside its own list); sub-pages go back to the main page. With
  * [besideList] the content starts under the title instead of sitting in the middle.
- * Each thing has one place: what Android allows is on Ready for the car, what goes where on Privacy. What it may do in which app is on the
+ * Each thing has one place: what Android allows is on the host's Setup, what goes where on Privacy. What it may do in which app is on the
  * app's own page, among the host's settings.
  * [onTry] opens Talk with a sentence in its text field, or with none for a first question; null where there is no Talk to go to.
  * The main page lists them in the order of [SETTINGS_ORDER]. Each page says what is sent where once, at the control it concerns.
@@ -107,7 +108,6 @@ fun AssistantSettingsScreen(
         when (state.page) {
             SettingsPage.MAIN -> R.string.assistant_settings_title
             SettingsPage.SAYINGS -> R.string.assistant_sayings_title
-            SettingsPage.READY -> R.string.assistant_ready_title
             SettingsPage.PROVIDER -> R.string.assistant_task_title
             SettingsPage.VOICE -> R.string.assistant_settings_voice
             SettingsPage.ASKING -> R.string.assistant_asking_title
@@ -120,7 +120,6 @@ fun AssistantSettingsScreen(
         when (state.page) {
             SettingsPage.MAIN -> MainPage(state, onIntent, onTry)
             SettingsPage.SAYINGS -> SayingsPage(state, onIntent, onTry)
-            SettingsPage.READY -> ReadyForCarPage(state, onIntent)
             SettingsPage.PROVIDER -> AssistantSetup(state) { onIntent(ModelPageAction(state.modelRevision, it)) }
             SettingsPage.VOICE -> VoicePage(state, onRefresh = { onIntent(SettingsIntent.Refresh) }) {
                 onIntent(ModelPageAction(state.modelRevision, it))
@@ -136,7 +135,7 @@ fun AssistantSettingsScreen(
 
 /** The main page's rows: first what it is good for and what it takes to work, then what it may do, then who gets to know what, and what it knows. */
 private val SETTINGS_ORDER: List<SettingsPage> = listOf(
-    SettingsPage.SAYINGS, SettingsPage.READY, SettingsPage.PROVIDER, SettingsPage.SEARCH, SettingsPage.VOICE, SettingsPage.ASKING,
+    SettingsPage.SAYINGS, SettingsPage.PROVIDER, SettingsPage.SEARCH, SettingsPage.VOICE, SettingsPage.ASKING,
     SettingsPage.PRIVACY, SettingsPage.MEMORY,
 )
 
@@ -466,14 +465,11 @@ private fun MainPage(state: AssistantSettingsUiState, onIntent: (SettingsIntent)
     Announced {
         if (s.enabled && state.testResult == ConnectionTestResult.Ok) Note(stringResource(R.string.assistant_setup_done))
     }
-    // It works from here on, so that is what comes next, and the car after it.
+    // It works from here on, so that is what comes next, and what Android has to allow after it.
     if (s.enabled && state.testResult == ConnectionTestResult.Ok) {
         onTry?.let { BigButton(stringResource(R.string.assistant_first_question), null, { it("") }, Modifier.fillMaxWidth(), primary = true) }
-        if (state.needsWaiting > 0) BigButton(
-            stringResource(R.string.assistant_ready_offer), null, { onIntent(SettingsIntent.Open(SettingsPage.READY)) },
-            Modifier.fillMaxWidth(), primary = onTry == null,
-        )
     }
+    if (s.enabled) SetupRow(state, onIntent)
     if (settingUp) {
         AssistantSetup(state) { onIntent(ModelPageAction(state.modelRevision, it)) }
         Section(stringResource(R.string.assistant_setup_rest))
@@ -483,6 +479,16 @@ private fun MainPage(state: AssistantSettingsUiState, onIntent: (SettingsIntent)
         val row = pageRow(page, state) ?: return@forEach
         NavRow(row.title, row.detail, page, onIntent, row.warning)
     }
+}
+
+/** The way to the host's Setup while Android hasn't allowed something the person could use. There nobody asks in the car. */
+@Composable
+private fun SetupRow(state: AssistantSettingsUiState, onIntent: (SettingsIntent) -> Unit) {
+    val waiting = state.needsWaiting.size
+    if (waiting > 0) NavRow(
+        stringResource(R.string.assistant_setup_page), pluralStringResource(R.plurals.assistant_setup_page_waiting, waiting, waiting),
+        warning = state.assistedControl == ServiceState.STUCK,
+    ) { onIntent(SettingsIntent.SetUp(OwnPage.SETUP)) }
 }
 
 private class PageRow(val title: String, val detail: String, val warning: Boolean = false)
@@ -497,7 +503,6 @@ private fun pageRow(page: SettingsPage, state: AssistantSettingsUiState): PageRo
         SettingsPage.SAYINGS ->
             if (s.enabled) PageRow(stringResource(R.string.assistant_sayings_title), stringResource(R.string.assistant_sayings_detail)) else null
 
-        SettingsPage.READY -> PageRow(stringResource(R.string.assistant_ready_title), needsSummary(state), warning = state.assistedControl == ServiceState.STUCK)
         SettingsPage.VOICE ->
             PageRow(stringResource(R.string.assistant_settings_voice), stringResource(R.string.assistant_settings_voice_detail))
 

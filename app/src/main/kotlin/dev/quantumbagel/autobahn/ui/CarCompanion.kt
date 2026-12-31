@@ -58,7 +58,6 @@ import dev.quantumbagel.autobahn.car.wireless.WirelessProblem
 import dev.quantumbagel.autobahn.car.wireless.WirelessProjection
 import dev.quantumbagel.autobahn.car.wireless.WirelessStage
 import dev.quantumbagel.autobahn.car.wireless.WirelessStatus
-import dev.quantumbagel.autobahn.prefs.StartChoice
 import dev.quantumbagel.autobahn.settings.OpensPage
 import dev.quantumbagel.autobahn.theme.Dash
 import dev.quantumbagel.autobahn.theme.LocalPalette
@@ -106,7 +105,7 @@ fun CarCompanion(
     val find: () -> Unit = {
         val idle = !container.carSources.value.state.value.link.isLive && !WirelessProjection.state.value.active
         // A start Android refuses comes back as the session's reason.
-        if (idle && CarProjection.carModeAllowed()) CarProjection.lookForCar(context)
+        if (idle) CarProjection.lookForCar(context)
     }
 
     BoxWithConstraints(
@@ -140,7 +139,7 @@ fun CarCompanion(
                         onOpenSettings = onOpenSettings,
                     )
                     if (link == CompanionLink.NONE) {
-                        NoCar(container, session, wireless, container.prefs.startChoice != StartChoice.THIS_DEVICE, find)
+                        NoCar(container, session, wireless, find)
                     }
                     if (lines.isNotEmpty()) Notice(lines)
                     if (cable && link != CompanionLink.NONE) {
@@ -280,24 +279,22 @@ private fun Header(
     }
 }
 
-/** Without a car: what went wrong with its first step, and the ways to connect. Without [carMode] cars are ignored. */
+/** Without a car: what went wrong with its first step, and the ways to connect. */
 @Composable
 private fun NoCar(
     container: AppContainer,
     session: CompanionSession,
     wireless: WirelessStatus,
-    carMode: Boolean,
     onFind: () -> Unit,
 ) {
-    val lines = if (!carMode) listOf(stringResource(R.string.car_mode_off_detail))
-    else listOfNotNull(wirelessFailure(wireless, session) ?: session.reason, session.fixes.firstOrNull())
+    val lines = listOfNotNull(wirelessFailure(wireless, session) ?: session.reason, session.fixes.firstOrNull())
     Column(verticalArrangement = Arrangement.spacedBy(Dash.space3)) {
         if (lines.isNotEmpty()) Notice(lines)
-        if (carMode && !wireless.active) {
+        if (!wireless.active) {
             WirelessFixButton(wireless.problem)
             WirelessSetup(container, remember(wireless) { mutableStateOf(null) }, retry = false, knownOnly = true)
         }
-        if (carMode) PrimaryButton(
+        PrimaryButton(
             stringResource(R.string.car_find), onFind, Modifier.fillMaxWidth(), icon = R.drawable.ic_cable,
         )
     }

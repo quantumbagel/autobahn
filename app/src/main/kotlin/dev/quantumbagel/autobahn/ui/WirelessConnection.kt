@@ -315,7 +315,7 @@ internal fun WirelessSetup(
     // A permission dialog or the bonded-device read can take a while, and a cable may have been plugged in.
     fun allowed(): Boolean {
         val source = container.carSources.value
-        return CarProjection.carModeAllowed() && !source.simulated && !source.state.value.link.isLive &&
+        return !source.simulated && !source.state.value.link.isLive &&
                 !WirelessProjection.state.value.active
     }
 

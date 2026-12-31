@@ -19,6 +19,6 @@
     <!-- On the car display, where App windows can't be started. -->
     <string name="window_start_on_phone">Start it on your phone.</string>
 
-    <!-- Autobahn's notifications on the phone: an offer to open when charging starts, and a question about a car. -->
-    <string name="phone_page_channel">Charging and your car</string>
+    <!-- Autobahn's notification on the phone with a question about a car. -->
+    <string name="phone_page_channel">Your car</string>
 </resources>

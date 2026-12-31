@@ -22,6 +22,7 @@ import dev.quantumbagel.autobahn.R
 import dev.quantumbagel.autobahn.app.AppContainer
 import dev.quantumbagel.autobahn.banners.homeBanners
 import dev.quantumbagel.autobahn.banners.phoneCalls
+import dev.quantumbagel.autobahn.car.identity.IdentityStatus
 import dev.quantumbagel.autobahn.car.wireless.WirelessProjection
 import dev.quantumbagel.autobahn.core.geometry.DisplayProfile
 import dev.quantumbagel.autobahn.core.screen.PaneContent
@@ -164,12 +165,31 @@ private fun deskApps(own: String, container: AppContainer, doc: ScreenDocument, 
     }
 }
 
-/** On a phone where the assistant was never set up, the way there. */
+/**
+ * On the phone, the way to what isn't set up. The car comes first, because it can be put away: whoever wants none has the assistant's line from
+ * then on, and there is never more than one.
+ */
 @Composable
-private fun assistantWay(container: AppContainer, car: Boolean): HomeWay? {
+private fun homeWay(container: AppContainer, car: Boolean): HomeWay? {
+    if (car) return null
+    val prefs = container.prefs.state.collectAsState().value ?: return null
+    if (!prefs.carLineClosed) when (container.certificate.collectAsState().value) {
+        // Not read yet, and a line that comes must not be another a moment later.
+        null -> return null
+        IdentityStatus.None -> {
+            val words = stringResource(R.string.home_car)
+            return remember(words) {
+                HomeWay(words, R.drawable.ic_car, close = { container.prefs.update { it.copy(carLineClosed = true) } }) {
+                    container.phonePages.open(SettingsPage.CAR_SCREEN)
+                }
+            }
+        }
+
+        else -> Unit
+    }
     val offered by container.assistant.offered.collectAsState()
     val enabled by container.assistant.enabled.collectAsState()
-    if (car || enabled || !offered) return null
+    if (enabled || !offered) return null
     val words = stringResource(R.string.home_assistant)
     return remember(words) { HomeWay(words, R.drawable.ic_mic) { container.phonePages.open(SettingsPage.ASSISTANT) } }
 }
@@ -197,7 +217,7 @@ internal fun DeskHost(
         car = car, memory = container.controller.deskMemory(if (car) AppDisplay.CAR else AppDisplay.PHONE), ask = workspace.ask, onFar = { workspace.far = it }, covered = talking || edge.open || workspace.center || workspace.bannerDetail,
         onOwn = { if (it == own) onOpenSettings?.invoke(); it == own },
         onUndo = { ui.offer?.let { send(EditIntent.TakeBack(it)) } },
-        way = assistantWay(container, car),
+        way = homeWay(container, car),
         onPage = { place ->
             when (place) {
                 EdgePlace.NOW -> { if (!frame.workspace.center) frame.alerts(); true }

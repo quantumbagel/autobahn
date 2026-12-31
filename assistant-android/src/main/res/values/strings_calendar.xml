@@ -1,8 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- SPDX-License-Identifier: GPL-3.0-or-later -->
-<!-- The calendar and closing the car display: the row in Ready for the car, and the buttons of their questions. -->
+<!-- The calendar and closing the car display: the card on Setup, and the buttons of their questions. -->
 <resources>
-    <!-- Settings, Assistant, Ready for the car -->
+    <!-- Settings, Setup -->
     <string name="assistant_need_calendar">Calendar</string>
     <string name="assistant_need_calendar_why">Needs your calendar to tell you what’s next, take you there, and add or move events.</string>
 

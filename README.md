@@ -23,7 +23,7 @@ You don't need an account, a car or a key to try the rest.
 
 1. **Install the APK.** Open it on your phone and allow your browser or file manager to install apps when Android asks. Or, with a computer: `adb install -r autobahn-<version>.apk`.
 2. **[Turn on App windows](#app-windows-required).** Autobahn starts with that page.
-3. **Choose where you'll use it.** Take **This device** to try it without a car. Home opens with your apps.
+3. **Home opens with your apps.** Open two, and they stand side by side.
 
 None of this needs an account, and with a computer it doesn't need a network either.
 
@@ -54,7 +54,7 @@ App windows runs your other installed apps inside Autobahn. It uses a companion 
 `adb shell` user. Read [what that means](docs/PRIVACY_AND_SECURITY.md#app-windows-mode-trust-model-and-how-to-turn-it-off)
 before you start.
 
-You can't skip setup. Start the companion in one of two ways. Once it connects, Autobahn takes you to the first setup question or straight to Home.
+You can't skip setup. Start the companion in one of two ways. Once it connects, Home opens.
 
 - **With Shizuku,** on the phone alone. Install and start [Shizuku](https://shizuku.rikka.app), then follow the page in Autobahn.
 - **With a computer** that has [`adb`](https://developer.android.com/tools/releases/platform-tools). On the phone, turn on Developer options and USB debugging
@@ -85,7 +85,7 @@ Press Talk and say what you want, in your own words. To type instead, pull Talk 
 Not all of this has been tried for real. [STATUS.md](STATUS.md#what-the-assistant-does) says which parts.
 
 **What it needs.** It's off until you set it up in Settings → Assistant: choose an AI provider (Claude, OpenAI, Gemini, OpenRouter or a server of your own), and enter a key from their website. The setup shows how to get one and what each one costs. Not sure? In [our tests](docs/TESTED.md) Claude Sonnet made the fewest mistakes, for about 1 cent a request. Claude Haiku costs less than a tenth of a cent and is a little quicker, but acts on misheard words more often.
-Android asks for each thing it uses, such as the microphone or your calendar. **Ready for the car** has them in one place, so nothing asks for your phone while you drive.
+Android asks for each thing it uses, such as the microphone or your calendar. Settings → **Setup** has what is still missing in one place, so nothing asks for your phone while you drive.
 
 **What goes where**
 

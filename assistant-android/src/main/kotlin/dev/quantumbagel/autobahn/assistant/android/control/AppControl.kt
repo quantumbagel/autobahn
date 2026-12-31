@@ -31,7 +31,7 @@ import java.util.Locale
 /** Why operating other apps is unavailable by default (docs/COMPATIBILITY.md, "Input into a hosted app"). */
 object ControlReasons {
     const val SERVICE_NOT_ENABLED: String =
-        "Android doesn't let me use apps yet. Allow it on your phone, in Settings, Assistant, Ready for the car. " +
+        "Android doesn't let me use apps yet. Allow it on your phone, in Settings, Setup. " +
                 "It works through an Android accessibility service."
 
     /** Android 10 tells an accessibility service about the phone's own display only. */

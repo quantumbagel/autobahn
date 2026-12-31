@@ -415,7 +415,7 @@ class ParkedCarTool(
         else -> Assessment(noConsequenceBecause = "It only looks, or notes the last spot, which every drive does.")
     }
 
-    override fun lacks(): Availability.Unavailable? = if (parked.on) null else Availability.Unavailable(OFF, where = OwnPage.CAR_DISPLAY)
+    override fun lacks(): Availability.Unavailable? = if (parked.on) null else Availability.Unavailable(OFF, where = OwnPage.SETUP)
 
     override suspend fun suggestion(): Suggestion? = if (!parked.inCar && parked.spot()?.movedOn == false) Suggestion("Where did I park?", now = true) else null
 
@@ -507,7 +507,7 @@ class ParkedCarTool(
 
         /** From here on it isn't the next parking space but the next street. */
         const val ROUGH_M = 100.0
-        const val OFF = "Autobahn doesn't note where you park. You can turn that on, on your phone, in Settings, Car."
+        const val OFF = "Autobahn may not remember where you park yet. You can allow your precise location on your phone, in Settings, Setup."
         val WALK = Regex("\\b(walk|show me the way|on foot|zu fuss|zu fu\u00df|\u00e0 pied|a pie|a piedi|a p\u00e9|te voet)\\b", RegexOption.IGNORE_CASE)
     }
 }

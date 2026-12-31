@@ -173,7 +173,7 @@ class RouteStatusTool(private val route: RoutePort) : Tool {
     override val ownMessages = true
 
     override fun lacks(): Availability.Unavailable? =
-        if (route.look() == RouteLook.Unseen) Availability.Unavailable(UNSEEN, where = OwnPage.READY_FOR_THE_CAR) else null
+        if (route.look() == RouteLook.Unseen) Availability.Unavailable(UNSEEN, where = OwnPage.SETUP) else null
 
     override suspend fun suggestion(): Suggestion? = if (route.look() is RouteLook.Running) Suggestion("How long until we arrive?", now = true) else null
 

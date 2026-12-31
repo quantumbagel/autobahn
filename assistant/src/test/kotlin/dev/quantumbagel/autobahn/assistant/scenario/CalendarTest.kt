@@ -216,7 +216,7 @@ class CalendarTest {
         val r = rig(provider = provider)
         r.calendar.access = CalendarAccess.CLOSED
         next("calendar_read")
-        assertTrue(r.ask("What's next?", "calendar_read").message.endsWith("in Settings, Assistant, Ready for the car."))
+        assertTrue(r.ask("What's next?", "calendar_read").message.endsWith("in Settings, Setup."))
         r.calendar.access = CalendarAccess.CAN_ASK
         next("calendar_read")
         assertEquals(ResultStatus.EMPTY, r.ask("And now?", "calendar_read").status)

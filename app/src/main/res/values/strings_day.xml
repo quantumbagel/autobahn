@@ -27,10 +27,8 @@
     <string name="day_allow_notifications_why">So your phone shows what rings, with a button to stop it. Your car display doesn\'t need this.</string>
     <string name="day_allow_exact">Allow alarms and reminders</string>
     <string name="day_allow_exact_why">Without it, Android may let a timer ring late.</string>
-
     <string name="day_reminders_and_timers">Timers and reminders</string>
-    <string name="day_need_notifications">For what rings after you leave the car: your phone shows it, with a button to stop it.</string>
-    <string name="day_need_exact">So they ring on time.</string>
+
 
     <string name="day_note_timer">Timer</string>
     <string name="day_note_reminder">Reminder</string>

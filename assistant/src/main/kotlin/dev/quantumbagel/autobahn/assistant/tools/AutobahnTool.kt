@@ -54,7 +54,7 @@ class AutobahnTool(host: DashboardHost, log: EditLog, private val own: AutobahnP
         WHEN_TO_ASK(OwnPage.WHEN_TO_ASK),
         PRIVATE_DATA(OwnPage.PRIVATE_DATA),
         APP_PERMISSIONS(OwnPage.APPS),
-        ANDROID_PERMISSIONS(OwnPage.READY_FOR_THE_CAR),
+        ANDROID_PERMISSIONS(OwnPage.SETUP),
         PROVIDER_AND_KEY(OwnPage.PROVIDER_AND_KEY),
     }
 

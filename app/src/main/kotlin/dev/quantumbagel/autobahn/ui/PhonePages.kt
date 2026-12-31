@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package dev.quantumbagel.autobahn.ui
 
-import android.app.ActivityOptions
 import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
@@ -9,7 +8,6 @@ import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
 import android.util.Log
-import android.view.Display
 import dev.quantumbagel.autobahn.R
 import dev.quantumbagel.autobahn.mounted.HomeApp
 import dev.quantumbagel.autobahn.prefs.SettingsPage
@@ -36,7 +34,7 @@ class PhonePages {
     }
 }
 
-/** Autobahn on the phone's own screen while it is not in front there: when charging starts, and to ask about a car. */
+/** Asks about a car while Autobahn isn't in front on the phone's own screen. */
 internal class AndroidPhone(private val context: Context, private val homeApp: HomeApp) {
     private val notifications: NotificationManager? = context.getSystemService(NotificationManager::class.java)
 
@@ -44,63 +42,33 @@ internal class AndroidPhone(private val context: Context, private val homeApp: H
     private fun launch(): Intent? =
         if (homeApp.held) HomeApp.goHome() else context.packageManager.getLaunchIntentForPackage(context.packageName)
 
-    /** Asks Android to bring Autobahn to the front on the phone's own screen. It may do nothing. */
-    fun bringToFront() {
-        val intent = launch() ?: return
-        try {
-            val onPhone = ActivityOptions.makeBasic().setLaunchDisplayId(Display.DEFAULT_DISPLAY)
-            context.startActivity(intent, onPhone.toBundle())
-        } catch (e: RuntimeException) {
-            Log.w("Autobahn", "could not come to the front: ${e.javaClass.simpleName}")
-        }
-    }
-
-    /** Charging started, and Android did not let Autobahn open by itself. */
-    fun offerDashboard() = leave(
-        ID, launch(), context.getString(R.string.power_open_title), context.getString(R.string.power_open_text), OFFER_MS,
-    )
-
     /** A car is connected of which the person hasn't said whether it may be used while the phone is locked: Autobahn asks. */
-    fun offerCarQuestion() = leave(
-        ID_CAR, launch(), context.getString(R.string.car_locked_question), context.getString(R.string.car_locked_question_open),
-    )
-
-    fun forgetCarQuestion() {
-        notifications?.cancel(ID_CAR)
-    }
-
-    private fun leave(id: Int, intent: Intent?, title: String, text: String, forMs: Long = 0): Boolean {
-        val manager = notifications?.takeIf { it.areNotificationsEnabled() } ?: return false
-        if (intent == null) return false
+    fun offerCarQuestion() {
+        val manager = notifications?.takeIf { it.areNotificationsEnabled() } ?: return
+        val intent = launch() ?: return
         manager.createNotificationChannel(
             NotificationChannel(CHANNEL, context.getString(R.string.phone_page_channel), NotificationManager.IMPORTANCE_HIGH),
         )
-        val open = PendingIntent.getActivity(
-            context, id, intent, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
-        )
         val notification = Notification.Builder(context, CHANNEL)
             .setSmallIcon(R.drawable.ic_window)
-            .setContentTitle(title)
-            .setContentText(text)
-            .setContentIntent(open)
+            .setContentTitle(context.getString(R.string.car_locked_question))
+            .setContentText(context.getString(R.string.car_locked_question_open))
+            .setContentIntent(PendingIntent.getActivity(context, ID, intent, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT))
             .setAutoCancel(true)
-            .setTimeoutAfter(forMs)
             .build()
-        return try {
-            manager.notify(id, notification)
-            true
+        try {
+            manager.notify(ID, notification)
         } catch (e: SecurityException) {
             Log.w("Autobahn", "could not leave a notification: ${e.javaClass.simpleName}")
-            false
         }
+    }
+
+    fun forgetCarQuestion() {
+        notifications?.cancel(ID)
     }
 
     private companion object {
         const val CHANNEL = "phone-steps"
-        const val ID = 4201
-        const val ID_CAR = 4204
-
-        /** That long after charging started nobody waits for Autobahn any more. */
-        const val OFFER_MS = 10 * 60_000L
+        const val ID = 4204
     }
 }

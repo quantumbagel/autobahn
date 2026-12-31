@@ -9,8 +9,7 @@ import dev.quantumbagel.autobahn.assistant.android.ports.AndroidCalendar
 
 /**
  * What one feature needs from Android. In the car the phone is away and nobody can be asked there, so it is allowed beforehand, on
- * the page "Ready for the car". A feature has its row by being on the list: [ownNeeds] for this module's, `AssistantDeps.needs` for
- * the app's.
+ * Autobahn's Setup page. A feature has its card by being on the list: [ownNeeds] for this module's, `AssistantDeps.needs` for the app's.
  */
 class CarNeed(
     /** Unique among them. */
@@ -23,26 +22,21 @@ class CarNeed(
     val permissions: List<String> = emptyList(),
     /** A switch in Android's settings, which only the person can turn on there. */
     val switch: AndroidSwitch? = null,
+    /** Whether something would use it now. What nothing uses has no card. */
+    val used: (assistantOn: Boolean) -> Boolean = { true },
 )
-
-/** An access of Android's that several features use. One switch there does for all of them, so they share a card. */
-enum class SharedAccess { NOTIFICATIONS }
 
 /** One switch in Android's settings. */
 interface AndroidSwitch {
     /** The feature can use it now. */
     fun on(): Boolean
 
-    /** Turns on what Autobahn itself has to have on for the feature. */
-    fun want() = Unit
-
-    /** Opens Android's page with the switch, unless it is on there already. */
+    /** Turns on what Autobahn itself has to have on for the feature, and opens Android's page with the switch unless that is on there already. */
     fun open()
 
-    val shared: SharedAccess? get() = null
-
-    /** It does for the others with the same [shared] access, too. One that doesn't comes along with any of them. */
-    val forAll: Boolean get() = true
+    /** What to do on the page that [open] opens. Null where that is a question which says it itself. */
+    @get:StringRes
+    val how: Int?
 
     /** Android may keep it grey for a copy that didn't come from a store, until that is allowed in App info. */
     val restricted: Boolean
@@ -51,7 +45,7 @@ interface AndroidSwitch {
     val stuck: Boolean get() = false
 }
 
-/** What the one button of a row does next. */
+/** What the one button of a card does next. */
 enum class NeedStep {
     READY,
 
@@ -72,25 +66,22 @@ enum class NeedStep {
 /** [need] as it stands. [missing]: the permissions Android would be asked for. */
 data class NeedRow(val need: CarNeed, val step: NeedStep, val missing: List<String> = emptyList())
 
-/** What still waits, a card each. What shares an access of Android's is on one card, where the first of it stands. */
-internal fun List<NeedRow>.waiting(): List<List<NeedRow>> = filter { it.step != NeedStep.READY }.groupBy { it.need.access }.values.toList()
-
-/** What there is to turn on in Android: the access that features share, or the feature's own. */
-private val CarNeed.access: String get() = switch?.shared?.name ?: id
+/** What still waits for the person: a card each on Setup. */
+val AssistantSettingsUiState.needsWaiting: List<NeedRow> get() = needs.filter { it.step != NeedStep.READY }
 
 /** How far the person has come with [needs]. Android says what is allowed; the rest is what happened on the page. */
-internal class CarNeeds(private val needs: List<CarNeed>, private val permitted: (String) -> Boolean) {
+internal class CarNeeds(private val needs: List<CarNeed>, private val assistantOn: () -> Boolean = { true }, private val permitted: (String) -> Boolean) {
     init {
         require(needs.map { it.id }.toSet().size == needs.size) { "two needs have the same id" }
     }
 
     private var opened: String? = null
 
-    /** The [access] whose switch the person has been to, and came back without. */
+    /** Whose switch the person has been to, and came back without. */
     private val tried = HashSet<String>()
     private val refused = HashSet<String>()
 
-    fun rows(): List<NeedRow> = needs.map { need ->
+    fun rows(): List<NeedRow> = needs.filter { it.used(assistantOn()) }.map { need ->
         val missing = need.permissions.filterNot(permitted)
         val switch = need.switch
         when {
@@ -98,9 +89,7 @@ internal class CarNeeds(private val needs: List<CarNeed>, private val permitted:
             missing.isNotEmpty() -> NeedRow(need, NeedStep.ASK, missing)
             switch?.stuck == true -> NeedRow(need, NeedStep.STUCK)
             switch == null || switch.on() -> NeedRow(need, NeedStep.READY)
-            need.access in tried && switch.restricted && needs.none { it.access == need.access && it.switch?.on() == true } ->
-                NeedRow(need, NeedStep.RESTRICTED)
-
+            need.id in tried && switch.restricted -> NeedRow(need, NeedStep.RESTRICTED)
             else -> NeedRow(need, NeedStep.SWITCH)
         }
     }
@@ -116,20 +105,18 @@ internal class CarNeeds(private val needs: List<CarNeed>, private val permitted:
         opened = null
     }
 
-    /** The button of a card, where Android doesn't ask here. [ids]: what of the card the person wants. */
-    fun press(ids: Set<String>, appInfo: () -> Unit) {
-        val wanted = rows().filter { it.need.id in ids && it.step != NeedStep.READY }
-        val row = wanted.firstOrNull { it.need.switch?.forAll == true } ?: wanted.firstOrNull() ?: return
+    /** The button of the card called [id], where Android doesn't ask in place. */
+    fun press(id: String, appInfo: () -> Unit) {
+        val row = rows().firstOrNull { it.need.id == id } ?: return
         when (row.step) {
             NeedStep.SWITCH -> {
-                opened = row.need.access
-                wanted.forEach { it.need.switch?.want() }
+                opened = id
                 row.need.switch?.open()
             }
 
             NeedStep.RESTRICTED -> {
                 // The switch itself again next: by then Android has let go of it, or says so once more.
-                tried -= row.need.access
+                tried -= id
                 appInfo()
             }
 
@@ -140,37 +127,38 @@ internal class CarNeeds(private val needs: List<CarNeed>, private val permitted:
     }
 }
 
-/** What the features of this module need. */
-internal fun ownNeeds(access: SpecialAccessControls, screens: SystemScreens): List<CarNeed> {
+/** What the features of this module need. All but the music and [repliesByVoice] are the assistant's, so they wait until it is on. */
+internal fun ownNeeds(access: SpecialAccessControls, screens: SystemScreens, repliesByVoice: () -> Boolean): List<CarNeed> {
     val music = object : AndroidSwitch {
         override fun on() = access.mediaAccess()
         override fun open() = screens.notificationAccess()
-        override val shared = SharedAccess.NOTIFICATIONS
-
-        // It shows Autobahn what plays, and no notification.
-        override val forAll = false
+        override val how = R.string.assistant_need_switch
         override val restricted get() = access.restrictedSettingsLikely()
     }
     val apps = object : AndroidSwitch {
         override fun on() = access.assistedControl() != ServiceState.OFF
         override fun open() = screens.accessibility()
+        override val how = R.string.assistant_need_switch
         override val restricted get() = access.restrictedSettingsLikely()
         override val stuck get() = access.assistedControl() == ServiceState.STUCK
     }
+    fun ask(id: String, @StringRes title: Int, @StringRes reason: Int, permissions: List<String>) = CarNeed(id, title, reason, permissions) { it }
     return listOf(
-        CarNeed("microphone", R.string.assistant_need_microphone, R.string.assistant_need_microphone_why, listOf(Manifest.permission.RECORD_AUDIO)),
-        CarNeed("contacts", R.string.assistant_need_contacts, R.string.assistant_need_contacts_why, listOf(Manifest.permission.READ_CONTACTS)),
-        CarNeed(
+        CarNeed("microphone", R.string.assistant_need_microphone, R.string.assistant_need_microphone_why, listOf(Manifest.permission.RECORD_AUDIO)) {
+            it || repliesByVoice()
+        },
+        CarNeed("music", R.string.assistant_need_music, R.string.assistant_need_music_why, switch = music),
+        ask("contacts", R.string.assistant_need_contacts, R.string.assistant_need_contacts_why, listOf(Manifest.permission.READ_CONTACTS)),
+        ask(
             "calls", R.string.assistant_need_calls, R.string.assistant_need_calls_why,
             listOf(Manifest.permission.CALL_PHONE, Manifest.permission.ANSWER_PHONE_CALLS),
         ),
-        CarNeed(
+        ask(
             "texting", R.string.assistant_need_texting,
             if (access.restrictedSettingsLikely()) R.string.assistant_need_texting_why_restricted else R.string.assistant_need_texting_why,
             listOf(Manifest.permission.SEND_SMS),
         ),
-        CarNeed("calendar", R.string.assistant_need_calendar, R.string.assistant_need_calendar_why, AndroidCalendar.PERMISSIONS),
-        CarNeed("music", R.string.assistant_need_music, R.string.assistant_need_music_why, switch = music),
-        CarNeed("apps", R.string.assistant_need_apps, R.string.assistant_need_apps_why, switch = apps),
+        ask("calendar", R.string.assistant_need_calendar, R.string.assistant_need_calendar_why, AndroidCalendar.PERMISSIONS),
+        CarNeed("apps", R.string.assistant_need_apps, R.string.assistant_need_apps_why, switch = apps) { it },
     )
 }

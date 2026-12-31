@@ -17,7 +17,6 @@ import dev.quantumbagel.autobahn.home.EditIntent
 import dev.quantumbagel.autobahn.home.OnDisplay
 import dev.quantumbagel.autobahn.it.Device.observe
 import dev.quantumbagel.autobahn.link.message.SensorBatch
-import dev.quantumbagel.autobahn.prefs.StartChoice
 import dev.quantumbagel.autobahn.vehicle.policy.DrivingDecision
 import dev.quantumbagel.autobahn.vehicle.policy.GearDeliverySetting
 import dev.quantumbagel.autobahn.vehicle.policy.SensorLossReason
@@ -48,8 +47,6 @@ class S9_BenchCarTest {
 
     @org.junit.After
     fun cleanUp() {
-        // An earlier version of this test tapped the "Car screen" start choice by mistake; S1 chose This device.
-        Device.container.prefs.startChoice = StartChoice.THIS_DEVICE
         val key = Device.container.car.state.value.carKey
         Device.developer.bench.stop()
         Device.await("bench released", 15_000) { Device.container.car.state.value.phase == CarLinkPhase.NONE }
@@ -157,13 +154,11 @@ class S9_BenchCarTest {
     }
 
     private fun openCarPage(activity: Activity) {
-        val choice = Device.container.prefs.startChoice
         Device.openSettings()
         Device.awaitNode(Device.string(R.string.settings_page_display))
         observe(name, "settings list", Device.texts())
         Device.openSettingsPage(activity, R.string.settings_page_car)
         Device.awaitNode(Device.string(R.string.car_link_title))
-        assertEquals("the start choice was not tapped", choice, Device.container.prefs.startChoice)
         observe(name, "car page (top)", Device.texts())
     }
 

@@ -135,7 +135,7 @@ class CarProjectionService : Service() {
         // One session at a time. A cable cannot steal the wireless session or tear it down on detach.
         val reserved = wireless != null || WirelessProjection.state.value.active
         if (intent?.action == ACTION_SCAN || intent?.action == ACTION_ATTACH) {
-            val action = if (!config.carModeEnabled()) UsbStart.IGNORE else usbStart(
+            val action = usbStart(
                 attach = intent.action == ACTION_ATTACH, reserved, host?.link?.state?.value, port.accessory != null, stopping,
             )
             val accessory = IntentCompat.getParcelableExtra(intent, UsbManager.EXTRA_ACCESSORY, UsbAccessory::class.java)
@@ -191,7 +191,7 @@ class CarProjectionService : Service() {
     private fun useKept(config: CarProjectionConfig): Boolean {
         val a = kept ?: return false
         forgetKept()
-        if (!config.carModeEnabled() || port.verify(a, linkLive = false).accessory == null) return false
+        if (port.verify(a, linkLive = false).accessory == null) return false
         WirelessProjection.finish()
         onAttach(config, a)
         return true
@@ -222,7 +222,7 @@ class CarProjectionService : Service() {
         val car = WirelessProjection.takeSelection()
         // A pending USB permission or identity read already owns this service, even before the link is live.
         val obstacle = WirelessProjection.obstacle(this)
-        if (host != null || car == null || !config.carModeEnabled() || obstacle != null) {
+        if (host != null || car == null || obstacle != null) {
             WirelessProjection.finish(WirelessStage.IDLE, obstacle)
             if (host == null) finishSoon(0, keepResult = false)
             return
@@ -231,7 +231,7 @@ class CarProjectionService : Service() {
         stopping = false
         val app = applicationContext
         val connection = WirelessConnection(
-            scope, ready = { config.carModeEnabled() && WirelessProjection.obstacle(app) == null }, clock = ELAPSED_REALTIME,
+            scope, ready = { WirelessProjection.obstacle(app) == null }, clock = ELAPSED_REALTIME,
         ) { timeout -> wirelessAttempt(app, car, timeout) }
         wireless = connection
         unproven = car
@@ -245,10 +245,6 @@ class CarProjectionService : Service() {
                     notify(notification(LinkState.Idle, config))
                 }
                 if (!WirelessProjection.permitted(applicationContext)) throw SecurityException()
-                if (!config.carModeEnabled()) {
-                    endWireless(config, null)
-                    return@launch
-                }
                 WirelessProjection.advance(WirelessStage.SESSION)
                 ensureHost(config, ready).accessoryAttached(permitted = true)
             } catch (failure: Exception) {

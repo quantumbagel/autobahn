@@ -10,12 +10,13 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/** What a press on a row of "Ready for the car" leads to, whatever Android answers. */
+/** Which cards Setup has for what Android has to allow, and what a press on one leads to, whatever Android answers. */
 class CarNeedsTest {
     private class Phone : AndroidSwitch {
         var on = false
         override var restricted = true
         val went = ArrayList<String>()
+        override val how: Int? = null
         override fun on() = on
         override fun open() {
             went += "switch"
@@ -27,10 +28,10 @@ class CarNeedsTest {
         val phone = Phone()
         val permitted = HashSet<String>()
         val needs = CarNeeds(
-            listOf(CarNeed("calls", 1, 2, permissions = listOf("contacts", "phone")), CarNeed("music", 3, 4, switch = phone)), permitted::contains,
+            listOf(CarNeed("calls", 1, 2, permissions = listOf("contacts", "phone")), CarNeed("music", 3, 4, switch = phone)), permitted = permitted::contains,
         )
         fun steps() = needs.rows().map { it.step }
-        fun press(id: String) = needs.press(setOf(id)) { phone.went += "app info" }
+        fun press(id: String) = needs.press(id) { phone.went += "app info" }
 
         assertEquals(listOf(NeedStep.ASK, NeedStep.SWITCH), steps())
         permitted += "contacts"
@@ -55,44 +56,20 @@ class CarNeedsTest {
     }
 
     @Test
-    fun whatSharesAnAccessIsOneCardAndOnlyWhatThePersonLeftOnIsTurnedOn() {
-        val went = ArrayList<String>()
-        var allowed = false
-        fun use(name: String, all: Boolean) = object : AndroidSwitch {
-            var wanted = false
-            override fun on() = wanted && allowed
-            override fun want() {
-                wanted = true
-            }
-
-            override fun open() {
-                went += name
-            }
-
-            override val shared = SharedAccess.NOTIFICATIONS
-            override val forAll = all
-            override val restricted = true
-        }
-
-        val (music, route, messages) = listOf("music" to false, "route" to true, "messages" to true).map { (id, all) -> CarNeed(id, 1, 2, switch = use(id, all)) }
-        val needs = CarNeeds(listOf(music, CarNeed("calls", 1, 2, listOf("phone")), route, messages)) { false }
-        fun cards() = needs.rows().waiting().map { card -> card.map { it.need.id } to card.first().step }
-        val three = listOf("music", "route", "messages")
-        assertEquals(listOf(three to NeedStep.SWITCH, listOf("calls") to NeedStep.ASK), cards())
-
-        needs.press(setOf("music", "messages")) { error("not yet") }
-        assertEquals("the one switch that does for both, and once", listOf("messages"), went)
-        needs.returned()
-        assertEquals(three to NeedStep.RESTRICTED, cards().first())
-        allowed = true
-        assertEquals("nobody asked for the route", listOf("route") to NeedStep.SWITCH, cards().last())
+    fun whatNothingUsesHasNoCard() {
+        var assistant = false
+        val needs = CarNeeds(listOf(CarNeed("calls", 1, 2, listOf("phone")) { it }, CarNeed("music", 3, 4, switch = Phone())), { assistant }) { false }
+        fun cards() = needs.rows().map { it.need.id }
+        assertEquals("the assistant is off, and nothing else calls", listOf("music"), cards())
+        assistant = true
+        assertEquals(listOf("calls", "music"), cards())
     }
 
     @Test
     fun aCopyFromAStoreIsSentToTheSwitchAgain() {
         val phone = Phone().apply { restricted = false }
         val needs = CarNeeds(listOf(CarNeed("music", 3, 4, switch = phone))) { false }
-        needs.press(setOf("music")) { error("nothing to allow there") }
+        needs.press("music") { error("nothing to allow there") }
         needs.returned()
         assertEquals(NeedStep.SWITCH, needs.rows().single().step)
     }
@@ -106,6 +83,7 @@ class CarNeedsTest {
         val phone = object : AndroidSwitch {
             override fun on() = link.state() != ServiceState.OFF
             override fun open() = Unit
+            override val how: Int? = null
             override val restricted = true
             override val stuck get() = link.state() == ServiceState.STUCK
         }

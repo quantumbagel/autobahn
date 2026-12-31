@@ -34,16 +34,11 @@
     <string name="car_phase_stopping_detail">Closing the car display, microphone and audio.</string>
     <string name="car_phase_ended">Disconnected</string>
     <string name="car_find">Connect via USB</string>
-    <string name="car_mode_off_title">Car display is off</string>
-    <string name="car_mode_off_detail">Autobahn won’t connect when you plug in your phone.</string>
-    <string name="car_mode_turn_on">Use on my car display</string>
 
     <!-- Whether a car may be used while the phone is locked: asked once per car, then a switch on its row -->
     <string name="car_locked_question">Allow this car while your phone is locked?</string>
     <string name="car_locked_means">The assistant, messages and calls then work in the car without unlocking your phone. Apps still stop while it\'s locked. Anyone in the car can use them.</string>
     <string name="car_locked_after_no">Not allowed. Unlock your phone once each time you connect, and this car works.</string>
-    <!-- In the car setup -->
-    <string name="car_locked_first">When a car connects for the first time, unlock your phone once. Autobahn then asks if that car can be used while your phone is locked.</string>
     <string name="car_locked_allow">Allow</string>
     <string name="car_locked_deny">Don\'t allow</string>
     <!-- The notification with that question, while Autobahn isn't in front -->
@@ -68,7 +63,7 @@
     <string name="car_source_wireless">Wireless</string>
     <string name="car_wireless_try">Connect wirelessly</string>
     <string name="car_wireless_detail">Choose a paired car or pair a new one.</string>
-    <string name="car_wireless_asks_location">Android will ask for your precise location to join your car\'s Wi-Fi. Connecting doesn\'t read it.</string>
+    <string name="car_wireless_asks_location">Android will ask for your precise location to join your car\'s Wi-Fi. Connecting doesn\'t read it. Autobahn then also remembers where you last parked, on this phone only.</string>
     <string name="car_wireless_asks_nearby">Android will ask for access to nearby devices.</string>
     <string name="car_wireless_asking">Answer Android\'s question to continue.</string>
     <string name="car_wireless_more">Other wireless options</string>
@@ -107,7 +102,7 @@
     <string name="car_help_ports">Use your car\'s phone projection port. Some ports only charge. If Android asks which app to open, choose Autobahn and tick Always.</string>
 
     <!-- Certificate -->
-    <string name="car_certificate_lead">Autobahn doesn’t include an Android Auto certificate. Use one you have permission to use.</string>
+    <string name="car_certificate_lead">Your car checks an Android Auto certificate to decide whether to accept your phone. Autobahn doesn’t include one. Use one you have permission to use.</string>
 
     <!-- Your cars -->
     <string name="car_your_car_title">Your cars</string>

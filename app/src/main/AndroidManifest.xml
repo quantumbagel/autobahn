@@ -82,12 +82,6 @@
             </intent-filter>
         </activity-alias>
 
-        <!-- Runs only while "Open Autobahn when charging starts" is on. -->
-        <service
-            android:name=".mounted.ChargeStartJob"
-            android:exported="false"
-            android:permission="android.permission.BIND_JOB_SERVICE" />
-
         <!-- An address, a map link or a geo: place from another app. Text only; it shows a preview and keeps nothing itself. -->
         <activity
             android:name=".places.PlaceShareActivity"

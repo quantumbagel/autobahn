@@ -229,8 +229,10 @@ class AssistantDeps(
     val phoneControls: PhoneControlsPort? = null,
     /** The host's own settings, alerts, connection and pages. */
     val autobahn: AutobahnPort? = null,
-    /** What the host's own features need from Android: a row each on "Ready for the car". */
+    /** What the host's own features need from Android: a card each on its Setup page. */
     val needs: List<CarNeed> = emptyList(),
+    /** The host's messages can be answered by voice, with the assistant off as well. */
+    val repliesByVoice: () -> Boolean = { false },
     /** The host's version. The weather services are told which app asks. */
     val version: String = "dev",
     /** Hears what happens, step by step, while the person records it. The host tells it of what comes by itself: timers, automations. */
@@ -439,6 +441,7 @@ class AssistantRuntime(private val platform: AssistantPlatform, scope: Coroutine
         ways = ways,
         privateData = BuiltInTools.PRIVATE_DATA,
         moreNeeds = deps.needs,
+        repliesByVoice = deps.repliesByVoice,
         recordings = recordings,
         sayings = { live?.session?.registry?.all?.let(WhatToSay::byTopic).orEmpty() },
         openPage = { page -> this.scope.launch { deps.autobahn?.open(page) } },
