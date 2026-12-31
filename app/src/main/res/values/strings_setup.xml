@@ -23,7 +23,7 @@
     <string name="setup_assistant_why">Needs a key from an AI provider.</string>
     <string name="setup_notifications">Notifications from your apps</string>
     <string name="setup_own">Notifications from Autobahn</string>
-    <string name="setup_own_why">For timers, reminders and the car.</string>
+    <string name="setup_own_why">Shows when the car display runs, with a way to end it.</string>
     <string name="setup_battery">Running in the background</string>
     <string name="setup_battery_why">Or Android may stop Autobahn.</string>
     <string name="setup_battery_how">In App info, open Battery and choose Unrestricted.</string>

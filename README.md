@@ -30,7 +30,7 @@ None of this needs an account, and with a computer it doesn't need a network eit
 **If Android blocks a setting,** such as access to notifications or accessibility, that's because the APK didn't come from a store. In Android's App info for Autobahn, tap the three dots
 at the top, then **Allow restricted settings**. They only show up after you've tried the setting once.
 
-**To update,** install the newer APK over the old one. Your layouts, settings, reminders and key stay. App windows stops, so [turn it on again](#app-windows-required).
+**To update,** install the newer APK over the old one. Your layouts, settings and key stay. App windows stops, so [turn it on again](#app-windows-required).
 
 ## Try it
 
@@ -42,7 +42,7 @@ at the top, then **Allow restricted settings**. They only show up after you've t
 - **Pull things out.** A place on the edge with a short line beside it, like a message or the next turn, can be pulled out as a window.
 - **Answer an app's questions.** When an app asks for a permission, its window can't take the answer. Tap **Open on phone**, answer there, come back and tap **Try again**.
 - **Save.** Settings (Apps → Autobahn) → Display → Layouts keeps a set under a name.
-- **Move to a new phone.** Android can copy your layouts, places, timers and lists when you set up a new phone from your old
+- **Move to a new phone.** Android can copy your layouts and places when you set up a new phone from your old
   one. The certificate, keys, permissions and automations [stay behind](docs/PRIVACY_AND_SECURITY.md#moving-to-a-new-phone).
 
 Autobahn doesn't block apps, video or typing while you drive. You're responsible for using it safely and legally.
@@ -78,7 +78,7 @@ Press Talk and say what you want, in your own words. To type instead, pull Talk 
 - "Put Music next to Maps." "Open a series and play season 2, episode 2."
 - "Play some jazz." "Find a gas station near me." "Take me home." "How long until we arrive?"
 - "Read my messages." "Reply that I'm ten minutes late." "Call Sam."
-- "Set a timer for ten minutes." "Remind me to buy milk when I park." "What's next today?"
+- "Set a timer for ten minutes." "Remind me at five to call Sam." "What's next today?"
 - "Will it rain tonight?" "Who won the game last night?" "Open Music whenever I park."
 
 **What can I say?** in Talk has all of it, with what isn't set up yet. It asks before it sends, calls, buys or deletes something, and **When to ask** lets you change that. In this early version it doesn't ask about buttons inside apps that it doesn't know.

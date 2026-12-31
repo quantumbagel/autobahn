@@ -2,7 +2,6 @@
 package dev.quantumbagel.autobahn.assistant.session
 
 import dev.quantumbagel.autobahn.assistant.dashboard.DashboardHost
-import dev.quantumbagel.autobahn.assistant.day.Day
 import dev.quantumbagel.autobahn.assistant.gate.AppPermissions
 import dev.quantumbagel.autobahn.assistant.gate.AskingPort
 import dev.quantumbagel.autobahn.assistant.gate.CapabilitySwitch
@@ -162,8 +161,6 @@ class AssistantSession(
      * anywhere in it, also in the model's words.
      */
     sharing: SharingPort = SharingPort.ALL,
-    /** Their timers, reminders and lists, for the commands about them that need no model. Null: there are none. */
-    private val day: Day? = null,
     /** The ways through apps that worked. Null: none is kept, and every request goes to the model. */
     private val ways: WayBook? = null,
 ) : AutoCloseable {
@@ -746,7 +743,7 @@ class AssistantSession(
             // Out of reach now, or a moment ago: a simple command does not wait for that to happen again.
             val cutOff = offline()
             val away = cutOff || clock.nowMillis() < awayUntil
-            if (localFirst) exactly(task, started, away)?.let { result ->
+            if (localFirst) exactly(task, started)?.let { result ->
                 if (!away || limitSaid) return result
                 limitSaid = true
                 // A question stays last, where it is heard as one.
@@ -929,7 +926,7 @@ class AssistantSession(
         val now = clock.nowMillis()
         return offline() || now < awayUntil || now < refusedUntil || gate.pendingConfirmations > 0 || limits.maxToolRounds < 1 ||
                 !EarlyRequest.complete(words) || SpokenAnswer.leaves(words) ||
-                localFirst && exact(words, answersQuestion(), afterCutShort(), away = false) != null || !answersQuestion() && knownWay(words) != null
+                localFirst && exact(words, answersQuestion(), afterCutShort()) != null || !answersQuestion() && knownWay(words) != null
     }
 
     /** The request that is under way for this turn already, if it is the one that the turn makes now. */
@@ -1012,7 +1009,7 @@ class AssistantSession(
      * asked first in this turn, and failed.
      */
     private suspend fun locally(task: Task, started: Long, onlySteps: Boolean = false, asked: Boolean = true): TurnOutcome? {
-        val step = ofTheDay(task.input.text, sure = false) ?: toolStep(task.input.text, reachable = false)
+        val step = toolStep(task.input.text, reachable = false)
         val plan = step?.let { LocalCommands.Plan.Steps(listOf(it)) } ?: LocalCommands.parse(task.input.text, here()) ?: return null
         if (plan is LocalCommands.Plan.Say) {
             if (onlySteps) return null
@@ -1056,26 +1053,14 @@ class AssistantSession(
         return if (question) "${words.removeSuffix(asks).trim()} $asks" else words.removeSuffix(asks).trim()
     }
 
-    private fun ofTheDay(text: String, sure: Boolean): LocalCommands.Step? =
-        day?.let { LocalDay.parse(text, it, sure) }?.takeIf { registry[it.tool] != null }
-
-    /** What the phone does by itself for some words, whole and alone. */
-    private sealed interface Exact {
-        /** Done one after the other. */
-        class Steps(val steps: List<LocalCommands.Step>) : Exact
-
-        class OfTheDay(val step: LocalCommands.Step) : Exact
-    }
-
-    /** Null: [text] is the model's. It only looks: nothing changes, so words that aren't final can be asked about too. */
-    private suspend fun exact(text: String, answersQuestion: Boolean, afterCutShort: Boolean, away: Boolean): Exact? {
+    /**
+     * What the phone does by itself for some words, whole and alone, one after the other. Null: [text] is the model's. It only
+     * looks: nothing changes, so words that aren't final can be asked about too.
+     */
+    private suspend fun exact(text: String, answersQuestion: Boolean, afterCutShort: Boolean): List<LocalCommands.Step>? {
         if (limits.maxToolCallsPerTurn < 1) return null
-        val hush = day?.let { LocalDay.stopRinging(text, it) }
         // What a tool understands by itself can be about its own last question: "next, reply or stop?"
-        if (hush == null) toolStep(text, reachable = true)?.let { return Exact.Steps(listOf(it)) }
-        // Whatever was asked before, "stop" is for what rings. Without the model [locally] does the rest of these, and says the names there are.
-        val own = if (answersQuestion) hush else if (away) null else ofTheDay(text, sure = true)
-        if (own != null) return Exact.OfTheDay(own)
+        toolStep(text, reachable = true)?.let { return listOf(it) }
         if (answersQuestion) return null
         val screen = if (LocalWindows.candidate(text)) dashboard?.view() else null
         return try {
@@ -1084,7 +1069,7 @@ class AssistantSession(
                 steps.size <= limits.maxToolCallsPerTurn &&
                         steps.all { registry[it.tool] != null && it.names.all { (kind, name) -> resolver.resolve(kind, name) is Resolution.Ok } }
             }
-            (windows ?: exactStep(text, afterCutShort)?.let(::listOf))?.let { Exact.Steps(it) }
+            windows ?: exactStep(text, afterCutShort)?.let(::listOf)
         } catch (e: CancellationException) {
             throw e
         } catch (_: Exception) {
@@ -1093,27 +1078,13 @@ class AssistantSession(
     }
 
     /** Fall through only before accepting a whole command. A failed local effect must not be tried again remotely. */
-    private suspend fun exactly(task: Task, started: Long, away: Boolean): TurnOutcome? {
-        val exact = exact(task.input.text, task.answersQuestion, task.afterCutShort, away) ?: return null
+    private suspend fun exactly(task: Task, started: Long): TurnOutcome? {
+        val steps = exact(task.input.text, task.answersQuestion, task.afterCutShort) ?: return null
         // The model isn't needed for it.
         dropEarly("not_needed")
         return onThePhone(task) {
-            when (exact) {
-                is Exact.Steps -> {
-                    val said = oneAfterAnother(task, exact.steps)
-                    finish(task, classify(task), said, started)
-                }
-
-                is Exact.OfTheDay -> {
-                    val made = localCall(task, exact.step.tool, exact.step.args)
-                    val result = made.result
-                    if (result.status != ResultStatus.NEEDS_CLARIFICATION) return@onThePhone finish(task, classify(task), made.said(), started)
-                    val which = Clarification(result.message, result.clarification, exact.step.tool, stale = false, onPhone = made.onPhone)
-                    pendingClarification = which
-                    metrics.count(Counter.CLARIFICATIONS_ASKED)
-                    finish(task, TurnStatus.CLARIFICATION, "", started, which)
-                }
-            }
+            val said = oneAfterAnother(task, steps)
+            finish(task, classify(task), said, started)
         }
     }
 

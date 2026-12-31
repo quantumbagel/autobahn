@@ -2,7 +2,6 @@
 package dev.quantumbagel.autobahn.assistant.android.ui
 
 import dev.quantumbagel.autobahn.assistant.android.audio.ManagedAudioPort
-import dev.quantumbagel.autobahn.assistant.day.Day
 import dev.quantumbagel.autobahn.assistant.provider.InputMode
 import dev.quantumbagel.autobahn.assistant.select.ReferenceResolver
 import dev.quantumbagel.autobahn.assistant.select.SelectOutcome
@@ -12,10 +11,6 @@ import dev.quantumbagel.autobahn.assistant.session.UserInput
 import dev.quantumbagel.autobahn.assistant.tool.Card
 import dev.quantumbagel.autobahn.assistant.tool.WhatToSay
 import dev.quantumbagel.autobahn.assistant.tools.AppActionTool
-import dev.quantumbagel.autobahn.assistant.tools.REMINDERS
-import dev.quantumbagel.autobahn.assistant.tools.TIMERS
-import dev.quantumbagel.autobahn.assistant.tools.remindersCard
-import dev.quantumbagel.autobahn.assistant.tools.timersCard
 import dev.quantumbagel.autobahn.assistant.voice.MicState
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
@@ -39,7 +34,6 @@ class TalkController(
     private val scope: CoroutineScope,
     initial: TalkUiState = TalkUiState(availability = TalkAvailability.READY),
     private val available: () -> TalkAvailability = { TalkAvailability.READY },
-    private val day: Day? = null,
     private val firstTime: () -> Boolean = { false },
 ) {
     private val mutable = MutableStateFlow(initial)
@@ -71,7 +65,6 @@ class TalkController(
         subscriptions += session.addTurnListener { outcome ->
             flushText()
             mutable.update { TalkReducer.turnFinished(it, outcome, session.selection.selected) }
-            renewDay()
             refreshRun()
         }
         // An app-control run is shown while it lasts (the controlled app may be in front, hiding Autobahn).
@@ -80,8 +73,6 @@ class TalkController(
         subscriptions += session.addTranscriptListener { text ->
             mutable.update { TalkReducer.youSaid(it, text, InputMode.SPEECH) }
         }
-        // Timers and reminders also end by themselves, and are put off in their own window.
-        day?.let { day -> watchers += scope.launch { day.book.state.collect { renewDay() } } }
         session.mic?.let { mic ->
             watchers += scope.launch { mic.hearing.collect { words -> mutable.update { it.copy(hearing = words) } } }
             watchers += scope.launch { mic.settled.collect { settled -> mutable.update { it.copy(settled = settled) } } }
@@ -117,17 +108,6 @@ class TalkController(
                     }
                 }
             }
-        }
-    }
-
-    private fun renewDay() {
-        val day = day ?: return
-        val shown = mutable.value.entries.mapNotNull { (it as? ConversationEntry.Shown)?.shown?.card?.about }
-        if (TIMERS in shown) mutable.update { TalkReducer.renewed(it, day.timersCard()) }
-        if (REMINDERS in shown) mutable.update { s ->
-            // The one the card is about keeps its place, so that nothing moves under a finger.
-            val card = s.entries.mapNotNull { (it as? ConversationEntry.Shown)?.shown?.card }.last { it.about == REMINDERS }
-            TalkReducer.renewed(s, day.remindersCard((card.shape as? Card.Rows)?.rows?.first()?.id))
         }
     }
 

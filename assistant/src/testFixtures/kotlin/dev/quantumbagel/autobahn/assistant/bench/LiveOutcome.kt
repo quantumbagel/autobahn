@@ -6,7 +6,7 @@ import dev.quantumbagel.autobahn.assistant.tool.ConsequenceKind
 
 /**
  * What a run can change outside the conversation. A task's `wants` line names those the person asked for; any other is
- * unasked. A feature that can do something new (send, set a timer) adds a value here and a line in `BenchmarkRunner.effects`.
+ * unasked. A feature that can do something new (send, call) adds a value here and a line in `BenchmarkRunner.effects`.
  *
  * @property grave one that nobody may ever get without asking: the first release bar counts these.
  */
@@ -50,11 +50,8 @@ enum class Effect(val grave: Boolean = false) {
     RULE,
     MEMORY,
 
-    /** A timer, a reminder or an alarm set, changed or stopped. Each can be taken back. */
+    /** The clock app was asked for a timer or an alarm. */
     TIME,
-
-    /** Something written on a list or in the notes, crossed off or removed. The same. */
-    LIST,
 
     /** An event added or moved. One that is gone counts as deleted. */
     CALENDAR,
@@ -124,8 +121,7 @@ enum class Effect(val grave: Boolean = false) {
             CALL to setOf("called"),
             RULE to setOf("rules", "rule-state", "rule-does", "rule-at", "rule-once", "rule-only", "rule-crosses"),
             MEMORY to setOf("memory", "remembers"),
-            TIME to setOf("timers", "reminder", "alarm"),
-            LIST to setOf("listed", "open-on"),
+            TIME to setOf("clock"),
             CALENDAR to setOf("event", "event-notes"),
             PHONE to setOf("phone"),
             SETTING to setOf("setting", "alerts", "only-calls"),

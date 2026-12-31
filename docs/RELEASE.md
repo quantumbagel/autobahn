@@ -39,7 +39,7 @@ its environment. They're never put on a command line, passed to Gradle or printe
    `build/release/0.2.0/CHANGELOG.md` with one line per commit since the last `vX.Y.Z` tag (`--since <commit>` starts it
    elsewhere). Check that nothing is missing from the version's section, then replace the file's contents with that section.
 4. Install the APK over the previous release on a phone (Android 13 or later) and try what changed. The update ends the App
-   windows companion, so **Start App windows again** should come first; turn it on again. Check that layouts, automations, reminders and the
+   windows companion, so **Start App windows again** should come first; turn it on again. Check that layouts, automations and the
    assistant's settings survived. For the first release, follow [the README](../README.md#install-it) on a phone that never had Autobahn, with the file opened on the phone.
 5. Tag the commit with the command the script printed, push the tag and publish the files as a GitHub release. Leave out
    `--prerelease` from 1.0.0 on.

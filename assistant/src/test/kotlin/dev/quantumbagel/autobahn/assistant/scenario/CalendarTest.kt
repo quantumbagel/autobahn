@@ -5,6 +5,7 @@ import dev.quantumbagel.autobahn.assistant.fake.AssistantRig
 import dev.quantumbagel.autobahn.assistant.fake.ScriptedConfirmations
 import dev.quantumbagel.autobahn.assistant.gate.AskingPreset
 import dev.quantumbagel.autobahn.assistant.port.CalendarAccess
+import dev.quantumbagel.autobahn.assistant.port.ClockAnswer
 import dev.quantumbagel.autobahn.assistant.port.ConfirmationAnswer
 import dev.quantumbagel.autobahn.assistant.port.EventDetails
 import dev.quantumbagel.autobahn.assistant.port.Guest
@@ -91,6 +92,28 @@ class CalendarTest {
         r.calendar.zone = ZoneId.of("Asia/Tokyo")
         assertEquals("2 events today. First Call at 6:00 PM, then Birthday all day.", day("today"))
         assertEquals("Nothing is in your calendar tomorrow.", day("tomorrow"))
+    }
+
+    /** Autobahn keeps neither. The clock app answers nothing, so nobody is told that a timer runs; the calendar is looked at. */
+    @Test
+    fun aTimerIsAskedOfTheClockAppAndAReminderIsAnEventWithAnAlert() = runTest {
+        val r = rig(provider = provider, confirmations = yes)
+        r.calendar.zone = ZoneId.of("UTC")
+        next("clock", "seconds" to 600)
+        r.ask("Set a timer for ten minutes.", "clock").let {
+            assertEquals("I asked your clock app for a timer for 10 minutes.", it.message)
+            assertFalse(it.verified)
+        }
+        r.clockApp.answer = ClockAnswer.No("Your phone is locked.")
+        next("clock", "at" to "07:00", "days" to "weekdays")
+        assertEquals(ResultStatus.UNAVAILABLE to "Your phone is locked.", r.ask("Wake me at seven on weekdays.", "clock").let { it.status to it.message })
+        assertEquals(listOf("timer 600", "alarm 07:00 [1, 2, 3, 4, 5]"), r.clockApp.asked)
+
+        next("calendar_change", "action" to "add", "title" to "Call Sam", "day" to "friday", "remind" to true)
+        assertEquals("never over a guessed time", "At what time?", r.ask("Remind me on Friday to call Sam.", "calendar_change").message)
+        next("calendar_change", "action" to "add", "title" to "Call Sam", "day" to "friday", "start" to "17:00", "remind" to true)
+        assertEquals("Added Call Sam to your calendar, tomorrow at 5:00 PM, with an alert.", r.ask("At five.", "calendar_change").message)
+        assertTrue(r.calendar.added.single().alert)
     }
 
     @Test

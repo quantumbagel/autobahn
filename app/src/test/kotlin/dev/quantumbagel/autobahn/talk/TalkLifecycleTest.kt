@@ -111,13 +111,13 @@ class TalkLifecycleTest {
         assertEquals("the car microphone channel was closed", r.carMic.opens, r.carMic.closes)
     }
 
-    /** Somebody who knows Talk: one request that the phone answers by itself, and a new conversation. */
+    /** Somebody who knows Talk: one request, and a new conversation. */
     private fun TalkRig.askedBefore() {
-        host.onTalkIntent(TalkIntent.Send("set a timer for ten minutes"))
+        host.onTalkIntent(TalkIntent.Send("what time is it"))
         step()
         host.onTalkIntent(TalkIntent.End)
         step()
-        assertTrue(runtime.settings.value.settings.asked && endpoint.requests.isEmpty())
+        assertTrue(runtime.settings.value.settings.asked)
     }
 
     @Test

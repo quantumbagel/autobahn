@@ -26,7 +26,7 @@ location, storage or camera permission, none to read text messages or the call l
 | `READ_CONTACTS` | `:assistant-android` | Finds who you name when you ask the assistant to call or write to somebody. Read for that request, compared on the phone and not kept |
 | `CALL_PHONE`, `ANSWER_PHONE_CALLS` | `:assistant-android` | Places a call you asked for, and answers, declines or ends one where the call's notification has no button for it. Never an emergency number |
 | `SEND_SMS` | `:assistant-android` | Sends a text message you asked for. Android keeps it in your messages app. It gives no access to messages you have. From Android 15, a copy from outside a store needs **Allow restricted settings** first |
-| `READ_CALENDAR`, `WRITE_CALENDAR` | `:assistant-android` | Telling you what is next, what an event's notes say and who is invited, going to an event, and adding, moving or deleting one or writing a note into it. Nobody is ever invited. Android asks in Settings → Setup, or the first time you ask about your calendar on the phone, never because of something you did in the car. Nothing is read until you ask |
+| `READ_CALENDAR`, `WRITE_CALENDAR` | `:assistant-android` | Telling you what is next, what an event's notes say and who is invited, going to an event, and adding, moving or deleting one, with an alert if you asked to be reminded, or writing a note into it. Nobody is ever invited. Android asks in Settings → Setup, or the first time you ask about your calendar on the phone, never because of something you did in the car. Nothing is read until you ask |
 | `FOREGROUND_SERVICE`, `FOREGROUND_SERVICE_CONNECTED_DEVICE` | `:car` | Keeps projection running. Starts when you plug in a car, tap **Connect via USB** or select a paired wireless device |
 | `CHANGE_NETWORK_STATE` | `:car` | Requests temporary car Wi-Fi. Android 14+ also requires it for the foreground service |
 | `ACCESS_NETWORK_STATE`, `ACCESS_WIFI_STATE` | `:car`, `:assistant-android` | Whether there is a network, and whether Wi-Fi is on |
@@ -39,9 +39,7 @@ location, storage or camera permission, none to read text messages or the call l
 | `WAKE_LOCK` | `:car` | Keeps the processor on during a car session |
 | `POST_NOTIFICATIONS` | `:car` | Optional. If you deny it, stop projection from the Car page instead of the notification |
 | `REQUEST_IGNORE_BATTERY_OPTIMIZATIONS` | `:app` | Lets Settings → Setup open Android's battery dialog when you tap **Allow** there. Nothing changes unless you accept |
-| `USE_EXACT_ALARM` | `:app` | Timers, reminders and alarms ring on time with the screen off and Autobahn closed. It comes with the installation and is meant for apps whose alarms people rely on, so there is nothing to ask. Used only once you set one |
-| `RECEIVE_BOOT_COMPLETED` | `:app` | Android forgets alarms when the phone restarts. The receiver that sets them again is on only while a timer or a timed reminder waits |
-| `FOREGROUND_SERVICE_SYSTEM_EXEMPTED` | `:app` | Lets a timer or an alarm ring on with Autobahn closed, for ten minutes at most |
+| `com.android.alarm.permission.SET_ALARM` | `:app` | Asks your clock app for a timer or an alarm when you ask the assistant for one. It comes with the installation |
 | `dev.quantumbagel.autobahn.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION` | AndroidX | A signature-level permission so that Autobahn's dynamic receivers are not exported |
 | `moe.shizuku.manager.permission.API_V23` | `:windows`, from Shizuku's library | Shizuku's permission for apps that use its API. Used only to start App windows, after you allow Autobahn in Shizuku's dialog. Starting it from a computer needs no Shizuku |
 
@@ -52,7 +50,6 @@ location, storage or camera permission, none to read text messages or the call l
   control. A press on their card in Autobahn enables the component, so that Android lists it. Android's switch then turns it on, and off again.
 - **The notifications listener** (`:app`, not exported), also declared disabled: see [notification access](#notification-access-alerts-calls-and-the-next-turn).
 - **Autobahn as the home app** (`:app`): an activity alias, declared disabled. The switch in Settings → Display enables it and opens Android's own chooser; only Android can make Autobahn the home app.
-- **Timers and reminders** (`:app`, none of it exported): `DayReceiver`, `ClockReceiver` (declared disabled) and `RingService`, which runs while something rings.
 - **The place sharing activity** (`:app`, `PlaceShareActivity`, exported): another app can hand Autobahn text or a `geo:` place. It reads at most 2,000 characters, opens no file, follows no link and makes no network request. Nothing is kept or
   opened until you press Save or Go.
 - **The sharing provider** (`:app`, AndroidX `FileProvider`, not exported): gives the app you choose access to the one assistant recording you share. It can reach only `cache/shared-recordings/`, which holds one file until the next share. **Delete recordings** removes the shared copy too.
@@ -144,8 +141,6 @@ Everything is private to the app. An unreadable file is moved aside, never delet
 | Only if you turn on **Record what happens**: each step of the assistant | `noBackupFilesDir/assistant-journal/` | Private words. See [below](#recordings-of-the-assistant) |
 | Which calendar new events go to, if you had to choose | Preferences `assistant_calendar` | One number. Events themselves are never copied or kept |
 | Your approved automations and a record of when each ran | `noBackupFilesDir/automations/rules.json`, `ledger.json` | Rules and times; no conversation text |
-| Your timers and reminders | `files/day/time.json` | What you called them and when they are due. A reminder that comes once goes a day after it was told |
-| Your lists and notes | `files/day/lists.json` | Settings → Reminders and lists shows and removes all of it, and shares a list as text with an app you choose |
 | The last 20 failures of Autobahn itself: time, version, the exceptions' class names, and up to 12 stack frames each of Autobahn's own code and of the libraries in it | `noBackupFilesDir/health/crashes` | Never an exception's message or another app's frames. Part of the [report](#the-report) |
 | Failed starts in a row, and the running start's process id and time | `noBackupFilesDir/health/starts` | Used to decide on a safe start |
 | Where you parked last | Preferences `parking` | One spot, only while Autobahn may know your precise location. Taking that back deletes it |
@@ -161,7 +156,6 @@ When you set up a new phone from this one, Android can copy apps with their data
 
 - `files/screens/` and `autobahn-car-displays`: your layouts, sets, edge and theme, and for each car its own, with what the car calls itself and the size of its display
 - `files/places/places.json`: your saved places. One of them can be your home address
-- `files/day/`: timers, reminders, lists and notes. They ring on the new phone once you have opened Autobahn there
 - `display` and `map-app`: units, keeping the screen on, each app's text size and alerts, and your map app
 
 **Everything else stays here:** the certificate and every key, the assistant's settings and memory, app permissions, what you chose in **When to ask** and **Privacy**, notification access, which cars may be used while the phone is locked, wireless cars,
@@ -192,7 +186,7 @@ Nothing goes to a provider until you turn the assistant on or test the connectio
 | Assistant on, with a provider | Settings → Assistant: an endpoint, a model and a key | Your words, instructions, the date, time zone and phone language, what is open on the display you ask from (the app in each window, in your other sets and put away), the names of your saved layouts, selection and kept preferences go to the provider you chose. So do the results of the tools it uses: installed apps by name and package, car readings, web results, and private data of the kinds you [let go there](#private-data-by-kind). Web searches go to [the service that searches](#web-pages). Search terms go to media apps on the phone. A page it reads for you is fetched [from its site](#web-pages) |
 | Android speech (default) | `RECORD_AUDIO`; Android asks when you first press Talk | Audio stays on the phone if an on-device recognizer is available. Otherwise it goes to the installed recognition service, under its terms. Recognized text goes to the provider, [sometimes a moment before you are done](#words-sent-early) |
 | Listening after a question | With the assistant on, only after you asked it something by voice | As for Android speech. The microphone opens once by itself for the answer to a question the assistant asked aloud, with Talk's sound and sign, while Talk is open on a screen. It closes after 8 s of silence. It never opens for anything else |
-| Timers, reminders, lists and notes | Nothing to turn on | Plain English requests such as "timer for ten minutes" stay on the phone. For others, what your AI provider needs of them, unless **Lists, notes and reminders** is off under **Privacy** |
+| Timers and alarms | Nothing to turn on | How long or when, and what you called it, go to your phone's clock app. Autobahn keeps nothing of it |
 | Media notification access | **Music** in Settings → Setup, then Android's switch. Allowing Autobahn's notifications covers it too | Nothing by itself. The media listener does not read notification content |
 | Notifications | The [one yes](#notification-access-alerts-calls-and-the-next-turn) in Settings → Apps or in Setup, then Android's switch | The car gets them as part of the dashboard picture. Your AI provider gets nothing until you ask the assistant |
 | Messages for the assistant | The same yes, and the assistant on | [What you asked for](#messages-calls-and-contacts-with-the-assistant), if **Messages** is on under Privacy. A reply goes to the app that posted the message |
@@ -289,7 +283,7 @@ By default it asks before it sends, calls, deletes, forgets or replaces somethin
 - Autobahn does not store transcripts, conversations, recordings, screenshots, account data or, except for the parking spot, location, and keeps them out of diagnostics. (The one exception is [a recording](#recordings-of-the-assistant) you turned on.)
 - **Your saved places** go to the provider only if you ask to hear them or change one. If several match, it sees only numbered references, and you choose.
 - **What you ask it to remember** goes out with every request, also an address. One you save as a place stays on the phone until a request needs it.
-- **What runs locally** (exact English commands for playback, windows, sets, timers, your route, your places) sends no request. Those words can still be in the history sent with the next one.
+- **What runs locally** (exact English commands for playback, windows, sets, your route, your places) sends no request. Those words can still be in the history sent with the next one.
 
 #### Web pages
 
@@ -332,7 +326,7 @@ request. The answer to those words is thrown away: nothing of it is shown, said,
 **Settings → Assistant → Privacy → Record what happens** is for testing and for showing somebody what went wrong. It is off by default.
 
 - **What is written while it is on:** what the assistant heard and said, what was sent to your AI provider and what came back, each tool call with its result (also what you keep from your AI provider under **Privacy**), the questions and your answers, the words on the screens of apps
-  it uses (also of apps whose screen you don't share), your windows, and announcements, timers and automations. Also the app and Android version, the assistant's settings without keys, and what is allowed.
+  it uses (also of apps whose screen you don't share), your windows, and announcements and automations. Also the app and Android version, the assistant's settings without keys, and what is allowed.
 - **It is all there, as it was said and shown:** also login codes, card numbers, a password you say or have typed, and pages for passwords and payments. **So look through a recording before you share it.**
 - **What isn't:** sound, pictures of apps, and Autobahn's own keys and tokens, also if a service repeats one in its answer.
 - **Where and how long:** private files that stay on this phone, not encrypted beyond Android's own storage encryption. While it records, Autobahn deletes what is older than 14 days and the oldest above 100 MB. Turning it off keeps the files until you tap **Delete recordings**.

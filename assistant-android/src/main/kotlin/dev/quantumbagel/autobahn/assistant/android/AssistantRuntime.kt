@@ -20,6 +20,7 @@ import dev.quantumbagel.autobahn.assistant.android.ports.AndroidAppCatalog
 import dev.quantumbagel.autobahn.assistant.android.ports.PermissionRequester
 import dev.quantumbagel.autobahn.assistant.port.AutobahnPort
 import dev.quantumbagel.autobahn.assistant.port.CalendarPort
+import dev.quantumbagel.autobahn.assistant.port.ClockPort
 import dev.quantumbagel.autobahn.assistant.port.PhoneControlsPort
 import dev.quantumbagel.autobahn.assistant.android.ports.AndroidMediaCatalog
 import dev.quantumbagel.autobahn.assistant.tool.PrivateData
@@ -70,7 +71,6 @@ import dev.quantumbagel.autobahn.assistant.android.ui.TalkNotice
 import dev.quantumbagel.autobahn.assistant.android.ui.TalkUiState
 import dev.quantumbagel.autobahn.assistant.android.ui.UiConfirmationPort
 import dev.quantumbagel.autobahn.assistant.dashboard.DashboardHost
-import dev.quantumbagel.autobahn.assistant.day.Day
 import dev.quantumbagel.autobahn.assistant.dashboard.OutcomeWatcher
 import dev.quantumbagel.autobahn.assistant.dashboard.WindowApps
 import dev.quantumbagel.autobahn.assistant.gate.AppPermissions
@@ -219,14 +219,14 @@ class AssistantDeps(
     val phoneLock: PhoneLockPort = PhoneLockPort { null },
     /** A question that waits can't be answered where it was asked any more: that phone is locked, and it isn't open in the car. */
     val questionLost: () -> Boolean = { false },
-    /** The timers, reminders and lists. They are the host's, because they ring with the assistant off too. */
-    val day: Day? = null,
     /** Vehicle signals the registry knows by name, but that no car reports here. */
     val unreadable: Set<SignalId> = emptySet(),
     /** Asks Android for permissions where the person is now; null in the car, and while no phone Activity is in front. */
     val permissions: () -> PermissionRequester? = { null },
     /** The phone's volume; null leaves its tool out. */
     val phoneControls: PhoneControlsPort? = null,
+    /** The phone's clock app; null leaves its tool out. */
+    val clockApp: ClockPort? = null,
     /** The host's own settings, alerts, connection and pages. */
     val autobahn: AutobahnPort? = null,
     /** What the host's own features need from Android: a card each on its Setup page. */
@@ -235,7 +235,7 @@ class AssistantDeps(
     val repliesByVoice: () -> Boolean = { false },
     /** The host's version. The weather services are told which app asks. */
     val version: String = "dev",
-    /** Hears what happens, step by step, while the person records it. The host tells it of what comes by itself: timers, automations. */
+    /** Hears what happens, step by step, while the person records it. The host tells it of what comes by itself: automations. */
     val journal: Journal = Journal(),
 )
 
@@ -249,7 +249,7 @@ internal fun ScreenEditor.shownApp(pane: PaneId): PaneContent.App? =
 object BuiltInTools {
     /** What the tools can bring in ([Tool.holds]), known also while the assistant is off. */
     val PRIVATE_DATA: Set<PrivateData> = setOf(
-        PrivateData.LISTS_AND_REMINDERS, PrivateData.PLACES_AND_ROUTE, PrivateData.LOCATION, PrivateData.NOW_PLAYING, PrivateData.MESSAGES, PrivateData.CALLS_AND_CONTACTS, PrivateData.CALENDAR,
+        PrivateData.PLACES_AND_ROUTE, PrivateData.LOCATION, PrivateData.NOW_PLAYING, PrivateData.MESSAGES, PrivateData.CALLS_AND_CONTACTS, PrivateData.CALENDAR,
     )
 }
 
@@ -793,12 +793,12 @@ class AssistantRuntime(private val platform: AssistantPlatform, scope: Coroutine
             today = ClockToday(deps.clock),
             player = deps.player,
             savedPlaces = deps.savedPlaces,
-            day = deps.day,
             pages = WebPages(platform.pages(), elsewhere = search::extract),
             opener = deps.pageOpener,
             people = PeoplePorts(deps.messages, platform.texting(), deps.calls, platform.contacts()),
             calendar = platform.calendar(deps.permissions),
             phone = deps.phoneControls,
+            clock = deps.clockApp,
             autobahn = deps.autobahn,
             language = Locale::getDefault,
             route = deps.route,
@@ -828,7 +828,7 @@ class AssistantRuntime(private val platform: AssistantPlatform, scope: Coroutine
             player = deps.player,
             offline = { platform.offline() && store.state.value.provider.target()?.let { EndpointPolicy.onThisPhone(it.endpoint) } != true },
             asking = { store.state.value.asking }, sharing = { store.state.value.onPhone },
-            day = deps.day, ways = ways,
+            ways = ways,
         )
         session.addTurnListener {
             if (it.status == TurnStatus.COMPLETED && !store.state.value.asked) {
@@ -846,7 +846,6 @@ class AssistantRuntime(private val platform: AssistantPlatform, scope: Coroutine
                 recognition = audio.recognition
             ),
             available = { availability() },
-            day = deps.day,
             firstTime = { !store.state.value.asked },
         )
         val rail = RailCommands(

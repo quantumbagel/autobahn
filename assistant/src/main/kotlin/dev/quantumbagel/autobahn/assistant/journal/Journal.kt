@@ -51,7 +51,7 @@ enum class Noted {
     /** The end of a turn. */
     TURN,
 
-    /** Nobody asked for it just now: an announcement, a timer, an automation. */
+    /** Nobody asked for it just now: an announcement, an automation. */
     BY_ITSELF,
 
     /** Something that should be rare: a late result, a call that wasn't readable, a bound that was reached. */

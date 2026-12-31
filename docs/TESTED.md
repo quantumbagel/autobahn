@@ -65,7 +65,7 @@ Autobahn as the home app, secure apps in a window, opening a saved layout with t
 ## Results worth knowing
 
 - **The release build** (2026-12-31) was installed, used, updated, restarted and removed on the emulator, without a network and an account ([record][einstall]). Everything somebody makes was still there. Two reminders rang to the second with the
-  screen off, one after the update and one after the restart. What was in a stranger's way is fixed. The signing key was a throwaway, and no phone was involved.
+  screen off, one after the update and one after the restart; Autobahn has no reminders of its own any more. What was in a stranger's way is fixed. The signing key was a throwaway, and no phone was involved.
 - **App windows on the tablet.** All three apps opened 3 out of 3 times. Moonfin and Google Maps restarted when closed and reopened; Amazon Music kept running.
 - **Assistant by voice.** Synthetic sentences as a simulated car's microphone, the tablet's recognizer, `claude-sonnet-5-6` and real apps ([record][tvoice]). Of the eight kinds repeated after they had failed, six work. A named playlist
   opened 2 of 4 times, and a game's own buttons couldn't be pressed. Of eleven other requests ten worked. This tablet's recognizer doesn't hear a lone "no". One person has also spoken to it, in two short sittings in a quiet room (about 27
@@ -76,9 +76,10 @@ Autobahn as the home app, secure apps in a window, opening a saved layout with t
 - **The assistant's screens** (settings, setup, Talk, the cards, the Apps page) were looked at on the emulator: phone upright and on its side, a simulated wide and small car, day and night, normal and the largest letters, with the knob. The AI
   service, recognizer and voice were stand-ins, except for nine requests with `claude-sonnet-5-6`, which all did what was asked. **Not looked at:** Privacy, Apps and Memory in the largest letters, a card with real search
   results, TalkBack, a tablet held upright, and all of it on a real device. [Steps](DEVICE_CHECKS.md#an-hour-with-a-tablet).
-- **Every settings page** was looked at on an upright phone on the emulator, on 31 December 2026: with nothing set up, and with the assistant, a certificate, a simulated car, an automation, reminders and a list. Setup, Display,
+- **Every settings page** was looked at on an upright phone on the emulator, on 31 December 2026: with nothing set up, and with the assistant, a certificate, a simulated car, an automation, and the reminders and the list there were then. Setup, Display,
   Assistant and Automations also in the largest letters, at night and, but for Automations, with the phone on its side. What Android has to allow can be refused for good from Setup, and the row then leads to App info. **Not looked at:** TalkBack, a phone narrower
   than 411 dp, Layouts with a saved layout, and Apps while notifications are allowed.
+- **Timers, alarms and reminders** were tried on the emulator (2026-12-31) with a stand-in for the AI service. Android's own clock app took a timer and an alarm, and a reminder at five landed in the calendar with its alert. From a simulated car, the clock app only took a timer while the unlocked phone showed Autobahn. We haven't tried other clock apps or a real model yet.
 - **Talk's size.** A few words cover 3 % of a wide car display and 17 % of an upright phone; a question 13 % and 21 %; a long message up to 64 % of a small car display.
 - **Private data on the phone.** No live model has been told that a result stays on the phone.
 - **Passwords and payments in apps.** Fields for them are read and filled in, and what pays asks, in tests with stand-ins only. Nobody has looked yet at what a real app's page tells, nor heard whether Android's recognizer leaves strong words as they are.
@@ -99,7 +100,7 @@ Autobahn as the home app, secure apps in a window, opening a saved layout with t
 - **The new shell** (2026-12-29) has been walked through on the emulator, by `tools/ui.py` and by hand, and on the tablet over `adb`, with recordings kept locally. The black windows of up to a second when apps come back are gone, but for one frame in
   one of ten films of waking.
 - **The shrunk release** ran on the emulator (2026-12-31), by hand and by script: first start, the helper started by `adb` and through Shizuku, two apps side by side, typed requests to a stand-in for the model over
-  https, a timer, an automation that ran when it got dark, and all of it still there after a crash, a stop and an update. Android bound the accessibility service and both notification listeners. With the simulated
+  https, a timer of the old kind, an automation that ran when it got dark, and all of it still there after a crash, a stop and an update. Android bound the accessibility service and both notification listeners. With the simulated
   car built in, shrunk by the same rules, the session, the picture, the sensors, the knob, keys and touch worked. No phone, no tablet and no real model has run it, and nothing was spoken.
 - **At rest.** On the emulator (2026-12-31), with two apps open and nobody touching anything, Autobahn wakes the processor 4 times a second, and about once in three seconds with the screen off. The helper does 13 times a second with windows
   open and 3 without. In the simulated car it's about 215 times, mostly for the picture. No phone's battery has been measured.

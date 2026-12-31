@@ -17,7 +17,7 @@ import kotlinx.serialization.json.JsonObject
  * @param asOfMs when that was so, where its age matters.
  * @param note one more line of Autobahn's own.
  * @param action the one thing to do with all of it.
- * @param about what it is about ("timer:3", "list:shopping"). A newer card about the same takes its place, so that an old one
+ * @param about what it is about ("calendar", "score:7"). A newer card about the same takes its place, so that an old one
  *   doesn't go on saying what is no longer so.
  */
 data class Card(
@@ -32,11 +32,11 @@ data class Card(
 ) {
     sealed interface Shape
 
-    /** Things one below the other: search results, a shopping list, a day's events, the ways to reach a person. */
+    /** Things one below the other: search results, a day's events, the ways to reach a person. */
     data class Rows(val rows: List<Row>) : Shape
 
     /**
-     * Values to read at a glance: the weather, an arrival, a timer. One of [large] stands by itself; several are lines of a name
+     * Values to read at a glance: the weather, an arrival. One of [large] stands by itself; several are lines of a name
      * and a large value, as the two sides of a game are. [small] is what else belongs to it.
      */
     data class Facts(val large: List<Fact>, val small: List<Fact> = emptyList()) : Shape

@@ -19,7 +19,7 @@ import dev.quantumbagel.autobahn.places.LocationAccess
 internal fun setupNeeds(context: Context, forCar: () -> Boolean, restricted: () -> Boolean): List<CarNeed> = listOf(
     notificationNeed(context, restricted),
     CarNeed("location", R.string.setup_location, R.string.setup_location_why, LocationAccess.PRECISE) { it },
-    CarNeed("own_notifications", R.string.setup_own, R.string.setup_own_why, listOf(Manifest.permission.POST_NOTIFICATIONS)) { it || forCar() },
+    CarNeed("own_notifications", R.string.setup_own, R.string.setup_own_why, listOf(Manifest.permission.POST_NOTIFICATIONS)) { forCar() },
     batteryNeed(context, forCar),
 )
 
@@ -42,7 +42,7 @@ private fun notificationNeed(context: Context, restricted: () -> Boolean): CarNe
 
 /**
  * Only a car session lasts long enough in the background for Android's limits to end it. "Restricted", which a person or the phone's maker
- * can have set, ends everything there, timers too.
+ * can have set, ends everything there.
  */
 private fun batteryNeed(context: Context, forCar: () -> Boolean): CarNeed {
     fun barred() = context.getSystemService(ActivityManager::class.java)?.isBackgroundRestricted == true

@@ -30,9 +30,6 @@ enum class TalkSound {
 
     /** Autobahn says something by itself after this. */
     NOTICE,
-
-    /** The same, for a timer that is up: it wants to be heard over music and talk. */
-    RING,
 }
 
 internal val SOUND_PCM = PcmFormat(24_000, 1)
@@ -52,7 +49,6 @@ internal object TalkTones {
         TalkSound.FAILURE -> listOf(Note(330.0, 130), Note(262.0, 170))
         TalkSound.WORKING -> listOf(Note(0.0, 60), Note(440.0, 90, SOFT), Note(0.0, 1_850))
         TalkSound.NOTICE -> listOf(Note(660.0, 90), Note(784.0, 90), Note(988.0, 160))
-        TalkSound.RING -> List(2) { listOf(Note(988.0, 120, LOUD), Note(0.0, 40), Note(1_319.0, 160, LOUD), Note(0.0, 160)) }.flatten()
     }
 
     fun millis(sound: TalkSound): Int = notes(sound).sumOf { it.millis }
@@ -76,7 +72,6 @@ internal object TalkTones {
     private const val PEAK = 8_000.0
 
     /** For one that somebody waits for. */
-    private const val LOUD = 14_000.0
 
     /** For a sound that comes again and again. */
     private const val SOFT = 2_500.0

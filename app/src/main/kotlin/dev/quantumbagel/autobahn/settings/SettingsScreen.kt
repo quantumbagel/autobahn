@@ -56,7 +56,6 @@ import dev.quantumbagel.autobahn.app.AppContainer
 import dev.quantumbagel.autobahn.app.SafeStart
 import dev.quantumbagel.autobahn.app.SafeStartPage
 import dev.quantumbagel.autobahn.assistant.android.settings.AssistantSettingsScreen
-import dev.quantumbagel.autobahn.day.DayPage
 import dev.quantumbagel.autobahn.home.HomeIntent
 import dev.quantumbagel.autobahn.home.HomeUiState
 import dev.quantumbagel.autobahn.onboarding.SetupPage
@@ -152,7 +151,6 @@ internal object SettingsLabels {
         SettingsPage.APP -> R.string.app_title
         SettingsPage.CAR_SCREEN -> R.string.settings_page_car
         SettingsPage.ASSISTANT -> R.string.settings_assistant
-        SettingsPage.DAY -> R.string.day_title
         SettingsPage.AUTOMATIONS -> R.string.settings_automations
         SettingsPage.AUTOMATION_EDITOR -> R.string.automation_editor_title
         SettingsPage.ABOUT -> R.string.settings_about
@@ -170,7 +168,6 @@ internal object SettingsLabels {
         SettingsPage.APPS -> R.drawable.ic_window
         SettingsPage.CAR_SCREEN -> R.drawable.ic_car
         SettingsPage.ASSISTANT -> R.drawable.ic_mic
-        SettingsPage.DAY -> R.drawable.ic_clock
         SettingsPage.AUTOMATIONS -> R.drawable.ic_bolt
         SettingsPage.ABOUT -> R.drawable.ic_info
         else -> null
@@ -359,7 +356,6 @@ private fun PageFor(
             )
         }
 
-        SettingsPage.DAY -> scrolling { DayPage(container.day) }
         SettingsPage.AUTOMATIONS -> scrolling { AutomationsPage(container) { onOpen(SettingsPage.AUTOMATION_EDITOR) } }
         SettingsPage.AUTOMATION_EDITOR -> scrolling {
             AutomationEditorPage(container, ui.namedScreens) { onOpen(SettingsPage.AUTOMATIONS) }

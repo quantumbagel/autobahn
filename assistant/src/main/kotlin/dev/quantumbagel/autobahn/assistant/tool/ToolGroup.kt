@@ -6,7 +6,7 @@ package dev.quantumbagel.autobahn.assistant.tool
  * of those in [CORE], and of another group's once something was found that they go on with, or it asks for them (`session/ToolScope`).
  *
  * A tool names its group in one line. One that fits none of these brings its own, and tools with the same [id] are one group:
- * `override val group = ToolGroup("timers", "timers and reminders")`.
+ * `override val group = ToolGroup("lights", "the lights at home")`.
  */
 class ToolGroup(
     /** What the model asks for it by. `[a-z][a-z0-9_]*`. */
@@ -47,7 +47,7 @@ class ToolGroup(
 
         val CALENDAR = ToolGroup(
             "calendar",
-            "the person's calendar: what comes next, a day's events, whether they are free, and adding, moving or cancelling an event",
+            "the person's calendar: what comes next, a day's events, whether they are free, and adding, moving or cancelling an event; reminders at a time",
             results = setOf("event"),
         )
 
@@ -57,13 +57,7 @@ class ToolGroup(
             results = setOf("automation"),
         )
 
-        val TIME = ToolGroup("time", "timers, reminders by time or by what the car does, and alarms to wake up", results = setOf("timer", "reminder"))
-
-        val LISTS = ToolGroup(
-            "lists",
-            "the person's lists, such as shopping, and their notes: add, read, cross off, clear, share",
-            results = setOf("list_entry"),
-        )
+        val TIME = ToolGroup("time", "timers and alarms in the phone's clock app")
 
         val MESSAGES = ToolGroup("messages", "read new messages from any app, reply to them, write to somebody", results = setOf("conversation"))
 

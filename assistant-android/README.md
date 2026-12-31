@@ -352,7 +352,7 @@ entry, on a thread of its own.
 - **The first line of a file** says the version, the commit if the build has it, Android, the display, the settings without any key, and what is allowed
   or missing.
 
-`AssistantDeps.journal` is the host's `Journal`, so that the app can note what comes by itself: announcements, timers, reminders and automations.
+`AssistantDeps.journal` is the host's `Journal`, so that the app can note what comes by itself: announcements and automations.
 
 ## Wiring it into the app
 

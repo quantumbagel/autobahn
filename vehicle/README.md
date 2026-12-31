@@ -196,9 +196,6 @@ isn't a start on its own, since a manual car stands in neutral.
 Without a car, a rule runs under a key of its own for that stretch. The host has to step the engine for a time of day; `:app`
 does so every 15 s while such a rule is on.
 
-`TriggerWatch` waits for a trigger without an automation, as the app's reminders do ("when I park"). It needs no approval and
-keeps no record.
-
 ## Rules and approval
 
 A rule is a trigger, up to four conditions, one to five actions, and whether it is for one time. All conditions must hold when

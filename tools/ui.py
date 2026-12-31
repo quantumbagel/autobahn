@@ -31,7 +31,7 @@ DISPLAYS = {
 HOME = "Window sizes"
 SETS = "New set"
 # The list of settings: no other page has this row.
-SETTINGS = "Reminders and lists"
+SETTINGS = "Setup"
 HOSTED = {"Clock": "com.android.deskclock", "Files": "com.android.documentsui"}
 
 

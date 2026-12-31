@@ -41,7 +41,6 @@ class MainActivity : ComponentActivity() {
     private var pending: ((Boolean) -> Unit)? = null
     private var micGranted: Boolean? = null
     private lateinit var askMic: ActivityResultLauncher<String>
-    private lateinit var askNotifications: ActivityResultLauncher<String>
     private var located: CompletableDeferred<Boolean>? = null
     private lateinit var askLocation: ActivityResultLauncher<Array<String>>
 
@@ -68,10 +67,6 @@ class MainActivity : ComponentActivity() {
         askMic.launch(Manifest.permission.RECORD_AUDIO)
     }
 
-    private val ask: () -> Unit = {
-        askNotifications.launch(Manifest.permission.POST_NOTIFICATIONS)
-    }
-
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         val isHome = HomeApp.isHome(intent)
@@ -87,8 +82,6 @@ class MainActivity : ComponentActivity() {
             pending?.invoke(granted)
             pending = null
         }
-        // Android decides whether there is still something to ask. The answer is read where it matters.
-        askNotifications = registerForActivityResult(ActivityResultContracts.RequestPermission()) {}
         askOthers = registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { granted ->
             pendingOthers?.invoke(granted.isNotEmpty() && granted.values.all { it })
             pendingOthers = null
@@ -145,7 +138,6 @@ class MainActivity : ComponentActivity() {
     override fun onResume() {
         super.onResume()
         container.micPermission = requester
-        container.askNotifications = ask
         container.permissions = others
         container.askLocation = locationQuestion
         container.onInFront()
@@ -160,7 +152,6 @@ class MainActivity : ComponentActivity() {
 
     override fun onPause() {
         if (container.micPermission === requester) container.micPermission = null
-        if (container.askNotifications === ask) container.askNotifications = null
         if (container.permissions === others) container.permissions = null
         if (container.askLocation === locationQuestion) container.askLocation = null
         super.onPause()

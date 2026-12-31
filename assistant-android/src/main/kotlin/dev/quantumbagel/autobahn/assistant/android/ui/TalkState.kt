@@ -261,13 +261,6 @@ object TalkReducer {
         )
     }
 
-    /** [card] in the place of an older one about the same thing. Without one here it is no news. */
-    fun renewed(s: TalkUiState, card: Card): TalkUiState = s.copy(
-        entries = s.entries.map { e ->
-            if (e is ConversationEntry.Shown && e.shown.card.about == card.about) e.copy(shown = e.shown.copy(card = card)) else e
-        },
-    )
-
     /** Marks the selected row (if it is an item shown here) and clears the others. */
     fun select(s: TalkUiState, selection: Selection?): TalkUiState {
         val item = selection as? Selection.Item

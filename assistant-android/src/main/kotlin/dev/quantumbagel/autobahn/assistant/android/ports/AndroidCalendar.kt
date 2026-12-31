@@ -14,6 +14,7 @@ import android.provider.CalendarContract.Attendees
 import android.provider.CalendarContract.Calendars
 import android.provider.CalendarContract.Events
 import android.provider.CalendarContract.Instances
+import android.provider.CalendarContract.Reminders
 import android.text.format.DateFormat
 import androidx.core.content.edit
 import dev.quantumbagel.autobahn.assistant.port.CalendarAccess
@@ -114,7 +115,8 @@ class AndroidCalendar(private val context: Context, private val requester: () ->
         }
         // Whoever invites can keep the list to themselves. Then not even they are on it.
         val hidden = guests.isEmpty() && !organizer.isNullOrBlank() && !organizer.equals(owner, ignoreCase = true)
-        EventDetails(notes, guests.takeUnless { hidden })
+        val alerts = rows(Reminders.CONTENT_URI, arrayOf(Reminders._ID), "${Reminders.EVENT_ID} = $event AND ${Reminders.MINUTES} = 0") { }
+        EventDetails(notes, guests.takeUnless { hidden }, !alerts.isNullOrEmpty())
     }
 
     override suspend fun any(): Boolean = provider { rows(Calendars.CONTENT_URI, arrayOf(Calendars._ID), "${Calendars.VISIBLE} = 1") { }?.isNotEmpty() } == true
@@ -145,7 +147,13 @@ class AndroidCalendar(private val context: Context, private val requester: () ->
             event.place?.let { put(Events.EVENT_LOCATION, it) }
             event.notes?.let { put(Events.DESCRIPTION, it) }
         }
-        resolver.insert(Events.CONTENT_URI, values)?.let(ContentUris::parseId)
+        resolver.insert(Events.CONTENT_URI, values)?.let(ContentUris::parseId)?.also { id ->
+            if (event.alert) resolver.insert(Reminders.CONTENT_URI, ContentValues().apply {
+                put(Reminders.EVENT_ID, id)
+                put(Reminders.MINUTES, 0)
+                put(Reminders.METHOD, Reminders.METHOD_ALERT)
+            })
+        }
     }
 
     private fun times(startMs: Long, endMs: Long, allDay: Boolean) = ContentValues().apply {

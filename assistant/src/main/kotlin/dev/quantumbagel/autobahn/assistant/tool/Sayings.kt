@@ -14,7 +14,7 @@ class Topic(val id: String, val title: String, val can: String) {
         val MUSIC = Topic("music", "Music", "play music")
         val ROUTES = Topic("routes", "Places and routes", "find places")
         val MESSAGES = Topic("messages", "Messages and calls", "read your messages")
-        val TIME = Topic("time", "Timers, reminders and lists", "set timers and reminders")
+        val TIME = Topic("time", "Timers and alarms", "ask your clock app for a timer")
         val CALENDAR = Topic("calendar", "Calendar", "look after your calendar")
         val NEWS = Topic("news", "Weather and the web", "look things up")
         val CAR = Topic("car", "Your car", "tell you what your car reports")
@@ -68,7 +68,7 @@ object WhatToSay {
         return all.sortedWith(compareBy({ !it.second.now }, { place(it.first) })).distinctBy { it.first.id }.take(most).map { it.second.words }
     }
 
-    /** "I can arrange your apps, play music and set timers." Only what works now, going by the first sentence of a topic, which is what [Topic.can] is about. */
+    /** "I can arrange your apps, play music and find places." Only what works now, going by the first sentence of a topic, which is what [Topic.can] is about. */
     fun inOneSentence(tools: Collection<Tool>): String {
         val can = byTopic(tools).filter { t -> t.sayings.first().missing == null }.take(MOST_NAMED).map { it.topic.can }
         return if (can.size < 2) "I can ${can.firstOrNull() ?: "answer questions"}." else "I can ${can.dropLast(1).joinToString(", ")} and ${can.last()}."

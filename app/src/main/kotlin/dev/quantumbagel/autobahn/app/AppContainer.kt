@@ -103,7 +103,6 @@ import dev.quantumbagel.autobahn.home.AppList
 import dev.quantumbagel.autobahn.home.AppPaneIntent
 import dev.quantumbagel.autobahn.home.CapabilityMessages
 import dev.quantumbagel.autobahn.home.HomeController
-import dev.quantumbagel.autobahn.day.DayOnPhone
 import dev.quantumbagel.autobahn.assistant.android.audio.TalkSound
 import dev.quantumbagel.autobahn.home.HomeIntent
 import dev.quantumbagel.autobahn.home.InstalledPackages
@@ -168,6 +167,7 @@ import dev.quantumbagel.autobahn.talk.CarAudioLink
 import dev.quantumbagel.autobahn.talk.KeptPlaces
 import dev.quantumbagel.autobahn.talk.KeysPlayer
 import dev.quantumbagel.autobahn.talk.OwnAutobahn
+import dev.quantumbagel.autobahn.talk.PhoneClock
 import dev.quantumbagel.autobahn.talk.PhoneControls
 import dev.quantumbagel.autobahn.talk.TalkSurfaceKind
 import dev.quantumbagel.autobahn.assistant.android.ports.PermissionRequester
@@ -870,14 +870,6 @@ class AppContainer(
     @Volatile
     var micPermission: MicPermissionRequester? = null
 
-    /** `RoadOverlay` is there on the phone, for what is due. */
-    @Volatile
-    internal var duePanel: Boolean = false
-
-    /** Shows Android's question about notifications; set as [micPermission] is. */
-    @Volatile
-    var askNotifications: (() -> Unit)? = null
-
     /** The same for other permissions. Set and cleared with it. */
     @Volatile
     var permissions: PermissionRequester? = null
@@ -924,31 +916,12 @@ class AppContainer(
             androidMessageVoice(context, ::talkSounds, { ProjectionSpeaker.takeIf { projecting() && it.present } }),
             androidMessageEar(context, scope, projecting, ::talkSounds, ::speechPreferences) { micPermission.takeUnless { projecting() } },
             calls = calling, now = SystemClock::elapsedRealtime,
-            // On the phone the alarm tone comes before the words.
-            alarm = androidMessageVoice(
-                context, { if (projecting()) talkSounds() else TalkSounds.NONE }, { ProjectionSpeaker.takeIf { projecting() && it.present } }, alarm = true,
-            ),
             journal = journal,
         )
     }
 
     /** The phone rings, or a call goes on. */
     private val calling get() = combine(phoneCalls.ringing, phoneCalls.going) { rings, goes -> rings != null || goes != null }
-
-    /** The timers, reminders and lists, and what rings. Theirs is no assistant's: they come with it turned off, and in a safe start. */
-    val day: DayOnPhone by lazy {
-        val projecting = { car.state.value.projecting && !car.state.value.simulated }
-        DayOnPhone(
-            context, scope, controller.editorDispatcher, deviceMonitor,
-            say = { text, rings -> spokenMessages.alarms.say(text, Urgency.DUE, if (rings) TalkSound.RING else TalkSound.NOTICE) },
-            talk = talkActivity(), calls = calling, inCar = projecting, carOpened = { car.state.awaitOpened() },
-            askedOnCar = { !safeStart && assistant.display == TalkSurfaceKind.CAR },
-            inFront = { micPermission != null }, panelShown = { duePanel },
-            askNotifications = { askNotifications?.invoke() },
-            live = { !vehicleSimulated.value || developer?.realAutomationsWhileSimulated == true },
-            journal = journal,
-        )
-    }
 
     /**
      * The assistant. Off by default: then nothing network- or microphone-related exists, and Talk explains why. It
@@ -995,6 +968,9 @@ class AppContainer(
             phoneControls = PhoneControls(context) {
                 PhoneSurroundings(assistant.display == TalkSurfaceKind.CAR, phoneSound.awayFromPhone(), WirelessProjection.state.value.active)
             },
+            clockApp = PhoneClock(context) {
+                if (phoneLock.now(onCar = false) != PhoneLock.OPEN) R.string.clock_locked else if (!inSight.value) R.string.clock_behind else null
+            },
             own = OwnAutobahn(
                 context, scope, controller, phonePages, { assistant }, { carSources.value }, { carLoad.value },
             ),
@@ -1009,7 +985,6 @@ class AppContainer(
                 val words = context.getString(dev.quantumbagel.autobahn.assistant.android.R.string.assistant_problem_needs_phone)
                 scope.launch { spokenMessages.announcer.say(words, Urgency.PASSING) }
             },
-            day = { day.day },
             needs = setupNeeds(context, ::forCar) { assistant.runtime.settings.value.restrictedSettingsLikely },
             repliesByVoice = { bannerAccess.on && bannerAccess.shows == BannerDetail.TEXT },
             version = appVersion(context),

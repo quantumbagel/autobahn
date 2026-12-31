@@ -179,22 +179,6 @@ object CloseIntent {
     fun everything(text: String): Boolean = EVERYTHING.containsMatchIn(plain(text))
 }
 
-/** Whether the person's own words ask to end, remove or empty something of theirs. */
-object RemovalIntent {
-    private val ASKED = words(
-        "stop", "cancel", "end (the|my|it|that)", "turn off", "clear", "empty", "delete", "remove", "erase", "wipe", "forget", "get rid of", "(cross|check|tick)(ed)? ([\\p{L}' ]+ )?off",
-        "take [\\p{L}' ]*off", "done", "finished", "i (got|have) (it|them|the)", "bought", "start over",
-        "stopp?e?", "beende", "lösche?", "leere?", "entferne?", "streiche?", "erledigt", "fertig", "gekauft",
-        "arrête[rz]?", "annule[rz]?", "supprime[rz]?", "vide[rz]?", "efface[rz]?", "enlève", "raye[rz]?", "c'est fait", "fini", "acheté",
-        "detén", "cancela[r]?", "borra[r]?", "vac[ií]a[r]?", "elimina[r]?", "quita[r]?", "tacha[r]?", "hecho", "comprado", "terminado",
-        "ferma[re]?", "annulla[re]?", "cancella[re]?", "svuota[re]?", "togli", "fatto", "comprato", "finito",
-        "apaga[r]?", "limpa[r]?", "esvazia[r]?", "remove[r]?", "risca[r]?", "feito",
-        "annuleer", "verwijder(en)?", "wis(sen)?", "leeg", "maak [\\p{L} ]*leeg", "streep", "klaar", "gedaan", "gekocht",
-    )
-
-    fun asked(text: String): Boolean = ASKED.containsMatchIn(plain(text))
-}
-
 /** Whether the person's own words ask for something to happen by itself from now on. */
 object RuleIntent {
     private val ASKED = words(
@@ -274,9 +258,6 @@ object LookupIntent {
             "$THE(calendar|meetings?|appointments?|events?)", "kalender", "termine?", "calendrier", "rendez-vous", "calendario",
             "appuntament[oi]", "calendário", "afspraa?k(en)?",
         ),
-        OutsideText.OWN_WORDS to words(
-            "$THE(list|notes?|reminders?)", "liste", "notiz(en)?", "erinnerung(en)?", "rappels?", "lista", "notas?", "promemoria", "lijst(je)?",
-        ),
     )
 
     /** The kinds of text the person wants looked up. [latest] is what they would mean by "that". */
@@ -296,7 +277,7 @@ object CalendarIntent {
         "afspraak", "vergadering", "agenda", "daarheen",
     )
     private val ADD = words(
-        "add", "put", "schedule", "book", "create", "set up", "füge?", "trage?", "eintragen", "hinzufügen", "erstelle?", "ajoute[rz]?", "mets", "crée[rz]?",
+        "add", "put", "schedule", "book", "create", "set up", "remind", "erinnere?", "rappelle[rz]?", "recuérda(me)?", "ricorda(mi)?", "lembra(r|-me)?", "herinner", "füge?", "trage?", "eintragen", "hinzufügen", "erstelle?", "ajoute[rz]?", "mets", "crée[rz]?",
         "añade", "añadir", "agrega(r)?", "agendar", "pon", "crea(r)?", "aggiungi", "aggiungere", "metti", "adiciona(r)?", "marca(r)?", "voeg", "zet", "maak",
     )
     private val MOVE = words(

@@ -87,7 +87,7 @@ internal sealed class CalendarTool(protected val calendar: CalendarPort) : Tool 
 
         /** For a sentence of its own: with the day and both ends. */
         fun whole(words: CalendarWords): String =
-            if (event.allDay) "${words.say(firstDay)}, all day" else "${words.say(firstDay)} from ${words.span(from, to)}"
+            if (event.allDay) "${words.say(firstDay)}, all day" else if (from == to) start(words) else "${words.say(firstDay)} from ${words.span(from, to)}"
 
         private fun at(ms: Long, zone: ZoneId) = LocalDateTime.ofInstant(Instant.ofEpochMilli(ms), zone)
     }
@@ -385,7 +385,7 @@ internal class CalendarReadTool(calendar: CalendarPort) : CalendarTool(calendar)
  */
 internal class CalendarChangeTool(calendar: CalendarPort) : CalendarTool(calendar), TakesBack {
     override val name = "calendar_change"
-    override val sayings = Sayings(Topic.CALENDAR, "Add lunch with Sam on Friday at noon")
+    override val sayings = Sayings(Topic.CALENDAR, "Add lunch with Sam on Friday at noon", "Remind me at five to call Sam")
     override val plain = PlainWords("The calendar was changed.", "changing the calendar") { r ->
         when ((r.facts["action"] as? JsonPrimitive)?.content.takeIf { r.status == ResultStatus.OK }) {
             ADD -> "The event is in the calendar."
@@ -409,6 +409,7 @@ internal class CalendarChangeTool(calendar: CalendarPort) : CalendarTool(calenda
         Param("end", ParamType.STRING, "The new end, as 13:00. Default: an hour, or as long as it was.", required = false),
         Param("place", ParamType.STRING, "For add: where, if they said so.", required = false),
         Param("notes", ParamType.STRING, "For note, and for add if they gave some: the text, in their words.", required = false),
+        Param("remind", ParamType.BOOLEAN, "For add: true if they ask to be reminded of something at a time. The calendar alerts them at start.", required = false),
         Param("calendar", ParamType.STRING, "Only after they were asked which calendar: what they answered, such as 'the second one'.", required = false),
     )
     override val sensitivity = Sensitivity.CONSEQUENTIAL
@@ -442,23 +443,25 @@ internal class CalendarChangeTool(calendar: CalendarPort) : CalendarTool(calenda
         val day = args.string("day")?.let { look.words.day(it) ?: return no(ctx, "On which day?") }
         val start = args.string("start")?.let { CalendarWords.clock(it) ?: return no(ctx, "At what time?") }
         if (day == null && start == null) return no(ctx, "When should it be?")
+        val remind = args.bool("remind") == true
+        if (remind && start == null) return no(ctx, "At what time?")
         val from = when {
             start == null -> day!!.atStartOfDay()
             day != null -> day.atTime(start)
             // "At noon", said in the evening, is tomorrow's.
             else -> look.words.today.atTime(start).let { if (it.isBefore(look.now)) it.plusDays(1) else it }
         }
-        val to = if (start == null) from.plusDays(1) else end(args, from) ?: from.plusHours(1)
+        val to = if (start == null) from.plusDays(1) else end(args, from) ?: if (remind) from else from.plusHours(1)
         val calendars = calendar.calendars()
         if (calendars.isEmpty()) return ctx.result(this, ResultStatus.UNAVAILABLE, "There is no calendar on this phone that can be written.")
         val into = into(args, calendars) ?: return which(ctx, calendars)
         val place = args.string("place")?.take(200)
         val notes = args.string("notes")
-        val new = NewEvent(into.id, title, ms(look, from, start == null), ms(look, to, start == null), start == null, place, notes)
+        val new = NewEvent(into.id, title, ms(look, from, start == null), ms(look, to, start == null), start == null, place, notes, remind)
         val event = On(CalendarEvent(0, title, place, new.startMs, new.endMs, new.allDay), look.zone)
 
-        val beside = if (new.allDay) null else look.between(from, to)?.firstOrNull { !it.event.allDay && !it.event.free }
-        val words = "Add \"$title\" to your calendar${if (calendars.size > 1) " ${into.name}" else ""}, ${event.whole(look.words)}${place?.let { ", at $it" }.orEmpty()}${notes?.let { ", with the note \"$it\"" }.orEmpty()}." +
+        val beside = if (new.allDay || remind) null else look.between(from, to)?.firstOrNull { !it.event.allDay && !it.event.free }
+        val words = "Add \"$title\" to your calendar${if (calendars.size > 1) " ${into.name}" else ""}, ${event.whole(look.words)}${place?.let { ", at $it" }.orEmpty()}${notes?.let { ", with the note \"$it\"" }.orEmpty()}${if (remind) ", with an alert" else ""}." +
                 beside?.let { " ${it.name} is at that time too." }.orEmpty()
         val unsaid = unsaid(ctx, CalendarIntent.asksToAdd(ctx.userText) && ctx.said(title) && (notes == null || ctx.said(notes)))
         ask(ctx, Consequence(ConsequenceKind.ADD_EVENT, words, always = unsaid))?.let { return it }
@@ -466,8 +469,10 @@ internal class CalendarChangeTool(calendar: CalendarPort) : CalendarTool(calenda
         val seen = calendar.between(new.startMs - 1, new.endMs + 1)?.firstOrNull { it.id == id && it.startMs == new.startMs }
         offered = emptyList()
         if (args.string("calendar") != null) calendar.choose(into.id)
-        return if (seen?.title == title && (notes == null || noted(id, notes))) done(ctx, look, ADD, On(seen, look.zone), "Added")
-        else unsure(ctx, ADD, "I added it, but it doesn't show in your calendar as I wrote it. Look there when you can.")
+        return if (seen?.title == title && (notes == null || noted(id, notes))) when {
+            remind && calendar.details(id)?.alerts != true -> unsure(ctx, ADD, "It's in your calendar, but I can't see an alert there. Look at it when you can.")
+            else -> done(ctx, look, ADD, On(seen, look.zone), "Added", alert = remind)
+        } else unsure(ctx, ADD, "I added it, but it doesn't show in your calendar as I wrote it. Look there when you can.")
     }
 
     /** The calendar has [text] in the notes of [event]. */
@@ -595,10 +600,10 @@ internal class CalendarChangeTool(calendar: CalendarPort) : CalendarTool(calenda
         else -> null.also { changedIn = ctx.chosenIn }
     }
 
-    private fun done(ctx: ToolContext, look: Look, action: String, e: On, did: String): ToolResult {
+    private fun done(ctx: ToolContext, look: Look, action: String, e: On, did: String, alert: Boolean = false): ToolResult {
         val item = look.item(e)
         return ctx.result(
-            this, ResultStatus.OK, "$did ${e.name}${if (action == MOVE) " to " + e.whole(look.words).removePrefix("on ") else ", ${e.whole(look.words)}"}.",
+            this, ResultStatus.OK, "$did ${e.name}${if (alert) " to your calendar" else ""}${if (action == MOVE) " to " + e.whole(look.words).removePrefix("on ") else ", ${e.whole(look.words)}"}${if (alert) ", with an alert" else ""}.",
             items = listOf(item), selectable = true, select = item.id,
             facts = mapOf("action" to JsonPrimitive(action), "event" to JsonPrimitive(item.id)),
             outsideWords = true, card = look.card("In your calendar", listOf(e), severalDays = true),

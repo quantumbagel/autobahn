@@ -1,7 +1,0 @@
-<?xml version="1.0" encoding="utf-8"?>
-<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
-<!-- The timers, reminders and lists among the private data. The rest about them is the app's. -->
-<resources>
-    <string name="assistant_sharing_lists">Lists, notes and reminders</string>
-    <string name="assistant_sharing_lists_detail">What you wrote down, and when to remind you.</string>
-</resources>

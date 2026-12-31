@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- SPDX-License-Identifier: GPL-3.0-or-later -->
 <!--
-  Besides those for ringing on time, the app itself declares one permission: to ask Android's own question about battery limits, from
+  The app itself declares two permissions: to ask the clock app for a timer or an alarm, and to ask Android's own question about battery limits, from
   Settings, Setup, when the person taps Allow there. The libraries merge in what they need, each explained on the Privacy page:
   :car the connected-device foreground service, wake lock and optional notifications for a car session;
   opt-in wireless uses Bluetooth, Wi-Fi, local network, INTERNET and, up to API 32, location permissions; the same location permissions are
@@ -18,14 +18,8 @@
 
     <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />
 
-    <!--
-      Timers, reminders and alarms that ring on time (day/). USE_EXACT_ALARM comes with the installation, for apps whose timers and
-      alarms people rely on. The service type is Android's own for an app with exact alarms
-      that goes on ringing.
-    -->
-    <uses-permission android:name="android.permission.USE_EXACT_ALARM" />
-    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
-    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SYSTEM_EXEMPTED" />
+    <!-- To ask the clock app for a timer or an alarm. -->
+    <uses-permission android:name="com.android.alarm.permission.SET_ALARM" />
 
     <queries>
         <intent>
@@ -106,30 +100,6 @@
                 android:name="android.support.FILE_PROVIDER_PATHS"
                 android:resource="@xml/shared_paths" />
         </provider>
-
-        <!-- What is due, and the buttons of its notification. Only Autobahn's own pending intents reach it. -->
-        <receiver
-            android:name=".day.DayReceiver"
-            android:exported="false" />
-
-        <!-- Sets the alarms again. Autobahn turns it on only while a timer or a timed reminder waits, so nothing starts with the phone otherwise. -->
-        <receiver
-            android:name=".day.ClockReceiver"
-            android:enabled="false"
-            android:exported="false">
-            <intent-filter>
-                <action android:name="android.intent.action.BOOT_COMPLETED" />
-                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
-                <action android:name="android.intent.action.TIME_SET" />
-                <action android:name="android.intent.action.TIMEZONE_CHANGED" />
-            </intent-filter>
-        </receiver>
-
-        <!-- Runs only while something rings on this phone. -->
-        <service
-            android:name=".day.RingService"
-            android:exported="false"
-            android:foregroundServiceType="systemExempted" />
 
         <!-- Independent of the media listener. Only Android may bind, after explicit opt-in and OS access. -->
         <service

@@ -14,7 +14,7 @@ internal enum class Urgency(val patienceMs: Long) {
     /** Of use only about now, such as that a message came. */
     PASSING(20_000),
 
-    /** Somebody asked to be told, as with a timer: late is better than never. */
+    /** Somebody asked to be told: late is better than never. */
     DUE(30 * 60_000),
 }
 

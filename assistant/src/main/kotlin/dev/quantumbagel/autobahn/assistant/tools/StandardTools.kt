@@ -6,7 +6,6 @@ import dev.quantumbagel.autobahn.assistant.tool.TakesBack
 import dev.quantumbagel.autobahn.vehicle.signals.UnitSystem
 import dev.quantumbagel.autobahn.vehicle.signals.Units
 import dev.quantumbagel.autobahn.assistant.dashboard.DashboardHost
-import dev.quantumbagel.autobahn.assistant.day.Day
 import dev.quantumbagel.autobahn.assistant.memory.LongTermMemory
 import dev.quantumbagel.autobahn.assistant.memory.Preference
 import dev.quantumbagel.autobahn.assistant.metrics.AssistantMetrics
@@ -16,6 +15,7 @@ import dev.quantumbagel.autobahn.assistant.people.PeopleBook
 import dev.quantumbagel.autobahn.assistant.people.PeopleDesk
 import dev.quantumbagel.autobahn.assistant.port.AutobahnPort
 import dev.quantumbagel.autobahn.assistant.port.CalendarPort
+import dev.quantumbagel.autobahn.assistant.port.ClockPort
 import dev.quantumbagel.autobahn.assistant.port.HerePort
 import dev.quantumbagel.autobahn.assistant.port.MediaCatalogPort
 import dev.quantumbagel.autobahn.assistant.port.NavigationPort
@@ -188,12 +188,12 @@ class StandardPorts(
     val today: Today,
     val player: PlayerPort? = null,
     val savedPlaces: SavedPlacesPort? = null,
-    val day: Day? = null,
     val pages: WebPagePort? = null,
     val opener: PageOpener? = null,
     val people: PeoplePorts? = null,
     val calendar: CalendarPort? = null,
     val phone: PhoneControlsPort? = null,
+    val clock: ClockPort? = null,
     val autobahn: AutobahnPort? = null,
     val route: RoutePort? = null,
     val here: HerePort? = null,
@@ -227,7 +227,6 @@ object StandardTools {
         val lock = dashboard?.lock ?: PhoneLockPort { null }
         val read = { Units(units(), Locale.ROOT, hour24()) }
         val tools = ArrayList<Tool>()
-        ports.day?.let { tools += listOf(TimerTool(it), ReminderTool(it), ListTool(it)) }
         val pages = WebSources()
         ports.web?.let { tools += WebSearchTool(it, WebAnswers(pages, ports.opener), ports.language) }
         ports.pages?.let { tools += WebReadTool(it, pages, ports.opener) }
@@ -270,6 +269,7 @@ object StandardTools {
         }
         ports.calendar?.let { tools += listOf(CalendarReadTool(it), CalendarChangeTool(it)) }
         ports.phone?.let { tools += PhoneTool(it) }
+        ports.clock?.let { tools += ClockTool(it, hour24) }
         automation?.let { a ->
             tools += listOf(AutomationProposeTool(a, ports.apps, unreadable), AutomationListTool(a), AutomationChangeTool(a))
         }

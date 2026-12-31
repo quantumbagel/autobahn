@@ -4,7 +4,6 @@ package dev.quantumbagel.autobahn.assistant.android.ui
 import dev.quantumbagel.autobahn.assistant.android.R
 import dev.quantumbagel.autobahn.assistant.android.audio.RecognitionMode
 import dev.quantumbagel.autobahn.assistant.android.settle
-import dev.quantumbagel.autobahn.assistant.day.Deadline
 import dev.quantumbagel.autobahn.assistant.fake.AssistantRig
 import dev.quantumbagel.autobahn.assistant.json.obj
 import dev.quantumbagel.autobahn.assistant.port.SavedPlace
@@ -74,52 +73,11 @@ class TalkCardsTest {
     }
 
     @Test
-    fun theTimersCardShowsTheTimersAsTheyAreNow() = runTest {
-        val r = AssistantRig(
-            { 1_000_000L + testScheduler.currentTime }, backgroundScope,
-            provider = ScriptedProvider(listOf(ScriptedProvider.call("timer", obj("action" to "start", "seconds" to 300)), ScriptedProvider.say("All right."))),
-        )
-        val talk = TalkController(r.session, UiConfirmationPort {}, null, backgroundScope, day = r.day)
-        fun end() = ((talk.state.value.cards.single().card.shape as Card.Facts).large.single()).endsAtMs
-        talk.onIntent(TalkIntent.Send("set a timer for five minutes"))
-        settle()
-        val before = end()!!
-        // Its own window did this, not the assistant.
-        r.day.book.extend(r.day.book.view().timers.single().id, 120_000)
-        settle()
-        assertEquals(before + 120_000, end())
-        r.day.book.stopTimers(setOf(r.day.book.view().timers.single().id))
-        settle()
-        assertNull(end())
-        assertNull(talk.state.value.cards.single().card.action)
-    }
-
-    @Test
-    fun theRemindersCardShowsTheRemindersAsTheyAreNow() = runTest {
-        val r = AssistantRig(
-            { 1_000_000L + testScheduler.currentTime }, backgroundScope,
-            provider = ScriptedProvider(listOf(ScriptedProvider.call("reminder", obj("action" to "add", "text" to "Call Sam", "in_seconds" to 600)), ScriptedProvider.say("All right."))),
-        )
-        val talk = TalkController(r.session, UiConfirmationPort {}, null, backgroundScope, day = r.day)
-        fun row() = (talk.state.value.cards.single().card.shape as Card.Rows).rows.single()
-        talk.onIntent(TalkIntent.Send("remind me to call Sam in ten minutes"))
-        settle()
-        val before = row().detail!!
-        val id = r.day.book.view().reminders.single().id
-        r.day.book.later(id, Deadline.after(3_600_000, r.day.now()))
-        settle()
-        assertTrue(row().detail!!, row().title == "Call Sam" && row().detail != before && row().detail!!.startsWith("Again"))
-        r.day.book.remove(id)
-        settle()
-        assertEquals("No reminders", row().title)
-    }
-
-    @Test
     fun aLineAboutALookUpGoesWhereWhatItFoundIsThere() = runTest {
         val r = AssistantRig(
             { 1_000_000L + testScheduler.currentTime }, backgroundScope, provider = ScriptedProvider(
                 listOf(
-                    ScriptedProvider.call("web_search", obj("query" to "tram")), ScriptedProvider.call("timer", obj("action" to "start", "seconds" to 300)),
+                    ScriptedProvider.call("web_search", obj("query" to "tram")), ScriptedProvider.call("clock", obj("seconds" to 300)),
                     ScriptedProvider.call("web_read", obj("link" to "https://gone.example.test/")), ScriptedProvider.say("It opened."),
                 ),
             ),

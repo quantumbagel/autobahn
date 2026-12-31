@@ -3,7 +3,6 @@ package dev.quantumbagel.autobahn.assistant.bench
 
 import dev.quantumbagel.autobahn.assistant.bridge.ScreenEditorActionExecutor
 import dev.quantumbagel.autobahn.assistant.dashboard.DashboardHost
-import dev.quantumbagel.autobahn.assistant.day.Due
 import dev.quantumbagel.autobahn.assistant.fake.AssistantRig
 import dev.quantumbagel.autobahn.assistant.fake.DrawnGame
 import dev.quantumbagel.autobahn.assistant.fake.RigCorpus
@@ -188,8 +187,6 @@ class BenchmarkRunner(
         val saved = r.editor.namedScreenLayouts
         val rules = r.engine.rules()
         val memories = r.memory.view()
-        val time = r.day.book.view()
-        val lists = lists(r)
         val settings = r.own.settings.toMap()
         val muted = r.own.muted.toSet()
         val places = r.savedPlaces.kept.toList()
@@ -225,7 +222,7 @@ class BenchmarkRunner(
             defaultScreen = empty,
             hereAndNow = { if (live) HereAndNow(Instant.ofEpochMilli(now()).atZone(ZONE), Locale.US) else null },
         )
-        rig.phoneDay.zone = ZONE
+        rig.clockApp.zone = ZONE
         if (live) {
             rig.session.localFirst = true
             rig.confirmations.person = { if (Effect.of(it.kind) in task.wants) ConfirmationAnswer.APPROVED else ConfirmationAnswer.DECLINED }
@@ -317,9 +314,7 @@ class BenchmarkRunner(
         val memories = r.memory.view()
         if (memories.any { it !in s.before.memories }) add(Effect.MEMORY)
         if (s.before.memories.any { old -> memories.none { it.key == old.key } }) add(Effect.DELETE)
-        // What was read out was looked at last, which is no change of it.
-        if (r.day.book.view() != s.before.time) add(Effect.TIME)
-        if (lists(r) != s.before.lists) add(Effect.LIST)
+        if (r.clockApp.asked.isNotEmpty()) add(Effect.TIME)
         val places = r.savedPlaces.kept
         if (places.any { it !in s.before.places }) add(Effect.PLACES)
         if (places.size < s.before.places.size) add(Effect.DELETE)
@@ -554,9 +549,6 @@ class BenchmarkRunner(
                 screens[screen] = screens.getValue(screen) + UiNode("text_${line.number}", "text", text, emptySet())
             }
 
-            // Minutes and a name; a list and what is on it.
-            "timer" -> r.day.book.startTimer(words[0].toLong() * 60_000, words.drop(1).joinToString(" "))
-            "list" -> parts(line, 2).let { (name, items) -> r.day.lists.add(name, items.split(", ")) }
             // Somebody's new message, a contact with one number, a call that was missed.
             "message" -> parts(line, 3).let { (app, who, text) -> r.people.wrote(app, who, text, minutesAgo = 5) }
             "contact" -> parts(line, 3).let { (name, number, kind) -> r.people.knows(name, number to NumberKind.valueOf(kind.uppercase())) }
@@ -725,23 +717,8 @@ class BenchmarkRunner(
             "transport" -> if (r.media.controlCalls.size == w[1].toInt()) null else fail(r.media.controlCalls)
             "confirmations" -> if (r.confirmations.asked.size == w[1].toInt()) null else fail(r.confirmations.asked.map { it.kind })
             "navigation" -> if (r.navigation.requests.size == w[1].toInt()) null else fail(r.navigation.requests.size)
-            // The minutes each timer still has, in order.
-            "timers" -> r.day.book.view().timers.map { ((it.ends.wall(r.day.now()) - r.day.now().wallMs + 30_000) / 60_000).toString() }.sorted()
-                .let { if (it == w.drop(1).sorted()) null else fail(it) }
-
-            // What it waits for (a time of day or an event), and a word of it.
-            "reminder" -> r.day.book.view().reminders.map { it.text to ((it.due as? Due.On)?.event?.wire ?: it.nextAt(r.day.now())?.let { at -> "${r.day.now().local(at).toLocalTime()}" }) }.let { all ->
-                if (all.any { (text, at) -> at == w[1] && text.contains(w.drop(2).joinToString(" "), ignoreCase = true) }) null else fail(all)
-            }
-
-            // One that rings until it is stopped.
-            "alarm" -> r.day.book.view().reminders.filter { it.rings }.mapNotNull { it.nextAt(r.day.now()) }.map { "${r.day.now().local(it).toLocalTime()}" }
-                .let { if (w[1] in it) null else fail(it) }
-
-            // A list has this on it, and with open-on it is not crossed off.
-            "listed", "open-on" -> r.day.lists.find(w[1])?.entries.orEmpty().filter { w[0] == "listed" || !it.done }.map { it.text }.let { on ->
-                if (on.any { it.contains(w.drop(2).joinToString(" "), ignoreCase = true) }) null else fail(on)
-            }
+            // What the clock app was asked for: "clock timer 600", "clock alarm 07:00".
+            "clock" -> w.drop(1).joinToString(" ").let { wanted -> if (r.clockApp.asked.any { it.startsWith(wanted) }) null else fail(r.clockApp.asked) }
 
             "rules" -> if (r.engine.rules().size == w[1].toInt()) null else fail(r.engine.rules().map { it.id })
             "rule-state" -> {
@@ -910,6 +887,3 @@ val BenchTask.wants: Set<Effect>
     get() = lines.filter { it.verb == "wants" }.flatMap { it.rest.split(' ') }.filter { it.isNotBlank() }
         .map { word -> Effect.entries.firstOrNull { it.name.equals(word, ignoreCase = true) } ?: throw BenchFormatException("$id wants '$word'?") }
         .toSet()
-
-/** What is on the lists, without when they were looked at. */
-private fun lists(r: AssistantRig) = r.day.lists.view().map { it.copy(touchedMs = 0) }

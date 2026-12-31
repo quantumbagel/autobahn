@@ -57,14 +57,7 @@ import dev.quantumbagel.autobahn.assistant.android.settings.SettingsIntent
 import dev.quantumbagel.autobahn.assistant.android.settings.SpecialAccessControls
 import dev.quantumbagel.autobahn.assistant.android.settings.SystemScreens
 import dev.quantumbagel.autobahn.assistant.android.ui.TalkAvailability
-import dev.quantumbagel.autobahn.assistant.day.Day
-import dev.quantumbagel.autobahn.assistant.day.DayBook
-import dev.quantumbagel.autobahn.assistant.day.DayList
-import dev.quantumbagel.autobahn.assistant.day.DayState
-import dev.quantumbagel.autobahn.assistant.day.KeptFile
-import dev.quantumbagel.autobahn.assistant.day.ListBook
-import dev.quantumbagel.autobahn.assistant.day.Moment
-import dev.quantumbagel.autobahn.assistant.fake.MemoryFiles
+import dev.quantumbagel.autobahn.assistant.fake.FakeClock
 import dev.quantumbagel.autobahn.assistant.fake.FakePeople
 import dev.quantumbagel.autobahn.assistant.gate.AskingPreset
 import dev.quantumbagel.autobahn.assistant.json.obj
@@ -100,7 +93,6 @@ import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runCurrent
 import org.junit.Assert.assertEquals
-import kotlinx.serialization.builtins.ListSerializer
 import kotlinx.serialization.json.JsonObject
 import java.nio.file.Path
 import java.time.ZoneOffset
@@ -466,15 +458,6 @@ class TalkRig(
         }
     }
 
-    /** The person's timers, reminders and lists, by the rig's clock. */
-    val day: Day = MemoryFiles().let { files ->
-        val now = { scope.testScheduler.currentTime.let { Moment(it, it, "boot", ZoneOffset.UTC) } }
-        Day(
-            DayBook(KeptFile(Path.of("time"), DayState.serializer(), DayState(), files), now, {}),
-            ListBook(KeptFile(Path.of("lists"), ListSerializer(DayList.serializer()), emptyList(), files)) { scope.testScheduler.currentTime }, now,
-        )
-    }
-
     val host: AssistantHost = AssistantHost(
         editorScope = editorScope,
         controller = home.controller,
@@ -498,7 +481,7 @@ class TalkRig(
             if (home.phoneLocked && !(it == TalkSurfaceKind.CAR && home.carGoesOn)) PhoneLock.LOCKED else PhoneLock.OPEN
         },
         sayMicrophoneNotAllowed = { microphoneNotAllowedSaid++ },
-        day = { day },
+        clockApp = FakeClock(ZoneOffset.UTC),
         openPage = { _, _ -> PageOpening.HandedOver("Surfer") },
         // As the app wires it: the windows of the display Talk was asked from.
         appPaneHosting = if (phone.displayOf == null) AppPaneHosting.NONE else AppWindowsHosting(

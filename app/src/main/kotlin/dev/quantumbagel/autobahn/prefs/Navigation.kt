@@ -11,7 +11,6 @@ enum class SettingsPage {
     CAR_SCREEN, ASSISTANT,
     APPS, APP,
     AUTOMATIONS, AUTOMATION_EDITOR,
-    DAY,
     ABOUT, PRIVACY, REPORT, LICENSES, LICENSE, DEVELOPER;
 
     /** The page this one opens from, or null for a row of the settings list. */

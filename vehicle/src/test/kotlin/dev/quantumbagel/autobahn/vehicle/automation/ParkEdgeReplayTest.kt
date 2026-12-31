@@ -101,23 +101,6 @@ class ParkEdgeReplayTest {
         }
     }
 
-    /** A reminder waits for the same edge as a rule, without being one. */
-    @Test
-    fun aWatchedTriggerComesOnceWhereTheRuleRunsAndNotForWhatTheCarAlreadyDid() = runTest {
-        val s = session("acceptance-drive-light-gap-park")
-        val watch = TriggerWatch<String>(s.monitor)
-        val wanted = mapOf("park" to Trigger.BecameParked(), "connect" to Trigger.CarConnected, "leave" to Trigger.CarDisconnected)
-        val came = listOf("driving", "light", "gap", "dwell", "fired", "repeated").associateWith {
-            s.runTo(it)
-            watch.look(wanted)
-        }
-        // Looked at more seldom than the engine does, so its second of Park is over later.
-        assertEquals("connected before anybody asked", mapOf("repeated" to setOf("park")), came.filterValues { it.isNotEmpty() })
-        assertEquals("wanted before the app was started", setOf("connect"), TriggerWatch(s.monitor, before = setOf("connect")).look(wanted))
-        assertEquals("the automation ran by itself", 1, s.recorder.calls.size)
-        assertEquals("asked for while parked, it is for the next time", emptySet<String>(), TriggerWatch<String>(s.monitor).run { look(wanted) + look(wanted) })
-    }
-
     // ------------------------------------------------------------------ the other required replays
 
     @Test

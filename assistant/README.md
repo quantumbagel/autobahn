@@ -24,7 +24,7 @@ are grouped by benchmark, corpus, provider and timeline.
 | `session` | `AssistantSession`, `UserInput`, `TurnOutcome`, `SessionLimits` | The conversation: history, tool loop, Stop/End/disconnect, dropping late results |
 | `session` | `ToolRunner`, `Errand` | One tool call from its arguments to its record, whoever wants it. Knows no turn, model or history |
 | `session` | `ToolScope`, `OnPhone`, `Refusals`, `EarlyRequest` | Which tools a request declares; results the service doesn't get; replies after a refusal; the request sent early |
-| `session` | `LocalCommands`, `LocalWindows`, `LocalDay`, `LocalPhrases`, `DrivePhrases` | What the phone understands without a model |
+| `session` | `LocalCommands`, `LocalWindows`, `LocalPhrases`, `DrivePhrases` | What the phone understands without a model |
 | `tool` | `Tool`, `ToolGroup`, `ToolRegistry`, `ToolResult`, `Card`, `Sayings`, `RefKind` | The tool contract, structured results, what they look like and what people say for them |
 | `tools` | `StandardTools` and every built-in tool | One file per topic. [What to keep in mind](#the-tools-and-what-to-keep-in-mind) |
 | `gate` | `Gate`, `Asking`, `AppPermissions`, `Provenance`, `SensitiveApps` | Checks outside the model, and whose words a call is made of |
@@ -33,7 +33,7 @@ are grouped by benchmark, corpus, provider and timeline.
 | `provider` | `ModelProvider`, `ScriptedProvider`; `provider.chat`: `ChatCompletionsProvider`, `HttpPort` | Replaceable models |
 | `voice` | `Microphone`, `AudioPort`, `Guesses` | The microphone's state machine, whose `StateFlow` the indicator reads |
 | `dashboard`, `bridge` | `DashboardHost`, `ScreenView`, `ScreenEditorActionExecutor` | The display asked from, and automation actions as edits |
-| `day`, `people`, `memory`, `web` | `DayBook`, `ListBook`, `PeopleDesk`, `LongTermMemory`, `HtmlPage` | Timers and lists, who a name means, what was remembered, pages as text |
+| `people`, `memory`, `web` | `PeopleDesk`, `LongTermMemory`, `HtmlPage` | Who a name means, what was remembered, pages as text |
 | `ways` | `WayBook`, `WayWords` | [Ways through apps](#ways-that-are-known) that worked, taken again without a model |
 | `metrics`, `journal` | `AssistantMetrics`, `Journal`, `JournalLines` | Numbers without text; everything, while the user records it |
 | `rail` | `RailCommands` | Home, Back and Stop, which never wait on the assistant |
@@ -205,16 +205,6 @@ gate without the model. Set `source` and `asOfMs` for what Autobahn didn't find 
 - **Emergency numbers are never dialed.** The dialer opens, or the user is told to dial, also without a network or a permission.
 - **While it rings,** "answer", "decline" and "hang up" are understood here (`Tool.spoken`): a ring is shorter than a request.
 
-### Timers, reminders and lists
-
-They work on `Day`, which the host builds and keeps, because a timer rings with the assistant off too.
-
-- **A change is on the disk before it counts,** and a file that can't be read is moved aside (`KeptFile`). What *ends* something counts even if it can't be saved.
-- **A timer is a length, "at five" a time of the calendar** (`Deadline`, `Due`), so changing the clock or the time zone moves only the second.
-- **"Wake me at seven" is in the morning** (`SpokenTime.moment` with `waking`), and a reminder that rings (`alarm`). For everything else the next seven o'clock counts.
-- **`Day.timersCard` and `Day.remindersCard`** have all of them, so that a surface can put a new one in the place of an old one.
-- **An entry remembers whether the user said it.** If not, reading it back counts as a stranger's text.
-
 ### Searching, reading and showing the web
 
 - **Which addresses.** Only those of results, and a link that stands whole in the person's words of this request (`PersonLinks`). A page's text can't name one: an address can carry private words out.
@@ -227,21 +217,23 @@ They work on `Day`, which the host builds and keeps, because a timer rings with 
 A model leaves out a step that only fills a card. So once it has answered, code makes one card from its reply and from all that was found (`WebAnswers`, through `AnswerAware`): a score, else the page that was read, else the pages the answer is from, else the whole list if
 they asked for one. **A score is shown only if a page says it in its own words** (`ScoreText`), and not if another page contradicts it or the reply says it the other way round. What can't be told gets no card.
 
-### Calendar, phone and Autobahn
+### Calendar, clock app, phone and Autobahn
 
 - **Unread is not empty.** A calendar that couldn't be read never sounds like a free day. The event is read again after the yes and after the change.
 - **It always asks** if others are invited. Only the one time of a repeating event is changed.
 - **Notes and guests** come only with `details`: they make a request longer, and whoever sent the invitation wrote them. Inviting somebody would send mail, so no tool does.
+- **A reminder at a time** is an event of no length with an alert (`remind`), which is read back too.
+- **`ClockTool`** hands timers and alarms to the phone's clock app, which answers nothing. "Your clock has" is only said of an alarm that the phone shows (`ClockAnswer.Set`).
 - **`OwnSetting`** takes a setting only if nobody sees, hears or may do more through it, and it can be set back. The others are in `ByHand`, and the tool says where they are. A page that moves keeps its old name in `OwnPage.also`.
 
 ## Without the model
 
-If the provider can't be reached before anything was done, or the phone has no network (`offline`), the phone tries the sentence itself: `LocalCommands`, `LocalWindows`, `LocalDay`, `LocalPhrases` and `DrivePhrases`, English only. These become ordinary tool calls, so
+If the provider can't be reached before anything was done, or the phone has no network (`offline`), the phone tries the sentence itself: `LocalCommands`, `LocalWindows`, `LocalPhrases` and `DrivePhrases`, English only. These become ordinary tool calls, so
 names, grants and questions work as usual. For a minute after a failure it doesn't wait for the provider to fail again.
 
 ### Local first
 
-With `AssistantSession.localFirst` (on in the Android app), exact English commands run without a request even if the model could be reached: windows, sets, saved layouts, playback, timers and lists, the volume, "undo", "exit". **Only what is certain:** whole sentences, names that
+With `AssistantSession.localFirst` (on in the Android app), exact English commands run without a request even if the model could be reached: windows, sets, saved layouts, playback, the volume, "undo", "exit". **Only what is certain:** whole sentences, names that
 fit exactly one thing, nothing that might answer a question or refer to something chosen. Everything else goes to the model whole. If a local command fails, the model isn't asked to repeat it. The history gets a sentence of `PlainResults` that names nothing.
 **The answer is said whole** (`Tool.told`): somebody who drives doesn't read the card.
 

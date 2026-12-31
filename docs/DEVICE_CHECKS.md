@@ -63,9 +63,9 @@ The tablet's own microphone and a person's voice have only been tried in two sho
 
 ### 5. Timers and reminders (5 minutes)
 
-1. "Set a timer for one minute." When it rings, press **2 more minutes** in its window. The card in Talk counts down again. Press **Stop** there: the card says so.
-2. "Remind me in one minute to stretch." With Autobahn open it shows once, in its own window, and no notification lies over it. Press **In 10 minutes** there: the card has the new time.
-3. A timer for two minutes, then the screen off. Does it ring on time, with a voice that says which one?
+1. "Set a timer for one minute", "wake me at seven". Does your clock app have both, and does the answer claim no more than that? Nothing of the clock may stay in front.
+2. "Remind me in five minutes to stretch." It is in your calendar, and the calendar alerts you.
+3. "Remind me when I park" and "add milk to my shopping list": it says in a sentence that it doesn't keep these.
 
 ### 6. Looking things up (5 minutes)
 
@@ -80,7 +80,6 @@ Settings → About → Developer tools → **Simulated head unit**, **Connect co
 1. Open Talk on the car display. The examples fit whole and nothing scrolls. With the knob, no press lands on something you can't see, and what is lit can be read.
 2. Ask for something that needs a yes. The card is only as big as the question, and the answers are in sight, also with the largest letters. Is there still enough of the app behind it to drive by?
 3. Open an app that isn't installed any more, and a message whose app can't show in a window. Each says why, in letters you can read from the driver's seat.
-4. Let a timer ring there. Its panel stands beside Talk and doesn't cover its buttons.
 
 **At the end:** `python3 tools/assistant_log.py pull` and `show` list every request and why it went as it did. Then turn the recording off, delete it, and put back your layouts, settings and permissions.
 
@@ -123,11 +122,11 @@ Settings → About → Developer tools → **Simulated head unit**, **Connect co
 
 ### 5. A drive (15 minutes, the passenger)
 
-1. Before you go: "remind me to look at the tires when I park", and "open music whenever I park".
+1. Before you go: "open music whenever I park".
 2. "Take me to …". The map opens on the car display. "How long until we arrive?", "what's my next turn?", "avoid tolls", "find coffee on the way", "add a stop there".
 3. At speed, ask five things, one with a pause. Note what was cut off or misheard.
 4. "How much fuel is left?" Compare with the dashboard.
-5. Stop at a light. Neither the reminder nor the automation may come yet.
+5. Stop at a light. The automation may not come yet.
 6. "Stop navigation."
 
 ### 6. Messages and calls (5 minutes, parked)
@@ -138,9 +137,8 @@ Settings → About → Developer tools → **Simulated head unit**, **Connect co
 
 ### 7. Parking (5 minutes)
 
-1. Park. The reminder comes once, and Music opens once.
-2. Set a timer for one minute, with the phone locked. It is heard in the car and not on the phone.
-3. Pull out the cable. On the phone ask "why did the car disconnect?" and, from some steps away, "where did I park?"
+1. Park. Music opens once.
+2. Pull out the cable. On the phone ask "why did the car disconnect?" and, from some steps away, "where did I park?"
 
 **At the end:** pull and delete the recording as above. If the car showed a picture, a [log of its gear reports](#gear-reports) helps most.
 
@@ -436,20 +434,11 @@ Nothing here has been tried on a device. Use a test account with two calendars, 
 5. "Take me to my next meeting" with an address, with "Room 4" and with a video link, in the car with the phone locked.
 6. Take the permission away. In the car it says where to allow it, once, and nothing appears on the phone.
 
-### Timers, reminders and lists
+### Timers, alarms and reminders
 
-1. **Screen off, Autobahn swept away.** A timer for two minutes rings within a second or two with the phone's alarm tone, a voice says
-   which one, and the notification has Stop and 2 more minutes. Leave it: it stops after two minutes and leaves a notification. On
-   Android 17 look in `adb logcat` for `AudioHardening`: no line may name Autobahn.
-2. **After an hour asleep** (`adb shell dumpsys deviceidle force-idle`), and with the phone on silent.
-3. **Restart the phone** with a timer and a timed reminder waiting. Unlock it once. What passed meanwhile is told as late, the rest comes on
-   time. Then change the time zone and the clock: a timer keeps its length, "at five" stays at five.
-4. **In the car** the panel answers to touch and to the knob, and the first turn of the knob only lights a button. Pressing Talk ends the ringing. "Stop", "done" and "later" work by voice.
-5. **During a call and with music:** nothing rings into the call, and it comes right after. Music goes quieter and comes back.
-6. **"Wake me at seven",** in the evening, asked on the phone and in the car: the reply says tomorrow at seven in the morning. It rings then with the phone locked and Autobahn
-   swept away, for ten minutes or until Stop.
-7. **Notifications refused:** the first timer asks on the phone. After a no, the reply says it once and Settings, Reminders and lists offers it.
-8. **An alarm tone from a removed file or card,** and no offline voice installed: the other of the two is still heard.
+1. **The clock app** of the phone's maker and Google's: a timer with a name, an alarm for tomorrow and one for weekdays. With no clock app the answer says so.
+2. **In the car,** with the phone locked, and unlocked with another app in front: nothing is set, the answer says why, and nothing appears on the phone or the display.
+3. **A reminder** in a calendar that syncs: the alert comes on the phone, and is still there after the sync.
 
 ### The phone and Autobahn
 

@@ -159,7 +159,7 @@ class EarlyRequestTest {
             pause(r, words, 1_300)
         }
         // Commands the phone takes itself, and a sentence that goes on.
-        for (words in listOf("set a timer for ten minutes", "undo that", "never mind", "call Sam and", "play")) {
+        for (words in listOf("undo that", "never mind", "call Sam and", "play")) {
             hears(words)
             r.session.stop()
         }

@@ -3,6 +3,9 @@
 <!-- What the assistant says about the phone, the car connection and messages. It is heard more often than read: short, and no technical words. -->
 <resources>
     <string name="phone_volume_fixed">This device has no volume of its own. Use the volume of what it plays through.</string>
+    <string name="clock_none">There’s no clock app on this phone that takes this.</string>
+    <string name="clock_locked">Your phone is locked, so I can’t reach its clock app.</string>
+    <string name="clock_behind">I can only reach your clock app while Autobahn is open on your phone.</string>
 
     <string name="own_messages_off">Autobahn doesn’t show messages now, because that’s off. You can turn it on later on your phone, in Settings, Apps.</string>
     <string name="own_messages_no_access">Android doesn’t let Autobahn see your notifications, so no messages come up. You can allow it later on your phone, in Settings, Apps.</string>

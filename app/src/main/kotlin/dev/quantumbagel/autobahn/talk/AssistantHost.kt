@@ -25,7 +25,6 @@ import dev.quantumbagel.autobahn.assistant.android.settings.CarNeed
 import dev.quantumbagel.autobahn.assistant.android.ui.TalkIntent
 import dev.quantumbagel.autobahn.assistant.bridge.ScreenEditorActionExecutor
 import dev.quantumbagel.autobahn.assistant.dashboard.DashboardHost
-import dev.quantumbagel.autobahn.assistant.day.Day
 import dev.quantumbagel.autobahn.assistant.journal.Journal
 import dev.quantumbagel.autobahn.assistant.dashboard.WindowApps
 import dev.quantumbagel.autobahn.assistant.port.PageOpening
@@ -34,6 +33,7 @@ import dev.quantumbagel.autobahn.assistant.port.MessagesPort
 import dev.quantumbagel.autobahn.assistant.android.ports.PermissionRequester
 import dev.quantumbagel.autobahn.assistant.port.AutobahnPort
 import dev.quantumbagel.autobahn.assistant.port.PhoneAway
+import dev.quantumbagel.autobahn.assistant.port.ClockPort
 import dev.quantumbagel.autobahn.assistant.port.PhoneControlsPort
 import dev.quantumbagel.autobahn.assistant.port.PhoneLockPort
 import dev.quantumbagel.autobahn.assistant.port.PlayerPort
@@ -173,6 +173,7 @@ class AssistantHost(
     /** Asks Android for permissions on the phone's own screen; null while Autobahn isn't in front there. */
     private val permissions: () -> PermissionRequester? = { null },
     private val phoneControls: PhoneControlsPort? = null,
+    private val clockApp: ClockPort? = null,
     /** Autobahn's own settings, alerts, connection and pages, for the assistant. */
     private val own: AutobahnPort? = null,
     /** What the app's own features need from Android, for the page Setup. */
@@ -182,8 +183,6 @@ class AssistantHost(
     private val version: String = "dev",
     /** Talk was pressed in the car, and Android doesn't let Autobahn use the microphone: says so, and where that can be allowed later. */
     private val sayMicrophoneNotAllowed: () -> Unit = {},
-    /** The person's timers, reminders and lists. */
-    private val day: (() -> Day)? = null,
     /** Shows a web page in a browser window on the phone; null where there is no such window. */
     private val openPage: (suspend (String, String?) -> PageOpening)? = null,
     /** Hears what happens while the person records it. */
@@ -389,11 +388,11 @@ class AssistantHost(
             questionLost = {
                 asked == TalkSurfaceKind.PHONE && opened.value != TalkSurfaceKind.CAR && phoneLock(TalkSurfaceKind.PHONE) != PhoneLock.OPEN
             },
-            day = day?.invoke(),
             unreadable = ReadingSupport.NEVER,
             // In the car nobody has the phone in hand to answer on it.
             permissions = { permissions().takeIf { asked == TalkSurfaceKind.PHONE } },
             phoneControls = phoneControls,
+            clockApp = clockApp,
             autobahn = own,
             needs = needs,
             repliesByVoice = repliesByVoice,

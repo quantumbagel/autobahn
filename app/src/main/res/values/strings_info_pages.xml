@@ -17,7 +17,7 @@
     <string name="privacy_apps_title">To the apps you use</string>
     <string name="privacy_apps">Routes go to your map app, replies to the app the message came from, texts and calls to your carrier, and events to your calendar\'s account.</string>
     <string name="privacy_new_phone_title">To a new phone</string>
-    <string name="privacy_new_phone">When you set one up from this one, Android can copy your layouts, saved places, timers, reminders, lists and display settings. Never keys, your certificate, permissions, recordings, automations or the assistant\'s memory.</string>
+    <string name="privacy_new_phone">When you set one up from this one, Android can copy your layouts, saved places and display settings. Never keys, your certificate, permissions, recordings, automations or the assistant\'s memory.</string>
     <string name="privacy_shared_title">When you share it</string>
     <string name="privacy_shared">Problem reports, and recordings of the assistant if you turned them on, stay here until you share them.</string>
     <string name="privacy_stays">Everything else stays on this phone. Uninstalling deletes it.</string>

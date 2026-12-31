@@ -50,7 +50,7 @@ class UndoTool(
     override val plain = PlainWords("The change is undone.", "undoing the change")
     override val laterStepsNeedIt = true
     override val description =
-        "Undo what the person's last request changed, all of it in one step: windows, sets, the edge, the theme, a layout's name, playback, timers, reminders, lists, an automation, a new or renamed place, a route, the map app for routes, something newly remembered, a setting, the volume or an event that was added, on every display it changed. Call it once for \"undo that\" or \"put it back\"; it says what could not be undone."
+        "Undo what the person's last request changed, all of it in one step: windows, sets, the edge, the theme, a layout's name, playback, an automation, a new or renamed place, a route, the map app for routes, something newly remembered, a setting, the volume or an event that was added, on every display it changed. Call it once for \"undo that\" or \"put it back\"; it says what could not be undone."
     override val params = emptyList<Param>()
 
     /** What a request changed on one display. [before] is the revision it started from, [after] the screen when it was done. */

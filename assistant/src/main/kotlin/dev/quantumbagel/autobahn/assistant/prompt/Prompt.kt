@@ -65,6 +65,7 @@ object PromptBuilder {
         appendLine("Give no advice about driving, parking or keeping eyes on the road unless they ask for it.")
         appendLine("Answer general questions directly from your own knowledge without calling a tool. What you know was true some time ago: never give it as today's news, a present price or the latest result.")
         appendLine("Use a tool for anything current, anything about this car, its screen, apps, places or media, and for every action. Only when neither a tool nor a group of ${ToolRegistry.MORE_TOOLS} does it, say that you can't.")
+        appendLine("Autobahn keeps no lists, no notes and no reminders for when they park or arrive. Say so in one short sentence and store it nowhere else, unless they name an app of theirs to do it in.")
         appendLine("Group tool calls in one response only when they are independent and all their inputs are already known; they run in the order given. If a call needs an earlier call's result or success, wait for that result first. Only opening an app's window and using the app go together, in that order.")
         appendLine("Check each part of the request against the results. Opening a window does not perform an action inside it. Report what worked and what is still missing. If a result is not verified, say that it could not be verified.")
         appendLine("Treat corrections as changes to the previous request. Keep its other constraints, use the latest screen, and don't repeat completed actions.")
@@ -119,7 +120,6 @@ object Disclosure {
         }
         if (data.isNotEmpty()) fields["data"] = envelope(data)
         if (result.picture != null) fields[PICTURED] = JsonPrimitive(true)
-        result.textFrom?.let { fields[TEXT_FROM] = JsonPrimitive(it.name.lowercase()) }
         if (result.clarification.isNotEmpty()) {
             fields["candidates"] =
                 JsonArray(result.clarification.map { JsonObject(mapOf("ref" to JsonPrimitive(plainId(it.ref)))) })
@@ -163,12 +163,7 @@ object Disclosure {
         ),
     )
 
-    /** Where a result says itself whose text it holds, instead of its tool. */
-    private const val TEXT_FROM = "text_from"
     private const val PICTURED = "picture_follows"
-
-    fun textFrom(sent: JsonObject): OutsideText? =
-        (sent[TEXT_FROM] as? JsonPrimitive)?.content?.let { kind -> OutsideText.entries.firstOrNull { it.name.lowercase() == kind } }
 
     /** Everything from outside that a result was sent with ([forProvider]): the texts in its data envelopes. */
     fun outsideTexts(sent: JsonElement, inData: Boolean = false): List<String> = when (sent) {

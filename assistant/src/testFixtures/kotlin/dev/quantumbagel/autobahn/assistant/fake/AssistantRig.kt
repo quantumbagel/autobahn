@@ -10,13 +10,6 @@ import dev.quantumbagel.autobahn.vehicle.signals.Units
 import java.util.Locale
 import dev.quantumbagel.autobahn.assistant.bridge.ScreenEditorActionExecutor
 import dev.quantumbagel.autobahn.assistant.dashboard.DashboardHost
-import dev.quantumbagel.autobahn.assistant.day.Day
-import dev.quantumbagel.autobahn.assistant.day.DayBook
-import dev.quantumbagel.autobahn.assistant.day.DayList
-import dev.quantumbagel.autobahn.assistant.day.DayState
-import dev.quantumbagel.autobahn.assistant.day.KeptFile
-import dev.quantumbagel.autobahn.assistant.day.ListBook
-import dev.quantumbagel.autobahn.assistant.day.Moment
 import dev.quantumbagel.autobahn.assistant.gate.AppPermissions
 import dev.quantumbagel.autobahn.assistant.gate.AskingChoices
 import dev.quantumbagel.autobahn.assistant.gate.Grant
@@ -85,8 +78,8 @@ import dev.quantumbagel.autobahn.vehicle.signals.SignalValue
 import dev.quantumbagel.autobahn.vehicle.signals.Signals
 import dev.quantumbagel.autobahn.vehicle.time.VehicleClock
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.serialization.builtins.ListSerializer
 import java.nio.file.Path
+import java.time.ZoneOffset
 import java.time.DayOfWeek
 
 /** The synthetic corpora a rig is built from (JSON texts in the [FixtureCorpus] formats). */
@@ -163,7 +156,6 @@ class AssistantRig(
     hereAndNow: () -> HereAndNow? = { null },
     cautiousInApps: Boolean = true,
     /** The files of the timers, reminders and lists. A second rig on the same ones is the app after a restart. */
-    val dayFiles: MemoryFiles = MemoryFiles(),
     /** The ways through apps that worked. Null, as nearly everywhere here: every request goes to the model. */
     val ways: WayBook? = null,
     val signals: SignalRegistry = SignalRegistry.standard(),
@@ -270,15 +262,7 @@ class AssistantRig(
     val phone = FakePhoneControls()
     val own = FakeAutobahn { editor }
     val today = FixedToday(today)
-    val phoneDay = FakeDayPhone()
-
-    /** The phone's clocks are the rig's: they went on since it was started at 0. */
-    val day: Day = Day(
-        DayBook(KeptFile(Path.of("day/time.json"), DayState.serializer(), DayState(), dayFiles), ::moment, phoneDay),
-        ListBook(KeptFile(Path.of("day/lists.json"), ListSerializer(DayList.serializer()), emptyList(), dayFiles), now), ::moment, phoneDay,
-    )
-
-    private fun moment() = Moment(now() + phoneDay.clockOffMs, now(), phoneDay.boot, phoneDay.zone)
+    val clockApp = FakeClock(ZoneOffset.UTC)
     val people = FakePeople(clock)
     val peopleBook = PeopleBook(InMemoryPreferenceStore(), clock)
     val ledger = InMemoryRunLedger()
@@ -289,7 +273,7 @@ class AssistantRig(
     val permissions = AppPermissions(InMemoryGrantStore())
     val memory = LongTermMemory(preferences, clock)
     val registry = StandardTools.registry(
-        StandardPorts(web, places, apps, media, navigation, control, this.today, player, this.savedPlaces, day, pages, opener, people.ports, calendar, phone, own, route, here, parked, weather),
+        StandardPorts(web, places, apps, media, navigation, control, this.today, player, this.savedPlaces, pages, opener, people.ports, calendar, phone, clockApp, own, route, here, parked, weather),
         clock, monitor, dashboard, automation, memory, metrics, appActionBounds, { units.system },
         // As in the app: no car's message carries these.
         unreadable = setOf(Signals.IGNITION, Signals.FUEL_RANGE, Signals.BATTERY_LEVEL),
@@ -298,7 +282,7 @@ class AssistantRig(
     val session = AssistantSession(
         provider, registry, monitor, confirmations, clock, scope, dashboard, apps, tiles, audio,
         permissions, memory, metrics, limits = limits, media = media, now = hereAndNow, savedPlaces = this.savedPlaces,
-        player = player, offline = { offline }, asking = { asking }, sharing = { kept }, day = day, ways = ways,
+        player = player, offline = { offline }, asking = { asking }, sharing = { kept }, ways = ways,
     )
     val navigator = FakeRailNavigator()
     val rail = RailCommands(navigator, session)

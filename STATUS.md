@@ -26,8 +26,8 @@ What works, how we know, and what nobody has seen yet. Last updated 2026-12-31.
 | **Places.** "Find a gas station near me" | Yes | Tablet, by voice: all 8 searches found the right kind of place. Opening hours were rare. The position was made up | A real position. Driving |
 | **Routes.** "Take me home", "How long until we arrive?", "Avoid tolls" | Yes | Tablet, Google Maps: starting one worked 6 of 7 times. The miss, with no map open in the car, was fixed since. "Stop navigation" ended it, 2 of 2 | Next turn and arrival, stops, tolls, other map apps |
 | **Messages and calls.** "Read my messages", "Text Sam that I'm outside", "Call Sam" | Yes | [Emulator](docs/evidence/assistant/emulator-api37-20261230-people/README.md), with Android's own phone app and a real model, once or twice each: reading, replying, texting, calling, answering, declining, hanging up, calling back. Also with the phone locked. The words were handed over, not heard | A real phone and its messages app. Whether a microphone hears "answer" while it rings. WhatsApp and the like |
-| **Timers, reminders, lists.** "Set a timer for ten minutes" | Yes | Emulator: the pages, the cards and the panel of a ringing timer were looked at. Two reminders rang to the second with the screen off, [one after an update, one after a restart](docs/evidence/app/emulator-api37-20261231-release/README.md) | On a phone or in a car. Nobody has heard one |
-| **Calendar.** "What's next today?", "Am I free at three?", "Who's coming to my next meeting?" | Yes | Emulator, with a made-up calendar and a real model, once or twice each: what's next, free or not, adding, moving, deleting, the way to an event's address. Notes and guests only on a computer, with two real models | A real account that syncs, invitations, their notes and guests, repeating events, several calendars |
+| **Timers and alarms.** "Set a timer for ten minutes" | Yes | Emulator, with a stand-in for the AI service: Android's own clock app took a timer and an alarm. From a simulated car it did so only while the phone was unlocked and showed Autobahn. Otherwise Android refuses it, and the answer says why | Other clock apps. A phone or a car |
+| **Calendar.** "What's next today?", "Am I free at three?", "Who's coming to my next meeting?" | Yes | Emulator, with a made-up calendar and a real model, once or twice each: what's next, free or not, adding, moving, deleting, the way to an event's address. A reminder at five came with its alert. Notes and guests only on a computer, with two real models | A real account that syncs, invitations, their notes and guests, repeating events, several calendars |
 | **Weather.** "Will it rain tonight?" | Yes, with canned answers | **Nothing** | Real forecasts and warnings in the app |
 | **News, games, pages.** "Who won the game last night?", "Read me the second one" | Yes | A computer, with real sites and real models, searching with Claude, SearXNG and Tavily. Tablet: made-up results only | The cards with real results on a screen. Search at Anthropic's own address, and with OpenRouter |
 | **Your car.** "How much fuel is left?" | Yes, with a simulated car | **Nothing** | All of it |
@@ -60,7 +60,7 @@ What works, how we know, and what nobody has seen yet. Last updated 2026-12-31.
 | A car that is allowed while the phone is locked | The rules | Yes, real PIN, on 17 | | A phone. Android 13 to 16. [Apps stop there](#known-defects-and-gaps) |
 | Park detection | Yes | Simulated drive | | A real car's signals |
 
-Android 13 to 16 have run on emulators only: installing, two apps side by side, touch and typing, sets, a restart, Talk with a stand-in, a reminder, a simulated car ([record](docs/evidence/app/emulator-api31-36-20261231/README.md)).
+Android 13 to 16 have run on emulators only: installing, two apps side by side, touch and typing, sets, a restart, Talk with a stand-in, a simulated car ([record](docs/evidence/app/emulator-api31-36-20261231/README.md)).
 
 ## Release blockers
 
@@ -81,7 +81,7 @@ Android 13 to 16 have run on emulators only: installing, two apps side by side, 
 ## Known defects and gaps
 
 - **The assistant sometimes says that it saved or set something, and it didn't.** With Claude Sonnet that was 4 of about 600 tries on a computer: once a home address, three times a setting. If it matters, ask what is saved, such as
-  "What places have I saved?", "What's on my shopping list?" or "Which map app do you use?" If it isn't there, say it again.
+  "What places have I saved?" or "Which map app do you use?" If it isn't there, say it again.
 - **Apps in the car stop when the phone locks.** Letting them go on got the phone [stuck behind its lock screen](docs/evidence/windows/emulator-api37-20261230-lock-release/README.md#with-the-switch-on-the-lock-screen-got-stuck), so it isn't offered. While the car shows Autobahn it doesn't lock itself, with a cable or without. It does when its screen is turned off by hand.
 - **The accessibility service** can be on but not connected after an update of Autobahn. With App windows on, Autobahn repairs it by itself. Otherwise it says to turn it off and on.
 - **Android's screen can restart when a window opens,** through a fault in its compositor that app windows can meet. Seen once, on 13, in about 900 openings on emulators with 13 to 16, and not known from 17 ([record](docs/evidence/app/emulator-api31-36-20261231/README.md#open-androids-compositor)). App windows then have to be started again.

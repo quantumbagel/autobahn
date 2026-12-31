@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package dev.quantumbagel.autobahn.assistant.tools
 
-import dev.quantumbagel.autobahn.assistant.day.DayWords
 import dev.quantumbagel.autobahn.assistant.port.Forecast
 import dev.quantumbagel.autobahn.assistant.port.WeatherDay
 import dev.quantumbagel.autobahn.assistant.port.WeatherHour

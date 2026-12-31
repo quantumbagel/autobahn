@@ -5,6 +5,8 @@ import dev.quantumbagel.autobahn.assistant.port.AutobahnPort
 import dev.quantumbagel.autobahn.assistant.port.CalendarAccess
 import dev.quantumbagel.autobahn.assistant.port.CalendarEvent
 import dev.quantumbagel.autobahn.assistant.port.CalendarPort
+import dev.quantumbagel.autobahn.assistant.port.ClockAnswer
+import dev.quantumbagel.autobahn.assistant.port.ClockPort
 import dev.quantumbagel.autobahn.assistant.port.EventDetails
 import dev.quantumbagel.autobahn.assistant.port.NewEvent
 import dev.quantumbagel.autobahn.assistant.port.OwnCalendar
@@ -18,7 +20,9 @@ import dev.quantumbagel.autobahn.core.edit.EditRequest
 import dev.quantumbagel.autobahn.core.edit.EditSource
 import dev.quantumbagel.autobahn.core.edit.ScreenEditor
 import dev.quantumbagel.autobahn.core.screen.ThemeMode
+import java.time.DayOfWeek
 import java.time.LocalDateTime
+import java.time.LocalTime
 import java.time.ZoneId
 import java.time.ZoneOffset
 
@@ -75,7 +79,7 @@ class FakeCalendar(override var zone: ZoneId = ZoneId.of("America/New_York")) : 
     override suspend fun add(event: NewEvent): Long {
         added += event
         if (!forgets) events += CalendarEvent(++ids, event.title, event.place, event.startMs, event.endMs, event.allDay)
-        event.notes?.let { details[ids] = EventDetails(it, emptyList()) }
+        if (event.notes != null || event.alert) details[ids] = EventDetails(event.notes, emptyList(), event.alert)
         return ids
     }
 
@@ -162,4 +166,15 @@ class FakeAutobahn(private val editor: () -> ScreenEditor) : AutobahnPort {
         closed++
         comesBack = null
     }
+}
+
+/** A clock app that was [asked] for these: "timer 600 pasta", "alarm 07:00 [1, 2]". */
+class FakeClock(override var zone: ZoneId) : ClockPort {
+    val asked = ArrayList<String>()
+    var answer: ClockAnswer = ClockAnswer.HandedOver
+
+    override suspend fun timer(seconds: Int, name: String?) = answer.also { asked += "timer $seconds ${name.orEmpty()}".trim() }
+
+    override suspend fun alarm(at: LocalTime, days: List<DayOfWeek>, name: String?) =
+        answer.also { asked += "alarm $at${if (days.isEmpty()) "" else " ${days.map { it.value }}"}" }
 }

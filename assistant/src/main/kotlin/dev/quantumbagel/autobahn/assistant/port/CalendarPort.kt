@@ -43,9 +43,9 @@ data class Guest(val name: String, val answer: GuestAnswer) {
 
 /**
  * What an event says beyond when and where. [notes] are as the calendar has them, which can be HTML. [guests] are the others who are invited, or null
- * where the calendar doesn't tell.
+ * where the calendar doesn't tell. [alerts]: the calendar alerts the person when it starts.
  */
-data class EventDetails(val notes: String?, val guests: List<Guest>?) {
+data class EventDetails(val notes: String?, val guests: List<Guest>?, val alerts: Boolean = false) {
     override fun toString(): String = "EventDetails"
 }
 
@@ -57,6 +57,8 @@ data class OwnCalendar(val id: Long, val name: String, val account: String, val 
 data class NewEvent(
     val calendar: Long, val title: String, val startMs: Long, val endMs: Long, val allDay: Boolean, val place: String? = null,
     val notes: String? = null,
+    /** The calendar alerts the person when it starts. */
+    val alert: Boolean = false,
 ) {
     override fun toString(): String = "NewEvent"
 }

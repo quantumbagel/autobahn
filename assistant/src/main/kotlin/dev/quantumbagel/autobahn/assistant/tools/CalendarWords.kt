@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package dev.quantumbagel.autobahn.assistant.tools
 
-import dev.quantumbagel.autobahn.assistant.day.DayWords
 import java.time.DayOfWeek
 import java.time.LocalDate
 import java.time.LocalDateTime

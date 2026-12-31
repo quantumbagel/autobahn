@@ -18,7 +18,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -44,7 +43,6 @@ import dev.quantumbagel.autobahn.R
 import dev.quantumbagel.autobahn.app.AppContainer
 import dev.quantumbagel.autobahn.assistant.android.ui.talkWidth
 import dev.quantumbagel.autobahn.core.screen.DockPosition
-import dev.quantumbagel.autobahn.day.DuePanel
 import dev.quantumbagel.autobahn.banners.IncomingCall
 import dev.quantumbagel.autobahn.banners.phoneCalls
 import dev.quantumbagel.autobahn.places.routeAhead
@@ -58,7 +56,7 @@ import kotlinx.coroutines.delay
 
 /**
  * What the road brings, over whatever the display shows: a ringing phone on the car display (on the phone Android shows
- * it), whether another place may end the running route, and a timer or reminder that is due. The next turn is on the edge. Compose it last, with
+ * it), and whether another place may end the running route. The next turn is on the edge. Compose it last, with
  * [LocalRailEdge] around it.
  *
  * One at a time, and a call first. Over the notifications they come along the top, so Exit stays in sight.
@@ -66,10 +64,6 @@ import kotlinx.coroutines.delay
 @Composable
 internal fun RoadOverlay(container: AppContainer) {
     val onCar = LocalDashSurface.current == DashSurface.CAR
-    if (!onCar) DisposableEffect(container) {
-        container.duePanel = true
-        onDispose { container.duePanel = false }
-    }
     val ringing by phoneCalls.ringing.collectAsState()
     val places by container.places.state.collectAsState()
     val running by routeAhead.running.collectAsState()
@@ -81,9 +75,7 @@ internal fun RoadOverlay(container: AppContainer) {
         container.places.keepRoute()
     }
     val call = ringing.takeIf { onCar }
-    val due by container.day.ringer.due.collectAsState()
-    val first = due.firstOrNull()
-    if (call == null && instead == null && first == null) return
+    if (call == null && instead == null) return
     // Beside Talk where there is room, so that both can be read and closed. In the middle it would lie over it.
     val talking = container.assistant.openOn.collectAsState().value == if (onCar) TalkSurfaceKind.CAR else TalkSurfaceKind.PHONE
     BoxWithConstraints(Modifier.fillMaxSize().padding(LocalRailEdge.current.room())) {
@@ -99,7 +91,6 @@ internal fun RoadOverlay(container: AppContainer) {
         ).then(if (beside) Modifier.widthIn(max = left) else Modifier)
         if (call != null) key(call.key) { CallCard(call, at) }
         else if (instead != null) RouteQuestion(instead.label, { container.places.replaceRoute(onCar) }, container.places::keepRoute, at)
-        else if (first != null) key(first.id) { DuePanel(first, { container.day.ringer.done(first.id) }, { container.day.ringer.later(first.id) }, at) }
     }
 }
 

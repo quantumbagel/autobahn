@@ -285,15 +285,14 @@ simulation or parked.
 
 ### Timers, reminders and lists
 
-- **Ours, not the clock app's** (2026-12-30). Android tells nothing back about a timer in the clock app, so nobody could answer "how long left?". Ours
-  ring in the car, count down on the card and work offline. "Wake me at seven" is a reminder of ours that rings, in the
-  morning, since 2026-12-31. The phone's clock app couldn't be reached from the car, and didn't say whether it had set anything.
-- **`USE_EXACT_ALARM`, not a question.** Timers and alarms are what Android has it for. The other permission is off for new installs from Android
-  13 on, and nobody can turn it on while the phone is in a pocket. If Autobahn ever goes to Google Play, that has to be declared there.
-- **A reminder is no automation.** It uses the same triggers, but needs no approval and does nothing except remind.
-- **Clearing a list isn't asked about,** because "undo" brings it back. After text by a stranger was read, the model can remove only what
-  the person's own words ask to remove.
-- **An hour that can be morning or evening** is the next one that comes, also for a repeating reminder. The reply always says which.
+Autobahn keeps none of its own (2026-12-31, a day after we'd built them). The owner: "timers/reminders should only work as a proxy to a proper app". Your phone has good apps for all of this, and from 0.4.0 on MCP reaches more of them.
+
+Timers and alarms go to the clock app through Android's `AlarmClock` intents. Those don't answer, so the assistant says that it asked. It only says an alarm is set when it can see it as the phone's next one, and it can't tell you how long a timer has left.
+
+From the car this usually doesn't work. Android only lets us open another app while Autobahn is showing on the unlocked phone, and otherwise refuses without telling us (tried on the emulator, Android 17). The assistant then says why. We don't open the
+clock over what's on the car's display.
+
+"Remind me at five" becomes an event with an alert in your calendar. If you don't give a time, the assistant asks for one. For lists, notes and "when I park" it says that Autobahn doesn't keep these, or does it in an app you name. It doesn't store them in its memory.
 
 ## Privacy and release
 
@@ -303,7 +302,7 @@ simulation or parked.
 - Keep secrets, tokens, transcripts, third-party screenshots, account data, precise locations and personal notifications
   out of ordinary diagnostics and Git. Use synthetic examples. Grant each integration only its own access. Never let
   credentials, app grants, choices of when to ask or what the AI service gets, car permissions, recordings or automation approvals move to another phone.
-- **No backup and no shared layouts, 2026-12-31.** A layout, a place or a rule is made again in a minute. Android's own copy to a new phone carries layouts, places, timers, lists and
+- **No backup and no shared layouts, 2026-12-31.** A layout, a place or a rule is made again in a minute. Android's own copy to a new phone carries layouts, places and
   display settings, and nothing goes to a cloud. A file that also holds something that must stay, such as the assistant's settings or the automations with their approval, stays whole.
 - **One report, and the person shares it, 2026-12-31.** It is a text they read whole and can change, with what a list of tried cars and phones needs. So it names the phone's model and the car's make, model, year and head
   unit without a switch for that, because without them it helps nobody. It never holds names, messages, places, addresses, keys, a car's id or Bluetooth addresses, and a test holds that. Nothing is sent by itself.

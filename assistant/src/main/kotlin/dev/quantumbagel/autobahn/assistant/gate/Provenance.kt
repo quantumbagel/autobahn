@@ -70,7 +70,7 @@ class Provenance(request: ModelRequest, registry: ToolRegistry) {
 
             is ModelMessage.Assistant -> since.forEach { sources += Source(it.from, it, listOf(m.text)) }
             is ModelMessage.ToolOutput -> {
-                val kind = Disclosure.textFrom(m.content) ?: registry[m.name]?.outsideText ?: OutsideText.OTHER
+                val kind = registry[m.name]?.outsideText ?: OutsideText.OTHER
                 val texts = Disclosure.outsideTexts(m.content)
                 read(kind, texts)
                 if (Disclosure.pictured(m.content)) {

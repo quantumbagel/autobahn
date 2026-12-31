@@ -117,7 +117,7 @@ class PhoneAndSettingsTest {
         assertEquals("it is on the page all the same, with the way to it", OwnPage.SETUP, read.missing?.where)
 
         val onPhone = r.session.submit(UserInput.Speech("What can you do?"))
-        assertEquals("I can arrange your apps, play music, find places and set timers and reminders. You can see all of it on the screen now, in words to say.", onPhone.reply)
+        assertEquals("I can arrange your apps, play music, find places and ask your clock app for a timer. You can see all of it on the screen now, in words to say.", onPhone.reply)
         assertEquals(listOf(OwnPage.WHAT_CAN_I_SAY), r.own.opened)
         r.own.onCar = true
         val inCar = r.session.submit(UserInput.Typed("what can i say", aloud = true))

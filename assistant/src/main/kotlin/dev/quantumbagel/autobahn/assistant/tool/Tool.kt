@@ -94,6 +94,7 @@ value class ToolCapability(val id: String) {
         val CALLS = ToolCapability("calls")
         val CALENDAR = ToolCapability("calendar")
         val PHONE_CONTROLS = ToolCapability("phone_controls")
+        val CLOCK = ToolCapability("clock")
         val AUTOBAHN = ToolCapability("autobahn")
     }
 }
@@ -192,9 +193,6 @@ enum class OutsideText(val from: String) {
     MESSAGE("a message"),
     EVENT("your calendar"),
 
-    /** What the person had written down themselves: their lists, notes and reminders. */
-    OWN_WORDS("your lists and reminders"),
-
     /** What a map app says of its route: where the person is, and when they get where. */
     ROUTE("your route"),
 
@@ -206,7 +204,7 @@ enum class OutsideText(val from: String) {
     ;
 
     /** A stranger can have written it for the assistant to read. A model that has read it may be doing what that stranger wants. */
-    val byStrangers: Boolean get() = this != NAMES && this != OWN_WORDS && this != ROUTE && this != KEPT_PLACE
+    val byStrangers: Boolean get() = this != NAMES && this != ROUTE && this != KEPT_PLACE
 
     /** It is between the person and somebody else. Pages are for everyone, and names are on the screen anyway. */
     val isPrivate: Boolean get() = this != NAMES && this != PAGE
@@ -216,7 +214,6 @@ enum class OutsideText(val from: String) {
         get() = when (this) {
             MESSAGE -> PrivateData.MESSAGES
             EVENT -> PrivateData.CALENDAR
-            OWN_WORDS -> PrivateData.LISTS_AND_REMINDERS
             else -> null
         }
 }
@@ -623,9 +620,8 @@ fun ToolContext.result(
     clarification: List<Candidate> = emptyList(),
     outsideWords: Boolean = !tool.ownMessages,
     card: Card? = null,
-    textFrom: OutsideText? = null,
     question: String? = null,
 ): ToolResult = ToolResult(
     newResultId(), tool.name, status, message, nowMs, verified, unverifiedReason, items, facts, dataFacts, sources,
-    selectable, select, clarification, outsideWords = outsideWords, card = card, textFrom = textFrom, question = question,
+    selectable, select, clarification, outsideWords = outsideWords, card = card, question = question,
 )
