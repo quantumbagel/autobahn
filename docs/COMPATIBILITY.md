@@ -18,7 +18,7 @@ the results for the rest of Autobahn.
 You start a small companion from Autobahn's own APK, either with Shizuku on the phone or with one `adb` command from a
 computer. You have to start it again after every reboot and every Autobahn update. It runs as the adb shell user, which is
 allowed to do what an ordinary app isn't: it gives each pane its own display, starts the app there, forwards touch and keeps
-the keyboard in the pane. It needs Android 12 or later. [windows/README.md](../windows/README.md) explains how it works and
+the keyboard in the pane. It needs Android 13 or later. [windows/README.md](../windows/README.md) explains how it works and
 [which apps it refuses to open](../windows/README.md#what-the-companion-opens), such as Android's settings.
 
 | App | Open | Beside another app | Resize | Tap | Type | Evidence |
@@ -26,7 +26,8 @@ the keyboard in the pane. It needs Android 12 or later. [windows/README.md](../w
 | Amazon Music (`com.amazon.mp3`) | Works (tablet) | Works (tablet) | Works (tablet) | Not tried | Not tried | [Tablet][T] |
 | Moonfin (`org.moonfin.androidtv`) | Works (tablet) | Works (tablet) | Works (tablet) | Not tried | Not tried | [Tablet][T] |
 | Google Maps | Works (tablet) | Works (tablet) | Works (tablet) | Not tried | Not tried | [Tablet][T] |
-| Clock (AOSP, `com.android.deskclock`) | Works (emulator) | Works (emulator) | Not tried | Works (emulator) | Not tried | [Emulator][W] |
+| Clock (AOSP, `com.android.deskclock`) | Works (emulator) | Works (emulator) | Works (emulator) | Works (emulator) | Not tried | [Emulator][W], [Android 13 to 16][V] |
+| Files (AOSP, `com.android.documentsui`) | Works (emulator) | Works (emulator) | Works (emulator) | Works (emulator) | Works (emulator) | [Android 13 to 16][V] |
 | Probe (ours) | Works (tablet, emulator) | Works (tablet, emulator) | Works (emulator) | Works (emulator) | Works (tablet, emulator) | [Tablet][L], [emulator][W] |
 
 Amazon Music, Moonfin and Google Maps, on the tablet:
@@ -117,8 +118,7 @@ haven't been tried.
 Without the companion there are two ways in: the app accepts events through an interface of its own, or you turn on an
 accessibility service in Android's settings. Google Play limits what such a service may do on its own.
 
-The assistant uses the accessibility service to read and operate an app in its window. That needs Android 11, for
-`getWindowsOnAllDisplays()`. It worked on the emulator with the probe
+The assistant uses the accessibility service to read and operate an app in its window (`getWindowsOnAllDisplays()`). It worked on the emulator with the probe
 ([S26](evidence/app/emulator-api37-20261224/README.md)). On the tablet, Android reported the service as crashed, so the test
 [supplied its own connection][L]. Where the service can't see the window, the assistant says so.
 
@@ -136,8 +136,7 @@ The assistant uses the accessibility service to read and operate an app in its w
 ### Android behavior that surprised us
 
 - An app can't open even its own first activity on a virtual display it created. A `Presentation` shows there, but doesn't
-  count as being present on the display. Android 10's source made an exception for the display's owner. We haven't tried
-  Android 10 to 12.
+  count as being present on the display. Android 10's source made an exception for the display's owner.
 - Creating a display with the raw `ALWAYS_UNLOCKED` flag (`1<<12`) gave no error (`E2e`). We don't know whether the flag did
   anything, so this says nothing about the lock screen.
 - Injecting touch from an instrumented test fails with `IllegalArgumentException` instead of `SecurityException`. No public API
@@ -161,4 +160,5 @@ Measured on an emulator with the simulated head unit and a test screen instead o
 [T]: evidence/windows/tab-s11-api37-20261220/README.md
 [L]: evidence/assistant-tablet-2026-12-25.md#live-app-windows-tasks
 [W]: evidence/windows/emulator-api37-20261219-app-windows/README.md
+[V]: evidence/app/emulator-api31-36-20261231/README.md
 [labs]: evidence/windows/emulator-api37-20261217/labs-instrumented.json

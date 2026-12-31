@@ -12,7 +12,7 @@ What works, how we know, and what nobody has seen yet. Last updated 2026-12-31.
 ## How to read the tables
 
 - **Automated:** tests on a computer. The AI model, the apps, the microphone and the car are stand-ins, so they show that Autobahn does the right thing with an answer, not that a real model gives it.
-- **Emulator:** Android 17 on a computer, with a simulated car.
+- **Emulator:** Android 17 on a computer, with a simulated car. Where it says so, Android 13 to 16 too.
 - **Tablet:** a Samsung Galaxy Tab S11 with Android 17, real apps, a real AI model (mostly `claude-sonnet-5-6`), a simulated car and a **synthetic voice**.
 
 ## What the assistant does
@@ -57,10 +57,10 @@ What works, how we know, and what nobody has seen yet. Last updated 2026-12-31.
 | Layouts | Yes | Yes, before the present look | | |
 | Moving to a new phone | The list of files | | | Android copying them |
 | Car picture, touch, sound, knob | Yes, except the knob | Simulated car | Simulated car, 1080p at 30 and 60 fps | **A real car**, over a cable or wireless |
-| A car that is allowed while the phone is locked | The rules | Yes, real PIN | | A phone. Android 15 and 16. [Apps stop there](#known-defects-and-gaps) |
+| A car that is allowed while the phone is locked | The rules | Yes, real PIN, on 17 | | A phone. Android 13 to 16. [Apps stop there](#known-defects-and-gaps) |
 | Park detection | Yes | Simulated drive | | A real car's signals |
 
-Only Android 17 has been tried.
+Android 13 to 16 have run on emulators only: installing, two apps side by side, touch and typing, sets, a restart, Talk with a stand-in, a reminder, a simulated car ([record](docs/evidence/app/emulator-api31-36-20261231/README.md)).
 
 ## Release blockers
 
@@ -84,6 +84,7 @@ Only Android 17 has been tried.
   "What places have I saved?", "What's on my shopping list?" or "Which map app do you use?" If it isn't there, say it again.
 - **Apps in the car stop when the phone locks.** Letting them go on got the phone [stuck behind its lock screen](docs/evidence/windows/emulator-api37-20261230-lock-release/README.md#with-the-switch-on-the-lock-screen-got-stuck), so it isn't offered. While the car shows Autobahn it doesn't lock itself, with a cable or without. It does when its screen is turned off by hand.
 - **The accessibility service** can be on but not connected after an update of Autobahn. With App windows on, Autobahn repairs it by itself. Otherwise it says to turn it off and on.
+- **Android's screen can restart when a window opens,** through a fault in its compositor that app windows can meet. Seen once, on 13, in about 900 openings on emulators with 13 to 16, and not known from 17 ([record](docs/evidence/app/emulator-api31-36-20261231/README.md#open-androids-compositor)). App windows then have to be started again.
 - `CredentialVault` seals keys without associated data, so someone with write access to the app's private files could swap
   them. Fixing it needs a format change and a migration.
 - `D_TwoPaneTest`: a tap just as the neighboring window closed was lost in 4 of 13 runs. Cause unknown.

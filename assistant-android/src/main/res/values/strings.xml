@@ -37,7 +37,7 @@
     <string name="assistant_problem_recognizer_unavailable">Speech recognition isn\'t available.</string>
     <string name="assistant_problem_focus_denied">Another app is using audio.</string>
     <string name="assistant_problem_focus_lost">Another app took over audio.</string>
-    <string name="assistant_problem_car_recognition">Your car\'s microphone needs Android 13 or later.</string>
+    <string name="assistant_problem_car_recognition">Your phone has no speech recognition, which your car\'s microphone needs.</string>
     <string name="assistant_problem_car_microphone">Couldn\'t use your car\'s microphone.</string>
 
     <!-- Off or not set up: one short state. -->

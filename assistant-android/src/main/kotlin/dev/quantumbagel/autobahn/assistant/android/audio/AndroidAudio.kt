@@ -9,7 +9,6 @@ import android.media.AudioAttributes
 import android.media.AudioFocusRequest
 import android.media.AudioFormat
 import android.media.AudioManager
-import android.os.Build
 import android.os.Bundle
 import android.os.Handler
 import android.os.LocaleList
@@ -21,7 +20,6 @@ import android.speech.SpeechRecognizer
 import android.speech.tts.TextToSpeech
 import android.speech.tts.UtteranceProgressListener
 import android.speech.tts.Voice
-import androidx.annotation.RequiresApi
 import androidx.core.content.ContextCompat
 import dev.quantumbagel.autobahn.assistant.voice.ReplyLanguage
 import dev.quantumbagel.autobahn.assistant.voice.VoiceChoice
@@ -47,18 +45,12 @@ object SpeechErrors {
         SpeechRecognizer.ERROR_SPEECH_TIMEOUT, SpeechRecognizer.ERROR_NO_MATCH -> null
         SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS -> SpeechError.PERMISSION
         SpeechRecognizer.ERROR_NETWORK, SpeechRecognizer.ERROR_NETWORK_TIMEOUT -> SpeechError.NETWORK
-        SpeechRecognizer.ERROR_RECOGNIZER_BUSY, TOO_MANY_REQUESTS -> SpeechError.BUSY
-        SpeechRecognizer.ERROR_SERVER, SERVER_DISCONNECTED -> SpeechError.SERVER
+        SpeechRecognizer.ERROR_RECOGNIZER_BUSY, SpeechRecognizer.ERROR_TOO_MANY_REQUESTS -> SpeechError.BUSY
+        SpeechRecognizer.ERROR_SERVER, SpeechRecognizer.ERROR_SERVER_DISCONNECTED -> SpeechError.SERVER
         SpeechRecognizer.ERROR_AUDIO -> SpeechError.AUDIO
-        LANGUAGE_NOT_SUPPORTED, LANGUAGE_UNAVAILABLE -> SpeechError.UNAVAILABLE
+        SpeechRecognizer.ERROR_LANGUAGE_NOT_SUPPORTED, SpeechRecognizer.ERROR_LANGUAGE_UNAVAILABLE -> SpeechError.UNAVAILABLE
         else -> SpeechError.OTHER
     }
-
-    // Added in API 31; written as values so the mapping compiles against minSdk 29 without InlinedApi.
-    private const val TOO_MANY_REQUESTS = 10
-    private const val SERVER_DISCONNECTED = 11
-    private const val LANGUAGE_NOT_SUPPORTED = 12
-    private const val LANGUAGE_UNAVAILABLE = 13
 }
 
 private fun recognitionListener(listener: SpeechInputListener, done: () -> Unit) = object : RecognitionListener {
@@ -106,10 +98,10 @@ internal fun recognizeIntent(context: Context, wanted: SpeechPreferences, mode: 
         putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, GUESSES)
         putExtra(RecognizerIntent.EXTRA_PREFER_OFFLINE, true)
         // A recognizer puts stars in place of words it finds offensive, unless it is told not to.
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) putExtra(RecognizerIntent.EXTRA_MASK_OFFENSIVE_WORDS, false)
+        putExtra(RecognizerIntent.EXTRA_MASK_OFFENSIVE_WORDS, false)
         putExtra(RecognizerIntent.EXTRA_CALLING_PACKAGE, context.packageName)
         val names = wanted.namesFor(mode)
-        if (names.isNotEmpty() && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+        if (names.isNotEmpty()) {
             putStringArrayListExtra(RecognizerIntent.EXTRA_BIASING_STRINGS, ArrayList(names))
         }
     }
@@ -120,7 +112,6 @@ private const val GUESSES = 5
  * Recognition of PCM16 read from [source], which stays open until the recognizer is done, instead of a microphone. It goes on
  * through pauses, and ends with the audio.
  */
-@RequiresApi(Build.VERSION_CODES.TIRAMISU)
 private fun suppliedAudioIntent(
     context: Context, source: ParcelFileDescriptor, format: PcmFormat, wanted: SpeechPreferences, mode: RecognitionMode,
 ): Intent =
@@ -136,7 +127,7 @@ private fun suppliedAudioIntent(
  * Platform `SpeechRecognizer`, one instance per utterance. **Main thread only**: the platform throws on any other
  * thread, so the app wraps it in [OwnerThreadSpeechInput] with [MainPoster] (the platform does that in
  * `AndroidAssistantPlatform`). Created and destroyed on the main thread. With [onDevice] it is the platform's
- * on-device recognizer (Android 12+, when the phone has one); otherwise the installed recognition service with
+ * on-device recognizer (when the phone has one); otherwise the installed recognition service with
  * "prefer offline" set, which that service may or may not honour. The platform puts the two behind a
  * [FallbackSpeechInput], so an on-device recognizer that lacks the language falls back to the service.
  *
@@ -153,7 +144,7 @@ class AndroidSpeechInput(
 
     override val mode: RecognitionMode
         get() = when {
-            onDevice -> if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && SpeechRecognizer.isOnDeviceRecognitionAvailable(context)) {
+            onDevice -> if (SpeechRecognizer.isOnDeviceRecognitionAvailable(context)) {
                 RecognitionMode.ON_DEVICE
             } else {
                 RecognitionMode.UNAVAILABLE
@@ -165,7 +156,7 @@ class AndroidSpeechInput(
 
     override fun start(listener: SpeechInputListener) {
         cancel()
-        val r = if (onDevice && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+        val r = if (onDevice) {
             SpeechRecognizer.createOnDeviceSpeechRecognizer(context)
         } else {
             SpeechRecognizer.createSpeechRecognizer(context)
@@ -441,14 +432,12 @@ class AndroidMicPermission(
 
 /**
  * The platform side of recognizing car microphone PCM: a `ParcelFileDescriptor` pipe whose read end goes into the
- * intent as `RecognizerIntent.EXTRA_AUDIO_SOURCE` (Android 13, API 33, and later; the platform builds this class only
- * there). [PipedPcmRecognizer] chooses the recognizer and keeps the read end open until it is done. Main thread only.
+ * intent as `RecognizerIntent.EXTRA_AUDIO_SOURCE`. [PipedPcmRecognizer] chooses the recognizer and keeps the read end open until it is done. Main thread only.
  *
  * **Implemented but unverified**: whether a given recognizer honours a supplied source must be checked on each device.
  * Autobahn never opens the phone microphone itself for a car Talk, but a recognizer that ignores the extra may record
  * from the phone microphone on its own; the README's on-device check says how to see that.
  */
-@RequiresApi(Build.VERSION_CODES.TIRAMISU)
 class AndroidSuppliedAudio(
     private val context: Context,
     private val wanted: () -> SpeechPreferences = { SpeechPreferences.NONE },

@@ -2,7 +2,6 @@
 package dev.quantumbagel.autobahn.banners
 
 import android.content.Context
-import android.os.Build
 import dev.quantumbagel.autobahn.assistant.android.audio.AndroidAudioFocus
 import dev.quantumbagel.autobahn.assistant.android.audio.AndroidMicPermission
 import dev.quantumbagel.autobahn.assistant.android.audio.AndroidSpeechInput
@@ -72,14 +71,11 @@ internal fun androidMessageEar(
         )
     }
     val supplied by lazy {
-        val platform =
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) AndroidSuppliedAudio(context, wanted) else null
-        OwnerThreadPcmRecognizer(PipedPcmRecognizer(platform, scope, main, language = { wanted().language }), main)
+        OwnerThreadPcmRecognizer(PipedPcmRecognizer(AndroidSuppliedAudio(context, wanted), scope, main, language = { wanted().language }), main)
     }
 
     fun car(): Ear {
         val stated = CarProjection.state.value.audioFormats?.microphone ?: return Ear(null, HearingProblem.MICROPHONE)
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return Ear(null, HearingProblem.NEEDS_ANDROID_13)
         val format = PcmFormat(stated.sampleRate, stated.channels, stated.bitsPerSample)
         return Ear(CarSpeechInput(supplied, { CarProjection.openMicrophone().map { it.pcm } }, format))
     }

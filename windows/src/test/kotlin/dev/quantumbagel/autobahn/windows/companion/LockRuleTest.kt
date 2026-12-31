@@ -116,6 +116,16 @@ class LockRuleTest {
         assertFalse(TouchDiagnostics.isBlack(dump, 448))
     }
 
+    /** As Android 13 lists them: a display has no line until its app has a window, and a touch before that is lost. */
+    @Test
+    fun aNewDisplayWithoutAWindowTakesNoTouchesYet() {
+        val phone = "    Windows:\n      0: name='1befda5 a.b/a.b.Main', id=3980, displayId=0, inputConfig=0x0, alpha=1.00, frame=[0,0][1080,2400], globalScale=1.0"
+        val app = "\n      1: name='e4f0980 a.c/a.c.Main', id=4018, displayId=79, inputConfig=NOT_FOCUSABLE, alpha=1.00, frame=[0,0][720,600], globalScale=1.0"
+        assertEquals(false, TouchDiagnostics.readiness(phone, 79, "a.c", 720, 600).ready)
+        assertEquals(true, TouchDiagnostics.readiness(phone + app, 79, "a.c", 720, 600).ready)
+        assertEquals("a text that can't be read holds nobody up", null, TouchDiagnostics.readiness("Windows: ?", 79, "a.c", 720, 600).ready)
+    }
+
     @Test
     fun onlyAutobahnsOwnCarDisplayCounts() {
         fun shown(id: String) = LockRule.hasDisplay("DisplayDeviceInfo{\"autobahn-car\": uniqueId=\"virtual:$id\", 1920 x 1080", "a.b", 10159, "autobahn-car")

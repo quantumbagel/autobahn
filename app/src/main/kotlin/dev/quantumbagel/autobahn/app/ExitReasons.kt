@@ -4,8 +4,6 @@ package dev.quantumbagel.autobahn.app
 import android.app.ActivityManager
 import android.app.ApplicationExitInfo
 import android.content.Context
-import android.os.Build
-import androidx.annotation.RequiresApi
 
 /** Why Android says a process of Autobahn ended. */
 enum class ExitKind(val bad: Boolean = false) {
@@ -25,20 +23,15 @@ enum class ExitKind(val bad: Boolean = false) {
 
 data class ProcessExit(val atMillis: Long, val pid: Int, val kind: ExitKind)
 
-/** Android's own record of how Autobahn's processes ended; it keeps one since Android 11. */
+/** Android's own record of how Autobahn's processes ended. */
 object ExitReasons {
-    val available: Boolean get() = Build.VERSION.SDK_INT >= Build.VERSION_CODES.R
-
-    /** Newest first; empty where Android keeps none or does not answer. */
-    fun recent(context: Context, max: Int): List<ProcessExit> =
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) read(context, 0, max) else emptyList()
+    /** Newest first; empty where Android does not answer. */
+    fun recent(context: Context, max: Int): List<ProcessExit> = read(context, 0, max)
 
     /** Whether the process of [start] crashed or hung. A process id can be used again, so the time counts too. */
     fun endedBadly(context: Context, start: RunningStart): Boolean =
-        Build.VERSION.SDK_INT >= Build.VERSION_CODES.R &&
-                read(context, start.pid, 4).any { it.kind.bad && it.atMillis >= start.atMillis }
+        read(context, start.pid, 4).any { it.kind.bad && it.atMillis >= start.atMillis }
 
-    @RequiresApi(Build.VERSION_CODES.R)
     private fun read(context: Context, pid: Int, max: Int): List<ProcessExit> = try {
         context.getSystemService(ActivityManager::class.java)
             ?.getHistoricalProcessExitReasons(context.packageName, pid, max).orEmpty()
@@ -47,7 +40,6 @@ object ExitReasons {
         emptyList()
     }
 
-    @RequiresApi(Build.VERSION_CODES.R)
     internal fun kind(reason: Int): ExitKind = when (reason) {
         ApplicationExitInfo.REASON_CRASH -> ExitKind.CRASH
         ApplicationExitInfo.REASON_CRASH_NATIVE -> ExitKind.NATIVE_CRASH

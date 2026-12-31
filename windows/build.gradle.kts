@@ -16,7 +16,7 @@ android {
     resourcePrefix = "windows_"
 
     defaultConfig {
-        minSdk = 29
+        minSdk = 33
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         // Keeps the companion's entry point and wire classes in an app that minifies.
         consumerProguardFiles("consumer-rules.pro")

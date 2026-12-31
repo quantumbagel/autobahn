@@ -10,7 +10,7 @@
   RECORD_AUDIO (asked on the first Talk) and the calendar (asked beforehand, or at the first question about it).
   The launcher query only lets Autobahn list the apps that can be opened, and open them; it is a visibility declaration,
   not a permission.
-  Backup: nothing goes to a cloud. From Android 12 on, setting up a new phone from this one copies the few files that
+  Backup: nothing goes to a cloud. Setting up a new phone from this one copies the few files that
   data_extraction_rules.xml names (BackupRulesTest pins them), none of them of :car or :assistant-android.
 -->
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
@@ -19,12 +19,11 @@
     <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />
 
     <!--
-      Timers, reminders and alarms that ring on time (day/). USE_EXACT_ALARM comes with the installation from Android 13 on, for apps whose
-      timers and alarms people rely on. Android 12 only knows the other one. The service type is Android's own for an app with exact alarms
+      Timers, reminders and alarms that ring on time (day/). USE_EXACT_ALARM comes with the installation, for apps whose timers and
+      alarms people rely on. The service type is Android's own for an app with exact alarms
       that goes on ringing.
     -->
     <uses-permission android:name="android.permission.USE_EXACT_ALARM" />
-    <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" android:maxSdkVersion="32" />
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SYSTEM_EXEMPTED" />
 
@@ -39,12 +38,10 @@
         android:name=".AutobahnApplication"
         android:allowBackup="false"
         android:dataExtractionRules="@xml/data_extraction_rules"
-        android:fullBackupContent="@xml/full_backup_content"
         android:icon="@mipmap/ic_launcher"
         android:label="@string/app_name"
         android:supportsRtl="true"
-        android:theme="@style/Theme.Autobahn"
-        tools:targetApi="31">
+        android:theme="@style/Theme.Autobahn">
         <!--
           MainActivity handles these configuration changes itself (Compose re-reads the configuration, density and font
           scale in place): a recreation would dispose the dashboard and, with it, close every app shown in an App
@@ -125,7 +122,6 @@
                 <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
                 <action android:name="android.intent.action.TIME_SET" />
                 <action android:name="android.intent.action.TIMEZONE_CHANGED" />
-                <action android:name="android.app.action.SCHEDULE_EXACT_ALARM_PERMISSION_STATE_CHANGED" />
             </intent-filter>
         </receiver>
 

@@ -34,8 +34,11 @@ code and in what is stored either: while App windows is off, one that is asked f
   reboot or update, show setup on the phone and directions on the car display. Resume the previous destination on
   reconnection. Keep Stop, Android's Home-app chooser and crash recovery reachable.
 - The user starts the companion from the same APK, through Shizuku or a computer over `adb`. No boot hook, background start,
-  persistent installer, root or disabled lock screen. The APK's minimum is API 29, but normal use needs Android 12+ because
-  the companion depends on newer task and display APIs.
+  persistent installer, root or disabled lock screen.
+- **Android 13 is the minimum, 2026-12-31.** The shell user may make trusted displays from 13 on. On 12 and 12L the companion connected, setup let
+  people through, and then every app failed. Without a trusted display an app does run there, but Android refuses it the keyboard, which opens on the
+  phone instead: no use in a car. An app that installs and then can't do anything is worse than one that doesn't install
+  ([runs](docs/evidence/app/emulator-api31-36-20261231/README.md)).
 - **Then Home, without a question, 2026-12-31.** A stored certificate says that somebody uses Autobahn in a car, since no car connects without one. While nothing is
   open, one line on Home leads to what isn't set up: first the car, which can be put away, then the assistant.
 - **One Setup page, 2026-12-31.** A row for each thing that is still missing, with what it is for and a button at its side, gone once it is there. What nothing would use yet has
@@ -394,8 +397,8 @@ panes.
 
 ### 10. Emulator coverage
 
-**Open.** Should we create Android 10–16 images? Only API 37 has been used. Android 10–11 can test the unsupported path;
-Android 12–16 need real companion coverage.
+**Open.** Android 12 to 16 were tried once, on 2026-12-31 ([run](docs/evidence/app/emulator-api31-36-20261231/README.md)), which set the minimum. Should
+13 to 16 be repeated for every release, or only when App windows changes? The images are deleted after a run and take a few minutes each to install.
 
 ### 11. Launching other apps
 

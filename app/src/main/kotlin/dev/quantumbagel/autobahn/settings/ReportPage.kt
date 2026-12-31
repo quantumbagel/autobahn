@@ -101,7 +101,7 @@ private suspend fun facts(context: Context, container: AppContainer): ReportFact
     val history = ConnectionHistory.of(context)
     val (failures, exits) = withContext(Dispatchers.IO) {
         history.load()
-        container.recovery.log.read() to (if (ExitReasons.available) ExitReasons.recent(context, EXITS) else null)
+        container.recovery.log.read() to ExitReasons.recent(context, EXITS)
     }
     val source = container.carSources.value
     return ReportFacts(

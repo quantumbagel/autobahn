@@ -7,7 +7,6 @@ import android.graphics.Color
 
 import android.hardware.display.DisplayManager
 import android.hardware.display.VirtualDisplay
-import android.os.Build
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
@@ -96,17 +95,12 @@ class CarScreenOwner(onBackUnhandled: () -> Unit) :
 }
 
 /**
- * A `Presentation` on our own private display. Android 11+ (API 30+) gives it a window context and the
- * private-presentation window type by itself, so it works from a service. Android 10 (API 29) uses the public
- * presentation type, which a private display refuses, so the window type is set to the public SDK constant
- * `TYPE_PRIVATE_PRESENTATION` before it is shown (implemented from the API 29 sources; not run on API 29 here).
+ * A `Presentation` on our own private display. Android gives it a window context and the private-presentation window
+ * type by itself, so it works from a service.
  */
 internal class CarPresentation(outer: Context, display: Display, private val build: (Context) -> View) :
     Presentation(outer, display) {
     init {
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) {
-            window?.setType(WindowManager.LayoutParams.TYPE_PRIVATE_PRESENTATION)
-        }
         setCancelable(false)
     }
 

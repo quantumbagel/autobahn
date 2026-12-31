@@ -56,13 +56,8 @@ object WirelessProjection {
     private var pending: PairedCar? = null
 
     fun requiredPermissions(): Array<String> = buildList {
-        if (Build.VERSION.SDK_INT >= 31) add(permission.BLUETOOTH_CONNECT)
-        if (Build.VERSION.SDK_INT >= 33) {
-            add(permission.NEARBY_WIFI_DEVICES)
-        } else {
-            add(permission.ACCESS_COARSE_LOCATION)
-            add(permission.ACCESS_FINE_LOCATION)
-        }
+        add(permission.BLUETOOTH_CONNECT)
+        add(permission.NEARBY_WIFI_DEVICES)
         if (Build.VERSION.SDK_INT >= 37) add(permission.ACCESS_LOCAL_NETWORK)
     }.toTypedArray()
 
@@ -78,9 +73,7 @@ object WirelessProjection {
     )
 
     fun paired(context: Context): List<PairedCar> {
-        if (Build.VERSION.SDK_INT >= 31 &&
-            ContextCompat.checkSelfPermission(context, permission.BLUETOOTH_CONNECT) != PERMISSION_GRANTED
-        ) throw SecurityException()
+        if (ContextCompat.checkSelfPermission(context, permission.BLUETOOTH_CONNECT) != PERMISSION_GRANTED) throw SecurityException()
         val adapter = checkNotNull(context.getSystemService(BluetoothManager::class.java)?.adapter)
         check(adapter.isEnabled)
         return adapter.bondedDevices.map { device ->

@@ -5,7 +5,6 @@ import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
-import android.os.Build
 import android.provider.Settings
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -51,18 +50,11 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
-/** Android 13 asks for nearby devices where earlier versions ask for the location to join the car's Wi-Fi. */
-private const val NEARBY_FROM = Build.VERSION_CODES.TIRAMISU
-
-/** What Android asks for before wireless can start, said before it asks. */
-@StringRes
-internal fun wirelessAsks(sdk: Int): Int = if (sdk >= NEARBY_FROM) R.string.car_wireless_asks_nearby else R.string.car_wireless_asks_location
-
 /** Overrides the USB prompt during setup. A session can be negotiating video or still waiting for the car screen. */
-internal fun wirelessDetail(status: WirelessStatus, phase: Phase, sdk: Int = Build.VERSION.SDK_INT): Int? = when (status.stage) {
+internal fun wirelessDetail(status: WirelessStatus, phase: Phase): Int? = when (status.stage) {
     WirelessStage.IDLE -> when (status.problem) {
         WirelessProblem.START_REFUSED -> R.string.projection_refused
-        WirelessProblem.PERMISSION -> if (sdk >= NEARBY_FROM) R.string.car_wireless_denied_nearby else R.string.car_wireless_denied
+        WirelessProblem.PERMISSION -> R.string.car_wireless_denied
         WirelessProblem.BLUETOOTH_OFF -> R.string.wireless_bluetooth_off
         WirelessProblem.WIFI_OFF -> R.string.wireless_wifi_off
         WirelessProblem.RADIO_LOST -> R.string.projection_radio_lost
@@ -281,7 +273,7 @@ private fun WirelessStart(
             onClick = { onBegin(WirelessPicker.Loading()) },
             trailing = { OpensPage() },
         )
-        if (!permitted) Note(stringResource(wirelessAsks(Build.VERSION.SDK_INT)))
+        if (!permitted) Note(stringResource(R.string.car_wireless_asks))
     }
     if (cars.isEmpty()) {
         // Without a car to try again, Try again already leads to the list.

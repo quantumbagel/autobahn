@@ -63,16 +63,16 @@ in `noBackupFilesDir/assistant/`. A credential is opened only inside `use { }` a
 
 **On the phone** (`audio.PhoneAudioPort`): Android's `SpeechRecognizer` and `TextToSpeech`.
 
-- The on-device recognizer comes first (Android 12+). If it lacks the language, the installed recognition service takes over for that
+- The on-device recognizer comes first. If it lacks the language, the installed recognition service takes over for that
   language. The Talk surface says which is in use.
-- On Android 13+ the recognizer gets at most 50 names it may hear. **Only the on-device recognizer gets them**, because an installed
+- The recognizer gets at most 50 names it may hear. **Only the on-device recognizer gets them**, because an installed
   service may send what it is given to its servers.
 - Each utterance gets a new recognizer, because destroying it is what guarantees release. Late callbacks are dropped by token.
 - `RECORD_AUDIO` is asked on the first Talk only, never without a recognizer, and never in the car (`PERMISSION_NEEDS_PHONE`).
 
 **In the car** (`audio.CarAudioPort` + `PipedPcmRecognizer` + `FileSynthesizer`):
 
-- Microphone PCM goes into a pipe whose read end is `RecognizerIntent.EXTRA_AUDIO_SOURCE` (**Android 13+**). The read end must stay open
+- Microphone PCM goes into a pipe whose read end is `RecognizerIntent.EXTRA_AUDIO_SOURCE`. The read end must stay open
   until the recognizer is done: closing it right after `startListening` is too early.
 - The session is **segmented** (`EXTRA_SEGMENTED_SESSION`). On the one tablet tried, an ordinary session decoded supplied audio and then
   delivered no words. The audio is handed over at most six times as fast as speech, with a second of silence at the end: given all at
@@ -238,7 +238,7 @@ location, and never stores screenshots or account data.
 ## Assisted control (shipped, off until Android allows it)
 
 `AssistedAppControl` works through `AssistedControlService`. It reads a bounded tree of a granted app's windows (120 nodes, depth 30), on the
-phone's display or the display its Autobahn window runs on (`getWindowsOnAllDisplays()`, Android 11). App stores restrict this use (Play
+phone's display or the display its Autobahn window runs on (`getWindowsOnAllDisplays()`). App stores restrict this use (Play
 prohibits autonomous actions for non-accessibility tools).
 
 **What it refuses:** everything while a permission prompt is on that display. That is the user's to answer, so `:assistant`'s loop ends as well.
@@ -272,7 +272,10 @@ binding, and Android then waits for the service for good. On the tablet that hap
 and `:windows`' companion [reconnects it](../docs/PRIVACY_AND_SECURITY.md#app-windows-mode-trust-model-and-how-to-turn-it-off), once per start.
 Never disable the component to mend it: Android then removes the service from its list, and the person's permission is gone.
 
-**Where a device reports no windows** of other displays, and on Android 10, `app_action` returns `UNSUPPORTED` with that reason. The service starts
+**Android 13 and 14 don't list a service that an app has just enabled.** Their accessibility manager looks again only when an app changes as a whole, so
+`AssistedControlService.offer` switches the app between two states that both mean "enabled". From 15 on Android looks by itself.
+
+**Where a device reports no windows** of other displays, `app_action` returns `UNSUPPORTED` with that reason. The service starts
 deaf: `AssistedControlHub` applies the list of apps whose events it reports whenever it connects.
 
 ## The Talk panel

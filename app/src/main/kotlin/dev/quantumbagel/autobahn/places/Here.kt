@@ -7,7 +7,6 @@ import android.content.Context
 import android.content.pm.PackageManager
 import android.location.Location
 import android.location.LocationManager
-import android.os.Build
 import android.os.CancellationSignal
 import android.os.SystemClock
 import androidx.core.content.ContextCompat
@@ -97,10 +96,9 @@ internal class AndroidHere(
     private fun Location.fits(precise: Boolean) = hasAccuracy() && accuracy <= if (precise) PRECISE_M else ROUGH_M
 
     private fun provider(manager: LocationManager, precise: Boolean): String? = buildList {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) add(LocationManager.FUSED_PROVIDER)
+        add(LocationManager.FUSED_PROVIDER)
         if (precise) add(LocationManager.GPS_PROVIDER)
         add(LocationManager.NETWORK_PROVIDER)
-        // Below Android 12 satellites are for those who may be precise.
         if (access.precise) add(LocationManager.GPS_PROVIDER)
     }.firstOrNull { it in manager.allProviders && manager.isProviderEnabled(it) }
 

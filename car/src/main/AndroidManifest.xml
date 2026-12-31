@@ -20,12 +20,9 @@
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <!-- Only to say "Wi-Fi is off" instead of failing later. -->
     <uses-permission android:name="android.permission.ACCESS_WIFI_STATE" />
-    <uses-permission android:name="android.permission.BLUETOOTH" android:maxSdkVersion="30" />
     <uses-permission android:name="android.permission.BLUETOOTH_CONNECT" />
     <!--
-        Two uses, asked for apart. Wireless setup asks for both up to Android 12, where joining the car's Wi-Fi needs them
-        (WirelessProjection.requiredPermissions); from Android 13 on it asks for nearby devices instead, and never for these.
-        The app asks for the approximate one for the weather and what is near, and for the precise one only to note where the
+        Never for wireless setup, which asks for nearby devices (WirelessProjection.requiredPermissions). The app asks for the approximate one for the weather and what is near, and for the precise one only to note where the
         car is parked. There is no background location.
     -->
     <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />

@@ -83,8 +83,7 @@ sealed interface PcmChunk {
 
 /**
  * The transport-neutral car `AudioPort`: microphone PCM from [seam] goes to [recognizer]; reply PCM from
- * [synthesizer] goes to the seam's sink. When [recognizer] cannot take supplied audio (Android 12 and older, where
- * `RecognizerIntent.EXTRA_AUDIO_SOURCE` does not exist, or no recognizer at all) Talk ends in a capture error with
+ * [synthesizer] goes to the seam's sink. When the phone has no recognizer Talk ends in a capture error with
  * [AudioProblem.CAR_RECOGNITION_UNAVAILABLE]; it never falls back to the phone's microphone.
  *
  * The same token rules as [PhoneAudioPort] apply: one capture per Talk, late callbacks dropped, events posted. A car

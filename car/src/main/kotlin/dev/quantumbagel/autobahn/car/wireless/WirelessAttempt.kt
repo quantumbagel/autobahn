@@ -5,7 +5,6 @@ import android.Manifest.permission
 import android.bluetooth.BluetoothDevice
 import android.content.Context
 import android.content.pm.PackageManager.PERMISSION_GRANTED
-import android.os.Build
 import androidx.core.content.ContextCompat
 import dev.quantumbagel.autobahn.car.history.SetupFacts
 import dev.quantumbagel.autobahn.link.MonotonicClock
@@ -33,9 +32,7 @@ import java.net.Socket
 internal fun wirelessAttempt(context: Context, car: PairedCar, timeoutMillis: Long) = WirelessAttempt(
     timeoutMillis = timeoutMillis,
     radio = {
-        if (Build.VERSION.SDK_INT >= 31 &&
-            ContextCompat.checkSelfPermission(context, permission.BLUETOOTH_CONNECT) != PERMISSION_GRANTED
-        ) throw SecurityException()
+        if (ContextCompat.checkSelfPermission(context, permission.BLUETOOTH_CONNECT) != PERMISSION_GRANTED) throw SecurityException()
         check(car.device.bondState == BluetoothDevice.BOND_BONDED)
         val socket = own(car.device.createRfcommSocketToServiceRecord(PROJECTION_SERVICE))
         socket.connect()

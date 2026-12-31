@@ -14,7 +14,6 @@ import android.view.Display
 import android.view.accessibility.AccessibilityEvent
 import android.view.accessibility.AccessibilityNodeInfo
 import android.view.accessibility.AccessibilityWindowInfo
-import androidx.annotation.RequiresApi
 
 /**
  * The accessibility service behind assisted control. It does nothing on its own: it reports events in apps the person
@@ -56,14 +55,9 @@ class AssistedControlService : AccessibilityService() {
     private class Host(private val service: AssistedControlService) : A11yHost {
         override val dialer: String? get() = service.getSystemService(TelecomManager::class.java)?.defaultDialerPackage
 
-        override val seesOtherDisplays: Boolean get() = Build.VERSION.SDK_INT >= Build.VERSION_CODES.R
+        override fun windows(displayId: Int): List<A11yWindow>? =
+            (listed(displayId) ?: if (forgets()) listed(displayId) else null)?.sortedByDescending { it.layer }?.map(::Window)
 
-        override fun windows(displayId: Int): List<A11yWindow>? {
-            if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) return null
-            return (listed(displayId) ?: if (forgets()) listed(displayId) else null)?.sortedByDescending { it.layer }?.map(::Window)
-        }
-
-        @RequiresApi(Build.VERSION_CODES.R)
         private fun listed(displayId: Int) = service.windowsOnAllDisplays.get(displayId)?.takeIf { it.isNotEmpty() }
 
         private var forgotAt = 0L
@@ -83,7 +77,6 @@ class AssistedControlService : AccessibilityService() {
 
         override fun displayOf(windowId: Int): Int? {
             if (service.windows.any { it.id == windowId }) return Display.DEFAULT_DISPLAY
-            if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) return null
             val all = service.windowsOnAllDisplays
             return (0 until all.size()).firstOrNull { i -> all.valueAt(i).any { it.id == windowId } }?.let(all::keyAt)
         }
@@ -130,8 +123,7 @@ class AssistedControlService : AccessibilityService() {
         override val multiLine: Boolean get() = n.isMultiLine
         override val takesText: Boolean get() = AccessibilityNodeInfo.AccessibilityAction.ACTION_SET_TEXT in n.actionList
         override val submittable: Boolean
-            get() = Build.VERSION.SDK_INT >= Build.VERSION_CODES.R &&
-                    AccessibilityNodeInfo.AccessibilityAction.ACTION_IME_ENTER in n.actionList
+            get() = AccessibilityNodeInfo.AccessibilityAction.ACTION_IME_ENTER in n.actionList
         override val scrollable: Boolean get() = n.isScrollable
         override val scrollsOn: Boolean get() = scrollable && AccessibilityNodeInfo.AccessibilityAction.ACTION_SCROLL_FORWARD in n.actionList
         override val scrollsBack: Boolean get() = scrollable && AccessibilityNodeInfo.AccessibilityAction.ACTION_SCROLL_BACKWARD in n.actionList
@@ -147,7 +139,7 @@ class AssistedControlService : AccessibilityService() {
                 AccessibilityNodeInfo.AccessibilityAction.ACTION_EXPAND in n.actionList -> false
                 else -> null
             }
-        override val state: String? get() = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) n.stateDescription?.toString() else null
+        override val state: String? get() = n.stateDescription?.toString()
         override val tooltip: String? get() = n.tooltipText?.toString()
         override val heading: Boolean get() = n.isHeading
         override val paneTitle: String? get() = n.paneTitle?.toString()
@@ -196,7 +188,6 @@ class AssistedControlService : AccessibilityService() {
 
         /** A text field takes Enter only while it has focus, which entering text through the service does not give it. */
         private fun submit(): Boolean {
-            if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) return false
             if (!n.isFocused) n.performAction(AccessibilityNodeInfo.ACTION_FOCUS)
             return n.performAction(AccessibilityNodeInfo.AccessibilityAction.ACTION_IME_ENTER.id)
         }
@@ -211,10 +202,19 @@ class AssistedControlService : AccessibilityService() {
             AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED or AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED
 
         /** Has Android list the service among those that can be turned on. Nothing runs before the person does that there. */
-        fun offer(context: Context) = context.packageManager.setComponentEnabledSetting(
-            ComponentName(context, AssistedControlService::class.java),
-            PackageManager.COMPONENT_ENABLED_STATE_ENABLED, PackageManager.DONT_KILL_APP,
-        )
+        fun offer(context: Context) {
+            val packages = context.packageManager
+            packages.setComponentEnabledSetting(
+                ComponentName(context, AssistedControlService::class.java),
+                PackageManager.COMPONENT_ENABLED_STATE_ENABLED, PackageManager.DONT_KILL_APP,
+            )
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.VANILLA_ICE_CREAM) return
+            // Android 13 and 14 read that list again only when an app changes as a whole. Both of these mean that it is on.
+            val on = packages.getApplicationEnabledSetting(context.packageName) == PackageManager.COMPONENT_ENABLED_STATE_ENABLED
+            packages.setApplicationEnabledSetting(
+                context.packageName, if (on) PackageManager.COMPONENT_ENABLED_STATE_DEFAULT else PackageManager.COMPONENT_ENABLED_STATE_ENABLED, PackageManager.DONT_KILL_APP,
+            )
+        }
     }
 }
 

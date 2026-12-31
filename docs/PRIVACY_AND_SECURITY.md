@@ -30,17 +30,16 @@ location, storage or camera permission, none to read text messages or the call l
 | `FOREGROUND_SERVICE`, `FOREGROUND_SERVICE_CONNECTED_DEVICE` | `:car` | Keeps projection running. Starts when you plug in a car, tap **Connect via USB** or select a paired wireless device |
 | `CHANGE_NETWORK_STATE` | `:car` | Requests temporary car Wi-Fi. Android 14+ also requires it for the foreground service |
 | `ACCESS_NETWORK_STATE`, `ACCESS_WIFI_STATE` | `:car`, `:assistant-android` | Whether there is a network, and whether Wi-Fi is on |
-| `BLUETOOTH` (API ≤30), `BLUETOOTH_CONNECT` (API 31+) | `:car` | Lists paired devices and their cached services, publishes a pairing record if you ask for one, and connects to the device you select. The app does no discovery |
+| `BLUETOOTH_CONNECT` | `:car` | Lists paired devices and their cached services, publishes a pairing record if you ask for one, and connects to the device you select. The app does no discovery |
 | `ACCESS_COARSE_LOCATION` | `:car` | Where you are, approximately, when you ask for the weather or something near you. See [where you are](#where-you-are) |
 | `ACCESS_FINE_LOCATION` | `:car` | Only to remember where you parked, or to save the place you are at. Asked by the card **Location** in Settings → Setup, which says so |
-| Both, on API ≤32 | `:car` | Wireless setup needs precise location to join the car's Wi-Fi, and says that Autobahn then also remembers where you parked. Connecting doesn't read where you are. From Android 13 it asks for nearby devices instead, never for location |
 | `FOREGROUND_SERVICE_LOCATION` | `:car` | Lets a car session look up where you are while the phone is locked, if you allowed location |
-| `NEARBY_WIFI_DEVICES` (API 33+) | `:car` | Joins the car's Wi-Fi (`neverForLocation`) |
+| `NEARBY_WIFI_DEVICES` | `:car` | Joins the car's Wi-Fi (`neverForLocation`). Wireless setup never asks for location |
 | `ACCESS_LOCAL_NETWORK` (API 37+) | `:car` | Connects to the car's local TCP endpoint |
 | `WAKE_LOCK` | `:car` | Keeps the processor on during a car session |
 | `POST_NOTIFICATIONS` | `:car` | Optional. If you deny it, stop projection from the Car page instead of the notification |
 | `REQUEST_IGNORE_BATTERY_OPTIMIZATIONS` | `:app` | Lets Settings → Setup open Android's battery dialog when you tap **Allow** there. Nothing changes unless you accept |
-| `USE_EXACT_ALARM` (API 33+), `SCHEDULE_EXACT_ALARM` (API 31 and 32) | `:app` | Timers, reminders and alarms ring on time with the screen off and Autobahn closed. The first comes with the installation and is meant for apps whose alarms people rely on, so there is nothing to ask. Used only once you set one |
+| `USE_EXACT_ALARM` | `:app` | Timers, reminders and alarms ring on time with the screen off and Autobahn closed. It comes with the installation and is meant for apps whose alarms people rely on, so there is nothing to ask. Used only once you set one |
 | `RECEIVE_BOOT_COMPLETED` | `:app` | Android forgets alarms when the phone restarts. The receiver that sets them again is on only while a timer or a timed reminder waits |
 | `FOREGROUND_SERVICE_SYSTEM_EXEMPTED` | `:app` | Lets a timer or an alarm ring on with Autobahn closed, for ten minutes at most |
 | `dev.quantumbagel.autobahn.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION` | AndroidX | A signature-level permission so that Autobahn's dynamic receivers are not exported |
@@ -83,7 +82,7 @@ Settings → Apps and in Setup names all of them. You also have to allow **Autob
   of the newest message and a number computed from its text, never the text. None of this is saved to disk or logged. Which apps you muted is stored in private preferences.
 - **While the phone is locked** in a car session, a car you [allowed](#apps-in-the-car-while-your-phone-is-locked) goes on showing what you chose, so that text stays in memory, **passengers can read it**, and it can be answered there. Any other car shows
   only the app and the type of alert, and the text leaves memory. The phone shows nothing, and nothing can be opened until you unlock.
-- **Opening one.** A tap checks interaction policy, access and lock state again, waits up to 30 seconds and runs only once. The intent must open an activity of the same app and user; Android 10 and 11 cannot tell, so nothing can be opened there.
+- **Opening one.** A tap checks interaction policy, access and lock state again, waits up to 30 seconds and runs only once. The intent must open an activity of the same app and user.
   **There is no fallback:** if it fails, Autobahn does not start the app another way.
 - **Dismissing one** clears it from both Autobahn displays, not from Android's notifications.
 
@@ -91,7 +90,7 @@ Settings → Apps and in Setup names all of them. You also have to allow **Autob
 
 - **Hear it** reads up to 1,000 characters of the unread messages through the installed Android speech engine, using a voice marked offline, and sends them to no AI provider. While a car display runs, the engine writes the speech to a file in the app's
   cache, which goes to the car and is deleted at once. People nearby may hear it.
-- **Reply** requires Android 12+, **All of it** as your choice, and a single supported reply action. Saying one opens the microphone for one sentence, with the same visible sign as Talk: the car's while a car display runs, and never the
+- **Reply** requires **All of it** as your choice, and a single supported reply action. Saying one opens the microphone for one sentence, with the same visible sign as Talk: the car's while a car display runs, and never the
   phone's in its place. The audio goes to Android's speech recognition, on the phone where possible, otherwise to the installed recognition service, which may use its own servers. No AI provider gets it.
 - **Sending.** A reply made here is sent only when you have reviewed it and tap Send, and not if the notification has since moved to another conversation. The posting app handles delivery. Autobahn does not save drafts.
 
@@ -101,7 +100,7 @@ call and never touches the call's sound. Reading aloud, dictation and Talk stop 
 
 **Next turn.** Autobahn reads the title, text and subtext of a known map app's ongoing notification. It keeps the distance, turn, road and arrival time in memory until the next update, for at most three minutes, and shows them on both displays, on the car
 display also while the phone is locked. They are never stored or logged. **Places and route** under [Private data](#private-data-by-kind) decides whether your AI provider gets them when you ask. It presses that notification's button for ending the route
-only when you ask to end navigation, and only a button whose whole label says so, that belongs to the map app, opens no screen and needs no unlocking (Android 12+).
+only when you ask to end navigation, and only a button whose whole label says so, that belongs to the map app, opens no screen and needs no unlocking.
 
 ### Where you are
 
@@ -157,8 +156,8 @@ Autobahn writes outside app-private storage only when you save the certificate m
 
 ### Moving to a new phone
 
-When you set up a new phone from this one, Android can copy apps with their data from phone to phone. From Android 12 on it may take these files of Autobahn
-([the rules](../app/src/main/res/xml/data_extraction_rules.xml), pinned by `BackupRulesTest`), and from Android 10 and 11 none:
+When you set up a new phone from this one, Android can copy apps with their data from phone to phone. It may take these files of Autobahn
+([the rules](../app/src/main/res/xml/data_extraction_rules.xml), pinned by `BackupRulesTest`):
 
 - `files/screens/` and `autobahn-car-displays`: your layouts, sets, edge and theme, and for each car its own, with what the car calls itself and the size of its display
 - `files/places/places.json`: your saved places. One of them can be your home address
@@ -316,7 +315,7 @@ By default it asks before it sends, calls, deletes, forgets or replaces somethin
 **The car's microphone.** While you speak, Autobahn keeps the request in memory, up to 30 seconds, and passes it to the recognizer through an in-memory pipe. No audio file is stored. If the on-device recognizer lacks your language, the installed recognition service gets the same
 audio; Settings → Assistant → Voice says at any time who hears you. A recognizer that ignores the supplied audio might open the phone's own microphone: what it reports before it has read from the pipe is refused, and it is released.
 
-**Names for the recognizer.** On Android 13 and later, the phone's own on-device recognizer is told up to 50 names you may say: your open apps, saved layouts and saved places, and the apps in those layouts. An installed recognition service never gets them.
+**Names for the recognizer.** The phone's own on-device recognizer is told up to 50 names you may say: your open apps, saved layouts and saved places, and the apps in those layouts. An installed recognition service never gets them.
 
 **Removing access.** If you turn off screen sharing or a kind of private data, or change a preference on the Memory page, Talk ends and drops previous messages, including replies that might quote the removed data. None of this retracts what a provider already received. **Forget
 everything** also removes the assistant's own damaged preference files set aside for recovery.

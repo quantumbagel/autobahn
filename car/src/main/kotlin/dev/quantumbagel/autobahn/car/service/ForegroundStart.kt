@@ -6,8 +6,8 @@ import android.content.pm.ServiceInfo
 /** Why Android would not let the projection service start or run in the foreground. */
 enum class ForegroundRefusal {
     /**
-     * Started while Autobahn was not allowed to start a foreground service (Android 12+:
-     * `ForegroundServiceStartNotAllowedException`; before: the background-start `IllegalStateException`).
+     * Started while Autobahn was not allowed to start a foreground service
+     * (`ForegroundServiceStartNotAllowedException`).
      */
     NOT_ALLOWED_FROM_BACKGROUND,
 
@@ -34,11 +34,11 @@ sealed interface ForegroundOutcome {
  *   foreground service at that moment.
  * - [enter]: `startForeground` inside the service, which must run promptly on every start (also the ones that end at
  *   once) or Android ends the app. The type is `connectedDevice` on every supported level (it is the manifest's only
- *   type; on Android 10 to 13 it has no runtime prerequisite). From Android 14 the type needs
+ *   type; on Android 13 it has no runtime prerequisite). From Android 14 the type needs
  *   `FOREGROUND_SERVICE_CONNECTED_DEVICE` plus one listed prerequisite: the manifest's `CHANGE_NETWORK_STATE` (a normal
  *   permission, so always granted) or USB access to the accessory; a missing one is a `SecurityException`.
  *
- * - [locate]: the same service again, once it is in the foreground, with the type `location` added. Android 10 and later let an app
+ * - [locate]: the same service again, once it is in the foreground, with the type `location` added. Android lets an app
  *   that isn't on screen see where the phone is only through such a service. From Android 14 it is refused with a `SecurityException` without
  *   the location permission, with location turned off, and when the service was started while Autobahn wasn't in use. It is a
  *   step of its own so that none of this can keep the car from starting: refused, the service stays as it was.
@@ -49,7 +49,7 @@ sealed interface ForegroundOutcome {
  * startForeground" crash; nothing an app can do avoids that crash if a platform behaves otherwise.
  */
 object ForegroundStart {
-    /** The service type asked for on every level (minSdk 29: the three-argument `startForeground` exists on all). */
+    /** The service type asked for on every level. */
     const val TYPE: Int = ServiceInfo.FOREGROUND_SERVICE_TYPE_CONNECTED_DEVICE
 
     fun launch(start: () -> Unit): ForegroundOutcome = attempt(sdkInt = 0, start)
@@ -64,8 +64,7 @@ object ForegroundStart {
         call()
         ForegroundOutcome.Started
     } catch (e: IllegalStateException) {
-        // ForegroundServiceStartNotAllowedException (API 31) extends IllegalStateException, as does the older
-        // background-start refusal; the API 31 class is not referenced so this runs on Android 10 and 11 alike.
+        // ForegroundServiceStartNotAllowedException is one.
         ForegroundOutcome.Refused(ForegroundRefusal.NOT_ALLOWED_FROM_BACKGROUND, describe(e))
     } catch (e: SecurityException) {
         val reason = if (sdkInt >= 34) ForegroundRefusal.MISSING_PREREQUISITE else ForegroundRefusal.FAILED

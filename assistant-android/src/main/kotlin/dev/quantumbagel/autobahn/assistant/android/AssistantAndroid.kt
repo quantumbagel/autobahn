@@ -246,9 +246,7 @@ class AndroidAssistantPlatform(
         scope: CoroutineScope
     ): ManagedAudioPort {
         val output = speech ?: AndroidSpeechOutput(context, poster).also { speech = it }
-        // Supplied audio exists from Android 13 (API 33); below it the recognizer says so and Talk fails plainly.
-        val supplied =
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) AndroidSuppliedAudio(context) { speechWanted() } else null
+        val supplied = AndroidSuppliedAudio(context) { speechWanted() }
         // Reply files live in the app's own cache only, and are deleted after each reply.
         val synthesizer =
             FileSynthesizer(output, { File(context.cacheDir, "assistant-tts") }).also { it.clearLeftovers() }
@@ -315,7 +313,6 @@ class AndroidAssistantPlatform(
          * constant), else a guess from where the install came from.
          */
         override fun restrictedSettingsLikely(): Boolean {
-            if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return false
             val mode = runCatching {
                 context.getSystemService(AppOpsManager::class.java)
                     ?.unsafeCheckOpNoThrow("android:access_restricted_settings", Process.myUid(), context.packageName)
@@ -348,14 +345,10 @@ class AndroidAssistantPlatform(
                 context,
                 dev.quantumbagel.autobahn.assistant.android.ports.MediaAccessListenerService::class.java
             )
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-                start(
-                    Intent(Settings.ACTION_NOTIFICATION_LISTENER_DETAIL_SETTINGS)
-                        .putExtra(Settings.EXTRA_NOTIFICATION_LISTENER_COMPONENT_NAME, component.flattenToString()),
-                )
-            } else {
-                start(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))
-            }
+            start(
+                Intent(Settings.ACTION_NOTIFICATION_LISTENER_DETAIL_SETTINGS)
+                    .putExtra(Settings.EXTRA_NOTIFICATION_LISTENER_COMPONENT_NAME, component.flattenToString()),
+            )
         }
 
         override fun accessibility() {

@@ -136,17 +136,13 @@ internal fun DayPage(phone: DayOnPhone) {
 private fun Missing(phone: DayOnPhone, looked: Long) {
     val context = LocalContext.current
     var asked by remember { mutableLongStateOf(0L) }
-    val exact = remember(looked, asked) { phone.permissions.exactAlarms }
     val notifications = remember(looked, asked) { phone.permissions.notifications }
     val ask = rememberNotificationPermission { asked++ }
-    if (exact && notifications) return
+    if (notifications) return
     val allow = stringResource(R.string.setup_do_allow)
     SettingsGroup {
-        if (!notifications) SettingRow(stringResource(R.string.day_allow_notifications), detail = stringResource(R.string.day_allow_notifications_why), warning = true, action = allow) {
+        SettingRow(stringResource(R.string.day_allow_notifications), detail = stringResource(R.string.day_allow_notifications_why), warning = true, action = allow) {
             if (!ask()) phone.openNotificationSettings(context)
-        }
-        if (!exact) SettingRow(stringResource(R.string.day_allow_exact), detail = stringResource(R.string.day_allow_exact_why), warning = true, action = allow) {
-            phone.permissions.exactAlarmPage()?.let { page -> runCatching { context.startActivity(page) } }
         }
     }
 }

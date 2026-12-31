@@ -10,7 +10,6 @@ import android.content.pm.ActivityInfo
 import android.content.pm.PackageManager
 import android.hardware.usb.UsbAccessory
 import android.hardware.usb.UsbManager
-import android.os.Build
 import android.os.ParcelFileDescriptor
 import android.system.ErrnoException
 import android.system.Os
@@ -276,9 +275,8 @@ class UsbAccessoryPort(
 
 /**
  * The prompt over `UsbManager`: one receiver for the answer (our own explicit, mutable `PendingIntent`: `UsbManager`
- * adds `EXTRA_PERMISSION_GRANTED` to it, so it must be mutable, which Android 12+ requires saying and Android 14+ allows
- * only for an explicit intent; the package is set), one for the accessory's detach. Both are registered not exported
- * (`ContextCompat` passes `RECEIVER_NOT_EXPORTED` on Android 13+ and uses a signature permission before that; the answer
+ * adds `EXTRA_PERMISSION_GRANTED` to it, so it must be mutable, which Android requires saying and from 14 on allows
+ * only for an explicit intent; the package is set), one for the accessory's detach. Both are registered not exported (the answer
  * is sent with this app's identity and the detach by the system, so both still arrive).
  */
 private class AndroidPermissionRequester(
@@ -327,10 +325,9 @@ private class AndroidPermissionRequester(
     }
 
     override fun request() {
-        val mutable = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) PendingIntent.FLAG_MUTABLE else 0
         val pi = PendingIntent.getBroadcast(
             context, UsbAccessoryPort.REQUEST_PERMISSION, Intent(action).setPackage(context.packageName),
-            mutable or PendingIntent.FLAG_ONE_SHOT,
+            PendingIntent.FLAG_MUTABLE or PendingIntent.FLAG_ONE_SHOT,
         )
         pending = pi
         usb.requestPermission(accessory, pi)

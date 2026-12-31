@@ -10,11 +10,12 @@ This is the only page that tracks test results. [STATUS.md](../STATUS.md) sums t
 | --- | --- | --- |
 | Automated tests | JVM tests, including whole car sessions against our simulated head unit | Every pull request |
 | Emulator | Android 17 (API 37) | App, car display and App windows suites, with the simulated head unit |
+| Emulator | [Android 13 to 16][eversions] | The release build, app windows, Talk with a stand-in for the AI service, a reminder, a simulated car |
 | Tablet | Samsung Galaxy Tab S11 (SM-X730), Android 17 | App windows, the video encoder, the assistant |
 | Phone | None yet | |
 | Car or desk head unit | None yet | |
 
-Android 12 to 16 and other manufacturers haven't been tried either.
+Other manufacturers' Android hasn't been tried either.
 
 ## Features
 
@@ -33,7 +34,7 @@ Android 12 to 16 and other manufacturers haven't been tried either.
 | Exit from the car display, and Back on its edge | | Simulated wide and compact car. Local recordings only | |
 | Tapping in an app window | | [Clock, our test app][ewin] | |
 | Touching two app windows at once | Which finger is whose | | Clock, Calculator and Amazon Music, with injected touches |
-| Typing in an app window | | [Our test app][ewin] | [Our test app][tai] |
+| Typing in an app window | | [Our test app][ewin]; [on the on-screen keyboard, Files][eversions] | [Our test app][tai] |
 | Moving an app to the car display and back | | [Clock][e19b], simulated car | [Yes][twin], simulated car |
 | Apps in the car while the phone is locked (not offered) | The rule for when, touches, covers and routes | [Probe, Clock, Files][elock], real PIN, simulated car | |
 | A car allowed while the phone is locked | What a car is known by, the question, the companion's rule | [Known, unknown, changed certificate, restart][ecars], [60 sessions behind the lock, Lockdown, Reply][erelease], real PIN, simulated car | |
@@ -145,6 +146,7 @@ phones, cars and voice are in [DEVICE_CHECKS.md](DEVICE_CHECKS.md). App-by-app d
 [e24]: evidence/app/emulator-api37-20261224/README.md
 [e26]: evidence/assistant-emulator-2026-12-26.md
 [einstall]: evidence/app/emulator-api37-20261231-release/README.md
+[eversions]: evidence/app/emulator-api31-36-20261231/README.md
 [e19b]: evidence/app/emulator-api37-20261219-b/README.md
 [ewin]: evidence/windows/emulator-api37-20261219-app-windows/README.md
 [ecars]: evidence/windows/emulator-api37-20261230-known-cars/README.md

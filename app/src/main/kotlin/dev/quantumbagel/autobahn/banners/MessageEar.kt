@@ -37,9 +37,6 @@ enum class HearingProblem {
     PERMISSION_ON_PHONE,
     NO_RECOGNIZER,
 
-    /** Recognizing the car's microphone needs Android 13. */
-    NEEDS_ANDROID_13,
-
     /** The microphone did not open, or failed. */
     MICROPHONE,
     SOUND_BUSY,

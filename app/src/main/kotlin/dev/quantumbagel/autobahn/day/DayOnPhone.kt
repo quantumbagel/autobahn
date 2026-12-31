@@ -72,7 +72,6 @@ class DayOnPhone internal constructor(
 
         /** Each once, until it was allowed again: what can only be changed on the phone is no use to hear every time in the car. */
         override fun trouble(): String? {
-            if (once("exact", permissions.exactAlarms)) return context.getString(R.string.day_trouble_exact)
             if (once("notifications", permissions.notifications)) return context.getString(R.string.day_trouble_notifications)
             return if (!onCar && permissions.alarmsMuted) context.getString(R.string.day_trouble_muted) else null
         }

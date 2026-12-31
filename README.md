@@ -12,7 +12,7 @@ turn, what's playing and your apps within reach. If you like, an assistant helps
 
 ## What you need
 
-- **An Android 12 phone or tablet, or later.** Only Android 17 has been tried. The APK also installs on Android 10 and 11, but you can't get past App windows setup there.
+- **An Android 13 phone or tablet, or later.** Android 13 to 16 have only been tried on emulators, 17 on a tablet too.
 - **[Shizuku](https://shizuku.rikka.app) or a computer with `adb`,** for [App windows](#app-windows-required). Without it Autobahn can't show other apps.
 - **The APK.** Take it from [Releases](https://github.com/quantumbagel/autobahn/releases), or [build it](#build-and-test).
 - For the assistant, a key from an AI provider. For a car, a certificate it accepts, which Autobahn doesn't include.

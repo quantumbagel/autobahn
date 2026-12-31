@@ -23,7 +23,6 @@
     <string name="message_mic_denied">Allow the microphone in Android settings.</string>
     <string name="message_mic_on_phone">Autobahn may not use the microphone yet. You can allow it later on your phone, in Settings, Setup.</string>
     <string name="message_no_recognizer">Your phone has no speech recognition.</string>
-    <string name="message_needs_android_13">Your car’s microphone needs Android 13 or later.</string>
     <string name="message_mic_failed">Couldn’t use the microphone.</string>
     <string name="message_no_network">Speech recognition needs an internet connection.</string>
     <string name="message_hear_failed">Couldn’t hear you.</string>

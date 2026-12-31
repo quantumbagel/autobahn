@@ -244,7 +244,7 @@ class TalkLifecycleTest {
     fun aCarMicrophoneProblemIsShownOnTheTalkSurface() = runTest {
         val r = rig()
         r.projectRealCar()
-        r.carRecognizer.support = SuppliedAudioSupport.Unavailable("needs Android 13")
+        r.carRecognizer.support = SuppliedAudioSupport.Unavailable("no recognizer")
         r.host.openTalk(TalkSurfaceKind.CAR)
         r.step()
         assertEquals(MicState.ERROR, r.runtime.talk.value.mic)

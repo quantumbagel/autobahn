@@ -7,7 +7,7 @@ import kotlinx.coroutines.flow.StateFlow
 
 /** Where speech recognition happens, as the Talk screen states it. */
 enum class RecognitionMode {
-    /** The platform's on-device recognizer (Android 12+ when the phone offers one). Audio stays on the phone. */
+    /** The platform's on-device recognizer, when the phone offers one. Audio stays on the phone. */
     ON_DEVICE,
 
     /** The recognition service installed on the phone; it may send audio to its own servers under its own terms. */
@@ -246,7 +246,7 @@ class ChunkedSpeechOutput(private val engine: ChunkEngine) : SpeechOutput {
 
 /**
  * On-device recognition with a fallback to the installed recognition service when the on-device one is unavailable
- * or lacks the language. Android 12+ often reports an on-device recognizer whose model for the phone's language is not
+ * or lacks the language. Android often reports an on-device recognizer whose model for the phone's language is not
  * downloaded; it then fails every utterance with `ERROR_LANGUAGE_NOT_SUPPORTED` / `ERROR_LANGUAGE_UNAVAILABLE`
  * ([SpeechError.UNAVAILABLE]). Such an error before any speech starts the service for the same Talk, and the service
  * is used from then on, so [mode] (which the Talk surface states) says the service. That holds for the [language] it was asked
@@ -345,7 +345,7 @@ enum class AudioProblem {
     FOCUS_DENIED,
     FOCUS_LOST,
 
-    /** The car's microphone audio cannot be recognized on this Android version (needs Android 13). */
+    /** The phone has no recognizer for the car's microphone audio. */
     CAR_RECOGNITION_UNAVAILABLE,
 
     /** The car refused to open its microphone, or the microphone channel failed while listening. */

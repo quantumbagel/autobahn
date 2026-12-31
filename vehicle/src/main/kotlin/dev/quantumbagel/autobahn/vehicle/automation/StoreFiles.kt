@@ -13,8 +13,8 @@ import java.nio.file.StandardCopyOption
  * The file operations the automation stores (the run ledger here, the app's rule file) use: the only place they touch
  * the file system, so a test can fail any step. Every failure is an [IOException] (a refused permission included).
  *
- * The system implementation uses only calls Android 10 (API 29, the app's minSdk) has: `java.io` streams and
- * `java.nio.file` calls from API 26. Not `Files.readString`/`writeString` (Java 11, Android API 36.1).
+ * The system implementation uses only calls Android 13 (API 33, the app's minSdk) has: `java.io` streams and
+ * `java.nio.file`. Not `Files.readString`/`writeString` (Java 11, Android API 36.1).
  */
 interface StoreFiles {
     fun exists(path: Path): Boolean

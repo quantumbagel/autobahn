@@ -4,7 +4,6 @@ package dev.quantumbagel.autobahn.probe
 import android.app.Activity
 import android.content.res.Configuration
 import android.graphics.Rect
-import android.os.Build
 import android.os.Bundle
 import android.view.WindowManager
 
@@ -74,17 +73,8 @@ abstract class ProbeActivityBase : Activity() {
     }
 
     private fun currentDisplayId(): Int =
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-            display.displayId
-        } else {
-            @Suppress("DEPRECATION")
-            windowManager.defaultDisplay.displayId
-        }
+        display.displayId
 
     private fun currentBounds(): Rect =
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-            windowManager.currentWindowMetrics.bounds
-        } else {
-            Rect(0, 0, resources.displayMetrics.widthPixels, resources.displayMetrics.heightPixels)
-        }
+        windowManager.currentWindowMetrics.bounds
 }

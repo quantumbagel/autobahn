@@ -38,7 +38,6 @@ class TouchNotesTest {
     }
 
     private val host = object : A11yHost {
-        override val seesOtherDisplays = true
         override fun windows(displayId: Int) = listOf(object : A11yWindow {
             override val id = 7
             override val packageName = APP

@@ -16,7 +16,7 @@ results in [TESTED.md](TESTED.md). Nobody has done either walk yet, so the minut
 
 **Before you start** (not in the hour)
 
-- A tablet with Android 13 or later, a debug build, and [App windows](../README.md#app-windows-required) turned on. Use one without your own things on it: some steps change layouts, lists and automations, and there is no backup.
+- A tablet, a debug build, and [App windows](../README.md#app-windows-required) turned on. Use one without your own things on it: some steps change layouts, lists and automations, and there is no backup.
 - A key from an AI provider with a spending limit. Requests cost money.
 - A video app, a media app with a series, a browser, and a game that draws its own buttons. The assistant really operates them, so choose requests that can't send, buy or delete anything.
 - For steps 1 and 2 the assistant must not be set up yet. If it is, remove its key under Settings → Assistant → Provider and key and turn it off, or skip to step 3.
@@ -226,7 +226,7 @@ Turn on App windows first. Stay in Park with the phone unlocked and USB unplugge
 1. Turn on Bluetooth and Wi-Fi, stop any other projection and enable wireless Android Auto on the car if available.
    In **Settings → Car**, import a certificate the car accepts under **Certificate**. Tap
    **Connect wirelessly** (**Other wireless options**, then **Another car**, once a car has worked before) and grant the
-   requested permissions: precise location up to Android 12L, nearby devices from Android 13.
+   requested permissions: nearby devices.
 2. If the car is already paired, select it directly first. If it only offers audio, compare a fresh pairing. This loses
    the saved pairing, so do it only if that is acceptable: forget it on both sides, put the car in Add phone mode and
    tap **Pair a new car** in Autobahn. Confirm the matching codes in Bluetooth settings, check what the car offers
@@ -289,7 +289,7 @@ screenshots or text.
 4. **Session cleanup.** Pause Home, lock, change user, disconnect and restart the process, one at a time. No old history or action
    should come back. Then lock the device or turn off notification access during a touch, a switch and a pending
    notification. Nothing should open late.
-5. **A real notification** (Android 12+). Allow notifications for the probe. In Autobahn, press **Allow in Android** in Settings → Apps;
+5. **A real notification.** Allow notifications for the probe. In Autobahn, press **Allow in Android** in Settings → Apps;
    in the list that opens, allow **Autobahn notifications**, and then choose **All of it**. In the probe, tap **Post test message in 8
    seconds**, return to Home, and open the notification within 60 s. The marker must say **Thread 42** and the display
    number of the intended window, or 0 for the phone. Repeat with the probe already on screen, in another set and
@@ -323,7 +323,7 @@ Use a debug build unless a step says otherwise, and a provider you have set up y
 ### Speech and sound
 
 **Without a car, a key or anybody speaking.** The device's speech engine makes a sentence, and its recognizers get that the
-way they get a car's microphone. Nothing is played or recorded. Use an Android 13+ device with English speech recognition and an English voice, unlocked.
+way they get a car's microphone. Nothing is played or recorded. Use a device with English speech recognition and an English voice, unlocked.
 Build `:assistant-android:assembleDebugAndroidTest`, then:
 
 ```sh
@@ -337,14 +337,14 @@ about the app: this test package has no microphone permission, on purpose.
 
 Then the whole chain, still without a car or anyone speaking: [requests by voice](../tools/README.md#requests-by-voice). It operates the real apps on the device.
 
-**In a car,** on Android 13 or later:
+**In a car:**
 
 1. **Its microphone.** Press Talk and say nothing: "Didn't hear anything." after about 8 seconds. Dictate a reply to a message: it uses the same path. Repeat at 100 km/h, spoken by a passenger.
    - The phone's microphone must not be used: `adb shell dumpsys audio` lists no `MIC` source for Autobahn during the Talk, and the last access in `adb shell cmd appops get dev.quantumbagel.autobahn RECORD_AUDIO`
      doesn't change.
    - Repeat with the on-device recognizer off (Android's settings, system, languages, on-device recognition), to see whether the installed service honours `EXTRA_AUDIO_SOURCE`. If it records from the phone, note that
      for each recognizer.
-   - On Android 12, Talk in the car says "Your car's microphone needs Android 13 or later." In a car without a microphone it says "Couldn't use your car's microphone."
+   - On a phone without any speech recognition, Talk in the car says "Your phone has no speech recognition, which your car's microphone needs." In a car without a microphone it says "Couldn't use your car's microphone."
 2. **Its speakers.** The voice is the one chosen in Settings. A reply over 4000 characters (ask for a long story) plays to the end, without a gap or a click between two sentences. While it speaks,
    `adb shell run-as dev.quantumbagel.autobahn ls cache/assistant-tts` lists at most one `reply-*.wav`; after it, none.
 3. **While somebody calls** or music plays: Talk stops for a call, and the last word of a reply isn't cut off by the radio coming back.
@@ -356,7 +356,7 @@ Then the whole chain, still without a car or anyone speaking: [requests by voice
 6. **While it works.** After 1.5 s a soft note repeats every 2 s. In an app it says "This takes a moment." once, then nothing for 30 s. Stop silences it at once. The music gets quieter once, not with every note. With **Talk sounds** off there is none.
 7. **"Go on".** Press Talk in the second sentence of a long reply, then say "go on". It continues where it was cut off.
 8. **Names and languages.** Ask for an app with an unusual name five times, once with it already open. Choose another language under **Language you speak** and ask in it.
-9. **No language model on the phone** (Android 12+): the first Talk still hears you, and then says that the installed service recognizes speech.
+9. **No language model on the phone:** the first Talk still hears you, and then says that the installed service recognizes speech.
 10. **Background phone microphone.** With the phone locked and Talk pressed on a simulated car: does recognition hear anything, or fail with a permission error?
 11. **False starts.** Get agreement from everyone whose voice will be picked up. Cover quiet, road noise, a change in noise, pauses inside names and a passenger talking. Record false starts and cut-off words.
 12. **Said unasked.** Settings, Developer, **Say something unasked**, **However late**. Within 5 seconds, one try each: do nothing, start music, press Talk and speak, have a message read, call the phone. It must never
@@ -409,7 +409,7 @@ shows for text messages before and after **Allow restricted settings**. Then on 
    - Allow it, plug in with the phone unlocked, lock it, ask for the weather. Then plug in with the phone locked from the start. `adb shell dumpsys activity services dev.quantumbagel.autobahn` shows the
      service's types: `location` must be among them in the first case. Write down the second. The car session must start in both.
    - Turn location off in Android, and take the permission away during a session: the session goes on.
-   - Set up wireless on Android 13 or later: Android asks for nearby devices and never for location.
+   - Set up wireless: Android asks for nearby devices and never for location.
 3. **Places:** a gas station, a pharmacy that is open, coffee on the way, a shop by its name, a restaurant by its cuisine, in a town and in the country. Compare with the map app. Then in another language, and
    without a network. "Which one closes later?" uses the list without another search, and unknown hours don't win.
 4. **Weather** for here, a town, home and a trip of more than 30 km. Compare with another source, and press the source line on the phone's card. Look for a place with an official warning and ask there. Ask for warnings in Europe: it says that it has none from there, searches, and names the page and how old it is.

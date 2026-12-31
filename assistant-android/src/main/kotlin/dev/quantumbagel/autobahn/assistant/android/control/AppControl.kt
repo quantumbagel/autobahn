@@ -33,10 +33,6 @@ object ControlReasons {
         "Android doesn't let me use apps yet. Allow it on your phone, in Settings, Setup. " +
                 "It works through an Android accessibility service."
 
-    /** Android 10 tells an accessibility service about the phone's own display only. */
-    const val WINDOWS_NEED_ANDROID_11: String =
-        "using an app inside a window needs Android 11 or later"
-
     /** The window runs, but Android lists nothing on its display. */
     const val WINDOW_NOT_REPORTED: String =
         "Android doesn't show me what is in its window right now. Try it once more"
@@ -111,7 +107,7 @@ interface A11yNode {
     /** A text field that takes [NodeAction.SUBMIT] only from a keyboard's Enter key: see [Touchable]. [submittable] is true for it. */
     val entersByKey: Boolean get() = false
 
-    /** A text field that takes [NodeAction.SUBMIT] (Android 11 and later). */
+    /** A text field that takes [NodeAction.SUBMIT]. */
     val submittable: Boolean get() = false
     val scrollable: Boolean
 
@@ -190,9 +186,6 @@ private class TouchableWindow(private val w: A11yWindow) : A11yWindow by w {
 
 /** The connected accessibility service. */
 interface A11yHost {
-    /** Whether windows on other displays than the phone's own can be read here at all (Android 11 and later). */
-    val seesOtherDisplays: Boolean
-
     /** Windows on [displayId], top first. Null when Android reports nothing about that display. */
     fun windows(displayId: Int): List<A11yWindow>?
 
@@ -324,7 +317,6 @@ class AssistedAppControl(
 
     override fun reach(pane: PaneId, content: PaneContent.App): ControlAvailability {
         val h = host() ?: return ControlAvailability.Unavailable(missing())
-        if (!h.seesOtherDisplays) return ControlAvailability.Unavailable(ControlReasons.WINDOWS_NEED_ANDROID_11)
         if (hosting.shownElsewhere(pane)) return ControlAvailability.Unavailable(ControlReasons.WINDOW_ON_CAR)
         // An app that is not running in its window (yet) is no matter of reach: it has no window token, which says so.
         val window = hosting.window(pane) ?: return ControlAvailability.Available(MECHANISM)
@@ -707,7 +699,7 @@ class AssistedAppControl(
     override suspend fun awaitWindow(pane: PaneId): String? {
         windowToken(pane)?.let { return it }
         val app = paneApp(pane)?.takeIf { !hosting.shownElsewhere(pane) } ?: return null
-        if (usable(app.packageName)?.seesOtherDisplays != true) return null
+        if (usable(app.packageName) == null) return null
         return withTimeoutOrNull(bounds.appearMs) {
             var token: String? = null
             while (token == null && !asksPermission(pane)) {

@@ -88,7 +88,6 @@ class ClockReceiver : BroadcastReceiver() {
         /** As in the manifest. Any other intent, which only Autobahn itself could send, does nothing. */
         private val ACTIONS = setOf(
             Intent.ACTION_BOOT_COMPLETED, Intent.ACTION_MY_PACKAGE_REPLACED, Intent.ACTION_TIME_CHANGED, Intent.ACTION_TIMEZONE_CHANGED,
-            "android.app.action.SCHEDULE_EXACT_ALARM_PERMISSION_STATE_CHANGED",
         )
 
         internal fun enable(context: Context, on: Boolean) {

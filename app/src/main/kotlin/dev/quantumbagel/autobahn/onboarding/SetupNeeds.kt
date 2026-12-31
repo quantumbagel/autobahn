@@ -7,23 +7,19 @@ import android.app.ActivityManager
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
-import android.os.Build
 import android.os.PowerManager
 import android.provider.Settings
 import dev.quantumbagel.autobahn.R
 import dev.quantumbagel.autobahn.assistant.android.settings.AndroidSwitch
 import dev.quantumbagel.autobahn.assistant.android.settings.CarNeed
 import dev.quantumbagel.autobahn.banners.BannerAccess
-import dev.quantumbagel.autobahn.day.DayPermissions
 import dev.quantumbagel.autobahn.places.LocationAccess
 
 /** What the app's own features need from Android, a row each on Setup. [forCar]: there is a car. [restricted]: this copy came from no store. */
-internal fun setupNeeds(context: Context, forCar: () -> Boolean, restricted: () -> Boolean): List<CarNeed> = listOfNotNull(
+internal fun setupNeeds(context: Context, forCar: () -> Boolean, restricted: () -> Boolean): List<CarNeed> = listOf(
     notificationNeed(context, restricted),
     CarNeed("location", R.string.setup_location, R.string.setup_location_why, LocationAccess.PRECISE) { it },
-    CarNeed("own_notifications", R.string.setup_own, R.string.setup_own_why, listOf(Manifest.permission.POST_NOTIFICATIONS)) { it || forCar() }
-        .takeIf { Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU },
-    exactAlarmNeed(context),
+    CarNeed("own_notifications", R.string.setup_own, R.string.setup_own_why, listOf(Manifest.permission.POST_NOTIFICATIONS)) { it || forCar() },
     batteryNeed(context, forCar),
 )
 
@@ -42,24 +38,6 @@ private fun notificationNeed(context: Context, restricted: () -> Boolean): CarNe
             override val restricted get() = restricted()
         },
     )
-}
-
-/** Android 12 has a switch for alarms that come to the minute, which is on until somebody turns it off. */
-private fun exactAlarmNeed(context: Context): CarNeed? {
-    val permissions = DayPermissions(context)
-    val page = permissions.exactAlarmPage() ?: return null
-    return CarNeed(
-        "exact_alarms", R.string.day_reminders_and_timers, R.string.setup_exact_why,
-        switch = object : AndroidSwitch {
-            override fun on() = permissions.exactAlarms
-
-            override fun open() {
-                context.openAndroid(page)
-            }
-
-            override val restricted = false
-        },
-    ) { it }
 }
 
 /**

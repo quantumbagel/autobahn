@@ -3,10 +3,10 @@ package dev.quantumbagel.autobahn
 
 import android.Manifest
 import android.content.pm.PackageManager
-import android.os.Build
 import android.os.Bundle
 import android.util.Log
 import android.view.KeyEvent
+import android.view.MotionEvent
 import androidx.activity.ComponentActivity
 import androidx.activity.addCallback
 import androidx.activity.compose.ReportDrawnWhen
@@ -23,6 +23,7 @@ import dev.quantumbagel.autobahn.places.LocationAccess
 import dev.quantumbagel.autobahn.mounted.HomeApp
 import dev.quantumbagel.autobahn.mounted.OneDashboard
 import dev.quantumbagel.autobahn.ui.AutobahnApp
+import dev.quantumbagel.autobahn.windows.pane.OneFocus
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -68,7 +69,7 @@ class MainActivity : ComponentActivity() {
     }
 
     private val ask: () -> Unit = {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) askNotifications.launch(Manifest.permission.POST_NOTIFICATIONS)
+        askNotifications.launch(Manifest.permission.POST_NOTIFICATIONS)
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -128,6 +129,8 @@ class MainActivity : ComponentActivity() {
         if (onBackPressedDispatcher.hasEnabledCallbacks()) onBackPressedDispatcher.onBackPressed()
         return true
     }
+
+    override fun dispatchTouchEvent(event: MotionEvent): Boolean = OneFocus.touch(this, event) { super.dispatchTouchEvent(event) }
 
     override fun onStart() {
         super.onStart()

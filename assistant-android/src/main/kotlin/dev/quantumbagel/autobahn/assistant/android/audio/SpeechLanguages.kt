@@ -5,12 +5,10 @@ import android.app.Activity
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
-import android.os.Build
 import android.speech.RecognitionSupport
 import android.speech.RecognitionSupportCallback
 import android.speech.RecognizerIntent
 import android.speech.SpeechRecognizer
-import androidx.annotation.RequiresApi
 import kotlinx.coroutines.CancellableContinuation
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.suspendCancellableCoroutine
@@ -23,12 +21,10 @@ import kotlin.coroutines.resume
  * download, and the installed service's. Empty where neither says. Nothing listens for this.
  */
 internal suspend fun recognizerLanguages(context: Context): List<String> = withContext(Dispatchers.Main) {
-    val known = if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) emptyList()
-    else supported(context, RecognitionMode.ON_DEVICE) + supported(context, RecognitionMode.RECOGNIZER_SERVICE)
+    val known = supported(context, RecognitionMode.ON_DEVICE) + supported(context, RecognitionMode.RECOGNIZER_SERVICE)
     known.ifEmpty { asked(context) }.map { it.replace('_', '-') }.filter { it.isNotBlank() }.distinct()
 }
 
-@RequiresApi(Build.VERSION_CODES.TIRAMISU)
 private suspend fun supported(context: Context, mode: RecognitionMode): List<String> {
     val onDevice = mode == RecognitionMode.ON_DEVICE
     val there = if (onDevice) SpeechRecognizer.isOnDeviceRecognitionAvailable(context) else SpeechRecognizer.isRecognitionAvailable(context)
@@ -53,7 +49,7 @@ private suspend fun supported(context: Context, mode: RecognitionMode): List<Str
     }
 }
 
-/** Before Android 13, or where a recognizer can't answer that: the way voice typing has always been asked. */
+/** Where a recognizer can't answer that: the way voice typing has always been asked. */
 private suspend fun asked(context: Context): List<String> {
     val details = RecognizerIntent.getVoiceDetailsIntent(context) ?: return emptyList()
     return answer { waiting ->

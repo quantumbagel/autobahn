@@ -10,7 +10,6 @@ import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
-import android.os.Build
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
@@ -44,8 +43,7 @@ internal object NotificationFixture {
 
     private fun hint(context: Context, res: Int) = Toast.makeText(context, res, Toast.LENGTH_SHORT).show()
 
-    private fun permitted(app: Context) = (Build.VERSION.SDK_INT < 33 ||
-            app.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED) &&
+    private fun permitted(app: Context) = app.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED &&
             app.getSystemService(NotificationManager::class.java).areNotificationsEnabled()
 
     private fun post(app: Context) {

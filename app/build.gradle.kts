@@ -18,7 +18,7 @@ android {
 
     defaultConfig {
         applicationId = "dev.quantumbagel.autobahn"
-        minSdk = 29
+        minSdk = 33
         targetSdk = 37
         versionCode = releaseVersionCode
         versionName = releaseVersionName

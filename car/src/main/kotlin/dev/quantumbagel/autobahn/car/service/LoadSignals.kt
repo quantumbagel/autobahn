@@ -28,7 +28,7 @@ interface LoadSignals {
     fun lowMemory(): Boolean
 }
 
-/** Public APIs, no permission: `PowerManager`'s thermal status (Android 10) and the memory flag. */
+/** Public APIs, no permission: `PowerManager`'s thermal status and the memory flag. */
 class AndroidLoadSignals(context: Context) : LoadSignals {
     private val power = context.getSystemService(PowerManager::class.java)
     private val activities = context.getSystemService(ActivityManager::class.java)

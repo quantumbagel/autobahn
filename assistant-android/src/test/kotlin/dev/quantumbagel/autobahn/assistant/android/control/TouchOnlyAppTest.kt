@@ -96,7 +96,6 @@ class TouchOnlyAppTest {
         AssistedAppControl(
             host = {
                 object : A11yHost {
-                    override val seesOtherDisplays = true
                     override fun windows(displayId: Int) = windows.takeIf { listed }
                     override fun displayOf(windowId: Int) = 7
                     override fun restrictEventsTo(packages: Set<String>) = Unit

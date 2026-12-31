@@ -27,7 +27,7 @@ data class ReportFacts(
     /** Newest first. */
     val failures: List<CrashRecord>,
     /** Null where Android keeps no record of it. */
-    val exits: List<ProcessExit>?,
+    val exits: List<ProcessExit>,
     /** Newest first. */
     val connections: List<ConnectionRecord>,
     /** What is held back now because the phone is warm or short of memory. */
@@ -88,7 +88,7 @@ object ProblemReport {
                 "  " + f.kinds.filter(CLASS::matches).joinToString(" from ").ifEmpty { "unknown kind" },
             ) + f.frames.filter(FRAME::matches).map { "  at $it" }
         })
-        if (facts.exits != null) part("Times Autobahn closed, as Android says", facts.exits.map { "${at(it.atMillis)} ${it.kind}" })
+        part("Times Autobahn closed, as Android says", facts.exits.map { "${at(it.atMillis)} ${it.kind}" })
     }.joinToString("\n", postfix = "\n")
 
     private fun kind(type: Int): String = when (type) {

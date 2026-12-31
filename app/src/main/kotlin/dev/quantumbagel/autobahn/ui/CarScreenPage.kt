@@ -8,7 +8,6 @@ import android.content.Intent
 import android.content.IntentFilter
 import android.content.pm.PackageManager
 import android.hardware.usb.UsbManager
-import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.annotation.DrawableRes
@@ -807,7 +806,7 @@ private fun ConnectionFacts(
 }
 
 /**
- * Android 13+ hides the projection notification (and its Disconnect) until the person allows notifications. It is
+ * Android hides the projection notification (and its Disconnect) until the person allows notifications. It is
  * asked for here, when it matters and can be explained: when the person turns the car display on or looks for a car,
  * never at app start and never on Home. Whatever the answer, the action goes ahead; a denial is fine (projection still
  * runs and Disconnect stays on this page) and is said plainly. Android itself stops showing the prompt after the person
@@ -825,7 +824,7 @@ private class NotificationAsk(private val check: () -> Boolean) {
 
     fun askThen(action: () -> Unit) {
         val show = prompt
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU || granted || asked || show == null) return action()
+        if (granted || asked || show == null) return action()
         asked = true
         pending = action
         show()
@@ -852,7 +851,7 @@ private class NotificationAsk(private val check: () -> Boolean) {
 
     /** Say that notifications are off once the person was asked here, or while a session runs without them. */
     fun showDenied(linkLive: Boolean): Boolean =
-        Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && !granted && (asked || linkLive)
+        !granted && (asked || linkLive)
 }
 
 @Composable
@@ -860,15 +859,11 @@ private fun rememberNotificationAsk(): NotificationAsk {
     val context = LocalContext.current
     val ask = remember {
         NotificationAsk {
-            Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU ||
-                    ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) ==
-                    PackageManager.PERMISSION_GRANTED
+            ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
         }
     }
     val launcher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { ask.answered() }
-    ask.prompt = {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) launcher.launch(Manifest.permission.POST_NOTIFICATIONS)
-    }
+    ask.prompt = { launcher.launch(Manifest.permission.POST_NOTIFICATIONS) }
     val again = rememberNotificationPermission(ask::look)
     ask.ask = { again() }
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { ask.look() }

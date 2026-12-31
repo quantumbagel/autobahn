@@ -159,14 +159,13 @@ private fun TypedReply(draft: TextFieldState, review: (String) -> Unit) {
 
 /** Trying again would fail the same way. */
 internal val HearingProblem.lasting: Boolean
-    get() = this == HearingProblem.NO_RECOGNIZER || this == HearingProblem.NEEDS_ANDROID_13
+    get() = this == HearingProblem.NO_RECOGNIZER
 
 @StringRes
 internal fun hearingProblem(problem: HearingProblem): Int = when (problem) {
     HearingProblem.PERMISSION -> R.string.message_mic_denied
     HearingProblem.PERMISSION_ON_PHONE -> R.string.message_mic_on_phone
     HearingProblem.NO_RECOGNIZER -> R.string.message_no_recognizer
-    HearingProblem.NEEDS_ANDROID_13 -> R.string.message_needs_android_13
     HearingProblem.MICROPHONE -> R.string.message_mic_failed
     HearingProblem.SOUND_BUSY -> R.string.message_sound_busy
     HearingProblem.NETWORK -> R.string.message_no_network

@@ -12,7 +12,6 @@ import android.provider.Settings
 import android.graphics.Color
 import android.graphics.Rect
 import android.graphics.Typeface
-import android.os.Build
 import android.os.Bundle
 import android.os.Process
 import android.util.TypedValue
@@ -159,12 +158,10 @@ class ProbePanel(
         toneButton.setOnClickListener { playTone() }
         appInfoButton.setOnClickListener { openOwnAppInfo() }
         root.setOnApplyWindowInsetsListener { view, insets ->
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-                val bars = insets.getInsets(WindowInsets.Type.systemBars())
-                val ime = insets.getInsets(WindowInsets.Type.ime())
-                imeVisible = insets.isVisible(WindowInsets.Type.ime())
-                view.setPadding(bars.left, bars.top, bars.right, maxOf(bars.bottom, ime.bottom))
-            }
+            val bars = insets.getInsets(WindowInsets.Type.systemBars())
+            val ime = insets.getInsets(WindowInsets.Type.ime())
+            imeVisible = insets.isVisible(WindowInsets.Type.ime())
+            view.setPadding(bars.left, bars.top, bars.right, maxOf(bars.bottom, ime.bottom))
             refresh()
             insets
         }

@@ -6,7 +6,6 @@ import android.app.PendingIntent
 import android.app.Person
 import android.content.Context
 import android.net.Uri
-import android.os.Build
 import android.service.notification.StatusBarNotification
 import android.telecom.TelecomManager
 import androidx.core.app.NotificationCompat
@@ -127,7 +126,7 @@ internal class ShadeMessages(
     }
 
     private fun Notification.telephone(): String? {
-        @Suppress("DEPRECATION") // The typed getter is newer than Android 10 and broken on 13.
+        @Suppress("DEPRECATION") // The typed getter is broken on Android 13.
         val people = extras.getParcelableArrayList<Person>(Notification.EXTRA_PEOPLE_LIST).orEmpty()
         return people.firstNotNullOfOrNull { p -> p.uri?.let(Uri::parse)?.takeIf { it.scheme == "tel" }?.schemeSpecificPart }?.takeIf { NUMBER.matches(it) }
     }
@@ -180,7 +179,6 @@ private fun media(type: String?): WaitingLine.Media? = when {
 
 /** The app's own "Mark as read", by what Android calls it and never by its label. */
 private fun Notification.readAction(pkg: String): PendingIntent? {
-    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return null
     val action = actions?.singleOrNull { it.semanticAction == Notification.Action.SEMANTIC_ACTION_MARK_AS_READ } ?: return null
     return action.actionIntent?.takeIf { it.belongsTo(pkg) && !it.isActivity && !action.isAuthenticationRequired && action.remoteInputs.isNullOrEmpty() }
 }

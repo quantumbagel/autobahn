@@ -211,6 +211,9 @@ the answer is "deny". When it turns false mid-gesture, the app gets `ACTION_CANC
 - A gesture is delivered **whole or not at all** (`PaneInput`). One that can't finish ends with a confirmed `ACTION_CANCEL`.
 - `delivered + declined + abandoned + inFlight == forwarded` always holds (`WindowHost.inputCounts`).
 - Each pane counts its own fingers (`PaneFingers`), because Compose hands every embedded view the whole event.
+- **A key of the keyboard in a pane is touched through Autobahn's window,** which takes the focus with it. On Android 13 and 14 that closed the keyboard
+  after every letter, also with a focus of the pane's own (`OWN_FOCUS`, from 14 on). 17 doesn't mind. So, before 17, `OneFocus` keeps Autobahn's window out of it while an app has the focus.
+  The activity that shows panes has to pass its touches through `OneFocus.touch`.
 - After a task move, input can still list the app on the old display. Only when `dumpsys input` shows that, about 200 ms later, the
   companion resizes the display by 1 px and back. Those are two size changes, and an app that doesn't handle them is recreated twice.
 
@@ -308,7 +311,18 @@ and [what it protects against](../docs/PRIVACY_AND_SECURITY.md#apps-in-the-car-w
 
 ## Android versions
 
+Tried on emulators on 2026-12-31 ([run](../docs/evidence/app/emulator-api31-36-20261231/README.md)). Only 17 has run on a real device.
+
 | Android | App windows |
 | --- | --- |
-| 12 and later (API 31+) | Supported. The platform calls exist by name from Android 12, but may behave differently between versions |
-| 10 and 11 (API 29–30) | Not supported: top-activity reporting, moving tasks and the keyboard policy use Android 12+ calls. The APK installs (`minSdk` 29), but you can't get past App windows setup |
+| 15 and 16 (API 35, 36) | Work, with everything |
+| 14 (API 34) | Works. Without `requestDisplayPower`, apps can't go on behind the phone's lock, which Autobahn doesn't offer anyway |
+| 13 (API 33) | Works, without that either, and with one focus for all displays |
+| 12 and 12L (API 31, 32) | Don't work, so the APK doesn't install (`minSdk` 33). The shell user may not make trusted displays there |
+
+**Android's compositor can abort,** and the screen restarts with it (`You can't generate a SkSurface for a read-only texture`). Seen once, on 13, in about
+900 openings on 13 to 16, and not known from 17.
+A pane's display draws into the buffers of a view on the phone, and these versions keep a buffer as one for reading only when the view's side was first to
+name it. Autobahn can't prevent that as long as a pane is a `SurfaceView`. From 15 on Android has a repair, `renderable_buffer_usage`,
+which was off in every image tried, 17 too; `dumpsys SurfaceFlinger` says so.
+After such a restart the companion is of no use any more: start it again.

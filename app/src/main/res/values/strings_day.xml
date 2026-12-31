@@ -25,8 +25,6 @@
     <string name="day_not_saved">That couldn\'t be saved, so nothing changed. Your phone\'s storage may be full.</string>
     <string name="day_allow_notifications">Allow notifications</string>
     <string name="day_allow_notifications_why">So your phone shows what rings, with a button to stop it. Your car display doesn\'t need this.</string>
-    <string name="day_allow_exact">Allow alarms and reminders</string>
-    <string name="day_allow_exact_why">Without it, Android may let a timer ring late.</string>
     <string name="day_reminders_and_timers">Timers and reminders</string>
 
 
@@ -37,7 +35,6 @@
     <string name="day_later">In 10 minutes</string>
     <string name="day_more">2 more minutes</string>
 
-    <string name="day_trouble_exact">Android may let it ring late. You can allow alarms on your phone, in Settings, Reminders and lists.</string>
     <string name="day_trouble_notifications">Your phone can\'t show it when it rings, because notifications are off. You can allow them in Settings, Reminders and lists.</string>
     <string name="day_trouble_muted">Your phone\'s alarm volume is at zero, so you won\'t hear it there.</string>
 </resources>

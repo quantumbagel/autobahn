@@ -43,14 +43,15 @@ It works with an AI provider you choose, and a key you get there. Most providers
 
 ### What you need
 
-Android 12 or later, and [Shizuku](https://shizuku.rikka.app) or a computer to turn on App windows. The assistant and the car display are optional.
+Android 13 or later, and [Shizuku](https://shizuku.rikka.app) or a computer to turn on App windows. The assistant and the car display are optional.
 
 ### Good to know
 
 - Autobahn doesn't block apps, video or typing while you drive. Using it safely and legally is up to you.
 - Inside apps, the assistant doesn't ask yet before it presses a button it doesn't know.
 - What you let your provider have goes there as it is: a message with the login code in it, or an app's page with a password or a payment on it.
-- Talk in the car needs Android 13. Without a network, only simple commands in English work.
+- Without a network, only simple commands in English work.
 - When your phone locks, the apps in the car stop until you unlock it, also maps. It doesn't lock itself while the car shows Autobahn, unless you turn off **Keep the screen on**. Whoever holds it can use it then.
+- Very rarely, Android's own screen may restart when a window opens. We saw it once in about 900 times, on Android 13. Turn on App windows again after it.
 - There's no backup. When you set up a new phone from your old one, Android can copy your layouts, places, timers and lists. The rest you set up again.
 - Official weather warnings are for the US only. Many places have no opening hours.

@@ -546,6 +546,7 @@ class AppPaneView @JvmOverloads constructor(context: Context, attrs: AttributeSe
 
     override fun onDetachedFromWindow() {
         resizeCover.clear()
+        OneFocus.gone(this)
         scope?.cancel()
         scope = null
         super.onDetachedFromWindow()
@@ -601,7 +602,10 @@ class AppPaneView @JvmOverloads constructor(context: Context, attrs: AttributeSe
         )
         s.touch(event.action, event.downTime, event.eventTime, ids, coords)
         // The one focus request of this gesture, after its down on the same lane (it never delays the down).
-        if (event.actionMasked == MotionEvent.ACTION_DOWN) s.focus()
+        if (event.actionMasked == MotionEvent.ACTION_DOWN) {
+            s.focus()
+            OneFocus.give(this)
+        }
         lastIds = ids
         lastCoords = coords
         if (event.actionMasked == MotionEvent.ACTION_UP || event.actionMasked == MotionEvent.ACTION_CANCEL) forwarding =
@@ -719,7 +723,7 @@ class AppPaneView @JvmOverloads constructor(context: Context, attrs: AttributeSe
     }
 
     private fun voteFrameRate(target: Surface, fps: Int?) {
-        if (android.os.Build.VERSION.SDK_INT < 30 || !target.isValid) return
+        if (!target.isValid) return
         // Advisory only; never fail a handover if the surface disappears or the platform refuses.
         try {
             target.setFrameRate(fps?.toFloat() ?: 0f, Surface.FRAME_RATE_COMPATIBILITY_DEFAULT)

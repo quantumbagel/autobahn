@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// :car turns a car link (:link) into a projected, interactive picture of the app's own UI on stock Android 10+:
+// :car turns a car link (:link) into a projected, interactive picture of the app's own UI on stock Android:
 // identity vault, USB accessory acquisition, H.264 output from an app-owned display, input, audio and the service.
 // It never depends on :app, :core, :vehicle or :assistant; the app hands it the UI to show.
 plugins {
@@ -14,7 +14,7 @@ android {
     resourcePrefix = "car_"
 
     defaultConfig {
-        minSdk = 29
+        minSdk = 33
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 

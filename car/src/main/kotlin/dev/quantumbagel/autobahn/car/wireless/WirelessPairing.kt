@@ -5,7 +5,6 @@ import android.Manifest.permission
 import android.bluetooth.BluetoothManager
 import android.content.Context
 import android.content.pm.PackageManager.PERMISSION_GRANTED
-import android.os.Build
 import androidx.core.content.ContextCompat
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -27,9 +26,7 @@ internal fun hasProjectionService(ids: List<UUID>) = ids.any { it == PROJECTION_
 suspend fun withWirelessPairing(context: Context, settings: suspend () -> Unit): Boolean = withContext(Dispatchers.IO) {
     val adapter = checkNotNull(context.getSystemService(BluetoothManager::class.java)?.adapter)
     pairingWindow(register = { id ->
-        if (Build.VERSION.SDK_INT >= 31 &&
-            ContextCompat.checkSelfPermission(context, permission.BLUETOOTH_CONNECT) != PERMISSION_GRANTED
-        ) throw SecurityException()
+        if (ContextCompat.checkSelfPermission(context, permission.BLUETOOTH_CONNECT) != PERMISSION_GRANTED) throw SecurityException()
         check(adapter.isEnabled)
         adapter.listenUsingRfcommWithServiceRecord("Autobahn Wireless", id)
     }) {

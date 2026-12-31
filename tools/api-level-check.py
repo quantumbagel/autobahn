@@ -12,7 +12,7 @@ Usage:
   api-level-check.py --self-test
 
 Defaults: APK = app/build/outputs/apk/debug/app-debug.apk and app/build/outputs/apk/release/app-release-unsigned.apk;
-minSdk = the APK manifest's minSdkVersion (aapt2 dump badging), else 29.
+minSdk = the APK manifest's minSdkVersion (aapt2 dump badging), else 33.
 
 What is read: every method, field and class reference to a platform package (java.* javax.* android.* dalvik.*
 org.json.* org.xml.* org.w3c.* sun.* jdk.* ...) of every classes*.dex, with the referencing class and method, from
@@ -63,7 +63,7 @@ DEFAULT_APKS = (
 )
 DEFAULT_MAPPING = os.path.join(ROOT, "app/build/outputs/mapping/release/mapping.txt")
 DEFAULT_ALLOWLIST = os.path.join(ROOT, "tools", "api-level-allowlist.txt")
-DEFAULT_MIN_SDK = 29
+DEFAULT_MIN_SDK = 33
 
 # A reference whose owner starts with one of these (and is not defined in the APK itself) is a platform reference.
 PLATFORM_PREFIXES = (
@@ -107,6 +107,9 @@ LIBRARY_PREFIXES = (
     "dagger.",
     "org.slf4j.",
     "com.android.tools.r8.",  # D8's own desugaring support classes
+    # The same classes in a debug APK from minSdk 33 on, where D8 leaves them their names. Android always uses its own.
+    "java.lang.invoke.VarHandle",
+    "java.lang.invoke.MethodHandles$Lookup",
 )
 
 
@@ -916,7 +919,7 @@ def natural_dex_key(name):
 
 
 def read_min_sdk(apk, aapt2):
-    """(minSdk, targetSdk-or-None, source). Falls back to 29 when the manifest cannot be read."""
+    """(minSdk, targetSdk-or-None, source). Falls back to 33 when the manifest cannot be read."""
     if aapt2:
         proc = subprocess.run(
             [aapt2, "dump", "badging", apk], capture_output=True, text=True
@@ -1712,8 +1715,10 @@ def self_test():
             is_library("androidx.core.Lib", LIBRARY_PREFIXES),
             is_library("dev.app.Main", LIBRARY_PREFIXES),
             is_library("kotlinx.coroutines.X", LIBRARY_PREFIXES),
+            is_library("java.lang.invoke.VarHandle", LIBRARY_PREFIXES),
+            is_library("java.lang.invoke.Other", LIBRARY_PREFIXES),
         ),
-        (True, False, True),
+        (True, False, True, True, False),
     )
     check(
         "dex order",

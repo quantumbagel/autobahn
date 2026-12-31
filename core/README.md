@@ -20,7 +20,7 @@ Follow an edit from `edit/` to `geometry/` and `store/` in [the main package](sr
 | `compat` | `CompatProfiles`: quirks per app as data, applied only by the solver. |
 | `pane` | `PaneRuntime`: the state of each window at run time. |
 | `tile` | Windows Autobahn draws itself. The app has one, the notice of a safe start. |
-| `importer` | Which apps are installed, asked through an interface the app answers, and a bounded stream read for Android 10. |
+| `importer` | Which apps are installed, asked through an interface the app answers. |
 | `headless` | `HeadlessDashboard`: a pixel tap to a rail item or a window, on the same path as the renderer and the car link. |
 
 ## The edit pipeline (`edit.ScreenEditor.submit`)

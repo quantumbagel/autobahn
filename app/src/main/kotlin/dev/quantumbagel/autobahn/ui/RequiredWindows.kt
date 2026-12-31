@@ -2,7 +2,6 @@
 package dev.quantumbagel.autobahn.ui
 
 import android.content.ActivityNotFoundException
-import android.os.Build
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -64,27 +63,23 @@ internal fun RequiredWindows(container: AppContainer, mode: ModeState, car: CarS
                 modifier = width.padding(horizontal = 24.dp, vertical = 12.dp).semantics { heading() },
             )
             if (again) Body(stringResource(R.string.windows_required_again_detail), width.padding(horizontal = 24.dp))
-            if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) {
-                Body(stringResource(R.string.windows_required_android), width.padding(horizontal = 24.dp))
-            } else {
-                val turnOn = container.windowTurnOn
-                val starting by turnOn.startingItself.collectAsState()
-                LifecycleResumeEffect(turnOn) {
-                    turnOn.inFront(true)
-                    onPauseOrDispose { turnOn.inFront(false) }
-                }
-                TurnOnAppWindowsPage(
-                    guide = container.windows.guide,
-                    mode = mode,
-                    onTurnOff = turnOn::turnOff,
-                    shizuku = turnOn.shizuku,
-                    modifier = width.weight(1f),
-                    showState = false,
-                    starting = starting,
-                    onAsked = turnOn::asked,
-                    again = again,
-                )
+            val turnOn = container.windowTurnOn
+            val starting by turnOn.startingItself.collectAsState()
+            LifecycleResumeEffect(turnOn) {
+                turnOn.inFront(true)
+                onPauseOrDispose { turnOn.inFront(false) }
             }
+            TurnOnAppWindowsPage(
+                guide = container.windows.guide,
+                mode = mode,
+                onTurnOff = turnOn::turnOff,
+                shizuku = turnOn.shizuku,
+                modifier = width.weight(1f),
+                showState = false,
+                starting = starting,
+                onAsked = turnOn::asked,
+                again = again,
+            )
             if (car.projecting) {
                 val stop = if (car.simulated) container.developer?.stopSimulated else ({ CarProjection.stop(context) })
                 if (stop != null) SecondaryButton(stringResource(R.string.car_companion_stop), stop)

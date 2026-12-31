@@ -128,7 +128,11 @@ internal object TouchDiagnostics {
         restingFrame: String? = null,
     ): Readiness {
         val mine = linesOf(inputDump, displayId)
-        if (mine.isEmpty()) return Readiness(null, "no window line of display $displayId could be read")
+        if (mine.isEmpty()) {
+            // Android 13 lists nothing for a new display until its app has a window. The other displays' lines tell that from a text that can't be read.
+            return if (windowLines(inputDump.lines()).any { it.config != null }) Readiness(false, "$NO_WINDOW $packageName is listed for the display")
+            else Readiness(null, "no window line of display $displayId could be read")
+        }
         if (mine.all { it.config == null }) return Readiness(
             null,
             "the window lines of display $displayId carry no input state this parser reads"

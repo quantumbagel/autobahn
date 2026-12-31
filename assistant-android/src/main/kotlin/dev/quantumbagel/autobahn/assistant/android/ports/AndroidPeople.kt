@@ -11,7 +11,6 @@ import android.content.IntentFilter
 import android.content.pm.PackageManager
 import android.database.Cursor
 import android.net.Uri
-import android.os.Build
 import android.os.Bundle
 import android.provider.ContactsContract.CommonDataKinds.Nickname
 import android.provider.ContactsContract.CommonDataKinds.Phone
@@ -146,8 +145,7 @@ class AndroidTexting(private val context: Context) : TextingPort {
     private fun manager(): SmsManager? {
         val sim = listOf(SmsManager.getDefaultSmsSubscriptionId(), SubscriptionManager.getDefaultVoiceSubscriptionId())
             .firstOrNull { it != SubscriptionManager.INVALID_SUBSCRIPTION_ID } ?: return null
-        return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) context.getSystemService(SmsManager::class.java)?.createForSubscriptionId(sim)
-        else @Suppress("DEPRECATION") SmsManager.getSmsManagerForSubscriptionId(sim)
+        return context.getSystemService(SmsManager::class.java)?.createForSubscriptionId(sim)
     }
 
     @StringRes

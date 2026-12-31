@@ -6,7 +6,6 @@ import android.app.Activity
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
-import android.os.Build
 import android.provider.Settings
 import android.util.Log
 import androidx.activity.compose.LocalActivity
@@ -59,8 +58,8 @@ internal fun rememberPermissionQuestions(onAnswer: (refusedSilently: Set<String>
 }
 
 /**
- * Asks for Autobahn's own notifications. The result says whether Android can still show its question: false on Android 12
- * and older, where there is none. After it was refused for good, this opens the settings that help.
+ * Asks for Autobahn's own notifications, or does nothing and says false where there is no activity to ask from. After it was refused for
+ * good, this opens the settings that help.
  */
 @Composable
 internal fun rememberNotificationPermission(onAnswer: () -> Unit): () -> Boolean {
@@ -72,7 +71,7 @@ internal fun rememberNotificationPermission(onAnswer: () -> Unit): () -> Boolean
         onAnswer()
     }
     return {
-        val asks = activity != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU
+        val asks = activity != null
         if (asks) ask(listOf(Manifest.permission.POST_NOTIFICATIONS))
         asks
     }

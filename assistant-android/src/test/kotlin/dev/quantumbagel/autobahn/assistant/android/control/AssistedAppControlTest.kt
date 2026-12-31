@@ -59,7 +59,6 @@ class AssistedAppControlTest {
     private val control = AssistedAppControl(
         host = {
             object : A11yHost {
-                override val seesOtherDisplays = true
                 override fun windows(displayId: Int) = windows.mapIndexed { i, root ->
                     object : A11yWindow {
                         override val id = root.hashCode()

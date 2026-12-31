@@ -45,7 +45,6 @@ import java.util.UUID
  * The original screen is restored by revision; the test edits remain in the editor's history.
  */
 @RunWith(AndroidJUnit4::class)
-@androidx.test.filters.SdkSuppress(minSdkVersion = 30)
 class S27_LiveWindowTasksTest {
     private val c get() = Device.container
     private val runtime get() = c.assistant.runtime

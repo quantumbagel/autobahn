@@ -126,7 +126,7 @@ private fun Notification.caller(): String? {
 /** Answer, Decline and Hang up are only what Android's call style marks as such, from the app itself: never a guessed label. */
 private fun Notification.button(context: Context, pkg: String, name: String, type: Int): (() -> Boolean)? {
     if (extras.getInt(NotificationCompat.EXTRA_CALL_TYPE) != type) return null
-    @Suppress("DEPRECATION") // The typed getter is newer than Android 10 and broken on 13.
+    @Suppress("DEPRECATION") // The typed getter is broken on Android 13.
     return (extras.get(name) as? PendingIntent)?.takeIf { it.belongsTo(pkg) }?.let { { it.press(context) } }
 }
 

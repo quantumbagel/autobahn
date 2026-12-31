@@ -69,7 +69,7 @@ interface SpecialAccessControls {
 
     fun assistedControl(): ServiceState
 
-    /** Android 13+ keeps its switches from an install that did not come from an app store, and hasn't let go of them yet. */
+    /** Android keeps its switches from an install that did not come from an app store, and hasn't let go of them yet. */
     fun restrictedSettingsLikely(): Boolean
 
     /** Android has granted [permission]. */

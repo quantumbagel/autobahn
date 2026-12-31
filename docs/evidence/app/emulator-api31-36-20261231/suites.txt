@@ -1,0 +1,121 @@
+# Results of the device tests as the scripts printed them, one line per class and run. The assumption failures in W_ are tests that skip themselves.
+
+== 13, before the parser's fix
+B_ConnectAndClockTest: OK (3 tests) INSTRUMENTATION_CODE: -1  6 s
+C_ProbePaneTest: Tests run: 3,  Failures: 2 INSTRUMENTATION_CODE: -1  30 s
+D_TwoPaneTest: Tests run: 2,  Failures: 1 INSTRUMENTATION_CODE: -1  18 s
+E_PresentationTest: OK (1 test) INSTRUMENTATION_CODE: -1  2 s
+Q_FirstTapStressTest: OK (1 test) INSTRUMENTATION_CODE: -1  15 s
+F_GenerationAndCyclesTest: OK (2 tests) INSTRUMENTATION_CODE: -1  33 s
+N_HandoverTest: Tests run: 3,  Failures: 1 INSTRUMENTATION_CODE: -1  21 s
+S_InteractionGateTest: Tests run: 3,  Failures: 2 INSTRUMENTATION_CODE: -1  33 s
+T_TargetPolicyTest: OK (3 tests) INSTRUMENTATION_CODE: -1  17 s
+
+== 13, with it (the lines of 0 to 6 s without a result: Android's compositor had gone down in F)
+B_ConnectAndClockTest: OK (3 tests) INSTRUMENTATION_CODE: -1  4 s
+C_ProbePaneTest: Tests run: 3,  Failures: 1 INSTRUMENTATION_CODE: -1  21 s
+D_TwoPaneTest: OK (2 tests) INSTRUMENTATION_CODE: -1  6 s
+E_PresentationTest: OK (1 test) INSTRUMENTATION_CODE: -1  2 s
+Q_FirstTapStressTest: OK (1 test) INSTRUMENTATION_CODE: -1  28 s
+F_GenerationAndCyclesTest:  6 s
+N_HandoverTest:  1 s
+S_InteractionGateTest:  1 s
+T_TargetPolicyTest:  0 s
+Y_ResizeInputIntegrityTest:  0 s
+W_ClockLeavesTest:  1 s
+N_HandoverTest: OK (3 tests) INSTRUMENTATION_CODE: -1  14 s
+S_InteractionGateTest: OK (3 tests) INSTRUMENTATION_CODE: -1  15 s
+T_TargetPolicyTest: OK (3 tests) INSTRUMENTATION_CODE: -1  14 s
+Y_ResizeInputIntegrityTest: OK (1 test) INSTRUMENTATION_CODE: -1  28 s
+W_ClockLeavesTest: OK (4 tests) INSTRUMENTATION_CODE: -1  17 s
+S26: OK (1 test)  21 s
+S6a: OK (1 test)  8 s
+
+== 14
+S26: Tests run: 1,  Failures: 1  17 s
+S6a: OK (1 test)  13 s
+B_ConnectAndClockTest: OK (3 tests) INSTRUMENTATION_CODE: -1  5 s
+C_ProbePaneTest: Tests run: 3,  Failures: 1 INSTRUMENTATION_CODE: -1  23 s
+D_TwoPaneTest: OK (2 tests) INSTRUMENTATION_CODE: -1  11 s
+E_PresentationTest: OK (1 test) INSTRUMENTATION_CODE: -1  4 s
+Q_FirstTapStressTest: OK (1 test) INSTRUMENTATION_CODE: -1  25 s
+F_GenerationAndCyclesTest: OK (2 tests) INSTRUMENTATION_CODE: -1  48 s
+N_HandoverTest: OK (3 tests) INSTRUMENTATION_CODE: -1  14 s
+S_InteractionGateTest: OK (3 tests) INSTRUMENTATION_CODE: -1  17 s
+T_TargetPolicyTest: OK (3 tests) INSTRUMENTATION_CODE: -1  22 s
+Y_ResizeInputIntegrityTest: OK (1 test) INSTRUMENTATION_CODE: -1  29 s
+W_ClockLeavesTest: OK (4 tests) INSTRUMENTATION_CODE: -1  17 s
+
+== 15
+S26: OK (1 test)  6 s
+S6a: OK (1 test)  6 s
+B_ConnectAndClockTest: OK (3 tests) INSTRUMENTATION_CODE: -1  4 s
+C_ProbePaneTest: OK (3 tests) INSTRUMENTATION_CODE: -1  13 s
+D_TwoPaneTest: OK (2 tests) INSTRUMENTATION_CODE: -1  5 s
+E_PresentationTest: OK (1 test) INSTRUMENTATION_CODE: -1  2 s
+Q_FirstTapStressTest: OK (1 test) INSTRUMENTATION_CODE: -1  24 s
+F_GenerationAndCyclesTest: OK (2 tests) INSTRUMENTATION_CODE: -1  31 s
+N_HandoverTest: OK (3 tests) INSTRUMENTATION_CODE: -1  12 s
+S_InteractionGateTest: OK (3 tests) INSTRUMENTATION_CODE: -1  13 s
+T_TargetPolicyTest: OK (3 tests) INSTRUMENTATION_CODE: -1  11 s
+Y_ResizeInputIntegrityTest: OK (1 test) INSTRUMENTATION_CODE: -1  26 s
+W_ClockLeavesTest: OK (4 tests) INSTRUMENTATION_CODE: -1  22 s
+
+== 16
+S26: Tests run: 1,  Failures: 1  17 s
+S6a: OK (1 test)  7 s
+B_ConnectAndClockTest: OK (3 tests) INSTRUMENTATION_CODE: -1  4 s
+C_ProbePaneTest: OK (3 tests) INSTRUMENTATION_CODE: -1  14 s
+D_TwoPaneTest: OK (2 tests) INSTRUMENTATION_CODE: -1  6 s
+E_PresentationTest: OK (1 test) INSTRUMENTATION_CODE: -1  2 s
+Q_FirstTapStressTest: OK (1 test) INSTRUMENTATION_CODE: -1  19 s
+F_GenerationAndCyclesTest: OK (2 tests) INSTRUMENTATION_CODE: -1  27 s
+N_HandoverTest: Tests run: 3,  Failures: 1 INSTRUMENTATION_CODE: -1  31 s
+S_InteractionGateTest: OK (3 tests) INSTRUMENTATION_CODE: -1  14 s
+T_TargetPolicyTest: OK (3 tests) INSTRUMENTATION_CODE: -1  13 s
+Y_ResizeInputIntegrityTest: OK (1 test) INSTRUMENTATION_CODE: -1  27 s
+W_ClockLeavesTest: OK (4 tests) INSTRUMENTATION_CODE: -1  22 s
+again, S26 on clean data:
+S26c: OK (1 test)  7 s
+N_HandoverTest: OK (3 tests) INSTRUMENTATION_CODE: -1  13 s
+N_HandoverTest: OK (3 tests) INSTRUMENTATION_CODE: -1  12 s
+N_HandoverTest: OK (3 tests) INSTRUMENTATION_CODE: -1  12 s
+
+== openings in a row (Q_FirstTapStressTest, 60 at a time), 15 and 16
+12:42:59 openings so far 61 OK (1 test) compositor 410 -> 410
+12:44:02 openings so far 122 OK (1 test) compositor 410 -> 410
+12:45:07 openings so far 183 OK (1 test) compositor 410 -> 410
+14:19:17 openings so far 61 OK (1 test) compositor 497 -> 497
+14:20:14 openings so far 122 OK (1 test) compositor 497 -> 497
+14:21:10 openings so far 183 OK (1 test) compositor 497 -> 497
+14:22:09 openings so far 244 OK (1 test) compositor 497 -> 497
+
+== 13 at the end, with the final code
+S26: OK (1 test)  5 s
+S9: Tests run: 2,  Failures: 1  14 s
+S4: Tests run: 1,  Failures: 1  12 s
+C_ProbePaneTest: Tests run: 3,  Failures: 1 INSTRUMENTATION_CODE: -1  20 s
+D_TwoPaneTest: OK (2 tests) INSTRUMENTATION_CODE: -1  6 s
+N_HandoverTest: OK (3 tests) INSTRUMENTATION_CODE: -1  12 s
+S_InteractionGateTest: OK (3 tests) INSTRUMENTATION_CODE: -1  13 s
+S4 and S9 again:
+S4-1: Tests run: 1,  Failures: 1  24 s
+S4-2: Tests run: 1,  Failures: 1  12 s
+S4-3: Tests run: 1,  Failures: 1  13 s
+S9: Tests run: 2,  Failures: 1  14 s
+
+== 17, for comparison, with the final code
+S26: Tests run: 1,  Failures: 1  13 s
+S6a: OK (1 test)  18 s
+S9: OK (2 tests)  31 s
+S4: OK (1 test)  38 s
+C_ProbePaneTest: OK (3 tests) INSTRUMENTATION_CODE: -1  26 s
+D_TwoPaneTest: OK (2 tests) INSTRUMENTATION_CODE: -1  18 s
+N_HandoverTest: OK (3 tests) INSTRUMENTATION_CODE: -1  22 s
+S_InteractionGateTest: OK (3 tests) INSTRUMENTATION_CODE: -1  19 s
+Q_FirstTapStressTest: OK (1 test) INSTRUMENTATION_CODE: -1  30 s
+S26 by turns, base17: without these changes, last: with them
+S26-base17: Tests run: 1,  Failures: 1  12 s
+S26-last: OK (1 test)  6 s
+S26-base17: OK (1 test)  6 s
+S26-last: OK (1 test)  7 s

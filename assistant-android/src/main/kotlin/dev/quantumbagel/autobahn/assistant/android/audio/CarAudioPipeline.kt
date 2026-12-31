@@ -64,7 +64,7 @@ fun interface Listening {
     fun cancel()
 }
 
-/** The platform side of recognizing supplied audio (`RecognizerIntent.EXTRA_AUDIO_SOURCE`, Android 13 and later). */
+/** The platform side of recognizing supplied audio (`RecognizerIntent.EXTRA_AUDIO_SOURCE`). */
 interface SuppliedAudioPlatform {
     /** Whether the phone has that recognizer. */
     fun has(mode: RecognitionMode): Boolean
@@ -101,11 +101,10 @@ interface SuppliedAudioPlatform {
  * the platform parcels the intent, and with it the file descriptor, to the recognition service after `startListening`
  * returns.
  *
- * [platform] is null below Android 13, where supplied audio does not exist: [support] then says so, and nothing falls
- * back to the phone microphone. Owner (main) thread only, through [OwnerThreadPcmRecognizer]; [owner] posts there.
+ * Nothing falls back to the phone microphone. Owner (main) thread only, through [OwnerThreadPcmRecognizer]; [owner] posts there.
  */
 class PipedPcmRecognizer(
-    private val platform: SuppliedAudioPlatform?,
+    private val platform: SuppliedAudioPlatform,
     private val scope: CoroutineScope,
     private val owner: Poster,
     private val io: CoroutineDispatcher = Dispatchers.IO,
@@ -119,14 +118,12 @@ class PipedPcmRecognizer(
 
     override val support: SuppliedAudioSupport
         get() = when {
-            platform == null -> SuppliedAudioSupport.Unavailable("the car microphone needs Android 13 or later")
             mode == RecognitionMode.UNAVAILABLE -> SuppliedAudioSupport.Unavailable("no speech recognizer is installed")
             else -> SuppliedAudioSupport.Supported
         }
 
     override val mode: RecognitionMode
         get() = when {
-            platform == null -> RecognitionMode.UNAVAILABLE
             language() !in missing && platform.has(RecognitionMode.ON_DEVICE) -> RecognitionMode.ON_DEVICE
             platform.has(RecognitionMode.RECOGNIZER_SERVICE) -> RecognitionMode.RECOGNIZER_SERVICE
             else -> RecognitionMode.UNAVAILABLE
@@ -134,7 +131,7 @@ class PipedPcmRecognizer(
 
     override fun start(audio: Flow<ByteArray>, format: PcmFormat, listener: SpeechInputListener) {
         cancel()
-        if (platform == null || mode == RecognitionMode.UNAVAILABLE) return listener.onError(SpeechError.UNAVAILABLE)
+        if (mode == RecognitionMode.UNAVAILABLE) return listener.onError(SpeechError.UNAVAILABLE)
         val c = Capture(platform, audio, SpeechFrames(format), listener)
         capture = c
         try {

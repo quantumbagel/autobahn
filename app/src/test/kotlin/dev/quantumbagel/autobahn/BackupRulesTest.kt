@@ -26,8 +26,6 @@ class BackupRulesTest {
     @Test
     fun nothingIsBackedUpAndOnlyTheseFilesGoToANewPhone() {
         assertEquals(mapOf("cloud-backup" to everything), rules("data_extraction_rules.xml", "exclude"))
-        assertEquals(mapOf("full-backup-content" to everything), rules("full_backup_content.xml", "exclude"))
-        assertEquals(emptyMap<String, Any>(), rules("full_backup_content.xml", "include"))
 
         val moves = setOf(AppContainer.SCREENS_DIR, AppContainer.PLACES_FILE, DayOnPhone.DIR).map { "file" to it } +
             setOf(SharedPreferencesCarDisplayStore.FILE, DisplayPreferences.FILE, SharedPreferencesMapChoice.FILE).map { "sharedpref" to "$it.xml" }

@@ -63,8 +63,7 @@
     <string name="car_source_wireless">Wireless</string>
     <string name="car_wireless_try">Connect wirelessly</string>
     <string name="car_wireless_detail">Choose a paired car or pair a new one.</string>
-    <string name="car_wireless_asks_location">Android will ask for your precise location to join your car\'s Wi-Fi. Connecting doesn\'t read it. Autobahn then also remembers where you last parked, on this phone only.</string>
-    <string name="car_wireless_asks_nearby">Android will ask for access to nearby devices.</string>
+    <string name="car_wireless_asks">Android will ask for access to nearby devices.</string>
     <string name="car_wireless_asking">Answer Android\'s question to continue.</string>
     <string name="car_wireless_more">Other wireless options</string>
     <string name="car_wireless_more_detail">Another car, pairing, or forgetting one</string>
@@ -80,8 +79,7 @@
     <string name="car_wireless_pair_expired">The 2-minute pairing window ended. If your car is listed, pairing worked.</string>
     <string name="car_wireless_pair_failed">Couldn\'t start pairing. Check Bluetooth, then try again.</string>
     <string name="car_wireless_unavailable">Couldn\'t read paired devices. Check Bluetooth and app permissions, then try again.</string>
-    <string name="car_wireless_denied">Wireless needs all requested permissions. When Android asks for location, choose Precise so your phone can join the car\'s Wi-Fi.</string>
-    <string name="car_wireless_denied_nearby">Wireless needs access to nearby devices.</string>
+    <string name="car_wireless_denied">Wireless needs access to nearby devices.</string>
     <string name="car_wireless_rejected">Couldn\'t start wireless. Check permissions and stop any other car connection before trying again.</string>
     <string name="car_wireless_bluetooth">Connecting to your car over Bluetooth.</string>
     <string name="car_wireless_negotiating">Getting connection details from your car.</string>

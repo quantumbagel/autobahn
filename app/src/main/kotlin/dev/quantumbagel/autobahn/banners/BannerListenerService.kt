@@ -10,7 +10,6 @@ import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
 import android.media.AudioManager
-import android.os.Build
 import android.os.Process
 import android.os.UserManager
 import android.service.notification.NotificationListenerService
@@ -51,8 +50,7 @@ class BannerListenerService : NotificationListenerService() {
     private val sound by lazy { getSystemService(AudioManager::class.java) }
     private val telecom by lazy { AndroidTelecom(applicationContext) }
 
-    /** An [AudioManager.OnModeChangedListener], which Android 10 and 11 don't have. */
-    private var modeListener: Any? = null
+    private val modeListener = AudioManager.OnModeChangedListener { soundModeChanged() }
     private var guard: Job? = null
     private var connected = false
     private val lock = object : BroadcastReceiver() {
@@ -69,9 +67,7 @@ class BannerListenerService : NotificationListenerService() {
         }
         // As in PhoneLockWatch: USER_PRESENT comes from SystemUI, and only Android may send any of these.
         ContextCompat.registerReceiver(this, lock, filter, ContextCompat.RECEIVER_EXPORTED)
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-            modeListener = AudioManager.OnModeChangedListener { soundModeChanged() }.also { sound?.addOnModeChangedListener(mainExecutor, it) }
-        }
+        sound?.addOnModeChangedListener(mainExecutor, modeListener)
         scope.launchKept {
             preferences.profiles.collectKept {
                 homeBanners.mute(::muted)
@@ -156,7 +152,7 @@ class BannerListenerService : NotificationListenerService() {
         routeAhead.clear()
         homeBanners.clear()
         unregisterReceiver(lock)
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) (modeListener as? AudioManager.OnModeChangedListener)?.let { sound?.removeOnModeChangedListener(it) }
+        sound?.removeOnModeChangedListener(modeListener)
         super.onDestroy()
     }
 
@@ -299,8 +295,7 @@ class BannerListenerService : NotificationListenerService() {
 
     private fun personalProfile(): Boolean {
         val users = getSystemService(UserManager::class.java) ?: return false
-        // Android 10 cannot identify a managed profile via the public API. Only trust the system user there.
-        return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) !users.isManagedProfile else users.isSystemUser
+        return !users.isManagedProfile
     }
 
     private fun RankingMap.allows(key: String): Boolean {
@@ -390,9 +385,8 @@ internal fun Notification.conversationId(): String? {
 
 internal fun PendingIntent.belongsTo(pkg: String) = creatorPackage == pkg && creatorUserHandle == Process.myUserHandle()
 
-// Before Android 12 a listener cannot verify the type. Never substitute a launcher intent for a missing link.
-private fun PendingIntent.canOpen(pkg: String): Boolean =
-    Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && isActivity && belongsTo(pkg)
+// Never substitute a launcher intent for a missing link.
+private fun PendingIntent.canOpen(pkg: String): Boolean = isActivity && belongsTo(pkg)
 
 internal fun openNotification(context: Context, pkg: String, action: PendingIntent?, display: Int): Boolean {
     if (display < 0 || action == null) return false

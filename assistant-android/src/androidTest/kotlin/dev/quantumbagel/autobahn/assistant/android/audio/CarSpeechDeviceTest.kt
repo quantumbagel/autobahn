@@ -3,7 +3,6 @@ package dev.quantumbagel.autobahn.assistant.android.audio
 
 import android.Manifest
 import android.content.pm.PackageManager
-import android.os.Build
 import android.os.Bundle
 import android.os.SystemClock
 import android.system.ErrnoException
@@ -49,7 +48,6 @@ class CarSpeechDeviceTest {
     @Before
     fun onlySuppliedAudio() {
         assumeTrue("run with -e carSpeech true", InstrumentationRegistry.getArguments().getString("carSpeech") == "true")
-        assumeTrue("supplied audio needs Android 13", Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU)
         assertFalse(
             "RECORD_AUDIO is granted to the test APK: revoke it, and install without -g",
             context.checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED,

@@ -42,7 +42,6 @@ import android.system.StructPollfd
 import android.view.Display
 import android.view.InputEvent
 import android.view.Surface
-import androidx.annotation.RequiresApi
 import dev.quantumbagel.autobahn.windows.wire.Capability
 import java.lang.reflect.InvocationTargetException
 import java.lang.reflect.Method
@@ -72,7 +71,7 @@ internal data class InstalledApp(
 /**
  * The compatibility layer: every version-specific platform call the companion makes, looked up once at start.
  *
- * Built and observed on Android 17 (API 37) only. Each lookup that fails records which [Capability] it costs and
+ * Built on Android 17 (API 37), and tried on 13 to 16 on emulators. Each lookup that fails records which [Capability] it costs and
  * why, so the app can say exactly what is not supported yet on a given version instead of failing later.
  */
 internal class Platform private constructor(val context: Context) : PaneTouchscreen.Devices {
@@ -106,13 +105,13 @@ internal class Platform private constructor(val context: Context) : PaneTouchscr
 
     private val startActivity: Method? = method(
         activityManager, Capability.LAUNCH,
-        "IActivityManager.startActivityAsUserWithFeature (API 30+) or startActivityAsUser (API 29)"
+        "IActivityManager.startActivityAsUserWithFeature"
     ) {
-        findByName(it, "startActivityAsUserWithFeature", 12) ?: findByName(it, "startActivityAsUser", 11)
+        findByName(it, "startActivityAsUserWithFeature", 12)
     }
     private val rootTasksOnDisplay: Method? = method(
         taskManager, Capability.TOP_ACTIVITY,
-        "IActivityTaskManager.getAllRootTaskInfosOnDisplay is the Android 12+ call; Android 10 and 11 use getAllStackInfos, which is not supported yet"
+        "IActivityTaskManager.getAllRootTaskInfosOnDisplay"
     ) {
         findByName(it, "getAllRootTaskInfosOnDisplay", 1)
     }
@@ -122,7 +121,7 @@ internal class Platform private constructor(val context: Context) : PaneTouchscr
     }
     private val moveTaskToDisplay: Method? = method(
         taskManager, Capability.MOVE_TASK,
-        "IActivityTaskManager.moveRootTaskToDisplay (Android 12+); Android 10 and 11 use moveStackToDisplay, not supported yet"
+        "IActivityTaskManager.moveRootTaskToDisplay"
     ) {
         findByName(it, "moveRootTaskToDisplay", 2)
     }
@@ -156,7 +155,7 @@ internal class Platform private constructor(val context: Context) : PaneTouchscr
     }
     private val setImePolicy: Method? = if (windowManager == null) null else method(
         windowManager, Capability.KEYBOARD_IN_PANE,
-        "IWindowManager.setDisplayImePolicy (Android 12+); Android 10 and 11 use setShouldShowIme, not supported yet"
+        "IWindowManager.setDisplayImePolicy"
     ) {
         findByName(it, "setDisplayImePolicy", 2)
     }
@@ -588,11 +587,7 @@ internal class Platform private constructor(val context: Context) : PaneTouchscr
         val call = startActivity ?: throw UnsupportedOperationException(missing[Capability.LAUNCH])
         val options = ActivityOptions.makeBasic().setLaunchDisplayId(displayId)
         setLaunchWindowingMode?.invoke(options, WINDOWING_MODE_FULLSCREEN)
-        val args: Array<Any?> = if (call.parameterTypes.size == 12) {
-            arrayOf(null, SHELL_PACKAGE, null, intent, null, null, null, 0, 0, null, options.toBundle(), USER_OWNER)
-        } else {
-            arrayOf(null, SHELL_PACKAGE, intent, null, null, null, 0, 0, null, options.toBundle(), USER_OWNER)
-        }
+        val args: Array<Any?> = arrayOf(null, SHELL_PACKAGE, null, intent, null, null, null, 0, 0, null, options.toBundle(), USER_OWNER)
         return unwrap { call.invoke(activityManager, *args) as Int }
     }
 
@@ -797,7 +792,7 @@ internal class Platform private constructor(val context: Context) : PaneTouchscr
                 provider.javaClass.methods.firstOrNull { it.name == "call" && it.parameterTypes.size in 5..6 && it.parameterTypes.last() == Bundle::class.java }
                     ?: throw UnsupportedOperationException("IContentProvider.call not found")
             val args: Array<Any?> = when {
-                Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && call.parameterTypes[0].name == "android.content.AttributionSource" ->
+                call.parameterTypes[0].name == "android.content.AttributionSource" ->
                     arrayOf(shellAttribution(), authority, method, null, extras)
 
                 call.parameterTypes.size == 6 -> arrayOf(SHELL_PACKAGE, null, authority, method, null, extras)
@@ -965,7 +960,6 @@ internal class Platform private constructor(val context: Context) : PaneTouchscr
             }.toSet()
         }
 
-        @RequiresApi(Build.VERSION_CODES.S)
         private fun shellAttribution(): AttributionSource =
             AttributionSource.Builder(android.os.Process.myUid()).setPackageName(SHELL_PACKAGE).build()
 
@@ -980,17 +974,13 @@ internal class Platform private constructor(val context: Context) : PaneTouchscr
             at.getDeclaredField("mSystemThread").apply { isAccessible = true }.setBoolean(thread, true)
             fillConfigurationController(at, thread)
             val system = at.getDeclaredMethod("getSystemContext").invoke(thread) as Context
-            return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) ShellContextS(system) else ShellContext(system)
+            return ShellContext(system)
         }
 
-        private open class ShellContext(base: Context) : ContextWrapper(base) {
+        private class ShellContext(base: Context) : ContextWrapper(base) {
             override fun getPackageName(): String = SHELL_PACKAGE
             override fun getOpPackageName(): String = SHELL_PACKAGE
             override fun getApplicationContext(): Context = this
-        }
-
-        @RequiresApi(Build.VERSION_CODES.S)
-        private class ShellContextS(base: Context) : ShellContext(base) {
             override fun getAttributionSource(): AttributionSource = shellAttribution()
         }
 

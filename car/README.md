@@ -2,8 +2,7 @@
 
 # `:car` — projecting Autobahn onto a car screen
 
-Ordinary app code for stock Android 10+: no ADB, root, helper process or hidden APIs. (Autobahn as a whole needs App windows and
-Android 12+.) It depends on `:link`, coroutines, AndroidX and Compose UI, and never on `:app`, `:core`, `:vehicle` or
+Ordinary app code: no ADB, root, helper process or hidden APIs. (Autobahn as a whole needs App windows.) It depends on `:link`, coroutines, AndroidX and Compose UI, and never on `:app`, `:core`, `:vehicle` or
 `:assistant`. [What has been tested](../docs/TESTED.md) is tracked in one place.
 
 A production head unit needs a projection certificate and key that it accepts, and Autobahn doesn't include one. The app can

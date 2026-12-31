@@ -4,7 +4,6 @@ package dev.quantumbagel.autobahn.places
 import android.app.Notification
 import android.app.PendingIntent
 import android.content.Context
-import android.os.Build
 import dev.quantumbagel.autobahn.assistant.android.ports.MapApp
 import dev.quantumbagel.autobahn.assistant.android.ports.MapLinks
 import dev.quantumbagel.autobahn.assistant.port.NavDestination
@@ -93,10 +92,9 @@ internal object RouteExit {
 
 /**
  * Presses that button, or null where there is none that is surely it: of the map app itself, one that opens no screen, wants no text and no
- * unlocking. Before Android 12 none of this can be told.
+ * unlocking.
  */
 internal fun Notification.routeExit(context: Context, pkg: String): (() -> Boolean)? {
-    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return null
     val exit = actions.orEmpty().filter { a ->
         RouteExit.ends(a.title?.toString()) && a.remoteInputs.isNullOrEmpty() && !a.isAuthenticationRequired &&
                 a.actionIntent?.let { it.belongsTo(pkg) && !it.isActivity } == true

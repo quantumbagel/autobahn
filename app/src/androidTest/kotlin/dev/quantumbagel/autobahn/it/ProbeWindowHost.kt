@@ -6,16 +6,13 @@ import android.os.Build
 import android.os.Bundle
 import android.view.accessibility.AccessibilityNodeInfo
 import android.view.accessibility.AccessibilityWindowInfo
-import androidx.annotation.RequiresApi
 import dev.quantumbagel.autobahn.assistant.android.control.A11yHost
 import dev.quantumbagel.autobahn.assistant.android.control.A11yNode
 import dev.quantumbagel.autobahn.assistant.android.control.A11yWindow
 import dev.quantumbagel.autobahn.assistant.android.control.NodeAction
 
 /** The test runner's connection for the public probe only; instrumentation can unbind the app's own service. */
-@RequiresApi(30)
 internal object ProbeWindowHost : A11yHost {
-    override val seesOtherDisplays = true
     override fun restrictEventsTo(packages: Set<String>) = Unit
     override fun displayOf(windowId: Int): Int? = display()?.takeIf { d -> windows(d)?.any { it.id == windowId } == true }
     private fun display() = Device.onMain { Device.container.appPaneControls.displayFor(Probe.PACKAGE) }
