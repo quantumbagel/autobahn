@@ -140,7 +140,7 @@ never contains the key or the body. It works while the assistant is off, and pre
 ### Audio
 
 **`AudioPort` (phone): `audio.PhoneAudioPort`.** Uses the platform `SpeechRecognizer` behind `FallbackSpeechInput`, and
-`TextToSpeech` with the configured voice.
+`TextToSpeech` with the configured voice. If Android lost the speech engine, as after its update, `AndroidSpeechOutput` connects it anew and says what was refused.
 
 - The on-device recognizer comes first on Android 12+ when present. If it fails with "language not
   supported/unavailable" before any speech, the installed recognition service takes over for that Talk and from then on, for that
@@ -287,7 +287,7 @@ nothing is spoken. Whether the phone or the car lets another app hear the microp
 
 **`CalendarPort`: `ports.AndroidCalendar`.** Reads Android's `CalendarContract.Instances`, so repeating events come expanded, from every calendar the user shows, without declined and cancelled ones.
 It writes through `Events`, and changes one time of a repeating event with an exception to it. Needs `READ_CALENDAR` and `WRITE_CALENDAR`, asked for on **Ready for the car** or, on the phone, at
-the first question (`AssistantDeps.permissions`; null in the car). A new event gets no reminder, as Android adds none. Only the chosen calendar's id is stored. Not tried on a device.
+the first question (`AssistantDeps.permissions`; null in the car). A new event gets no reminder, as Android adds none. Only the chosen calendar's id is stored. Tried on an emulator only.
 
 **`Today`, `RailNavigator`, `OutcomeWatcher`, `PreferenceStore`: `ports.ClockToday`, `CallbackRailNavigator`,
 `PollingOutcomeWatcher`, `PreferenceFiles`.** `ClockToday` takes the weekday from the clock and zone,

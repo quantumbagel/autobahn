@@ -30,7 +30,8 @@ class AndroidMediaSessions(
         val manager = context.getSystemService(MediaSessionManager::class.java)
             ?: return MediaSnapshot(MediaConsent.GRANTED)
         val controllers = try {
-            manager.getActiveSessions(listener)
+            // Android keeps one of its own during a call, for the button of a headset. That is no music.
+            manager.getActiveSessions(listener).filter { it.packageName != TELECOM }
         } catch (e: SecurityException) {
             return MediaSnapshot(MediaConsent.NEEDS_ANDROID_SWITCH)
         }
@@ -86,5 +87,9 @@ class AndroidMediaSessions(
             Transport.PREVIOUS -> MediaAction.PREVIOUS
         }
         return access.control(packageName, action, null) == MediaControlResponse.Sent
+    }
+
+    private companion object {
+        const val TELECOM = "com.android.server.telecom"
     }
 }

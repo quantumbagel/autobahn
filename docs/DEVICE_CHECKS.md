@@ -371,7 +371,7 @@ Then the whole chain, still without a car or anyone speaking: [requests by voice
 
 ### Messages and calls
 
-None of this has run on a device yet. Use a phone with a SIM, your own second phone and contacts made up for this, never anybody else's. Allow the rows on **Ready for the car**. For a copy installed from a file, note what Android
+This has only run [on an emulator](evidence/assistant/emulator-api37-20261230-people/README.md), without a microphone. Use a phone with a SIM, your own second phone and contacts made up for this, never anybody else's. Allow the rows on **Ready for the car**. For a copy installed from a file, note what Android
 shows for text messages before and after **Allow restricted settings**. Then on the phone and in a car, with the phone open and with it locked in a pocket:
 
 1. Have messages from two apps waiting, **then** start Autobahn: they are listed without a banner. "Read my messages", "next", "all of it", "stop". Do pictures and voice messages have a word? Which apps offer a reply, and which don't?

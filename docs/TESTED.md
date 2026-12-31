@@ -54,11 +54,14 @@ Android 12 to 16 and other manufacturers haven't been tried either.
 | Route questions, stops and avoiding tolls by voice | Yes, with stand-ins for the map apps | | | | |
 | Saving, correcting and forgetting places by voice | Yes | | | | |
 | Weather and US warnings | Yes, with canned answers | | | | |
+| Messages, texts and calls by voice | Yes | [Yes][epeople], simulated car, no real microphone | | | |
+| Answering and declining a call on the car display | What counts as a call | [Yes][epeople], Android's phone app, simulated car | | | |
+| Calendar by voice | Yes | [Yes][epeople], a made-up calendar | | | |
 | Finding places without a key | Yes, with a made-up map | | [By voice][tplaces], real map services, made-up position | | |
 | Position, also with the phone locked, and the parking spot | The rules, without Android's part | | | | |
 | Pausing and resuming a music app | | [Fossify Music Player][e26] | [Amazon Music][tvoice], by voice | | |
 
-Not tried on any device: a map app's next turn and arrival by voice, stops handed to Google Maps, looking up a real position in a car session, real phone calls (a stand-in app's call on the emulator shows on the edge), message replies and read-aloud, next-turn text, map links, music resume, keep-screen-on,
+Not tried on any device: a map app's next turn and arrival by voice, stops handed to Google Maps, looking up a real position in a car session, message replies and read-aloud from a banner, next-turn text, map links, music resume, keep-screen-on,
 Autobahn as the home app, secure apps in a window, and signing a release with a real key.
 
 ## Results worth knowing
@@ -83,8 +86,9 @@ Autobahn as the home app, secure apps in a window, and signing a release with a 
   tried with a live one, though the live benchmark and the voice runs below had many like them.
 - **Games and other apps that draw their own buttons** (2026-12-30). Live models were shown pictures of a game that test code draws, with stand-ins for everything else: three requests in three wordings each. `claude-sonnet-5-6` did 9 of 9,
   `gpt-6-luna` 8 of 9 and `claude-haiku-5-5` 7 of 9, the last one before some fixes. No picture of a real app has been taken or sent, and nobody knows yet whether a tap lands where the picture shows it on a tablet or a car display.
-- **Messages, calls and contacts** (2026-12-30) have only run in automated tests with made-up people. No message was read from a real notification, no text sent, no call placed, answered or ended, also not with
-  the phone locked, and nobody knows yet whether the microphone hears "answer" while a phone rings. [Steps](DEVICE_CHECKS.md#messages-and-calls).
+- **Messages, calls and the calendar** (2026-12-30) were [tried on the emulator][epeople] with Android's own phone app and calendar store, a real model and made-up people, with a simulated car. Reading, replying, texting, calling out, adding, moving and deleting events worked at once,
+  also reading, replying, texting and calling with the phone locked. A login code was read out, and calls that came in could neither be answered nor were they shown behind the lock. That is fixed and was tried again there. The words were handed to Autobahn by a stand-in recognizer,
+  so nobody knows yet whether the microphone hears "answer" while a phone rings, or "hang up" during a call. Not on a real phone, and not with a real messages app. [Steps](DEVICE_CHECKS.md#messages-and-calls).
 - **The car display opens nothing on the phone** (2026-12-30). On the emulator, windows of an app that forbids being shown, that asks for a permission first and that isn't installed said so on a simulated
   car, each with a button the knob reaches. A message that can't be opened there wasn't looked at. Not in a car. [Steps](DEVICE_CHECKS.md#home-and-app-windows).
 - **Speech in the car.** On the tablet, Android's on-device recognizer [got every word][tcs] of a synthetic sentence that Autobahn supplied as a car's
@@ -166,4 +170,5 @@ phones, cars and voice are in [DEVICE_CHECKS.md](DEVICE_CHECKS.md). App-by-app d
 [tcs]: evidence/assistant/tab-s11-api37-20261230/README.md
 [tvoice]: evidence/assistant/tab-s11-api37-20261230-voice/README.md
 [tplaces]: evidence/assistant/tab-s11-api37-20261230-places/README.md
+[epeople]: evidence/assistant/emulator-api37-20261230-people/README.md
 [tsteps]: evidence/assistant/tab-s11-api37-20261230-steps/README.md

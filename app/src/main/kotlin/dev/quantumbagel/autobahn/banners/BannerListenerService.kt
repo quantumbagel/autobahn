@@ -9,6 +9,7 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
+import android.media.AudioManager
 import android.os.Build
 import android.os.Process
 import android.os.UserManager
@@ -21,6 +22,7 @@ import dev.quantumbagel.autobahn.AutobahnApplication
 import dev.quantumbagel.autobahn.R
 import dev.quantumbagel.autobahn.app.collectKept
 import dev.quantumbagel.autobahn.app.launchKept
+import dev.quantumbagel.autobahn.assistant.android.ports.AndroidTelecom
 import dev.quantumbagel.autobahn.display.AppAlerts
 import dev.quantumbagel.autobahn.display.DisplayPreferences
 import dev.quantumbagel.autobahn.places.RouteNotice
@@ -47,6 +49,11 @@ class BannerListenerService : NotificationListenerService() {
         val problems = (application as AutobahnApplication).container.problems
         CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate + problems)
     }
+    private val sound by lazy { getSystemService(AudioManager::class.java) }
+    private val telecom by lazy { AndroidTelecom(applicationContext) }
+
+    /** An [AudioManager.OnModeChangedListener], which Android 10 and 11 don't have. */
+    private var modeListener: Any? = null
     private var guard: Job? = null
     private var connected = false
     private val lock = object : BroadcastReceiver() {
@@ -62,6 +69,9 @@ class BannerListenerService : NotificationListenerService() {
             addAction(Intent.ACTION_USER_BACKGROUND)
         }
         ContextCompat.registerReceiver(this, lock, filter, ContextCompat.RECEIVER_NOT_EXPORTED)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            modeListener = AudioManager.OnModeChangedListener { soundModeChanged() }.also { sound?.addOnModeChangedListener(mainExecutor, it) }
+        }
         scope.launchKept {
             preferences.profiles.collectKept {
                 homeBanners.applyAlerts { pkg -> preferences.profile(pkg).alerts }
@@ -141,6 +151,7 @@ class BannerListenerService : NotificationListenerService() {
         routeAhead.clear()
         homeBanners.clear()
         unregisterReceiver(lock)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) (modeListener as? AudioManager.OnModeChangedListener)?.let { sound?.removeOnModeChangedListener(it) }
         super.onDestroy()
     }
 
@@ -165,13 +176,26 @@ class BannerListenerService : NotificationListenerService() {
         val told = access.reach(access.calls) != BannerReach.NONE &&
                 sbn.packageName != packageName && sbn.user == Process.myUserHandle() && personalProfile() &&
                 preferences.profile(sbn.packageName).alerts != AppAlerts.MUTED
-        val going = if (told) notification.ongoingCall(applicationContext, sbn.key, sbn.packageName) else null
-        val shown = told && notification.rings() &&
-                // Do Not Disturb and a paused app silence the phone, so they silence this too.
-                rankingMap.getRanking(sbn.key, rank) && !rank.isSuspended && rank.matchesInterruptionFilter()
-        if (shown) phoneCalls.ring(notification.incomingCall(applicationContext, sbn.key, sbn.packageName))
+        val fromDialer = sbn.packageName == dialer()
+        val state = if (told) notification.callState(fromDialer, sound?.mode ?: AudioManager.MODE_NORMAL) else null
+        val phone = telecom.takeIf { fromDialer && it.controls }
+        // Do Not Disturb and a paused app silence the phone, so they silence this too.
+        val shown = state == CallState.RINGS && rankingMap.getRanking(sbn.key, rank) && !rank.isSuspended && rank.matchesInterruptionFilter()
+        if (shown) phoneCalls.ring(notification.incomingCall(applicationContext, sbn.key, sbn.packageName, phone))
         else phoneCalls.end(sbn.key)
-        going?.let(phoneCalls::goOn)
+        if (state == CallState.GOES_ON) phoneCalls.goOn(notification.ongoingCall(applicationContext, sbn.key, sbn.packageName, phone))
+    }
+
+    /** The phone app can post before Android rings, and says nothing more once it does. */
+    private fun soundModeChanged() {
+        if (!connected) return
+        try {
+            val ranking = currentRanking ?: return
+            activeNotifications.orEmpty().filter { it.packageName == dialer() }.forEach { offerCall(it, ranking) }
+            watchAccess()
+        } catch (_: RuntimeException) {
+            phoneCalls.clear()
+        }
     }
 
     /** Only a map app's ongoing notification is looked at, and only its three lines of text and its button that ends the route. */

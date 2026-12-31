@@ -2,10 +2,14 @@
 package dev.quantumbagel.autobahn.banners
 
 import android.app.Notification
+import android.media.AudioManager
+import androidx.core.app.NotificationCompat
 import dev.quantumbagel.autobahn.display.AppAlerts
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /** "Only calls for this drive." A message somebody waits for must be in the list all the same. */
@@ -53,5 +57,21 @@ class OnlyCallsTest {
         slot.carSession = false
         chat("three, the next day")
         assertEquals("com.example.chat", slot.visible.value?.packageName)
+    }
+
+    /** As Android 17's own phone app posts them: a call that lasts has no kind, and over the lock not even a ringing one asks for the screen. */
+    @Test
+    fun callsOfAndroidsOwnPhoneAppCountThoughItHardlySaysWhatTheyAre() {
+        val plain = NotificationCompat.CallStyle.CALL_TYPE_UNKNOWN
+        fun lasting(mode: Int, dialer: Boolean = true) = callState(null, plain, fullScreen = false, lasting = true, dialer, mode)
+        assertEquals("over the lock", CallState.RINGS, lasting(AudioManager.MODE_RINGTONE))
+        assertEquals(CallState.GOES_ON, lasting(AudioManager.MODE_IN_CALL))
+        assertNull("without a call it is about something else", lasting(AudioManager.MODE_NORMAL))
+        assertNull("another app's, while the phone rings", lasting(AudioManager.MODE_RINGTONE, dialer = false))
+        assertEquals(CallState.GOES_ON, callState(Notification.CATEGORY_CALL, plain, fullScreen = false, lasting = true, fromDialer = false, AudioManager.MODE_RINGTONE))
+
+        assertTrue(missedCall(null, "phone_missed_call", fromDialer = true))
+        assertFalse(missedCall(null, "phone_missed_call", fromDialer = false))
+        assertFalse(missedCall(null, "phone_voicemail", fromDialer = true))
     }
 }

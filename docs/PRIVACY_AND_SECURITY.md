@@ -54,7 +54,7 @@ background location, storage or camera permission, none to read text messages or
   reads the playback state of other apps' media sessions and can play or pause them; the accessibility service is for
   assisted control. Each needs two steps: Autobahn's own switch, which enables the component (**See and control what plays** or **Use apps for you** in
   Settings → Assistant → **Apps**), then **Autobahn media** or **Autobahn assisted control** in Android's
-  settings. **Ready for the car** does both with one button. There, one card has what needs access to your notifications: music, your route and messages. It turns on only what you leave
+  settings. **Ready for the car** does both with one button. There, one card has what needs access to your notifications: music, your route, messages and who's calling. It turns on only what you leave
   checked. If that is more than music, it opens the broader [notifications listener](#notification-access-alerts-calls-and-the-next-turn), which is enough for music too. Nothing else needs these two.
 - **The notifications listener** (`:app`, not exported), also declared disabled: see [notification
   access](#notification-access-alerts-calls-and-the-next-turn).
@@ -98,7 +98,7 @@ background location, storage or camera permission, none to read text messages or
 ### Notification access: alerts, calls and the next turn
 
 Four switches in **Settings → Notifications** share one listener: **Show notifications in Autobahn**, **Show calls on the car
-display**, **Show the next turn** and **Let the assistant read and answer messages**, which is also **Messages** on the page **Ready for the car**. All are off by default, and turning one on does not turn on the others. You also
+display**, **Show the next turn** and **Let the assistant read and answer messages**, which is also **Messages** on the page **Ready for the car**, as **Who’s calling** there is the switch for calls. All are off by default, and turning one on does not turn on the others. You also
 have to allow **Autobahn notifications** in Android's notification access settings. That grant is broad: Android lets the
 listener read all your notifications. What Autobahn does with them depends on the switches.
 
@@ -160,9 +160,9 @@ off, but the Android grant stays until you revoke it in Android's settings.
   delivery. Autobahn does not save drafts.
 
 **Calls.** Autobahn reads only a notification that says a phone is ringing (Android's incoming call style, or the call
-category with a full-screen request). It keeps the caller's name in memory until the call notification ends and shows it
-on the car display, also while the phone is locked. Answer and Decline press that notification's own call-style buttons
-and are absent when it has none. Of a call that goes on it keeps who is on the line in the same way, and its own Hang up button for the assistant. Autobahn is not a phone app, needs no phone permission for this and never touches the call's
+category with a full-screen request), and the phone app's own lasting one while Android's sound mode says that it rings or that a call goes on. It keeps the caller's name in memory until the call notification ends and shows it
+on the car display, also while the phone is locked. Answer and Decline press that notification's own call-style buttons. Where the
+phone app's has none, Android's telecom service does it, if you allowed **Calls** on **Ready for the car**. Otherwise they are absent. Of a call that goes on it keeps who is on the line in the same way, and its own Hang up button for the assistant. Autobahn is not a phone app, needs no phone permission to show a call and never touches the call's
 sound. Reading aloud, dictation and Talk stop when it rings. If you then press Talk, the microphone opens so that you can say "answer".
 
 **Next turn.** Autobahn reads the title, text and subtext of a known map app's ongoing notification. It keeps the
@@ -403,7 +403,7 @@ everything or about nothing, or choose for each kind of action. That leaves out 
 
 - **What is read.** Only when you ask, and only what waits in your notifications then: conversations in your own profile that Android doesn't mark secret, from apps you haven't muted in Autobahn. No old messages,
   no message store, no call log. Notifications that Android 15 and later hide because they hold a one-time code stay hidden.
-- **Who hears and sees it.** Autobahn reads messages aloud and lists them in Talk, on the display you asked from. **Everyone in the car hears and sees them.**
+- **Who hears and sees it.** Autobahn reads messages aloud and lists them in Talk, on the display you asked from. **Everyone in the car hears and sees them.** In place of a login code it recognizes, it says "only on your phone".
 - **Where it goes.** With **Messages** on under [Private data](#private-data-by-kind), what you asked for goes to your AI service, without login codes that Autobahn recognizes. With it off, the phone reads them to you itself
   and the service learns only that it did. The same goes for **Calls and contacts**. Your own words go there in any case, also a message you dictate.
 - **What is kept.** Nothing of a message, a call or a contact is written to disk. Until the conversation with the assistant ends, what was read stays in memory. On disk is only what you call somebody ("Mom") with that

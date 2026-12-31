@@ -186,6 +186,7 @@ The defaults suit a new tool. Say these when they don't:
 
 ### Messages, calls and contacts
 
+- **A login code is neither read out nor on the card,** also where the phone reads the message without a model.
 - **Nothing is kept of a message.** An id stands for one conversation in one notification, so a reply can't reach whoever the same notification is about later (`Handed.MOVED`).
 - **"Sent" means what Android tells.** An app was only *handed* a reply. A call counts once one was seen.
 - **Two people are never decided between** (`PeopleDesk`, `Names`). `PeopleBook` has a file of its own, because preferences go to the provider.

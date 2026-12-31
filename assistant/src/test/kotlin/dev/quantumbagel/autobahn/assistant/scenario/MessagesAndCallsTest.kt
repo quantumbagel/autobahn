@@ -24,6 +24,7 @@ import dev.quantumbagel.autobahn.assistant.support.rig
 import dev.quantumbagel.autobahn.assistant.support.say
 import dev.quantumbagel.autobahn.assistant.support.settle
 import dev.quantumbagel.autobahn.assistant.support.step
+import dev.quantumbagel.autobahn.assistant.tool.Card
 import dev.quantumbagel.autobahn.assistant.tool.PrivateData
 import dev.quantumbagel.autobahn.assistant.tool.ResultStatus
 import dev.quantumbagel.autobahn.assistant.voice.AudioEvent
@@ -96,6 +97,19 @@ class MessagesAndCallsTest {
         assertTrue("a name that was misheard", r.ask("what did Hannah say?", "messages_read", "from" to "Ana").exec("messages_read").result.message.startsWith("Anna Example"))
         r.people.messagesOff = "Autobahn may not read your messages yet."
         assertEquals(ResultStatus.UNAVAILABLE, r.ask("read my messages", "messages_read").exec("messages_read").result.status)
+    }
+
+    /** Passengers hear and see what is read, and "next" is read by the phone itself, without a model that leaves a code out. */
+    @Test
+    fun aLoginCodeIsNeitherReadOutNorShown() = runTest {
+        val r = people()
+        r.people.wrote("Texts", "Anna Example", "Are you close?")
+        r.people.wrote("Texts", "Examplebank", "Your login code is", "482913", minutesAgo = 1)
+        r.ask("read my messages", "messages_read")
+        val next = r.speak("next")
+        val result = next.exec("messages_read").result
+        assertEquals("Examplebank, in Texts, a minute ago: Your login code is. (only on your phone)", next.reply)
+        assertFalse("482913" in "${result.items} ${(result.card!!.shape as Card.Rows).rows.map { it.detail }}")
     }
 
     /** The person presses Talk and says [words]. */

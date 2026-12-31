@@ -228,11 +228,17 @@ class AndroidSpeechOutput(
 
     /** The reply the engine's voice was last chosen for: the sentences of one reply are read by one voice, asked for once. */
     private var chosenFor: Pair<String?, String>? = null
-    val engine: TextToSpeech = TextToSpeech(context.applicationContext) { status ->
-        ready = status == TextToSpeech.SUCCESS
-    }
+    private val context = context.applicationContext
 
-    init {
+    /** What was asked for while the engine is connected again. Null while it isn't. */
+    private var waiting: LinkedHashMap<String, (String) -> Boolean>? = null
+
+    @Volatile
+    private var engine: TextToSpeech = connect { ready = it }
+
+    private fun connect(done: (Boolean) -> Unit): TextToSpeech = TextToSpeech(context) { done(it == TextToSpeech.SUCCESS) }.also(::prepare)
+
+    private fun prepare(engine: TextToSpeech) {
         engine.setAudioAttributes(
             AudioAttributes.Builder()
                 .setUsage(if (alarm) AudioAttributes.USAGE_ALARM else AudioAttributes.USAGE_ASSISTANT)
@@ -253,7 +259,8 @@ class AndroidSpeechOutput(
         })
     }
 
-    override val available: Boolean get() = ready
+    /** Also with an engine that was installed, or came back, after Autobahn started. */
+    override val available: Boolean get() = ready || runCatching { engine.engines.isNotEmpty() }.getOrDefault(false)
 
     override val maxInputLength: Int get() = TextToSpeech.getMaxSpeechInputLength()
 
@@ -261,13 +268,36 @@ class AndroidSpeechOutput(
         runCatching { engine.voices.orEmpty().map { it.name }.sorted() }.getOrDefault(emptyList())
 
     override fun speakChunk(text: String, voice: String?, first: Boolean, whole: String, onDone: (Boolean) -> Unit): Boolean {
-        if (!applyVoice(voice, whole)) return false
-        val id = UUID.randomUUID().toString()
-        synchronized(pending) { pending[id] = onDone }
         val queue = if (first) TextToSpeech.QUEUE_FLUSH else TextToSpeech.QUEUE_ADD
-        val accepted = engine.speak(text, queue, null, id) == TextToSpeech.SUCCESS
-        if (!accepted) synchronized(pending) { pending.remove(id) }
-        return accepted
+        return ask(onDone) { id -> applyVoice(voice, whole) && engine.speak(text, queue, null, id) == TextToSpeech.SUCCESS }
+    }
+
+    /**
+     * Android doesn't bring an engine back that went away, such as one that was updated, and says so only by refusing. Without a new
+     * connection the assistant would be silent until Autobahn starts again. What was refused is then asked for once more.
+     */
+    private fun ask(onDone: (Boolean) -> Unit, block: (id: String) -> Boolean): Boolean {
+        val id = UUID.randomUUID().toString()
+        synchronized(pending) {
+            pending[id] = onDone
+            waiting?.let { return true.also { _ -> it[id] = block } }
+        }
+        if (block(id)) return true
+        // Null only without a connection. An engine that is there has refused for a reason.
+        if (runCatching { engine.voices }.getOrNull() != null) {
+            synchronized(pending) { pending.remove(id) }
+            return false
+        }
+        synchronized(pending) { waiting = linkedMapOf(id to block) }
+        chosenFor = null
+        runCatching { engine.shutdown() }
+        engine = connect { connected ->
+            ready = connected
+            poster.post {
+                synchronized(pending) { waiting.orEmpty().also { waiting = null } }.forEach { (id, again) -> if (!again(id)) finished(id, false) }
+            }
+        }
+        return true
     }
 
     /**
@@ -277,12 +307,7 @@ class AndroidSpeechOutput(
     override fun synthesizeToFile(
         text: String, voice: String?, file: java.io.File, whole: String, onDone: (Boolean) -> Unit,
     ): Boolean {
-        if (!applyVoice(voice, whole)) return false
-        val id = UUID.randomUUID().toString()
-        synchronized(pending) { pending[id] = onDone }
-        val accepted = engine.synthesizeToFile(text, Bundle(), file, id) == TextToSpeech.SUCCESS
-        if (!accepted) synchronized(pending) { pending.remove(id) }
-        return accepted
+        return ask(onDone) { id -> applyVoice(voice, whole) && engine.synthesizeToFile(text, Bundle(), file, id) == TextToSpeech.SUCCESS }
     }
 
     /** False when nothing may read it: [offlineOnly], and no such voice took. The phone's calls and the car's come from two threads. */
@@ -325,6 +350,7 @@ class AndroidSpeechOutput(
         get() = !isNetworkConnectionRequired && TextToSpeech.Engine.KEY_FEATURE_NOT_INSTALLED !in features
 
     override fun stop() {
+        synchronized(pending) { waiting?.keys?.toList().orEmpty().also { waiting?.clear() } }.forEach { finished(it, false) }
         engine.stop()
     }
 

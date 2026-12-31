@@ -118,7 +118,7 @@ internal class ShadeMessages(
     suspend fun missed(): List<MissedCall> = withContext(Dispatchers.IO) {
         if (off != null) return@withContext emptyList()
         val dialer = context.getSystemService(TelecomManager::class.java)?.defaultDialerPackage
-        Shade.look?.invoke().orEmpty().filter { ours(it) && it.notification.category == NotificationCompat.CATEGORY_MISSED_CALL }.mapNotNull { sbn ->
+        Shade.look?.invoke().orEmpty().filter { ours(it) && missedCall(it.notification.category, it.notification.channelId, it.packageName == dialer) }.mapNotNull { sbn ->
             runCatching {
                 val n = sbn.notification
                 fun words(name: String) = BannerPolicy.line(n.extras.getCharSequence(name), 48)
@@ -144,24 +144,28 @@ internal class ShadeMessages(
     }
 }
 
-/** Its row on the page "Ready for the car". It turns on this one use of the notifications, and nothing that a display shows. */
-internal fun messagesNeed(context: Context, restricted: () -> Boolean): CarNeed {
+/** Their rows on the page "Ready for the car". Each turns on one use of the notifications. */
+internal fun notificationNeeds(context: Context, restricted: () -> Boolean): List<CarNeed> {
     val access = BannerAccess(context)
-    return CarNeed(
-        "messages", R.string.assistant_messages_need, R.string.assistant_messages_need_why,
-        switch = object : AndroidSwitch {
-            override fun on() = access.assistant && access.granted
+    fun use(on: () -> Boolean, want: () -> Unit) = object : AndroidSwitch {
+        override fun on() = on() && access.granted
 
-            override fun want() = access.forAssistant(true)
+        override fun want() = want()
 
-            override fun open() {
-                if (!access.granted) access.openAndroidSettings()
-            }
+        override fun open() {
+            if (!access.granted) access.openAndroidSettings()
+        }
 
-            override val shared = SharedAccess.NOTIFICATIONS
+        override val shared = SharedAccess.NOTIFICATIONS
 
-            override val restricted get() = restricted()
-        },
+        override val restricted get() = restricted()
+    }
+    return listOf(
+        CarNeed(
+            "messages", R.string.assistant_messages_need, R.string.assistant_messages_need_why,
+            switch = use({ access.assistant }) { access.forAssistant(true) },
+        ),
+        CarNeed("callers", R.string.call_need, R.string.call_need_why, switch = use({ access.calls }) { access.showCalls(true) }),
     )
 }
 

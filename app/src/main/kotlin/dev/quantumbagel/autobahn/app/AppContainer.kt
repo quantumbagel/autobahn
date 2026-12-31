@@ -44,7 +44,7 @@ import dev.quantumbagel.autobahn.banners.BannerAccess
 import dev.quantumbagel.autobahn.banners.BannerReach
 import dev.quantumbagel.autobahn.banners.ProjectionSpeaker
 import dev.quantumbagel.autobahn.banners.ShadeMessages
-import dev.quantumbagel.autobahn.banners.messagesNeed
+import dev.quantumbagel.autobahn.banners.notificationNeeds
 import dev.quantumbagel.autobahn.banners.Urgency
 import dev.quantumbagel.autobahn.banners.SpokenMessages
 import dev.quantumbagel.autobahn.banners.TalkActivity
@@ -1206,10 +1206,11 @@ class AppContainer(
             own = OwnAutobahn(
                 context, scope, controller, phonePages, { assistant }, { carSources.value }, { carLoad.value }, { prefs.answer.value?.choice },
             ),
-            ringing = { phoneCalls.ringing.value != null },
-            calling = { phoneCalls.ringing.value != null || phoneCalls.going.value != null },
+            // Also where the display shows no calls, or the calling app doesn't say what its notification is.
+            ringing = { assistantCalls.ringing != null },
+            calling = { assistantCalls.ringing != null || assistantCalls.going != null },
             messages = shadeMessages,
-            calls = AssistantCalls(context, phoneCalls, shadeMessages) { inSight.value && phoneLock.now(onCar = false) == PhoneLock.OPEN },
+            calls = assistantCalls,
             freeMicrophone = { withContext(Dispatchers.Main.immediate) { spokenMessages.giveWay() } },
             phoneLock = { phoneLock.now(onCar = it == TalkSurfaceKind.CAR) },
             sayMicrophoneNotAllowed = {
@@ -1217,7 +1218,7 @@ class AppContainer(
                 scope.launch { spokenMessages.announcer.say(words, Urgency.PASSING) }
             },
             day = { day.day },
-            needs = DayPermissions(context).needs() + messagesNeed(context) { assistant.runtime.settings.value.restrictedSettingsLikely } +
+            needs = DayPermissions(context).needs() + notificationNeeds(context) { assistant.runtime.settings.value.restrictedSettingsLikely } +
                     PhoneControls.need(context) + driveNeeds,
             version = appVersion(context),
             journal = journal,
@@ -1227,6 +1228,10 @@ class AppContainer(
 
     /** The messages in the phone's notifications, looked at when the person asks the assistant. */
     private val shadeMessages by lazy { ShadeMessages(context, homeBanners) }
+
+    private val assistantCalls by lazy {
+        AssistantCalls(context, phoneCalls, shadeMessages) { inSight.value && phoneLock.now(onCar = false) == PhoneLock.OPEN }
+    }
 
     /** Music, routes and notices for automations, through the owners a person's own tap goes to. */
     private val automationPorts = object : AutomationPorts {

@@ -11,6 +11,7 @@ sums up the results.
 - [windows/](windows/README.md): feasibility experiments, companion behavior and app compatibility.
 - Assistant, all on the tablet on 2026-12-30: [speech for a car's microphone](assistant/tab-s11-api37-20261230/README.md), [requests by voice](assistant/tab-s11-api37-20261230-voice/README.md),
   [steps inside apps](assistant/tab-s11-api37-20261230-steps/README.md) and [places](assistant/tab-s11-api37-20261230-places/README.md).
+- Assistant, on the emulator: [messages, calls and the calendar](assistant/emulator-api37-20261230-people/README.md) (2026-12-30).
 - Older assistant runs are standalone notes for the [tablet](assistant-tablet-2026-12-25.md), partly about voice modes that are gone, and the
   [emulator](assistant-emulator-2026-12-26.md).
 

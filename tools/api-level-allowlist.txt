@@ -8,6 +8,12 @@
 
 dev.quantumbagel.autobahn.banners.BannerListenerService#personalProfile -> android.os.UserManager.isManagedProfile()Z  # BannerListenerService.kt personalProfile: SDK_INT >= R, otherwise isSystemUser (API 30)
 
+# BannerListenerService.kt: the listener for Android's sound mode is made, added and removed only inside `if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S)` (API 31).
+dev.quantumbagel.autobahn.banners.BannerListenerService#onCreate -> android.media.AudioManager.addOnModeChangedListener(Ljava/util/concurrent/Executor;Landroid/media/AudioManager$OnModeChangedListener;)V  # onCreate: SDK_INT >= S
+dev.quantumbagel.autobahn.banners.BannerListenerService#onDestroy -> android.media.AudioManager$OnModeChangedListener  # onDestroy: SDK_INT >= S before the cast
+dev.quantumbagel.autobahn.banners.BannerListenerService#onDestroy -> android.media.AudioManager.removeOnModeChangedListener(Landroid/media/AudioManager$OnModeChangedListener;)V  # onDestroy: SDK_INT >= S
+dev.quantumbagel.autobahn.banners.BannerListenerService$$ExternalSyntheticLambda*#<class> -> android.media.AudioManager$OnModeChangedListener  # the listener itself, only made in onCreate: SDK_INT >= S
+
 dev.quantumbagel.autobahn.windows.pane.AppPaneView#voteFrameRate -> android.view.Surface.setFrameRate(FI)V  # AppPaneView.voteFrameRate: returns when SDK_INT < 30
 
 dev.quantumbagel.autobahn.banners.BannerListenerServiceKt#canOpen -> android.app.PendingIntent.isActivity()Z  # BannerListenerService.kt canOpen: SDK_INT >= S short-circuits before isActivity (API 31)

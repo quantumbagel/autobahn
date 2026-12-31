@@ -142,6 +142,8 @@ It has no sound path of its own: `MessageVoice` speaks, `VoiceTurn` decides who 
 - **Locked.** In a car session the phone's lock makes no difference to the assistant. The page keeps its own rules: what it shows then is a setting, and its Reply by touch still needs the phone unlocked.
 - **Calls** use the buttons of the call's notification if **Show calls on the car display** is on, else Android's telecom service. `AssistantCalls` then looks whether it rings or a call goes on, by that notification
   or Android's sound mode, before it says what happened.
+- **Android's own phone app** has no call style, gives a lasting notification no kind, and over the lock doesn't even ask for the screen while it rings. `callState` then goes by the sound mode, and only for the default phone app. Its
+  Answer, Decline and Hang up go through `AndroidTelecom`. A missed call it tells only by its channel (`missedCall`). Telecom's own media session, for a headset's button, is no music (`AndroidMediaSessions`).
 
 **As the listener connects,** it goes once through what is there. Before, a message, a ringing phone or a running route from before Autobahn started stayed unseen. Messages are listed with their own age and
 without a banner.
