@@ -42,7 +42,7 @@ internal class Hands(
     fun mostRows(): Double {
         if (!strip.listing) return run.tall
         val (apps, columns) = rows
-        return (kotlin.math.ceil(apps.size / columns.toDouble()) * ROW_DP - run.view.height).coerceAtLeast(0.0)
+        return (kotlin.math.ceil(apps.size / columns.toDouble()) * run.listed - run.view.height).coerceAtLeast(0.0)
     }
 
     /** The app under a finger, in the run or in the list. */
@@ -55,7 +55,7 @@ internal class Hands(
             val wide = v.width / columns
             val column = ((x - v.x) / wide).toInt().coerceIn(0, columns - 1)
             if (x - v.x - column * wide > wide - AppRun.SHUT) return null
-            return apps.getOrNull(((y - v.y + strip.rows.value) / ROW_DP).toInt() * columns + column)
+            return apps.getOrNull(((y - v.y + strip.rows.value) / run.listed).toInt() * columns + column)
         }
         val at = x - v.x + run.by(strip.run.value, plan)
         val down = y - v.y + if (run.grid) strip.rows.value else 0.0

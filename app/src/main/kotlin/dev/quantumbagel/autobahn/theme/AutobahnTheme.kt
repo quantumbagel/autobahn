@@ -27,7 +27,7 @@ import dev.quantumbagel.autobahn.core.screen.ThemeRef
 import dev.quantumbagel.autobahn.render.RingIndication
 
 /** The resolved palette for whatever is being drawn below; the dashboard and settings both read it. */
-val LocalPalette = staticCompositionLocalOf { ThemeResolver.palette(Appearance.DAY, AccentChoice.SIGNAL.hex) }
+val LocalPalette = staticCompositionLocalOf { ThemeResolver.palette(Appearance.DAY) }
 
 fun Int.toColor(): Color = Color(this)
 

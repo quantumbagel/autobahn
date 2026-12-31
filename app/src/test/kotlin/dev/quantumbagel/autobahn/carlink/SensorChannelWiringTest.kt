@@ -231,7 +231,6 @@ class SensorChannelWiringTest {
             scope = backgroundScope,
             sources = MutableStateFlow(CarSource("test", projection, sensors, heard, simulated = false)),
             bridgeFactory = { l -> CarLinkBridge({ f.localMonitor }, f.vehicleClock, l) },
-            preferences = CarPreferences(InMemoryCarPreferenceStore()),
             home = f.controller.state,
             send = f.controller::onIntent,
             refreshMs = 60_000,

@@ -267,7 +267,7 @@ class AssistantWiringTest {
         val music = PackageEntry("com.example.music", "Music", launchable = true, mediaBrowserService = false)
         val rig = TalkRig(this, temp.root.toPath(), phone = RigPhone(packages = listOf(music), displayOf = { _, _ -> null })).ready()
         rig.home.appWindowsOn = true
-        rig.home.connectCar(first = listOf("com.example.other"))
+        rig.home.connectCar()
         rig.projectRealCar()
         rig.host.openTalk(TalkSurfaceKind.CAR)
         rig.step()

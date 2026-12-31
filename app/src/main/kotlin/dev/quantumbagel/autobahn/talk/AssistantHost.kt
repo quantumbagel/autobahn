@@ -29,7 +29,6 @@ import dev.quantumbagel.autobahn.assistant.bridge.ScreenEditorActionExecutor
 import dev.quantumbagel.autobahn.assistant.dashboard.DashboardHost
 import dev.quantumbagel.autobahn.assistant.day.Day
 import dev.quantumbagel.autobahn.assistant.journal.Journal
-import dev.quantumbagel.autobahn.assistant.dashboard.ModeSwitch
 import dev.quantumbagel.autobahn.assistant.dashboard.WindowApps
 import dev.quantumbagel.autobahn.assistant.port.PageOpening
 import dev.quantumbagel.autobahn.assistant.port.CallsPort
@@ -253,15 +252,13 @@ class AssistantHost(
             { checkNotNull(editorOn(display)) { "Home has not opened its editor" } }, registry, { profileOf(display) }, outcomes = watcher,
             focus = { controller.stateOn(onCar).value.focusedApp },
             showAgain = { pane, _ -> editorOn(display)?.let { controller.showAgain(it, pane) } },
-            display = { displayName(display) }, modeSwitch = { modeSwitchOn(display) },
+            display = { displayName(display) },
             isOpen = ::isOpen, lock = lockOn { display },
             memory = { controller.deskMemory(AppDisplay.of(onCar)) }, apps = { windowAppsOn(display) }, edited = controller::edited,
         )
     }
 
     private fun isOpen(editor: ScreenEditor) = editor === controller.editor || editor === controller.carEditor
-
-    private fun modeSwitchOn(display: TalkSurfaceKind): ModeSwitch = { mode, requestId -> controller.setMode(display == TalkSurfaceKind.CAR, mode, requestId) }
 
     /** Apps can go on in the car while the phone is locked. That opens them there, and leaves the phone as locked as it is. */
     private fun lockOn(display: () -> TalkSurfaceKind) = PhoneLockPort {
@@ -388,7 +385,6 @@ class AssistantHost(
             launcherApps = launcherApps?.let { apps -> { apps().map { ResolvedComponent(it.packageName, it.label) } } },
             units = { units().system },
             display = { displayName(asked) },
-            modeSwitch = { modeSwitchOn(asked) },
             isOpen = ::isOpen,
             setMemory = { controller.deskMemory(AppDisplay.of(askedNow() == TalkSurfaceKind.CAR)) },
             windowApps = { windowAppsOn(askedNow()) },

@@ -10,7 +10,7 @@ before changing product behavior or module boundaries.
 
 - Follow the [dependency graph](docs/ARCHITECTURE.md#modules-and-dependencies). Keep `:core`, `:vehicle`, `:link`,
   `:assistant` and `:headunit-sim` Android-free. Put adapters in the module that already sees both sides, usually `:app`.
-- Route layout changes through `:core`'s `ScreenEditor.submit`. Phone, car and preview share `DashboardSurface` and
+- Route layout changes through `:core`'s `ScreenEditor.submit`. Phone and car share `DashboardSurface` and
   `LayoutSolver`. Don't add a second edit, rendering or hit-testing path.
 - Use `:vehicle` for driving decisions and automation policy. Unknown is not Park. Preserve the App windows setup
   requirement, assistant opt-ins, permissions, confirmations and capability checks. Keep test bypasses out of `src/main`.

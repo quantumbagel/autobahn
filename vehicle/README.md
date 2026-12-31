@@ -81,7 +81,7 @@ only for the first kind, and for a car it doesn't know yet, until that car is se
    notes of its first drive (2026-12-05); there's no log of that drive in this repository. The learner can overrule it.
 4. Otherwise **undetermined** (`assumed_undetermined`), held like on-change.
 
-**The car key** (`CarKeys.of`) is the same everywhere: table, settings, what's learned, and the app's per-car preferences. It's
+**The car key** (`CarKeys.of`) is the same everywhere: table, settings, what's learned, and the car's own layout in the app. It's
 `make/model/year`, cleaned and lower-cased. If make or model is missing it's `partial:` with the parts that exist, and if
 nothing is known it's null and nothing is remembered. The software version isn't part of it, so an update doesn't make a car
 look new.

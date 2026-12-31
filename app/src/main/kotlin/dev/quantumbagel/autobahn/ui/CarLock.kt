@@ -31,7 +31,6 @@ import dev.quantumbagel.autobahn.app.AppContainer
 import dev.quantumbagel.autobahn.carlink.Leave
 import dev.quantumbagel.autobahn.core.screen.ThemeRef
 import dev.quantumbagel.autobahn.display.DisplayPreferences
-import dev.quantumbagel.autobahn.display.KeepScreenOn
 import dev.quantumbagel.autobahn.panes.CarNow
 import dev.quantumbagel.autobahn.settings.SettingsGroup
 import dev.quantumbagel.autobahn.settings.SwitchRow
@@ -106,19 +105,14 @@ internal fun FirstCarWhileLocked(container: AppContainer) {
     if (known.rules.isEmpty()) Body(stringResource(R.string.car_locked_first))
 }
 
-/** The switches of the car called [key] on the Car display page. [connected]: it is the one that is connected. */
+/** The switches of the car called [key] on the Car page. [connected]: it is the one that is connected. */
 @Composable
 internal fun CarLockSwitches(container: AppContainer, key: String?, connected: Boolean) {
     CarLockAnswers(container, key, connected)
-    AppsOnACable()
-}
-
-/** What keeps the apps in a car going. */
-@Composable
-private fun AppsOnACable() {
+    // What keeps the apps in a car going, and that the phone isn't locked meanwhile.
     val context = LocalContext.current
-    val chrome by remember(context) { DisplayPreferences.get(context) }.chrome.collectAsState()
-    if (KeepScreenOn.of(chrome.keepScreenOn) != KeepScreenOn.OFF) Body(stringResource(R.string.car_apps_on_cable), muted = true)
+    val screenOn by remember(context) { DisplayPreferences.get(context) }.keepScreenOn.collectAsState()
+    Body(stringResource(if (screenOn) R.string.car_apps_screen_on else R.string.car_apps_screen_off), muted = true)
 }
 
 @Composable

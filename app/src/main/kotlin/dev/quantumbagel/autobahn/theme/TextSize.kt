@@ -30,7 +30,7 @@ private val LocalAndroidFontScale = compositionLocalOf<Float?> { null }
 fun androidFontScale(): Float = LocalAndroidFontScale.current ?: LocalDensity.current.fontScale
 
 /**
- * Draws [content] at the person's text size ([ThemeRef.textScale], Settings, Appearance) on top of Android's: what
+ * Draws [content] at the person's text size ([ThemeRef.textScale], Settings, Display) on top of Android's: what
  * lies over the windows (notifications, Talk, notices) is as large as the text in them.
  */
 @Composable
@@ -51,3 +51,6 @@ fun labelLines(fontScale: Float): Int = if (fontScale > LARGE_TEXT_FROM) 2 else 
 
 @Composable
 fun labelLines(): Int = labelLines(LocalDensity.current.fontScale)
+
+/** How much larger than usual icons are: as the letters are, but they never shrink, and half as large again is the most. */
+fun iconScale(fontScale: Float): Float = fontScale.coerceIn(1f, 1.5f)

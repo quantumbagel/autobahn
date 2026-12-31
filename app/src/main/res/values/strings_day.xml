@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- SPDX-License-Identifier: GPL-3.0-or-later -->
 <resources>
-    <string name="day_title">Timers and lists</string>
+    <string name="day_title">Reminders and lists</string>
     <string name="day_timers">Timers</string>
     <string name="day_reminders">Reminders</string>
     <string name="day_lists">Lists and notes</string>
@@ -39,8 +39,8 @@
     <string name="day_later">In 10 minutes</string>
     <string name="day_more">2 more minutes</string>
 
-    <string name="day_trouble_exact">Android may let it ring late. You can allow alarms on your phone, in Settings, Timers and lists.</string>
-    <string name="day_trouble_notifications">Your phone can\'t show it when it rings, because notifications are off. You can allow them in Settings, Timers and lists.</string>
+    <string name="day_trouble_exact">Android may let it ring late. You can allow alarms on your phone, in Settings, Reminders and lists.</string>
+    <string name="day_trouble_notifications">Your phone can\'t show it when it rings, because notifications are off. You can allow them in Settings, Reminders and lists.</string>
     <string name="day_trouble_muted">Your phone\'s alarm volume is at zero, so you won\'t hear it there.</string>
     <string name="day_clock_in_car">Your phone\'s clock app can only be reached on the phone.</string>
     <string name="day_clock_locked">Your phone is locked, so its clock app can\'t be reached.</string>

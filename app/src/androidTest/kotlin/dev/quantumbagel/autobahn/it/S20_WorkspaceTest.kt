@@ -9,7 +9,6 @@ import dev.quantumbagel.autobahn.banners.BannerStamp
 import dev.quantumbagel.autobahn.banners.homeBanners
 import dev.quantumbagel.autobahn.carlink.CarLinkPhase
 import dev.quantumbagel.autobahn.core.pane.PaneState
-import dev.quantumbagel.autobahn.display.DisplayPreferences
 import dev.quantumbagel.autobahn.headunit.HeadUnitProfile
 import dev.quantumbagel.autobahn.home.OnDisplay
 import dev.quantumbagel.autobahn.home.ShellIntent
@@ -86,8 +85,6 @@ class S20_WorkspaceTest {
         Probe.assumeInstalled()
         Device.launch().use { scenario ->
             val app = Device.container
-            val prefs = DisplayPreferences.get(Device.app)
-            val chrome = prefs.chrome.value
             val activity = Device.activity(scenario)
             val decor = activity.window.decorView
             Device.await("local Home and App windows", 15_000) {
@@ -98,7 +95,6 @@ class S20_WorkspaceTest {
             val before = Device.home.document!!
             val ws = app.phoneWorkspace
             try {
-                prefs.updateChrome { it.copy(hideStatus = true, hideNavigation = true) }
                 Device.await("both system bars hidden") {
                     Device.onMain {
                         val insets = ViewCompat.getRootWindowInsets(decor) ?: return@onMain false
@@ -129,7 +125,6 @@ class S20_WorkspaceTest {
                 Device.onMain {
                     ws.reset()
                     homeBanners.clearHistory()
-                    prefs.updateChrome { chrome }
                 }
             }
         }

@@ -7,49 +7,32 @@
     <string name="settings_hide_details">Hide details</string>
 
     <!-- The settings list. -->
-    <string name="settings_appearance">Appearance</string>
     <string name="settings_assistant">Assistant</string>
     <string name="settings_automations">Automations</string>
 
     <string name="settings_about">About</string>
 
-    <!-- Appearance. -->
+    <!-- Display. -->
+    <string name="settings_page_display">Display</string>
     <string name="display_theme">Theme</string>
     <string name="theme_auto">Follow system</string>
-    <string name="theme_auto_detail">The car display follows the car.</string>
+    <string name="theme_auto_detail">Day or night as your phone has it, and in a car as the car has it.</string>
     <string name="theme_day">Day</string>
     <string name="theme_night">Night</string>
     <string name="theme_high_contrast">High contrast</string>
-    <string name="display_accent">Accent color</string>
-    <string name="display_accent_chosen">Accent color: %1$s</string>
-    <string name="accent_signal">Signal green</string>
-    <string name="accent_blue">Blue</string>
-    <string name="accent_teal">Teal</string>
-    <string name="accent_green">Green</string>
-    <string name="accent_amber">Amber</string>
-    <string name="accent_orange">Orange</string>
-    <string name="accent_magenta">Magenta</string>
     <string name="display_text_size">Text size</string>
-    <string name="display_text_size_detail">For the dashboard here and in the car, on top of Android\'s font size. A size that doesn\'t fit your layout isn\'t used.</string>
-    <string name="display_icon_size">Icon size</string>
-    <string name="size_small">Small</string>
+    <string name="display_text_size_detail">Home and every car look like this, icons too. It comes on top of Android\'s font size. A size that doesn\'t fit your layout isn\'t used.</string>
     <string name="size_standard">Standard</string>
     <string name="size_large">Large</string>
     <string name="size_larger">Larger</string>
     <string name="size_largest">Largest</string>
 
-    <!-- Dashboard. -->
-    <string name="dashboard_use_on">Where you use it</string>
-    <string name="start_device">This device</string>
-    <string name="start_device_note">Doesn\'t start when you plug in a car.</string>
-    <string name="start_car">Car display</string>
-    <string name="dashboard_layouts">Layouts</string>
     <string name="display_dock">Button position</string>
+    <string name="display_dock_detail">Automatic is on the side, in a car the driver\'s, and at the bottom of an upright screen. A car that was connected before keeps its own position.</string>
     <string name="dock_auto">Automatic</string>
     <string name="dock_start">Left</string>
     <string name="dock_end">Right</string>
-    <string name="dock_top">Top</string>
-    <string name="dock_bottom">Bottom</string>
+    <string name="dashboard_layouts">Layouts</string>
 
     <!-- Apps. -->
     <string name="settings_app_windows">App windows</string>

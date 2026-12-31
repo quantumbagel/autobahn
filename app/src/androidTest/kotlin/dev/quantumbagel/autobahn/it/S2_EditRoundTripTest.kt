@@ -61,10 +61,10 @@ class S2_EditRoundTripTest {
         assertEquals("the same windows", sizes.keys, resized.keys)
         assertNotEquals(sizes, resized)
 
-        // Save as "Trip" in Settings, Dashboard, Layouts, typing the name.
+        // Save as "Trip" in Settings, Display, Layouts, typing the name.
         Device.openSettings()
-        Device.openSettingsPage(activity, R.string.settings_page_dashboard)
-        Device.awaitNode(Device.string(R.string.settings_rail_position))
+        Device.openSettingsPage(activity, R.string.settings_page_display)
+        Device.awaitNode(Device.string(R.string.display_theme))
         Device.scrollToAndTap(activity, Device.string(R.string.dashboard_layouts))
         Device.awaitNode(Device.string(R.string.layouts_save))
         Device.screenshot("s2-layouts", activity)

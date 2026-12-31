@@ -14,7 +14,6 @@ internal const val TAG_TALK_PANEL = "talk_panel"
 internal fun RailEdge.room(): PaddingValues = when (dock) {
     DockPosition.START -> PaddingValues.Absolute(left = thickness)
     DockPosition.END -> PaddingValues.Absolute(right = thickness)
-    DockPosition.TOP -> PaddingValues.Absolute(top = thickness)
     DockPosition.BOTTOM -> PaddingValues.Absolute(bottom = thickness)
     null -> PaddingValues()
 }

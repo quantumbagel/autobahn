@@ -154,8 +154,8 @@ buttons around the microphone in the largest letters. Then call the phone with T
 2. Instrumented suite on the phone, twice: `-e headUnit bench` and `-e headUnit real`. Record which encoder was chosen
    (`OutputMarks.encoder`, hardware?) and its refusals, that `streamVerified` is true (Baseline SPS at the frame size),
    and the timing JSON. An L09 "This phone couldn't make the picture" here is a finding about the phone's encoder.
-3. Secure PIN lock and power key during a bench session: `displayPaused`, frames, taps; then screen on. Then with a car on its cable and another app in front on the phone:
-   - Nobody touches the phone for longer than its lock timeout: does its screen stay on, and do the apps in the car go on? Does the phone charge from this car at all? How warm does it get in an hour?
+3. Secure PIN lock and power key during a bench session: `displayPaused`, frames, taps; then screen on. Then with a car on its cable, and once wireless without a charger, and another app in front on the phone:
+   - Nobody touches the phone for longer than its lock timeout: does its screen stay on, and do the apps in the car go on? Does the phone charge from this car at all? How warm does it get in an hour, and how much battery does an hour without a cable take?
    - Turn the screen off by hand: the apps in the car stop. Turn it on, wait 15 s on the lock screen, then unlock: do the car's windows show their apps again at once? If they keep saying "Unlock your phone", look for Autobahn under
      `USER_PRESENT` in `adb shell dumpsys activity broadcasts history`.
    - Lockdown from the power menu; five wrong PINs; **Find my device**, lock. In a car that is allowed, one that isn't and one not answered for: does each close as a whole within about a second? Unplug, plug in, stop the companion: does it stay
@@ -185,7 +185,7 @@ buttons around the microphone in the largest letters. Then call the phone with T
 [The hour with a car](#an-hour-with-a-car) comes first. This is for when the connection fails, and for a proper series of measurements. A USB connection is most likely to fail at these points, in order
 ([all codes](../link/README.md#diagnosis-codes)).
 
-1. **Which app Android hands the car to.** If Google's Android Auto is the default ("Always"), Autobahn never gets the car (L01; the checks on the Car display page name it before the drive).
+1. **Which app Android hands the car to.** If Google's Android Auto is the default ("Always"), Autobahn never gets the car (L01; the checks on the Car page name it before the drive).
 2. **Starting the service** while the phone is locked or asleep: L01 "Android didn't let Autobahn start".
 3. **USB permission:** L02, or "No one answered" after a minute.
 4. **The car starting the protocol** on the opened accessory (projection enabled in the car): L03.
@@ -279,7 +279,7 @@ Use a parked, unlocked test device with a layout you can throw away. Install the
 companion. Don't use real accounts or messages. Record sizes in dp, display numbers, generations and counters, not
 screenshots or text.
 
-1. **Sizes.** Try about 360 × 640, 800 × 360 and 1024 × 600 dp with the edge on every side, with a turn, a song and a message on it, and
+1. **Sizes.** Try about 360 × 640, 800 × 360 and 1024 × 600 dp with the edge on the left, on the right and by itself, with a turn, a song and a message on it, and
    large text. The six places must never overlap or move, and every app and set must be in reach.
 2. **Going back and forth leaves the sets alone.** Note the revision and Undo. Go between two sets with Last set, along the edge and in Apps.
    Check that Undo hasn't changed, and that an app that is in both has one display.
@@ -447,7 +447,7 @@ Nothing here has been tried on a device. Use a test account with two calendars, 
 5. **During a call and with music:** nothing rings into the call, and it comes right after. Music goes quieter and comes back.
 6. **"Wake me at seven"** with Google's, Samsung's and another clock app: is the alarm there, and does the reply say that it is? With an earlier
    alarm set, it should say that it can't see.
-7. **Notifications refused:** the first timer asks on the phone. After a no, the reply says it once and Settings, Timers and lists offers it.
+7. **Notifications refused:** the first timer asks on the phone. After a no, the reply says it once and Settings, Reminders and lists offers it.
 8. **An alarm tone from a removed file or card,** and no offline voice installed: the other of the two is still heard.
 
 ### The phone and Autobahn

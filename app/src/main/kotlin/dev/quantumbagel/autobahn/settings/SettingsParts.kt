@@ -2,7 +2,6 @@
 package dev.quantumbagel.autobahn.settings
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -17,7 +16,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -30,24 +28,18 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.rotate
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import dev.quantumbagel.autobahn.R
-import dev.quantumbagel.autobahn.theme.AccentChoice
 import dev.quantumbagel.autobahn.theme.Dash
 import dev.quantumbagel.autobahn.theme.LocalPalette
-import dev.quantumbagel.autobahn.theme.ThemeResolver
 import dev.quantumbagel.autobahn.theme.labelLines
 import dev.quantumbagel.autobahn.theme.toColor
 import dev.quantumbagel.autobahn.ui.Body
@@ -104,7 +96,7 @@ internal fun RowState(text: String, modifier: Modifier = Modifier) {
 }
 
 /**
- * Labelled steps in one row (text size, icon size): the chosen step is filled with the accent, the others sit in the
+ * Labelled steps in one row (theme, text size): the chosen step is filled with the accent, the others sit in the
  * raised tone. Each step is a full-height target.
  */
 @Composable
@@ -153,35 +145,6 @@ internal fun StepGrid(labels: List<String>, selected: Int, minimum: Dp, onSelect
                 val start = i * columns
                 StepRow(row, selected - start) { onSelect(start + it) }
             }
-        }
-    }
-}
-
-/** One accent colour: a 56 dp target, named for screen readers, ringed when chosen. */
-@Composable
-internal fun Swatch(accent: AccentChoice, name: String, selected: Boolean, onClick: () -> Unit) {
-    val palette = LocalPalette.current
-    val color = ThemeResolver.parseHex(accent.hex)?.toColor() ?: Color.Gray
-
-    Box(
-        Modifier
-            .size(Dash.TARGET)
-            .clip(CircleShape)
-            .selectable(selected = selected, role = Role.RadioButton, onClick = onClick)
-            .semantics { contentDescription = name }
-            .then(if (selected) Modifier.border(3.dp, palette.onSurface.toColor(), CircleShape) else Modifier)
-            .padding(Dash.space2)
-            .clip(CircleShape)
-            .background(color),
-        contentAlignment = Alignment.Center,
-    ) {
-        if (selected) {
-            Icon(
-                painterResource(R.drawable.ic_check),
-                contentDescription = null,
-                tint = if (color.luminance() > 0.5f) Color.Black else Color.White,
-                modifier = Modifier.size(24.dp),
-            )
         }
     }
 }

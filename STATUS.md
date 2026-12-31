@@ -80,7 +80,7 @@ Only Android 17 has been tried.
 
 ## Known defects and gaps
 
-- **Apps in the car stop when the phone locks.** Letting them go on got the phone [stuck behind its lock screen](docs/evidence/windows/emulator-api37-20261230-lock-release/README.md#with-the-switch-on-the-lock-screen-got-stuck), so it isn't offered. With a cable it doesn't lock itself. It does when its screen is turned off by hand, and with a wireless car and no charger.
+- **Apps in the car stop when the phone locks.** Letting them go on got the phone [stuck behind its lock screen](docs/evidence/windows/emulator-api37-20261230-lock-release/README.md#with-the-switch-on-the-lock-screen-got-stuck), so it isn't offered. While the car shows Autobahn it doesn't lock itself, with a cable or without. It does when its screen is turned off by hand.
 - **The accessibility service** can be on but not connected after an update of Autobahn. With App windows on, Autobahn repairs it by itself. Otherwise it says to turn it off and on.
 - `CredentialVault` seals keys without associated data, so someone with write access to the app's private files could swap
   them. Fixing it needs a format change and a migration.

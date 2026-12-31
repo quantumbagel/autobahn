@@ -88,7 +88,6 @@ internal fun sizesAt(count: Int, places: Collection<RectDp>, plan: FarPlan, targ
         when (plan.dock) {
             DockPosition.START -> r.x < c.x + 1
             DockPosition.END -> r.right > c.right - 1
-            DockPosition.TOP -> r.y < c.y + 1
             DockPosition.BOTTOM -> r.bottom > c.bottom - 1
         }
     }.sortedByDescending { if (plan.upright) it.y else it.x }
@@ -123,7 +122,6 @@ internal fun SizesPage(at: RectDp, choices: List<SizeChoice>, plan: FarPlan, tar
                 when (plan.dock) {
                     DockPosition.START -> translationX = -by * size.width
                     DockPosition.END -> translationX = by * size.width
-                    DockPosition.TOP -> translationY = -by * size.height
                     DockPosition.BOTTOM -> translationY = by * size.height
                 }
             }.background(palette.background.toColor()).clip(RoundedCornerShape(16.dp)).background(palette.surface.toColor())

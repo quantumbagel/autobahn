@@ -20,7 +20,7 @@ data class CarMark(
     val certified: Boolean,
     /** Wireless: the paired Bluetooth device, as a hash. */
     val paired: String? = null,
-    /** The car on the Car display page ([CarKeysFor.of]), and its name there. */
+    /** The car on the Car page ([CarKeysFor.of]), and its name there. */
     val key: String? = null,
     val name: String? = null,
 ) {

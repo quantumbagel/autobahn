@@ -27,6 +27,7 @@ import dev.quantumbagel.autobahn.core.screen.DockPosition
 import dev.quantumbagel.autobahn.core.screen.HostingMode
 import dev.quantumbagel.autobahn.core.screen.PaneContent
 import dev.quantumbagel.autobahn.core.screen.ScreenDocument
+import dev.quantumbagel.autobahn.core.screen.ThemeMode
 import dev.quantumbagel.autobahn.core.screen.allSets
 import dev.quantumbagel.autobahn.core.screen.isBare
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -355,6 +356,23 @@ class WindowsAndSetsTest {
         r.disconnectCar()
         assertEquals("That can't be undone. What changed on your car display stays: it isn't connected.", r.ask(call("undo"), "undo that").message)
         assertEquals(phone, r.editor.live)
+    }
+
+    /** There is one theme, which is a setting and no part of the windows. Undo of a request that changed both brings both back. */
+    @Test
+    fun aThemeThatWasSetAlongWithTheWindowsGoesBackWithThem() = runTest {
+        val dark = call("autobahn", "action" to "set", "setting" to "theme", "value" to "dark")
+        val open = call("window_place", "app" to "Notely")
+        for (both in listOf(listOf(dark, open), listOf(open, dark))) {
+            val r = windows("tunes")
+            val before = r.editor.live
+            model.enqueue(step(*both.toTypedArray()), say("All right."))
+            r.session.submit(UserInput.Typed("open Notely and make it dark"))
+            assertEquals(ThemeMode.NIGHT, r.editor.live.theme.mode)
+            assertEquals("Your windows are back as they were. The theme is auto again.", r.ask(call("undo"), "undo that").message)
+            assertTrue(r.editor.live.sameContentAs(before))
+            assertEquals("not the theme once more", "There's nothing more to undo.", r.ask(call("undo"), "undo that").message)
+        }
     }
 
     @Test

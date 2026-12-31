@@ -104,7 +104,6 @@ internal class Carry(
     private fun RectDp.inwards(plan: FarPlan, by: Double): RectDp = when (plan.dock) {
         DockPosition.START -> copy(x = right, width = by)
         DockPosition.END -> copy(x = x - by, width = by)
-        DockPosition.TOP -> copy(y = bottom, height = by)
         DockPosition.BOTTOM -> copy(y = y - by, height = by)
     }
 

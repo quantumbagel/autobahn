@@ -9,7 +9,6 @@ import dev.quantumbagel.autobahn.core.arrange.SetPlans
 import dev.quantumbagel.autobahn.core.arrange.Standing
 import dev.quantumbagel.autobahn.core.edit.EditOp
 import dev.quantumbagel.autobahn.core.edit.EditOutcome
-import dev.quantumbagel.autobahn.core.edit.EditResult
 import dev.quantumbagel.autobahn.core.edit.ScreenEditor
 import dev.quantumbagel.autobahn.core.geometry.DisplayProfile
 import dev.quantumbagel.autobahn.core.geometry.FitValidator
@@ -24,7 +23,6 @@ import dev.quantumbagel.autobahn.core.screen.PaneContent
 import dev.quantumbagel.autobahn.core.screen.PaneId
 import dev.quantumbagel.autobahn.core.screen.ScreenDocument
 import dev.quantumbagel.autobahn.core.screen.SizeClass
-import dev.quantumbagel.autobahn.core.screen.ThemeMode
 import dev.quantumbagel.autobahn.core.screen.allSets
 import dev.quantumbagel.autobahn.core.screen.lastSet
 import dev.quantumbagel.autobahn.core.screen.nodeAt
@@ -98,8 +96,6 @@ data class ScreenView(
     }
 }
 
-typealias ModeSwitch = (mode: ThemeMode, requestId: String) -> EditResult.Rejected?
-
 /** The app in a window, as the window's own buttons reach it. No accessibility service is needed. */
 interface WindowApps {
     /** The windows whose app didn't come up, or is gone. */
@@ -132,11 +128,6 @@ class DashboardHost(
     val showAgain: ((PaneId, PaneContent) -> Unit)? = null,
     /** Which display that is, in words that follow "on" ("your car display"); null while there is only one. */
     val display: () -> String? = { null },
-    /**
-     * Changes day or night on that display alone, and stays about it: says what was refused, or null when it is so now.
-     * Null: the theme is part of the layout, and an edit of it.
-     */
-    val modeSwitch: () -> ModeSwitch? = { null },
     /** Whether [ScreenEditor]'s display is still there: a car's goes with the car. */
     val isOpen: (ScreenEditor) -> Boolean = { true },
     /** The phone's lock, behind which no app shows, whatever its window's state was before. */

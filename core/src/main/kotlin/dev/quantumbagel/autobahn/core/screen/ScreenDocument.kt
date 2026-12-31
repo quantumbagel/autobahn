@@ -100,9 +100,6 @@ enum class DockPosition {
     @SerialName("end")
     END,
 
-    @SerialName("top")
-    TOP,
-
     @SerialName("bottom")
     BOTTOM,
     ;
@@ -177,9 +174,7 @@ enum class ThemeMode {
 @Serializable
 data class ThemeRef(
     val mode: ThemeMode = ThemeMode.AUTO,
-    val accent: String = "#3D7BFF",
     val textScale: Double = 1.0,
-    val iconScale: Double = 1.0,
 )
 
 /**

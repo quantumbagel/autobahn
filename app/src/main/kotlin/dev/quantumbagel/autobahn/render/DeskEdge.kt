@@ -11,6 +11,7 @@ import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
@@ -55,6 +56,7 @@ import dev.quantumbagel.autobahn.R
 import dev.quantumbagel.autobahn.core.geometry.RectDp
 import dev.quantumbagel.autobahn.core.screen.PaneContent
 import dev.quantumbagel.autobahn.theme.LocalPalette
+import dev.quantumbagel.autobahn.theme.iconScale
 import dev.quantumbagel.autobahn.theme.toColor
 
 /** The six places on the edge, in two groups: what is said to you, and what is yours to press. None of them ever moves. */
@@ -133,12 +135,12 @@ internal fun DeskEdge(
     for ((place, at) in places) {
         if (!edge.has(place) || (edge.undo && place == undoAt)) continue
         Cell(at, place, vertical, label(edge, place), enabled, open = place == EdgePlace.TALK && edge.talk == RailTalk.LISTENING, { onPress(place) }, home = place == EdgePlace.APPS, pulls = edge.pulls(place) && !edge.open) { ink ->
-            Said(edge, place, vertical, images, ink)
+            Said(edge, place, at, vertical, images, ink)
         }
     }
     val shown by animateFloatAsState(if (edge.undo) 1f else 0f, tween(180), label = "undo")
     if (shown > 0.01f) Cell(places.getValue(undoAt), null, vertical, stringResource(R.string.action_undo), enabled && edge.undo, open = true, onUndo, shown) { ink ->
-        Glyph(R.drawable.ic_undo, ink, vertical)
+        Glyph(R.drawable.ic_undo, ink, grown(if (vertical) 26f else 22f))
     }
 }
 
@@ -146,7 +148,7 @@ internal fun DeskEdge(
 @Composable
 private fun Cell(
     at: RectDp, place: EdgePlace?, vertical: Boolean, label: String, enabled: Boolean, open: Boolean, onPress: () -> Unit, shown: Float = 1f, pulls: Boolean = false, home: Boolean = false,
-    content: @Composable (Color) -> Unit,
+    content: @Composable ColumnScope.(Color) -> Unit,
 ) {
     val palette = LocalPalette.current
     val source = remember { MutableInteractionSource() }
@@ -186,8 +188,14 @@ private fun Cell(
 }
 
 @Composable
-private fun Said(edge: EdgeState, place: EdgePlace, vertical: Boolean, images: DashboardImages, ink: Color) {
+private fun ColumnScope.Said(edge: EdgeState, place: EdgePlace, at: RectDp, vertical: Boolean, images: DashboardImages, ink: Color) {
     val small = if (vertical) 16f else 13f
+    val font = LocalDensity.current.fontScale
+    val glyph = grown(if (vertical) 26f else 22f)
+    // What the place has inside its padding, and what one line of words leaves of that for the icon over it.
+    val wide = (at.width - if (vertical) 16 else 4).toFloat()
+    val high = (at.height - if (vertical) 8 else 12).toFloat()
+    val over = high - 2 - small * font * 1.2f
     when (place) {
         // Along the foot the time stands on the icons' middle line, with or without a sign under it.
         EdgePlace.NOW -> if (!vertical) Box(Modifier.fillMaxSize()) {
@@ -197,10 +205,12 @@ private fun Said(edge: EdgeState, place: EdgePlace, vertical: Boolean, images: D
                 else edge.message?.let { AppFace(it, images, 18.dp) }
             }
         } else {
-            edge.time?.let { Words(it, 28f, FontWeight.SemiBold, ink, least = small) }
+            // The time and the sign under it grow alike, as far as there is room for both.
+            val sign = grown(28f, room = 28 * (high - 2) / (28 * 1.2f + 28))
+            edge.time?.let { Box(Modifier.weight(1f, fill = false)) { Words(it, 28f, FontWeight.SemiBold, ink, least = small) } }
             when {
-                edge.trouble -> Glyph(R.drawable.ic_warning, LocalPalette.current.warning.toColor(), vertical)
-                edge.message != null -> AppFace(edge.message, images, 28.dp)
+                edge.trouble -> Glyph(R.drawable.ic_warning, LocalPalette.current.warning.toColor(), sign)
+                edge.message != null -> AppFace(edge.message, images, sign)
             }
         }
 
@@ -214,26 +224,26 @@ private fun Said(edge: EdgeState, place: EdgePlace, vertical: Boolean, images: D
 
         EdgePlace.PLAY -> edge.playing?.let { playing ->
             val icon = if (playing.call) R.drawable.ic_call else if (playing.on) R.drawable.ic_pause else R.drawable.ic_play
-            if (playing.art == null) Glyph(icon, ink, vertical) else Box(contentAlignment = Alignment.Center) {
-                Image(
-                    playing.art, null, Modifier.size(if (vertical) 32.dp else 24.dp).clip(RoundedCornerShape(8.dp)), contentScale = ContentScale.Crop,
-                )
-                Box(Modifier.size(if (vertical) 32.dp else 24.dp).clip(RoundedCornerShape(8.dp)).background(Color.Black.copy(alpha = 0.32f)))
-                Icon(painterResource(icon), null, Modifier.size(if (vertical) 20.dp else 16.dp), Color.White)
+            val room = if (playing.title == null) high else over
+            if (playing.art == null) Glyph(icon, ink, grown(if (vertical) 26f else 22f, room)) else Box(contentAlignment = Alignment.Center) {
+                val art = grown(if (vertical) 32f else 24f, room)
+                Image(playing.art, null, Modifier.size(art).clip(RoundedCornerShape(8.dp)), contentScale = ContentScale.Crop)
+                Box(Modifier.size(art).clip(RoundedCornerShape(8.dp)).background(Color.Black.copy(alpha = 0.32f)))
+                Icon(painterResource(icon), null, Modifier.size(art * 0.64f), Color.White)
             }
             playing.title?.let { Words(it, small, FontWeight.Medium, if (playing.on) ink else LocalPalette.current.onSurfaceMuted.toColor(), lines = 2) }
         }
 
-        EdgePlace.LAST -> if (edge.back) Glyph(R.drawable.ic_back, ink, vertical) else Row(
+        EdgePlace.LAST -> if (edge.back) Glyph(R.drawable.ic_back, ink, glyph) else Row(
             Modifier.clip(RoundedCornerShape(8.dp)).background(LocalPalette.current.surfaceRaised.toColor()).padding(5.dp),
             horizontalArrangement = Arrangement.spacedBy(5.dp),
         ) {
             // Two are named, and more than two are still the set those two are in.
-            edge.last.take(2).forEach { ContentIcon(it, images, if (vertical) 26.dp else 18.dp) }
+            edge.last.take(2).forEach { ContentIcon(it, images, grown(if (vertical) 26f else 18f, room = (wide - 15) / 2)) }
         }
 
-        EdgePlace.TALK -> Glyph(if (edge.talk == RailTalk.BUSY) R.drawable.ic_more else R.drawable.ic_mic, ink, vertical)
-        EdgePlace.APPS -> Glyph(if (edge.open) R.drawable.ic_close else R.drawable.ic_apps, ink, vertical)
+        EdgePlace.TALK -> Glyph(if (edge.talk == RailTalk.BUSY) R.drawable.ic_more else R.drawable.ic_mic, ink, glyph)
+        EdgePlace.APPS -> Glyph(if (edge.open) R.drawable.ic_close else R.drawable.ic_apps, ink, glyph)
     }
 }
 
@@ -248,8 +258,12 @@ private fun label(edge: EdgeState, place: EdgePlace): String = when (place) {
 }
 
 @Composable
-private fun Glyph(@DrawableRes icon: Int, ink: Color, vertical: Boolean) =
-    Icon(painterResource(icon), null, Modifier.size(if (vertical) 26.dp else 22.dp), ink)
+private fun Glyph(@DrawableRes icon: Int, ink: Color, size: Dp) = Icon(painterResource(icon), null, Modifier.size(size), ink)
+
+/** An icon that is [size] dp large beside normal letters grows with them, as far as there is [room]. */
+@Composable
+private fun grown(size: Float, room: Float = Float.MAX_VALUE): Dp =
+    (size * iconScale(LocalDensity.current.fontScale)).coerceAtMost(room).coerceAtLeast(size).dp
 
 /** As large as fits without breaking a word, and not smaller than can be read. */
 private data class WholeWords(val least: Float, val most: Float) : TextAutoSize {

@@ -24,7 +24,7 @@ Autobahn is a desktop for a car screen. It should look like part of the car.
 | The time → notifications | Notifications, what is wrong with the connection, Exit | Settings, switches |
 | Apps → sets and apps | Every set and every app | Notifications, developer tools |
 | A panel along the top | What comes by itself: a call, a question about the route, a timer or reminder that is due, with both answers | Anything that can wait |
-| Settings, on the phone | Defaults, timers, reminders and lists, saved layouts, permissions, integrations, health | A copy of what the windows show |
+| Settings, on the phone | Defaults, timers, reminders and lists, saved layouts, permissions, integrations, health | A copy of what the windows show, a page for one row, a row that repeats another |
 
 - **No action is gesture-only.** Every drag or hold has a button, a press on a line or a key that does the same.
 - **One step at a time.** Back undoes one level, and what lies on top goes first: Talk before the apps under it. Escape on a keyboard does the same, but never leaves Autobahn. A tap that closes a page doesn't reach what's under it.
@@ -45,11 +45,11 @@ Type is the system font on one scale (`DashTypography`): 56/44 light and 36 regu
 regular for text, and 14 for captions on pages only. On the dashboard and in the car picture, nothing is smaller than 16 and the thing you
 glance at is at least 22, except on the edge.
 
-**Text size** (Settings, Appearance) multiplies Android's own font size, up to 200 % for both together. It applies to everything on Home and in
-the car picture. Settings pages follow Android's size alone. Above 130 %, a name goes under its icon or takes a second line. Don't drop or cut
+**Text size** (Settings, Display) multiplies Android's own font size, up to 200 % for both together. It applies to everything on Home and in
+the car picture, and icons on the edge and among the apps grow with it, up to half as large again, as far as the words beside them keep their room. Settings pages follow Android's size alone. Above 130 %, a name goes under its icon or takes a second line. Don't drop or cut
 off a label to make text larger.
 
-Colours are a `Palette` (`ThemeResolver`). Every accent is darkened or lightened until it reaches 4.5:1 as text and 3:1 as a mark. `control` (the
+Colours are a `Palette` (`ThemeResolver`): day, night and high contrast. The accent is one green, darker by day, that reaches 4.5:1 as text on windows, pages and raised rows. `control` (the
 edge of a field or of a switch that is off) is 3:1 everywhere. Material components read the same palette.
 
 Icons are our own drawings on a 24 dp grid with 2 dp round strokes (`res/drawable/ic_*.xml`). No emoji or text glyphs as icons. An icon without
@@ -105,7 +105,7 @@ The first three places only show when they have something to say.
 - **In the car, Last set is Back**, because a car's touchscreen has no other. This is [still to be tried in a car](../DECISIONS.md#14-back-in-the-car).
 - **Swiping along the edge** goes from set to set.
 - **Trouble with the connection** is a sign under the time. The words are with the notifications.
-- The edge is on the driver's side, or at the foot of a tall display, until you choose otherwise in Settings, Dashboard.
+- The edge is on the driver's side, or at the foot of a tall display, until you choose left or right in Settings, Display.
 
 The side edge is 96 dp wide and the one at the foot 76 dp. While an app runs in a window, the window area starts 112 dp (side) or 88 dp (foot) from the
 display's edge, because the Amazon Music compatibility profile was measured in that area (`LayoutSolver`).
@@ -184,8 +184,8 @@ under a bar with Back and, on the phone, Open on phone.
 
 ## Sets for the phone and for each car
 
-The phone and every car have their own sets, edge position and Undo. Connecting and disconnecting changes nothing on the phone. Saved layouts and the look are shared, but a car keeps
-its own day or night until you choose on the phone again.
+The phone and every car have their own sets, edge position and Undo. Connecting and disconnecting changes nothing on the phone. Saved layouts, the theme and the
+text size are the same everywhere. **Follow system** goes by the phone's day and night, and in a car by the car's.
 
 - **A car opens as you left it.** A new car starts with those of the phone's sets that have room on its display.
 - **Answer where you were asked.** A page or notice belongs to the display it was opened on.
@@ -196,7 +196,7 @@ its own day or night until you choose on the phone again.
 While a car display runs, Home on the phone becomes a page about the car (`CarCompanion`): how the connection is, Stop, Settings and the phone's own dashboard. The phone is away in the car, so nothing is arranged there. Stop
 stays below the scrolling part. Never put Connect where Stop was.
 
-**The Car display page** has the connection first, then the certificate, one row per car and the recent connections. What only helps when something is wrong with a car is folded under **Troubleshooting** at the end of its row.
+**The Car page** has the connection first, then the certificate, one row per car and the recent connections. What only helps when something is wrong with a car is folded under **Troubleshooting** at the end of its row.
 
 **Units** are one setting: Automatic from the phone's region, Metric, US or UK. Speeds are whole numbers and everything else has at most one decimal. A rule made in miles is read back
 in miles.

@@ -34,7 +34,7 @@
     <string name="exit_by_android">Android closed it</string>
     <string name="exit_other">Android gave no reason</string>
 
-    <!-- Also under the connections on the Car display page. The whole text is shown before it is copied or shared. -->
+    <!-- Also under the connections on the Car page. The whole text is shown before it is copied or shared. -->
     <string name="health_report_look">Review the report</string>
     <string name="health_report_detail">Includes this page and your recent connections. Nothing is sent unless you share it.</string>
 </resources>

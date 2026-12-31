@@ -23,12 +23,9 @@ object ScreenLimits {
 
     const val MIN_TEXT_SCALE: Double = 1.0
     const val MAX_TEXT_SCALE: Double = 1.5
-    const val MIN_ICON_SCALE: Double = 0.75
-    const val MAX_ICON_SCALE: Double = 1.5
 
     val PACKAGE_NAME: Regex = Regex("[A-Za-z][A-Za-z0-9_]*(\\.[A-Za-z][A-Za-z0-9_]*)+")
     val TILE_ID: Regex = Regex("[a-z][a-z0-9_]{0,31}")
-    val ACCENT: Regex = Regex("#[0-9A-Fa-f]{6}")
 }
 
 /** What kind of problem a [ScreenProblem] is. */
@@ -227,25 +224,11 @@ object ScreenRules {
     }
 
     private fun MutableList<ScreenProblem>.themeProblems(theme: ThemeRef) {
-        if (!ScreenLimits.ACCENT.matches(theme.accent)) add(
-            ScreenProblem(
-                ProblemCode.VALUE,
-                "The accent color must look like #RRGGBB."
-            )
-        )
         if (theme.textScale !in ScreenLimits.MIN_TEXT_SCALE..ScreenLimits.MAX_TEXT_SCALE) {
             add(
                 ScreenProblem(
                     ProblemCode.VALUE,
                     "Text size must be between ${ScreenLimits.MIN_TEXT_SCALE} and ${ScreenLimits.MAX_TEXT_SCALE}."
-                )
-            )
-        }
-        if (theme.iconScale !in ScreenLimits.MIN_ICON_SCALE..ScreenLimits.MAX_ICON_SCALE) {
-            add(
-                ScreenProblem(
-                    ProblemCode.VALUE,
-                    "Icon size must be between ${ScreenLimits.MIN_ICON_SCALE} and ${ScreenLimits.MAX_ICON_SCALE}."
                 )
             )
         }

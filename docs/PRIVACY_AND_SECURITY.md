@@ -39,7 +39,7 @@ location, storage or camera permission, none to read text messages or the call l
 | `NEARBY_WIFI_DEVICES` (API 33+) | `:car` | Joins the car's Wi-Fi (`neverForLocation`) |
 | `ACCESS_LOCAL_NETWORK` (API 37+) | `:car` | Connects to the car's local TCP endpoint |
 | `WAKE_LOCK` | `:car` | Keeps the processor on during a car session |
-| `POST_NOTIFICATIONS` | `:car` | Optional. If you deny it, stop projection from the Car display page instead of the notification |
+| `POST_NOTIFICATIONS` | `:car` | Optional. If you deny it, stop projection from the Car page instead of the notification |
 | `REQUEST_IGNORE_BATTERY_OPTIMIZATIONS` | `:app` | Lets Settings → Setup open Android's battery dialog when you tap **Allow** there. Nothing changes unless you accept |
 | `USE_EXACT_ALARM` (API 33+), `SCHEDULE_EXACT_ALARM` (API 31 and 32) | `:app` | Timers, reminders and alarms ring on time with the screen off and Autobahn closed. The first comes with the installation and is meant for apps whose alarms people rely on, so there is nothing to ask. Used only once you set one |
 | `RECEIVE_BOOT_COMPLETED` | `:app` | Android forgets alarms when the phone restarts. The receiver that sets them again is on only while a timer or a timed reminder waits |
@@ -131,11 +131,11 @@ Everything is private to the app. An unreadable file is moved aside, never delet
 | --- | --- | --- |
 | Screens: layout, edge, theme, named screens, up to 50 earlier versions for Undo | `files/screens/screens.json`, with `.bak`, `.tmp` and `.corrupt-<time>` | |
 | Your first-launch choice | Preferences `autobahn-prefs` | One value |
-| Per car: its current layout and Undo history, and the saved screen and theme mode last used | `screens/cars/<digest>/` and preferences | Keyed by what the car calls itself (make, model, year) or, if it says nothing, by picture size. Autobahn does not log it. **Forget this car** on its row in Settings → Car display removes what this row and the next five keep about it |
+| Per car: its current layout and Undo history | `screens/cars/<digest>/` | Keyed by what the car calls itself (make, model, year) or, if it says nothing, by picture size. Autobahn does not log it. **Forget this car** on its row in Settings → Car removes what this row and the next five keep about it |
 | Cars that connected over wireless (at most 8): Bluetooth address, name, when last used | Preferences `autobahn-known-cars` | For connecting with one tap. **Forget** removes it, under **Other wireless options** or with the car. Never exported, logged or shared |
 | Your answer for each car, whether it may be used while your phone is locked (at most 24) | Preferences `autobahn-cars-while-locked` | The car's name, when it last connected, and numbers computed from its certificate, names and Bluetooth addresses. Never exported, logged or shared |
 | Per car: picture size, position and touch correction | Preferences `autobahn-car-pictures` | **Forget this car** removes it. Never exported, logged or shared |
-| Per car: the size of its display and what it calls itself | Preferences `autobahn-car-displays` | See and forget them in Settings → Car display |
+| Per car: the size of its display and what it calls itself | Preferences `autobahn-car-displays` | See and forget them in Settings → Car |
 | Per car: how it reports its gear, and how long Park is kept without movement data | `noBackupFilesDir/vehicle/gear-delivery.json` | Verdict, a small amount of evidence and the reason for each change |
 | The last 20 attempts to connect to a car: times, codes, message ids and sizes, steps taken for heat or memory, what kinds of services the car listed, and its make, model and year | `noBackupFilesDir/car-history/attempts.bin` | No names, addresses, serials, network data or contents. **Clear this list** deletes it. Copy and Share show the exact text first; the car is left out unless you ask |
 | A counter for car session ids | Preferences `autobahn-car-sessions` | Doesn't identify the car |
@@ -150,7 +150,7 @@ Everything is private to the app. An unreadable file is moved aside, never delet
 | Which calendar new events go to, if you had to choose | Preferences `assistant_calendar` | One number. Events themselves are never copied or kept |
 | Your approved automations and a record of when each ran | `noBackupFilesDir/automations/rules.json`, `ledger.json` | Rules and times; no conversation text |
 | Your timers and reminders | `files/day/time.json` | What you called them and when they are due. A reminder that comes once goes a day after it was told |
-| Your lists and notes | `files/day/lists.json` | Settings → Timers and lists shows and removes all of it, and shares a list as text with an app you choose |
+| Your lists and notes | `files/day/lists.json` | Settings → Reminders and lists shows and removes all of it, and shares a list as text with an app you choose |
 | The last 20 failures of Autobahn itself: time, version, the exceptions' class names, and up to 12 stack frames each of Autobahn's own code and of the libraries in it | `noBackupFilesDir/health/crashes` | Never an exception's message or another app's frames. Nothing is sent automatically. Settings → Health shows the whole text before you copy or share it. **Clear problems** deletes the list |
 | Failed starts in a row, and the running start's process id and time | `noBackupFilesDir/health/starts` | Used to decide on a safe start |
 | Where you parked last, and whether to remember it | Preferences `parking` | One spot. Turning **Remember where I parked** off deletes it |
@@ -167,7 +167,7 @@ When you set up a new phone from this one, Android can copy apps with their data
 - `files/screens/` and `autobahn-car-displays`: your layouts, sets, edge and theme, and for each car its own, with what the car calls itself and the size of its display
 - `files/places/places.json`: saved places and the last eight you went to. A saved place can be your home address
 - `files/day/`: timers, reminders, lists and notes. They ring on the new phone once you have opened Autobahn there
-- `display` and `map-app`: units, Android's bars, keeping the screen on, each app's text size and alerts, and your map app
+- `display` and `map-app`: units, keeping the screen on, each app's text size and alerts, and your map app
 
 **Everything else stays here:** the certificate and every key, the assistant's settings and memory, app permissions, what you chose in **When to ask** and **Privacy**, notification access, which cars may be used while the phone is locked, wireless cars,
 the parking spot, recordings, and automations, because their approval is in the same file. You set these up again on the new phone. Nothing goes to a cloud.
@@ -342,7 +342,7 @@ request. The answer to those words is thrown away: nothing of it is shown, said,
 
 ## How the credentials are stored
 
-**Projection identity.** This repository does not contain, bundle or download an Android Auto projection certificate or private key. You can add one on the Car display page in two ways:
+**Projection identity.** This repository does not contain, bundle or download an Android Auto projection certificate or private key. You can add one on the Car page in two ways:
 
 - **Create one on this phone** makes your own self-signed certificate, for receivers that accept one. It uses a new RSA-2048 key and a fixed neutral subject that names nobody and cannot be changed. Neither it nor its key can be taken out of the app.
 - Import one you are authorized to use: a PKCS#12 file, or a PEM certificate and key, picked with Android's file picker (256 KiB cap).
@@ -410,12 +410,12 @@ With App windows off, the phone shows its setup until you turn it on again, and 
 
 ## Apps in the car while your phone is locked
 
-As with CarPlay, each car has its own switch. The first time a car connects, unlock your phone once. Autobahn then asks on your phone: **Allow this car while your phone is locked?** You can change it on the car's row in Settings, Car display. A new phone asks again.
+As with CarPlay, each car has its own switch. The first time a car connects, unlock your phone once. Autobahn then asks on your phone: **Allow this car while your phone is locked?** You can change it on the car's row in Settings, Car. A new phone asks again.
 
 **What a yes means.** That car works from then on as soon as it connects, without unlocking: the dashboard, the assistant, messages and calls. Anyone in it can use them. Apps in windows stop with the lock and come back when you unlock the phone.
 
-**With a cable your phone stays on and unlocked** for the whole drive, whatever you answered, so that your apps go on in the car. **Whoever holds the phone can use it,** and in a pocket touches count. To lock it, turn its screen off: the apps in the car stop then. Or choose **Off** under **Keep
-screen on** in Settings, Dashboard. Without a cable or a charger the phone locks itself as always.
+**While a car shows Autobahn, your phone stays on and unlocked,** with a cable or without, whatever you answered, so that your apps go on in the car. The same goes for a phone that charges while Autobahn's Home is open. **Whoever holds the phone can use it,** and in a pocket touches count. To lock it, turn its screen off: the apps in
+the car stop then. Or turn off **Keep the screen on** in Settings, Display: then the phone locks itself as always, and the apps in the car stop with it.
 
 **What a no means.** The car display shows only "Unlock your phone" until you do that once after connecting. After that the dashboard, the assistant and calls work. Whenever the phone locks, apps stop and messages show only which app they are from.
 
@@ -477,7 +477,7 @@ for it. The driver is responsible for safe and lawful use. Many places forbid vi
 
 Autobahn still works out whether the car is parked, moving or unknown, from its speed, gear, parking brake and driving status. It uses that for:
 
-- **what it shows** on the Car display page
+- **what it shows** on the Car page
 - **automations that start when you park or drive.** Park needs fresh, trusted evidence; missing gear, old data or zero speed never prove it. "Whenever I park" fires once, and only after real driving was seen
 - **rules approved with "only in Park",** which keep that condition
 

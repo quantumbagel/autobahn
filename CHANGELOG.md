@@ -23,7 +23,7 @@ Autobahn puts your own apps side by side, such as a map next to your music: on y
 
 - **Over a cable or wirelessly.** You need a certificate your car accepts. Autobahn doesn't come with one.
 - **Calls and messages.** The car display shows who's calling and which app has a message. Answer there, by touch or by voice. You choose how much of a message passengers can read.
-- **You don't need your phone while you drive.** Nothing you press in the car opens on it. With a cable its screen stays on, so your apps keep running in the car. They stop when you turn it off.
+- **You don't need your phone while you drive.** Nothing you press in the car opens on it. Its screen stays on while the car shows Autobahn, with a cable or without, so your apps keep running there. They stop when you turn it off.
 - **Allow your car once,** and messages, calls and the assistant work there while your phone is locked.
 
 ### An assistant, if you want one
@@ -48,6 +48,6 @@ Android 12 or later, and [Shizuku](https://shizuku.rikka.app) or a computer to t
 - Autobahn doesn't block apps, video or typing while you drive. Using it safely and legally is up to you.
 - Inside apps, the assistant doesn't ask yet before it presses a button it doesn't know.
 - Talk in the car needs Android 13. Without a network, only simple commands in English work.
-- When your phone locks, the apps in the car stop until you unlock it, also maps. With a cable it doesn't lock itself.
+- When your phone locks, the apps in the car stop until you unlock it, also maps. It doesn't lock itself while the car shows Autobahn, unless you turn off **Keep the screen on**. Whoever holds it can use it then.
 - There's no backup. When you set up a new phone from your old one, Android can copy your layouts, places, timers and lists. The rest you set up again.
 - Weather warnings are for the US only. Many places have no opening hours.

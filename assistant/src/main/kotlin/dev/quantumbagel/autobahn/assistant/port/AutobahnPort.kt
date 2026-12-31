@@ -7,11 +7,10 @@ package dev.quantumbagel.autobahn.assistant.port
  */
 enum class OwnSetting(val says: String, vararg val values: String) {
     THEME("the theme", "auto", "day", "night", "high_contrast"),
-    BUTTONS_SIDE("the side Autobahn's edge is on", "left", "right", "top", "bottom", "automatic"),
+    BUTTONS_SIDE("the side Autobahn's edge is on", "left", "right", "automatic"),
     TEXT_SIZE("the text size", "standard", "large", "larger", "largest"),
-    ICON_SIZE("the icon size", "small", "standard", "large", "largest"),
     UNITS("the units", "automatic", "miles", "kilometers", "us", "uk"),
-    KEEP_SCREEN_ON("when the phone's screen stays on", "off", "while_charging", "always"),
+    KEEP_SCREEN_ON("the switch that keeps the screen on", "on", "off"),
 }
 
 /**
@@ -20,15 +19,14 @@ enum class OwnSetting(val says: String, vararg val values: String) {
  */
 enum class OwnPage(val where: String, val also: String? = null) {
     SETUP("Settings, Setup"),
-    APPEARANCE("Settings, Appearance"),
-    DASHBOARD("Settings, Dashboard"),
-    LAYOUTS("Settings, Dashboard, Layouts"),
+    DISPLAY("Settings, Display", "appearance, dashboard"),
+    LAYOUTS("Settings, Display, Layouts"),
     APPS("Settings, Apps", "notifications, one app's alerts and text size, which apps the assistant may use"),
-    APP_WINDOWS("Settings, Apps, App windows"),
-    CAR_DISPLAY("Settings, Car display"),
+    APP_WINDOWS("Settings, Setup, App windows"),
+    CAR_DISPLAY("Settings, Car"),
     AUTOMATIONS("Settings, Automations"),
-    HEALTH("Settings, Health"),
-    PRIVACY("Settings, Privacy & security"),
+    HEALTH("Settings, About, Health"),
+    PRIVACY("Settings, About, Privacy & security"),
     ASSISTANT("Settings, Assistant"),
     PROVIDER_AND_KEY("Settings, Assistant, Provider and key"),
     WHEN_TO_ASK("Settings, Assistant, When to ask"),

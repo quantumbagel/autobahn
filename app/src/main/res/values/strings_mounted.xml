@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- SPDX-License-Identifier: GPL-3.0-or-later -->
-<!-- Settings → Dashboard, for a tablet that stays in the car: Autobahn as the home app, and opening it with the power. -->
+<!-- Settings, Display, for a tablet that stays in the car: Autobahn as the home app, and opening it with the power. -->
 <resources>
     <string name="mounted_title">Open by itself</string>
     <string name="mounted_off">Off</string>

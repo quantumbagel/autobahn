@@ -12,7 +12,7 @@
     <string name="info_stored_cars">Each car\'s name or display size, its picture settings, layout, theme and how it reports its gear.</string>
     <string name="info_stored_cars_wireless">For cars used without a cable, also their Bluetooth address and name, until you tap Forget.</string>
     <string name="info_stored_connections_title">Recent connections</string>
-    <string name="info_stored_connections">The last 20 tries: times, codes and the car\'s make, model and year. You can clear them in Car display.</string>
+    <string name="info_stored_connections">The last 20 tries: times, codes and the car\'s make, model and year. You can clear them in Settings, Car.</string>
 
     <!-- What Android or Autobahn asks about first. -->
     <string name="info_asked">Access you choose</string>

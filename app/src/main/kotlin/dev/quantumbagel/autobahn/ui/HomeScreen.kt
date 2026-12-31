@@ -9,10 +9,8 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.captionBar
 import androidx.compose.foundation.layout.displayCutout
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
@@ -32,7 +30,7 @@ import dev.quantumbagel.autobahn.app.AppContainer
 import dev.quantumbagel.autobahn.core.geometry.DisplayProfile
 import dev.quantumbagel.autobahn.core.geometry.SolvedLayout
 import dev.quantumbagel.autobahn.core.screen.DockPosition
-import dev.quantumbagel.autobahn.display.HomeSystemBars
+import dev.quantumbagel.autobahn.display.HidesSystemBars
 import dev.quantumbagel.autobahn.home.HomeIntent
 import dev.quantumbagel.autobahn.home.HomeUiState
 import dev.quantumbagel.autobahn.home.ShellIntent
@@ -60,14 +58,11 @@ fun HomeScreen(
     val talkOpen by container.assistant.openOn.collectAsStateWithLifecycle()
     val frame = workspaceFrame(container, ui, false, talkOpen == TalkSurfaceKind.PHONE, send)
     val onIntent = frame.send
-    val chrome by frame.prefs.chrome.collectAsStateWithLifecycle()
-    HomeSystemBars(chrome)
-    // A transient Android swipe should not resize every hosted display.
-    var safe = WindowInsets.displayCutout.union(WindowInsets.captionBar)
-    if (!chrome.hideStatus) safe = safe.union(WindowInsets.statusBars)
-    if (!chrome.hideNavigation) safe = safe.union(WindowInsets.navigationBars)
+    HidesSystemBars()
+    // Without Android's bars: the swipe that shows them for a moment should not resize every hosted display.
+    val safe = WindowInsets.displayCutout.union(WindowInsets.captionBar)
     Box(Modifier.fillMaxSize().background(palette.background.toColor())) {
-        // Inside the system bars and the cutout, but not the on-screen keyboard: the keyboard lies over the dashboard
+        // Inside the cutout, but not the on-screen keyboard: the keyboard lies over the dashboard
         // (a sheet or Talk keeps itself above it); it must not shrink the windows, and with them the apps in them.
         BoxWithConstraints(
             Modifier.fillMaxSize().windowInsetsPadding(safe),
@@ -118,7 +113,7 @@ internal fun railEdge(solved: SolvedLayout, scale: Float, width: Dp, height: Dp)
     val r = solved.rail.boundsDp
     val thickness = when (solved.rail.dock) {
         DockPosition.START, DockPosition.END -> padX + r.width.toFloat() * scale
-        DockPosition.TOP, DockPosition.BOTTOM -> padY + r.height.toFloat() * scale
+        DockPosition.BOTTOM -> padY + r.height.toFloat() * scale
     }
     return RailEdge(solved.rail.dock, thickness.dp)
 }

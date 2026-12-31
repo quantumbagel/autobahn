@@ -12,32 +12,27 @@ import androidx.lifecycle.compose.LifecycleResumeEffect
 import dev.quantumbagel.autobahn.ui.DashSurface
 import dev.quantumbagel.autobahn.ui.LocalDashSurface
 
-/** Only the resumed local Home owns the host window. Leave the IME and caption bar alone. */
+/**
+ * Home without Android's two bars; a swipe from the edge brings them back for a moment. Only the resumed local Home owns the
+ * host window. Leave the IME and caption bar alone.
+ */
 @Composable
-internal fun HomeSystemBars(chrome: ChromeSettings) {
+internal fun HidesSystemBars() {
     if (LocalDashSurface.current != DashSurface.PHONE) return
     val window = LocalActivity.current?.window ?: return
-    val status = Type.statusBars()
-    val navigation = Type.navigationBars()
-    // Capture once, not after a change of settings or a transient reveal. Before first layout the
-    // activity has no root insets yet and starts with both bars visible.
+    // Capture once, not after a transient reveal. Before first layout the activity has no root insets yet and starts with both
+    // bars visible.
     val original = remember(window) { ViewCompat.getRootWindowInsets(window.decorView) }
-    LifecycleResumeEffect(window, chrome.hideStatus, chrome.hideNavigation) {
+    LifecycleResumeEffect(window) {
         val controller = WindowCompat.getInsetsController(window, window.decorView)
         val behavior = controller.systemBarsBehavior
-        if (chrome.hideStatus || chrome.hideNavigation) {
-            controller.systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
-        }
-        controller.setHidden(status, chrome.hideStatus)
-        controller.setHidden(navigation, chrome.hideNavigation)
+        controller.systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+        for (bar in BARS) controller.hide(bar)
         onPauseOrDispose {
             controller.systemBarsBehavior = behavior
-            controller.setHidden(status, original?.isVisible(status) == false)
-            controller.setHidden(navigation, original?.isVisible(navigation) == false)
+            for (bar in BARS) if (original?.isVisible(bar) != false) controller.show(bar)
         }
     }
 }
 
-private fun WindowInsetsControllerCompat.setHidden(type: Int, hidden: Boolean) {
-    if (hidden) hide(type) else show(type)
-}
+private val BARS = listOf(Type.statusBars(), Type.navigationBars())

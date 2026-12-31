@@ -13,6 +13,11 @@ import dev.quantumbagel.autobahn.assistant.port.OwnStatus
 import dev.quantumbagel.autobahn.assistant.port.PhoneControl
 import dev.quantumbagel.autobahn.assistant.port.PhoneControlsPort
 import dev.quantumbagel.autobahn.assistant.port.PhoneSurroundings
+import dev.quantumbagel.autobahn.core.edit.EditOp
+import dev.quantumbagel.autobahn.core.edit.EditRequest
+import dev.quantumbagel.autobahn.core.edit.EditSource
+import dev.quantumbagel.autobahn.core.edit.ScreenEditor
+import dev.quantumbagel.autobahn.core.screen.ThemeMode
 import java.time.LocalDateTime
 import java.time.ZoneId
 import java.time.ZoneOffset
@@ -99,12 +104,11 @@ class FakePhoneControls : PhoneControlsPort {
     }
 }
 
-/** Autobahn's own settings, connection and pages. */
-class FakeAutobahn : AutobahnPort {
+/** Autobahn's own settings, connection and pages. The theme is [editor]'s, as on the phone. */
+class FakeAutobahn(private val editor: () -> ScreenEditor) : AutobahnPort {
     override var onCar = false
     val settings = sortedMapOf(
-        OwnSetting.TEXT_SIZE to "standard", OwnSetting.ICON_SIZE to "standard", OwnSetting.UNITS to "kilometers",
-        OwnSetting.KEEP_SCREEN_ON to "off",
+        OwnSetting.TEXT_SIZE to "standard", OwnSetting.UNITS to "kilometers", OwnSetting.KEEP_SCREEN_ON to "on",
     )
     val muted = HashSet<String>()
     override var onlyCalls = false
@@ -117,9 +121,13 @@ class FakeAutobahn : AutobahnPort {
     var comesBack: String? = null
     var closed = 0
 
-    override suspend fun settings() = settings.toMap()
+    override suspend fun settings() = settings + (OwnSetting.THEME to editor().live.theme.mode.name.lowercase())
     override suspend fun set(setting: OwnSetting, value: String) {
-        settings[setting] = value
+        if (setting != OwnSetting.THEME) settings[setting] = value
+        else editor().let { e ->
+            val theme = e.live.theme.copy(mode = ThemeMode.valueOf(value.uppercase()))
+            e.submit(EditRequest("theme-${e.live.revision}", EditSource.TOUCH, e.live.revision, EditOp.SetTheme(theme)))
+        }
     }
 
     override suspend fun muted(packageName: String) = packageName in muted

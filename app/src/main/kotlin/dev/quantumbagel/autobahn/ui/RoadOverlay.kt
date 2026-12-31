@@ -88,12 +88,12 @@ internal fun RoadOverlay(container: AppContainer) {
     val talking = container.assistant.openOn.collectAsState().value == if (onCar) TalkSurfaceKind.CAR else TalkSurfaceKind.PHONE
     BoxWithConstraints(Modifier.fillMaxSize().padding(LocalRailEdge.current.room())) {
         val left = if (talking) maxWidth - 8.dp - talkWidth(container.assistant.runtime.talk.collectAsState().value, LocalDensity.current.fontScale) else maxWidth
-        val beside = talking && LocalRailEdge.current.dock.let { it != DockPosition.BOTTOM && it != DockPosition.TOP } && left >= LEAST
+        val beside = talking && LocalRailEdge.current.dock != DockPosition.BOTTOM && left >= LEAST
         val at = Modifier.align(
             when {
                 !talking -> Alignment.TopCenter
                 LocalRailEdge.current.dock == DockPosition.END -> AbsoluteAlignment.TopLeft
-                LocalRailEdge.current.dock == DockPosition.BOTTOM || LocalRailEdge.current.dock == DockPosition.TOP -> Alignment.TopCenter
+                LocalRailEdge.current.dock == DockPosition.BOTTOM -> Alignment.TopCenter
                 else -> AbsoluteAlignment.TopRight
             },
         ).then(if (beside) Modifier.widthIn(max = left) else Modifier)

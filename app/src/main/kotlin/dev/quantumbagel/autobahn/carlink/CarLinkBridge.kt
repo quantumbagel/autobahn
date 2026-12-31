@@ -74,7 +74,7 @@ object CarKeysFor {
     /** The key `:vehicle` remembers the car's gear delivery under, and `identifyCar` gets: [of]. */
     fun vehicle(identity: HeadUnitIdentity?): String? = of(identity)
 
-    /** The key per-car preferences are stored under: [of], else the picture (same-size pictures share them). */
+    /** The key a car's own layout and its display are kept under: [of], else the picture (same-size pictures share them). */
     fun preferences(identity: HeadUnitIdentity?, profile: DisplayProfile): String =
         of(identity) ?: CarProfiles.preferenceKey(profile)
 }

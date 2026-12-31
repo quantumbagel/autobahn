@@ -100,15 +100,9 @@ data class OnDisplay(val display: DisplayProfile, val intent: HomeIntent) : Home
 /** The connected car's own display: its current layout opens with it, and is kept when it goes. The phone's stays as it is. */
 sealed interface CarScreenIntent : HomeIntent {
     /**
-     * The car [key] shows our picture at [display]'s size. A car that has no layout of its own yet starts with the first of
-     * the saved layouts [first] that there is, or with the phone's. [mode] is day or night as this car had it last.
+     * The car [key] shows our picture at [display]'s size. A car that has no layout of its own yet starts with the phone's.
      */
-    data class Connected(
-        val key: String,
-        val display: DisplayProfile,
-        val first: List<String> = emptyList(),
-        val mode: dev.quantumbagel.autobahn.core.screen.ThemeMode? = null,
-    ) : CarScreenIntent
+    data class Connected(val key: String, val display: DisplayProfile) : CarScreenIntent
 
     /** The session is over. A dropped link that may come back is not. */
     data object Gone : CarScreenIntent

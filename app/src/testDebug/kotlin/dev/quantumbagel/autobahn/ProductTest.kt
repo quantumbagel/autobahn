@@ -19,9 +19,7 @@ import dev.quantumbagel.autobahn.car.service.SurfaceStatus
 import dev.quantumbagel.autobahn.carlink.CarCoordinator
 import dev.quantumbagel.autobahn.carlink.CarLinkBridge
 import dev.quantumbagel.autobahn.carlink.CarLinkPhase
-import dev.quantumbagel.autobahn.carlink.CarPreferences
 import dev.quantumbagel.autobahn.carlink.CarSource
-import dev.quantumbagel.autobahn.carlink.InMemoryCarPreferenceStore
 import dev.quantumbagel.autobahn.core.Clock
 import dev.quantumbagel.autobahn.core.geometry.DisplayProfile
 import dev.quantumbagel.autobahn.core.tile.TestTiles
@@ -106,8 +104,7 @@ class ProductTest {
     @Test
     fun anAutomationAskedForOnceRunsOnTheDriveAndIsStillThereAfterARestart() = runTest {
         val dir = temp.root.toPath()
-        val cars = InMemoryCarPreferenceStore()
-        val app = App(this, dir, cars)
+        val app = App(this, dir)
         app.home.send(EditIntent.SaveAs("Every day"))
         app.after(100)
 
@@ -145,7 +142,7 @@ class ProductTest {
         assertEquals(CarLinkPhase.NONE, app.car.state.value.phase)
         val phone = app.home.state.document!!
 
-        val restarted = App(this, dir, cars)
+        val restarted = App(this, dir)
         assertEquals(phone.layout, restarted.home.state.document!!.layout)
         assertTrue("Every day" in restarted.home.state.namedScreens)
         assertTrue(restarted.talk.host.engine.rule(rule.id)!!.isApproved)
@@ -155,7 +152,7 @@ class ProductTest {
 
     @Test
     fun aCarUnpluggedAtAnyPointOfTheStartLeavesThePhoneAloneAndConnectsTheNextTime() = runTest {
-        val app = App(this, temp.root.toPath(), InMemoryCarPreferenceStore())
+        val app = App(this, temp.root.toPath())
         val before: ScreenDocument = app.home.state.document!!
         for (stage in SimStage.entries) {
             app.plugIn(HeadUnitFaults(silentFrom = stage))
@@ -171,7 +168,7 @@ class ProductTest {
 
     @Test
     fun anAppThatFailedOnTheCarIsStartedAgainThereByVoice() = runTest {
-        val app = App(this, temp.root.toPath(), InMemoryCarPreferenceStore())
+        val app = App(this, temp.root.toPath())
         app.plugIn()
         app.home.sendOnCar(SurfaceIntent.RailTapped(RailItem.Talk))
         app.after(100)
@@ -192,7 +189,7 @@ class ProductTest {
     /** What the assistant did in the car can be taken back on the car's own edge, as after a tap. The phone has no part in it. */
     @Test
     fun whatIsAskedInTheCarChangesTheCarAloneAndItsEdgeOffersUndo() = runTest {
-        val app = App(this, temp.root.toPath(), InMemoryCarPreferenceStore())
+        val app = App(this, temp.root.toPath())
         app.plugIn()
         app.home.sendOnCar(SurfaceIntent.RailTapped(RailItem.Talk))
         app.after(100)
@@ -219,7 +216,7 @@ class ProductTest {
     /** Understood without the model, and brought by the car itself. */
     @Test
     fun aReminderAskedForInTheCarComesWhenItParksAndNotAtALight() = runTest {
-        val app = App(this, temp.root.toPath(), InMemoryCarPreferenceStore())
+        val app = App(this, temp.root.toPath())
         app.plugIn()
         app.home.sendOnCar(SurfaceIntent.RailTapped(RailItem.Talk))
         app.after(100)
@@ -246,7 +243,7 @@ class ProductTest {
 
     @Test
     fun aQuestionLeftOpenOnThePhoneIsAnsweredInTheCarAndStillAboutThePhone() = runTest {
-        val app = App(this, temp.root.toPath(), InMemoryCarPreferenceStore())
+        val app = App(this, temp.root.toPath())
         val host = app.talk.askingEverything().host
         app.plugIn()
         app.home.sendOnCar(EditIntent.ChooseContent(PaneId("p1"), PaneContent.App(MUSIC, HostingMode.EMBEDDED, "Music")))
@@ -285,7 +282,7 @@ class ProductTest {
     /** The phone is put away in the car, so nothing there may open on its screen: no window's button, no app, no notification. */
     @Test
     fun nothingPressedInTheCarOpensAnythingOnThePhone() = runTest {
-        val app = App(this, temp.root.toPath(), InMemoryCarPreferenceStore())
+        val app = App(this, temp.root.toPath())
         val opened = mutableListOf<HomeEffect>()
         backgroundScope.launch { app.home.controller.effects.collect { opened += it } }
         app.plugIn()
@@ -342,7 +339,7 @@ private const val MUSIC = "com.example.music"
 private val CAR_BUTTONS = setOf(CoverAction.TRY_AGAIN, CoverAction.BACK, CoverAction.CLOSE)
 
 /** One process of the app on [dir]; another one on the same directory is the app after a restart. */
-private class App(private val scope: TestScope, dir: Path, cars: InMemoryCarPreferenceStore) {
+private class App(private val scope: TestScope, dir: Path) {
     val home = HomeFixture(
         scope,
         openStore = { Storage.open(dir.resolve("screens"), Clock { 1_000L }, TestTiles::screen) },
@@ -386,7 +383,6 @@ private class App(private val scope: TestScope, dir: Path, cars: InMemoryCarPref
             ),
         ),
         bridgeFactory = { listener -> CarLinkBridge({ home.localMonitor }, home.vehicleClock, listener) },
-        preferences = CarPreferences(cars),
         home = home.controller.carState,
         send = home.controller::onIntent,
     )

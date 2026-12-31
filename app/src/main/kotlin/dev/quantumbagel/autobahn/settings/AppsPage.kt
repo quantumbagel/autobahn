@@ -137,7 +137,7 @@ private fun named(context: Context, pkg: String): LaunchableApp? = try {
  */
 @Composable
 internal fun AppsPage(
-    container: AppContainer, title: String, onOpen: (SettingsPage) -> Unit, onApp: (String) -> Unit, onBack: (() -> Unit)?,
+    container: AppContainer, title: String, onApp: (String) -> Unit, onBack: (() -> Unit)?,
 ) {
     val choices = appChoices(assistantState(container))
     val apps = appsToList(container, choices.packages)
@@ -151,7 +151,6 @@ internal fun AppsPage(
             verticalArrangement = Arrangement.spacedBy(Dash.space2),
         ) {
             if (query.isEmpty()) item("notifications") { NotificationSettings(container) }
-            if (query.isEmpty()) item("windows") { AppWindowsRow(container, onOpen) }
             item("find") {
                 OutlinedTextField(
                     value = search, onValueChange = { search = it.take(128) }, singleLine = true,
@@ -202,18 +201,6 @@ private fun summary(pkg: String, choices: AppChoices): List<Int> = buildList {
     val shares = choices.assistant.granted(pkg, Grant.SHARE_SCREEN)
     if (choices.assistant.granted(pkg, Grant.CONTROL)) add(if (shares) R.string.app_assistant_may else R.string.app_assistant_unshared)
     else if (shares) add(R.string.app_assistant_screen)
-}
-
-/** App windows with its state in a word. */
-@Composable
-private fun AppWindowsRow(container: AppContainer, onOpen: (SettingsPage) -> Unit) {
-    val mode by container.windows.mode.collectAsState()
-    SettingsGroup {
-        SettingRow(
-            stringResource(R.string.settings_app_windows), value = stringResource(SettingsLabels.appWindowsState(mode)),
-            detail = stringResource(R.string.apps_windows_detail),
-        ) { onOpen(SettingsPage.APP_WINDOWS) }
-    }
 }
 
 /**

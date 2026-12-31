@@ -68,8 +68,7 @@ truly no room, the edit is refused with the display and the window to close.
 One editor for the phone and one per connected car, so connecting and disconnecting a car leaves the phone's layout as it was.
 
 - **Per display:** the sets, the saved layout it came from, the rail's edge, full screen, history and Undo.
-- **Shared, in the phone's store:** the saved layouts and the theme. A theme edit on a car runs on the phone's editor, and the car's next Undo
-  takes it back unless the phone changed since. A car can keep its own day or night until someone chooses again on the phone.
+- **Shared, in the phone's store:** the saved layouts and the theme, which is changed by the phone's editor only.
 - **Names:** renaming or deleting a layout applies to all displays, including cars that aren't connected.
 - **Files:** the phone has `screens.json`, and each car its own store under `cars/<digest>/`.
 

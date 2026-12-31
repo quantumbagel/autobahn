@@ -79,12 +79,12 @@ class TwoDisplaysHomeTest {
         assertEquals("a new car starts with the phone's layout and edge", phone.document!!.layout, f.onCar.document!!.layout)
         assertEquals(phone.document.rail, f.onCar.document!!.rail)
         f.sendOnCar(
-            EditIntent.ChooseContent(p1, PaneContent.Tile("vehicle")), EditIntent.SetDock(DockPosition.TOP),
+            EditIntent.ChooseContent(p1, PaneContent.Tile("vehicle")), EditIntent.SetDock(DockPosition.START),
             EditIntent.SaveAs("Drive"),
         )
         runCurrent()
         val car = f.onCar.document!!
-        assertEquals(DockPosition.TOP, car.rail.dock)
+        assertEquals(DockPosition.START, car.rail.dock)
         f.disconnectCar()
         runCurrent()
         assertEquals(phone.document, f.state.document)
@@ -250,18 +250,24 @@ class TwoDisplaysHomeTest {
     }
 
     @Test
-    fun theThemeIsForBothAndACarsDayOrNightDoesNotReachThePhone() = runTest {
+    fun theThemeAndTheTextSizeAreTheSameOnBothAlsoForACarThatComesLater() = runTest {
         val f = home()
         val theme = f.state.document!!.theme
-        f.send(EditIntent.SetTheme(theme.copy(mode = ThemeMode.DAY)))
-        f.car = DisplayProfiles.WIDE_CAR
-        f.send(CarScreenIntent.Connected("a", DisplayProfiles.WIDE_CAR, mode = ThemeMode.NIGHT))
+        f.connectCar()
+        f.send(EditIntent.SetTheme(theme.copy(mode = ThemeMode.NIGHT)))
         runCurrent()
-        assertEquals(ThemeMode.DAY, f.state.document!!.theme.mode)
         assertEquals(ThemeMode.NIGHT, f.onCar.document!!.theme.mode)
-        f.send(EditIntent.SetTheme(theme.copy(mode = ThemeMode.HIGH_CONTRAST)))
+        f.disconnectCar()
+        val last = theme.copy(mode = ThemeMode.HIGH_CONTRAST, textScale = 1.3)
+        f.send(EditIntent.SetTheme(last))
+        f.connectCar()
         runCurrent()
-        assertEquals(ThemeMode.HIGH_CONTRAST, f.onCar.document!!.theme.mode)
+        assertEquals("not as the car had it", last, f.onCar.document!!.theme)
+        // An Undo in the car is about its windows.
+        f.sendOnCar(EditIntent.ChooseContent(p1, PaneContent.Empty), EditIntent.Undo)
+        runCurrent()
+        assertEquals(last, f.onCar.document!!.theme)
+        assertEquals(last, f.state.document!!.theme)
     }
 
     @Test

@@ -182,7 +182,7 @@ internal fun EdgePage(
                 .background(palette.background.toColor(), if (card) ring(dock) else RectangleShape)
                 .padding(
                     start = if (dock == DockPosition.END) 8.dp else 0.dp, end = if (dock == DockPosition.END || !side) 0.dp else 8.dp,
-                    top = if (card && dock != DockPosition.TOP) 8.dp else 0.dp, bottom = if (card && dock == DockPosition.TOP) 8.dp else 0.dp,
+                    top = if (card) 8.dp else 0.dp,
                 )
                 .clip(RoundedCornerShape(16.dp))
                 .background(palette.surface.toColor())
@@ -265,7 +265,6 @@ private const val UPRIGHT_LARGE = 0.9f
 private fun ring(dock: DockPosition?): Shape = when (dock) {
     DockPosition.END -> AbsoluteRoundedCornerShape(topLeft = 24.dp)
     DockPosition.BOTTOM -> RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp)
-    DockPosition.TOP -> RoundedCornerShape(bottomStart = 24.dp, bottomEnd = 24.dp)
     else -> AbsoluteRoundedCornerShape(topRight = 24.dp)
 }
 

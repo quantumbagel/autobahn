@@ -52,7 +52,8 @@
     <string name="car_locked_detail">Anyone in the car can then use your messages and calls. Apps still stop while it\'s locked.</string>
     <string name="car_locked_detail_off">Unlock your phone once each time you connect. While it\'s locked, apps stop and messages show only their app.</string>
     <!-- Below the car's switches. The phone charges on the cable, and "Keep screen on: While charging" holds. -->
-    <string name="car_apps_on_cable">With a cable, your phone\'s screen stays on, so your apps keep running in the car. They stop when you turn it off.</string>
+    <string name="car_apps_screen_on">While this car shows Autobahn, your phone\'s screen stays on, with a cable or without, so your apps keep running there. Your phone isn\'t locked then. Turn its screen off, and your apps stop. You can change this in Settings, Display.</string>
+    <string name="car_apps_screen_off">When your phone\'s screen turns off, your apps stop in the car. You can keep it on in Settings, Display.</string>
     <string name="car_locked_unproven">This car has no certificate to know it by, so you still unlock your phone each time you connect.</string>
     <string name="car_locked_nameless">This car says nothing to know it by. Unlock your phone each time you connect.</string>
     <!-- Two cars with the same name. %1$s: date and time -->

@@ -31,10 +31,8 @@ import dev.quantumbagel.autobahn.assistant.tool.ToolResult
 import dev.quantumbagel.autobahn.assistant.tool.Topic
 import dev.quantumbagel.autobahn.assistant.tool.WhatToSay
 import dev.quantumbagel.autobahn.assistant.tool.result
-import dev.quantumbagel.autobahn.assistant.tool.sentenceOf
 import dev.quantumbagel.autobahn.core.edit.EditOp
 import dev.quantumbagel.autobahn.core.screen.DockPosition
-import dev.quantumbagel.autobahn.core.screen.ThemeMode
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
@@ -45,7 +43,7 @@ import kotlinx.serialization.json.JsonPrimitive
  * and closing the car display. One tool for all of them, since each one costs a place in the model's list.
  *
  * What decides who sees, hears or may do something is not among the settings. It is changed by hand on the phone, and the answer says where
- * ([ByHand]). [own] is null for a host with nothing but a dashboard: then there are the theme and the edge.
+ * ([ByHand]). [own] is null for a host with nothing but a dashboard: then there is the edge.
  */
 class AutobahnTool(host: DashboardHost, log: EditLog, private val own: AutobahnPort?) : EditTool(host, log), TakesBack {
     /** Not by voice, and where instead. */
@@ -80,12 +78,12 @@ class AutobahnTool(host: DashboardHost, log: EditLog, private val own: AutobahnP
     override val params = listOf(
         Param("action", ParamType.STRING, "What to do.", allowed = listOf(SETTINGS, SET, ALERTS, STATUS, OPEN_PAGE, EXIT, ABILITIES)),
         Param(
-            "setting", ParamType.STRING, "For set. Dark mode at night is theme auto.", required = false,
+            "setting", ParamType.STRING, "For set. Dark mode at night is theme auto. Icons go with text_size.", required = false,
             allowed = (OwnSetting.entries.map { it.name } + ByHand.entries.map { it.name }).map { it.lowercase() },
         ),
         Param(
             "value", ParamType.STRING,
-            "For set: ${OwnSetting.entries.joinToString("; ") { "${it.name.lowercase()}: ${it.values.joinToString(", ")}" }}; sizes also bigger or smaller. " +
+            "For set: ${OwnSetting.entries.joinToString("; ") { "${it.name.lowercase()}: ${it.values.joinToString(", ")}" }}; text_size also bigger or smaller. " +
                     "For alerts: show, mute, or only_calls for all apps.",
             required = false,
         ),
@@ -96,9 +94,9 @@ class AutobahnTool(host: DashboardHost, log: EditLog, private val own: AutobahnP
             required = false, allowed = OwnPage.entries.map { it.name.lowercase() },
         ),
     )
-    override val ownFields get() = EDIT_FACTS + setOf("action", "setting", "now", "values", "mode", "side", WAS, PREVIOUS_MODE, "connected", "phone_strained", ONLY_CALLS)
+    override val ownFields get() = EDIT_FACTS + setOf("action", "setting", "now", "values", "side", WAS, "connected", "phone_strained", ONLY_CALLS)
 
-    override fun changed(result: ToolResult): Boolean = result.undo != null || PREVIOUS_MODE in result.facts || "revision" in result.facts
+    override fun changed(result: ToolResult): Boolean = result.undo != null || "revision" in result.facts
 
     override fun assess(args: ToolArgs, ctx: ToolContext): Assessment {
         val back = if (args.string("action") == EXIT) own?.carComesBack() else null
@@ -121,9 +119,8 @@ class AutobahnTool(host: DashboardHost, log: EditLog, private val own: AutobahnP
     // ------------------------------------------------------------------ settings
 
     private suspend fun now(): Map<OwnSetting, String> = own?.settings().orEmpty() + mapOf(
-        OwnSetting.THEME to host.editor.live.theme.mode.name.lowercase(),
         OwnSetting.BUTTONS_SIDE to host.editor.live.rail.let { rail ->
-            if (rail.autoDock) AUTOMATIC else SIDES.entries.firstOrNull { it.value.name == rail.dock.name }?.key ?: AUTOMATIC
+            if (rail.autoDock) AUTOMATIC else DOCKS.entries.firstOrNull { it.value == rail.dock }?.key ?: AUTOMATIC
         },
     )
 
@@ -155,11 +152,8 @@ class AutobahnTool(host: DashboardHost, log: EditLog, private val own: AutobahnP
             ?: return ctx.no(ResultStatus.REJECTED, "It can be ${setting.values.map(::shown).let { it.dropLast(1).joinToString(", ") + " or " + it.last() }}.")
         if (value == now) return ctx.no(ResultStatus.EMPTY, "${setting.says.replaceFirstChar { it.uppercase() }} is already ${shown(now)}.")
         val facts = mapOf("action" to JsonPrimitive(SET), "setting" to JsonPrimitive(named.lowercase()))
-        when (setting) {
-            OwnSetting.THEME -> return theme(ThemeMode.valueOf(value.uppercase()), ctx, args, facts)
-            OwnSetting.BUTTONS_SIDE -> return side(value, ctx, args, facts)
-            else -> own!!.set(setting, value)
-        }
+        if (setting == OwnSetting.BUTTONS_SIDE) return side(value, ctx, args, facts)
+        own!!.set(setting, value)
         val then = now()[setting]
         // "Miles" is one of two systems, and which one is the host's to know.
         if (then == null || then == now) return ctx.no(ResultStatus.ERROR, "That didn't change. ${setting.says.replaceFirstChar { it.uppercase() }} is still ${shown(now)}.")
@@ -169,56 +163,23 @@ class AutobahnTool(host: DashboardHost, log: EditLog, private val own: AutobahnP
     }
 
     private fun value(setting: OwnSetting, said: String, now: String): String? {
-        val sizes = setting == OwnSetting.TEXT_SIZE || setting == OwnSetting.ICON_SIZE
+        val size = setting == OwnSetting.TEXT_SIZE
         val at = setting.values.indexOf(now)
         return when {
             said in setting.values -> said
-            sizes && said in setOf("bigger", "up") -> setting.values.getOrElse(at + 1) { now }
-            sizes && said in setOf("smaller", "down") -> setting.values.getOrElse(at - 1) { now }
+            size && said in setOf("bigger", "up") -> setting.values.getOrElse(at + 1) { now }
+            size && said in setOf("smaller", "down") -> setting.values.getOrElse(at - 1) { now }
             setting == OwnSetting.THEME -> mapOf("dark" to "night", "light" to "day", AUTOMATIC to "auto")[said]
             setting == OwnSetting.BUTTONS_SIDE && said == "auto" -> AUTOMATIC
             setting == OwnSetting.UNITS -> mapOf("metric" to "kilometers", "km" to "kilometers", "mph" to "miles", "auto" to AUTOMATIC)[said]
-            setting == OwnSetting.KEEP_SCREEN_ON -> mapOf("on" to "always", "charging" to "while_charging")[said]
             else -> null
         }
     }
 
     private suspend fun side(word: String, ctx: ToolContext, args: ToolArgs, own: Map<String, JsonElement>): ToolResult {
         val facts = own + ("side" to JsonPrimitive(word))
-        val side = SIDES[word] ?: return edit(ctx, args, EditOp.UseDefaultDock, facts, Said("The edge follows the display's shape", outsideWords = false))
-        return edit(ctx, args, EditOp.SetDockPosition(DockPosition.valueOf(side.name)), facts, Said("The edge moved to the $word", outsideWords = false))
-    }
-
-    /** On one display alone. The accent colour and text size stay as they are. */
-    private suspend fun theme(mode: ThemeMode, ctx: ToolContext, args: ToolArgs, own: Map<String, JsonElement>): ToolResult {
-        val editor = host.editor
-        val before = editor.live
-        val done = when (mode) {
-            ThemeMode.AUTO -> "Changed to the theme that follows the light"
-            ThemeMode.DAY -> "Changed to the day theme"
-            ThemeMode.NIGHT -> "Changed to the night theme"
-            ThemeMode.HIGH_CONTRAST -> "Changed to high contrast"
-        }
-        val facts = LinkedHashMap(own)
-        facts["mode"] = JsonPrimitive(mode.name.lowercase())
-        facts[PREVIOUS_MODE] = JsonPrimitive(before.theme.mode.name.lowercase())
-        val switch = host.modeSwitch() ?: return edit(ctx, args, EditOp.SetTheme(before.theme.copy(mode = mode)), facts, Said(done, outsideWords = false))
-        if (!ctx.isCurrent()) return ctx.no(ResultStatus.CANCELLED, "Cancelled. Nothing was changed.")
-        switch(mode, ctx.requestId)?.let {
-            return ctx.result(this, ResultStatus.REJECTED, "Not changed. ${sentenceOf(it.reason)}", outsideWords = true)
-        }
-        val display = host.display()
-        log.replaced(editor, before, ctx.requestId, display, switch)
-        facts["request_id"] = JsonPrimitive(ctx.requestId)
-        // On a display whose theme is another's this is no edit, and there is no new revision.
-        if (editor.live.revision != before.revision) {
-            facts["revision"] = JsonPrimitive(editor.live.revision)
-            facts["previous_revision"] = JsonPrimitive(before.revision)
-            facts["undo_steps"] = JsonPrimitive(1)
-        }
-        val words = if (display == null) "$done." else "$done on $display."
-        ctx.committed(words, facts)
-        return ctx.result(this, ResultStatus.OK, words, facts = facts)
+        val side = DOCKS[word] ?: return edit(ctx, args, EditOp.UseDefaultDock, facts, Said("The edge follows the display's shape", outsideWords = false))
+        return edit(ctx, args, EditOp.SetDockPosition(side), facts, Said("The edge moved to the $word", outsideWords = false))
     }
 
     // ------------------------------------------------------------------ whose messages come up
@@ -276,7 +237,7 @@ class AutobahnTool(host: DashboardHost, log: EditLog, private val own: AutobahnP
         val page = OwnPage.entries.firstOrNull { it.name.equals(args.string("page"), ignoreCase = true) } ?: return ctx.no(ResultStatus.REJECTED, "Which page?")
         val own = own ?: return ctx.no(ResultStatus.UNAVAILABLE, "There is no such page here.")
         if (own.onCar) return ctx.no(
-            ResultStatus.UNSUPPORTED, "That page is on your phone, under ${page.where}. In the car, tell me what you want changed: I can set the theme, sizes, units and whose messages come up.",
+            ResultStatus.UNSUPPORTED, "That page is on your phone, under ${page.where}. In the car, tell me what you want changed: I can set the theme, text size, units and whose messages come up.",
         )
         return if (own.open(page)) ctx.result(this, ResultStatus.OK, "It's open: ${page.where}.", facts = mapOf("action" to JsonPrimitive(OPEN_PAGE)))
         else ctx.no(ResultStatus.ERROR, "It didn't open. You find it under ${page.where}.")
@@ -309,7 +270,7 @@ class AutobahnTool(host: DashboardHost, log: EditLog, private val own: AutobahnP
         )
     }
 
-    /** [token]: what was changed, of what, and how it was. The theme and the edge go back with the layout. */
+    /** [token]: what was changed, of what, and how it was. The edge goes back with the layout. */
     override suspend fun takeBack(token: String): TakenBack {
         val stays = TakenBack(false, "What was changed in Autobahn stays.")
         val own = own ?: return stays
@@ -317,7 +278,8 @@ class AutobahnTool(host: DashboardHost, log: EditLog, private val own: AutobahnP
         return when (what) {
             SET -> {
                 val setting = OwnSetting.valueOf(of)
-                own.set(setting, was)
+                // It can be so already: what the windows went back to has its theme and text size.
+                if (own.settings()[setting] != was) own.set(setting, was)
                 if (own.settings()[setting] == was) TakenBack(true, "${setting.says.replaceFirstChar { it.uppercase() }} is ${shown(was)} again.") else stays
             }
 
@@ -342,8 +304,6 @@ class AutobahnTool(host: DashboardHost, log: EditLog, private val own: AutobahnP
         const val EXIT: String = "exit"
         const val ABILITIES: String = "abilities"
 
-        /** What the theme was before, for an undo: the mode is not in every display's own layout. */
-        const val PREVIOUS_MODE: String = "previous_mode"
         private const val WAS = "was"
         private const val MOST_SAID = 3
         private val WHAT_CAN_YOU_DO = Regex(
@@ -355,6 +315,9 @@ class AutobahnTool(host: DashboardHost, log: EditLog, private val own: AutobahnP
         private const val MUTE = "mute"
         private const val ALL = "all"
         private const val AUTOMATIC = "automatic"
+
+        /** Along the bottom it goes only by itself, on an upright display. */
+        private val DOCKS = mapOf("left" to DockPosition.START, "right" to DockPosition.END)
         private val UNITS = mapOf("us" to "miles and Fahrenheit", "uk" to "miles and Celsius", "kilometers" to "kilometers and Celsius")
     }
 }

@@ -86,14 +86,14 @@ fun CarDashboard(container: AppContainer) {
         onDispose { container.car.onCarProfile(null) }
     }
     LaunchedEffect(Unit) { container.controller.start() }
-    KeepsScreenOn()
+    KeepsScreenOn(carRuns = true)
     val controller = container.controller
     val ui by controller.carState.collectAsState()
     val frame by container.vehicleFeed.frames.collectAsStateWithLifecycle()
     val carNight = frame.view.signals.reading(Signals.NIGHT).flag
     val hostDark = carNight ?: isSystemInDarkTheme()
     val theme = ui.document?.theme ?: ThemeRef()
-    val palette = remember(theme.mode, theme.accent, hostDark) { ThemeResolver.resolve(theme, hostDark) }
+    val palette = remember(theme.mode, hostDark) { ThemeResolver.resolve(theme, hostDark) }
     val dispatch: (HomeIntent) -> Unit = remember(profile) { { controller.onIntent(OnDisplay(profile, it)) } }
     AutobahnTheme(palette, theme) {
         KeyFocusHost(Modifier.fillMaxSize().background(palette.background.toColor())) {

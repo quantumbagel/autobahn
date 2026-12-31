@@ -2,7 +2,6 @@
 package dev.quantumbagel.autobahn.assistant.tools
 
 import dev.quantumbagel.autobahn.assistant.dashboard.DashboardHost
-import dev.quantumbagel.autobahn.assistant.dashboard.ModeSwitch
 import dev.quantumbagel.autobahn.assistant.dashboard.PaneView
 import dev.quantumbagel.autobahn.assistant.dashboard.ScreenView
 import dev.quantumbagel.autobahn.assistant.dashboard.facts
@@ -59,8 +58,8 @@ import kotlinx.serialization.json.JsonPrimitive
 
 /** What the tools that edit a display remember of their own edits, for "try again" and "undo that". */
 class EditLog {
-    /** Which display an edit was made on. [name] is in words that follow "on"; [mode] puts its day or night back where that is no edit. */
-    internal class Where(val editor: ScreenEditor, val name: String?, val mode: ModeSwitch?)
+    /** Which display an edit was made on. [name] is in words that follow "on". */
+    internal class Where(val editor: ScreenEditor, val name: String?)
 
     /** The request in which a model last closed something. */
     private var closedIn: Long? = null
@@ -93,9 +92,9 @@ class EditLog {
     private val displays = LinkedHashMap<String, Where>()
 
     /** [screen] as it was on [editor]'s display when the edit [requestId] changed it. */
-    internal fun replaced(editor: ScreenEditor, screen: ScreenDocument, requestId: String, name: String?, mode: ModeSwitch? = null) {
+    internal fun replaced(editor: ScreenEditor, screen: ScreenDocument, requestId: String, name: String?) {
         screens[editor to screen.revision] = screen
-        displays[requestId] = Where(editor, name, mode)
+        displays[requestId] = Where(editor, name)
         if (screens.size > MOST) screens.remove(screens.keys.first())
         if (displays.size > MOST) displays.remove(displays.keys.first())
     }
@@ -380,7 +379,6 @@ class WindowsDescribeTool(host: DashboardHost) : EditTool(host, EditLog()) {
                     when (screen.rail.dockFor(v.shape)) {
                         DockPosition.START -> "left"
                         DockPosition.END -> "right"
-                        DockPosition.TOP -> "top"
                         DockPosition.BOTTOM -> "bottom"
                     },
                 ),

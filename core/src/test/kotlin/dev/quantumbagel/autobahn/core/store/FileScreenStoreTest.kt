@@ -61,7 +61,7 @@ class FileScreenStoreTest {
     @Test
     fun theScreenUndoAndNamedScreensSurviveProcessDeath() {
         val first = editor(open())
-        first.run(EditOp.SetTheme(ThemeRef(accent = "#224466")))
+        first.run(EditOp.SetTheme(ThemeRef(textScale = 1.3)))
         first.run(EditOp.AddPane(tile("vehicle")))
         first.run(EditOp.SaveAs("Weekend"))
         val before = first.live
@@ -76,15 +76,15 @@ class FileScreenStoreTest {
         second.run(EditOp.Undo)
         second.run(EditOp.Undo)
 
-        assertEquals("#224466", second.live.theme.accent)
+        assertEquals(1.3, second.live.theme.textScale, 0.0)
         assertEquals(2, second.live.layout.panes.size)
     }
 
     @Test
     fun aTruncatedFileIsKeptAsideAndTheLastGoodScreenComesFromTheBackup() {
         val e = editor(open())
-        e.run(EditOp.SetTheme(ThemeRef(accent = "#111111")))
-        e.run(EditOp.SetTheme(ThemeRef(accent = "#222222")))
+        e.run(EditOp.SetTheme(ThemeRef(textScale = 1.15)))
+        e.run(EditOp.SetTheme(ThemeRef(textScale = 1.3)))
         val bytes = Files.readAllBytes(main())
         val truncated = bytes.copyOf(bytes.size / 2)
         Files.write(main(), truncated)
@@ -93,7 +93,7 @@ class FileScreenStoreTest {
         val report = store.loadReport as LoadReport.Recovered
         assertTrue(report.problem, report.problem.contains("damaged"))
         assertTrue(report.recoveredFrom, report.recoveredFrom.contains("backup"))
-        assertEquals("#111111", store.read().head.document.theme.accent)
+        assertEquals(1.15, store.read().head.document.theme.textScale, 0.0)
         assertArrayEquals(truncated, Files.readAllBytes(report.keptAs!!))
         // The recovered state is written back, so the next open is clean.
         assertEquals(LoadReport.Loaded, open().loadReport)
@@ -134,7 +134,7 @@ class FileScreenStoreTest {
         val store = open()
         val e = editor(store)
         Files.createDirectories(dir.resolve(FileScreenStore.TEMP))
-        val r = e.run(EditOp.SetTheme(ThemeRef(accent = "#333333"))) as EditResult.Rejected
+        val r = e.run(EditOp.SetTheme(ThemeRef(textScale = 1.5))) as EditResult.Rejected
         assertEquals(Stage.EXECUTION, r.stage)
         assertEquals(start, e.live)
         Files.delete(dir.resolve(FileScreenStore.TEMP))

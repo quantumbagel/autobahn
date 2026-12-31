@@ -62,7 +62,7 @@ Each feature lives in one module, and the others go through that module's API.
 | The App windows companion, its protocol and the pane view | `:windows` | `WindowHost`, `AppPane` |
 | Home, the one dashboard renderer, native settings, the glue above | `:app` | (the application) |
 
-The phone, the car picture and the Preview page share one dashboard renderer, `DashboardSurface`. All rectangles come from
+The phone and the car picture share one dashboard renderer, `DashboardSurface`. All rectangles come from
 `:core`'s `LayoutSolver`: the renderer draws what it returns, and hit-testing reads the same solver. A pane that runs an
 app is `:windows`' `AppPane`. The phone's window and the car's `Presentation` can both host it, one at a time.
 
@@ -122,7 +122,7 @@ app input, typing, assistant tools and opening a car's own layout never wait for
 
 The decision is used for:
 
-- **Display** (`:app`): the Car display page and Home's status text.
+- **Display** (`:app`): the Car page and Home's status text.
 - **Automations** (`:vehicle`): the "parked" and "started driving" triggers, and rules that run only while you're parked or
   driving, which the engine rechecks right before each action.
 - **Gear hold** (`:vehicle`): when an old Park report still counts. See

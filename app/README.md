@@ -15,7 +15,7 @@ the header of [`tools/check.sh`](../tools/check.sh) before running them. The las
 
 Start in [the main package](src/main/kotlin/dev/quantumbagel/autobahn/) with `AutobahnApplication` and `MainActivity`.
 For a dashboard interaction, follow the intent through `home/` to [the editor](../core/README.md), then look in
-`render/` for what the phone, car and preview draw.
+`render/` for what the phone and the car draw.
 
 | Packages                                          | What they own                                                                 |
 | ------------------------------------------------- | ----------------------------------------------------------------------------- |

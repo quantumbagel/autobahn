@@ -20,14 +20,13 @@ import dev.quantumbagel.autobahn.car.service.Phase
 import dev.quantumbagel.autobahn.car.wireless.WirelessProjection
 import dev.quantumbagel.autobahn.carlink.CarSource
 import dev.quantumbagel.autobahn.carlink.loadLine
+import dev.quantumbagel.autobahn.core.screen.ThemeMode
 import dev.quantumbagel.autobahn.core.screen.ThemeRef
 import dev.quantumbagel.autobahn.display.DisplayPreferences
-import dev.quantumbagel.autobahn.display.KeepScreenOn
 import dev.quantumbagel.autobahn.display.UnitChoice
 import dev.quantumbagel.autobahn.home.EditIntent
 import dev.quantumbagel.autobahn.home.HomeController
 import dev.quantumbagel.autobahn.prefs.SettingsPage
-import dev.quantumbagel.autobahn.settings.ICON_SCALES
 import dev.quantumbagel.autobahn.settings.TEXT_SCALES
 import dev.quantumbagel.autobahn.ui.CompanionLink
 import dev.quantumbagel.autobahn.ui.PhonePages
@@ -66,13 +65,10 @@ internal class OwnAutobahn(
 
     private fun theme(): ThemeRef? = controller.state.value.document?.theme
 
-    private fun step(setting: OwnSetting, scales: List<Pair<Double, Int>>, scale: Double): String =
-        setting.values[scales.indices.minBy { abs(scales[it].first - scale) }]
-
     override suspend fun settings(): Map<OwnSetting, String> = buildMap {
         theme()?.let {
-            put(OwnSetting.TEXT_SIZE, step(OwnSetting.TEXT_SIZE, TEXT_SCALES, it.textScale))
-            put(OwnSetting.ICON_SIZE, step(OwnSetting.ICON_SIZE, ICON_SCALES, it.iconScale))
+            put(OwnSetting.THEME, it.mode.name.lowercase())
+            put(OwnSetting.TEXT_SIZE, OwnSetting.TEXT_SIZE.values[TEXT_SCALES.indices.minBy { i -> abs(TEXT_SCALES[i].first - it.textScale) }])
         }
         put(
             OwnSetting.UNITS,
@@ -83,14 +79,14 @@ internal class OwnAutobahn(
                 UnitChoice.UK -> "uk"
             },
         )
-        put(OwnSetting.KEEP_SCREEN_ON, KeepScreenOn.of(display.chrome.value.keepScreenOn).name.lowercase())
+        put(OwnSetting.KEEP_SCREEN_ON, if (display.keepScreenOn.value) "on" else "off")
     }
 
     override suspend fun set(setting: OwnSetting, value: String) {
         when (setting) {
-            // As the Appearance page does it: for every display.
+            // As the Display page does it: for every display.
+            OwnSetting.THEME -> look { it.copy(mode = ThemeMode.valueOf(value.uppercase())) }
             OwnSetting.TEXT_SIZE -> look { it.copy(textScale = TEXT_SCALES[setting.values.indexOf(value)].first) }
-            OwnSetting.ICON_SIZE -> look { it.copy(iconScale = ICON_SCALES[setting.values.indexOf(value)].first) }
             OwnSetting.UNITS -> display.setUnits(
                 when (value) {
                     "kilometers" -> UnitChoice.METRIC
@@ -102,9 +98,9 @@ internal class OwnAutobahn(
                 },
             )
 
-            OwnSetting.KEEP_SCREEN_ON -> display.updateChrome { it.copy(keepScreenOn = KeepScreenOn.valueOf(value.uppercase())) }
-            // These two are edits of the display the person asks from, which the tool makes itself.
-            OwnSetting.THEME, OwnSetting.BUTTONS_SIDE -> Unit
+            OwnSetting.KEEP_SCREEN_ON -> display.setKeepScreenOn(value == "on")
+            // An edit of the display the person asks from, which the tool makes itself.
+            OwnSetting.BUTTONS_SIDE -> Unit
         }
     }
 
@@ -178,8 +174,7 @@ internal class OwnAutobahn(
         }?.let { assistant().runtime.onSettingsIntent(SettingsIntent.Open(it, recordings = page == OwnPage.RECORDINGS)) }
         val wanted = when (page) {
             OwnPage.SETUP -> SettingsPage.SETUP
-            OwnPage.APPEARANCE -> SettingsPage.APPEARANCE
-            OwnPage.DASHBOARD -> SettingsPage.DASHBOARD
+            OwnPage.DISPLAY -> SettingsPage.DISPLAY
             OwnPage.LAYOUTS -> SettingsPage.LAYOUTS
             OwnPage.APPS -> SettingsPage.APPS
             OwnPage.APP_WINDOWS -> SettingsPage.APP_WINDOWS

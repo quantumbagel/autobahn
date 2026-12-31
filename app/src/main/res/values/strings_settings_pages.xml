@@ -1,26 +1,15 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- SPDX-License-Identifier: GPL-3.0-or-later -->
-<!-- The grouped settings list, Dashboard and the rail position page. -->
+<!-- The settings list. -->
 <resources>
-    <string name="settings_section_dashboard">Your dashboard</string>
-    <string name="settings_section_car">Car, voice and alerts</string>
-    <string name="settings_section_system">Data and help</string>
-
-    <string name="settings_page_dashboard">Dashboard</string>
     <string name="settings_page_apps">Apps</string>
-    <string name="settings_page_car">Car display</string>
+    <string name="settings_page_car">Car</string>
     <string name="settings_page_privacy">Privacy &amp; security</string>
-
-    <string name="settings_rail_position">Button position</string>
-    <string name="settings_rail_auto_detail">On the side in landscape, at the bottom in portrait.</string>
-    <string name="settings_rail_car">Each car keeps its own position. The buttons are on the driver’s side unless you choose another.</string>
-    <!-- Read by screen readers in place of the drawing. %1$s: Left, Right, Top or Bottom. -->
-    <string name="settings_miniature">Dashboard preview. Button position: %1$s</string>
 
     <string name="settings_banners_privacy">Off by default. One yes in Settings, Apps, and Android’s own, cover alerts, calls, your next turn, messages for the assistant, and what’s playing. Autobahn doesn’t save what they say.</string>
 
-    <!-- Appearance and Rail position after two failed starts. -->
-    <string name="settings_safe_start_temporary">In safe start, changes here last only until you start normally.</string>
+    <!-- Display after two failed starts. -->
+    <string name="settings_safe_start_temporary">In safe start, a new theme, text size or button position lasts only until you start normally.</string>
 
     <!-- Spoken after a row whose content opens below it. -->
     <string name="row_open">Open</string>

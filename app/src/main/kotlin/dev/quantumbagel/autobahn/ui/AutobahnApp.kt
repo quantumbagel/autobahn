@@ -86,7 +86,7 @@ fun AutobahnApp(container: AppContainer, navigator: Navigator) {
     val ui by controller.state.collectAsStateWithLifecycle()
     val hostDark = isSystemInDarkTheme()
     val theme = ui.document?.theme ?: ThemeRef()
-    val palette = remember(theme.mode, theme.accent, hostDark) { ThemeResolver.resolve(theme, hostDark) }
+    val palette = remember(theme.mode, hostDark) { ThemeResolver.resolve(theme, hostDark) }
     var route by rememberSaveable(stateSaver = RouteSaver) { mutableStateOf(navigator.start()) }
     // The first steps were opened again from Settings, so Back leads there and not out of the app.
     var stepsAgain by rememberSaveable { mutableStateOf(false) }
@@ -126,7 +126,7 @@ fun AutobahnApp(container: AppContainer, navigator: Navigator) {
         RecoverHardwareKeyboard()
     }
 
-    if (route == Route.Home || car.projecting) KeepsScreenOn()
+    if (route == Route.Home || car.projecting) KeepsScreenOn(carRuns = car.projecting)
     AutobahnTheme(palette) {
         // Home is the field the windows sit on; every other screen is a page of paper.
         val ground = if (route == Route.Home || route == Route.Starting) palette.background else palette.surface
@@ -345,7 +345,7 @@ private fun noticeText(notice: Notice): String {
 @Composable
 private fun SystemBarsFollow(palette: dev.quantumbagel.autobahn.theme.Palette) {
     val view = androidx.compose.ui.platform.LocalView.current
-    val light = ThemeResolver.lightBackground(palette)
+    val light = palette.appearance == dev.quantumbagel.autobahn.theme.Appearance.DAY
     androidx.compose.runtime.SideEffect {
         var c = view.context
         while (c is android.content.ContextWrapper && c !is android.app.Activity) c = c.baseContext

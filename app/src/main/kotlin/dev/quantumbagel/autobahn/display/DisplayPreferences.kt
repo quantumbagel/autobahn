@@ -13,14 +13,6 @@ import kotlinx.serialization.Serializable
 import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.Json
 
-@Serializable
-internal data class ChromeSettings(
-    val hideStatus: Boolean = true,
-    val hideNavigation: Boolean = true,
-    /** Null until it is chosen: [KeepScreenOn.of] has what holds until then. */
-    val keepScreenOn: KeepScreenOn? = null,
-)
-
 /** The person's choice of units. */
 enum class UnitChoice(private val system: UnitSystem?) {
     /** As the phone's region has them. */
@@ -67,8 +59,10 @@ internal class DisplayPreferences(
         prefs.edit().putString(key, value).apply()
     })
 
-    private val mutableChrome = MutableStateFlow(decode<ChromeSettings>(initial[CHROME]) ?: ChromeSettings())
-    val chrome: StateFlow<ChromeSettings> = mutableChrome.asStateFlow()
+    private val mutableKeepScreenOn = MutableStateFlow(initial[KEEP_SCREEN_ON] != OFF)
+
+    /** On, unless it was turned off: [KeepsScreenOn]. */
+    val keepScreenOn: StateFlow<Boolean> = mutableKeepScreenOn.asStateFlow()
 
     private val mutableProfiles = MutableStateFlow(buildMap<String, AppProfile> {
         for ((key, value) in initial) {
@@ -93,11 +87,9 @@ internal class DisplayPreferences(
     fun profile(packageName: String): AppProfile = profiles.value[packageName] ?: AppProfile()
 
     @Synchronized
-    fun updateChrome(change: (ChromeSettings) -> ChromeSettings) {
-        val next = change(chrome.value)
-        if (next == chrome.value) return
-        write(CHROME, json.encodeToString(ChromeSettings.serializer(), next))
-        mutableChrome.value = next
+    fun setKeepScreenOn(on: Boolean) {
+        write(KEEP_SCREEN_ON, OFF.takeUnless { on })
+        mutableKeepScreenOn.value = on
     }
 
     // Apply a field edit to the latest record, including any mute from outside Settings.
@@ -120,7 +112,8 @@ internal class DisplayPreferences(
 
     internal companion object {
         const val FILE = "display"
-        private const val CHROME = "chrome"
+        private const val KEEP_SCREEN_ON = "keep_screen_on"
+        private const val OFF = "off"
         private const val UNITS = "units"
         private const val PROFILE = "profile:"
         private val json = Json {

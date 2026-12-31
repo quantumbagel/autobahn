@@ -182,7 +182,6 @@ class S14_TalkMicrophoneLifecycleTest {
         val (dx, dy) = when (Device.solved().rail.dock) {
             DockPosition.START -> far to 0f
             DockPosition.END -> -far to 0f
-            DockPosition.TOP -> 0f to far
             DockPosition.BOTTOM -> 0f to -far
         }
         Device.holdDrag(place.exactCenterX(), place.exactCenterY()) { moveTo ->

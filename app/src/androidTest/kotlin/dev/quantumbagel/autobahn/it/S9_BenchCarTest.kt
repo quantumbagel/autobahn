@@ -66,7 +66,6 @@ class S9_BenchCarTest {
     private fun forgetBenchCar() {
         val key = CarKeysFor.of(HeadUnitProfile.WIDE.identity)!!
         c.onIntent(CarScreenIntent.Forget(key))
-        Device.container.carPreferences.forget(key)
     }
 
     /** Goes to a saved layout on the car display, as a press there does. */
@@ -160,9 +159,8 @@ class S9_BenchCarTest {
     private fun openCarPage(activity: Activity) {
         val choice = Device.container.prefs.startChoice
         Device.openSettings()
-        Device.awaitNode(Device.string(R.string.settings_appearance))
+        Device.awaitNode(Device.string(R.string.settings_page_display))
         observe(name, "settings list", Device.texts())
-        // From the list: Dashboard & rail has a start choice with the same words, which must not be tapped.
         Device.openSettingsPage(activity, R.string.settings_page_car)
         Device.awaitNode(Device.string(R.string.car_link_title))
         assertEquals("the start choice was not tapped", choice, Device.container.prefs.startChoice)

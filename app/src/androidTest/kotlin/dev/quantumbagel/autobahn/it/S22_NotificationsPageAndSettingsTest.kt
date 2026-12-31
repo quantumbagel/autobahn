@@ -92,49 +92,27 @@ class S22_NotificationsPageAndSettingsTest {
         return when (solved.rail.dock) {
             DockPosition.START -> windows.right - in24 to windows.exactCenterY()
             DockPosition.END -> windows.left + in24 to windows.exactCenterY()
-            DockPosition.TOP -> windows.exactCenterX() to windows.bottom - in24
             DockPosition.BOTTOM -> windows.exactCenterX() to windows.top + in24
         }
     }
 
     @Test
-    fun dashboardSettingsUseOnePositionRowAndOpenTheRailPicker() = onHome { activity ->
+    fun theDisplayPageHasEverythingOnItselfAndOnlyItsLayoutsOnAnother() = onHome { activity ->
         Device.openSettings()
-        Device.openSettingsPage(activity, R.string.settings_page_dashboard)
-        val position = Device.string(R.string.settings_rail_position)
-        Device.awaitNode(position)
-        android.os.SystemClock.sleep(300)
-        Device.screenshot("native-settings", activity)
-        Device.tapNode(position)
-        // The page has the row's own name, and the row may say Automatic too: only the picker lists every edge.
-        Device.awaitNode(Device.string(R.string.dock_top))
-        android.os.SystemClock.sleep(300)
-        Device.screenshot("native-rail", activity)
-        Device.scrollTo(activity, Device.string(R.string.settings_rail_auto_detail))
-    }
-
-    @Test
-    fun everyClosedDashboardRowOpensInPlaceAndClosesAgain() = onHome { activity ->
-        Device.openSettings()
-        Device.openSettingsPage(activity, R.string.settings_page_dashboard)
-        Device.awaitNode(Device.string(R.string.settings_rail_position))
-        // The row, and something only its open content says. Nothing inside is tapped.
-        for ((row, inside) in listOf(
-            R.string.units_title to R.string.units_metric_detail,
-            R.string.dashboard_use_on to R.string.start_device_note,
-            R.string.keep_screen_title to R.string.keep_screen_off_detail,
-            R.string.mounted_title to R.string.mounted_home,
-            R.string.display_home_bars to R.string.display_hide_status,
-        )) {
-            val title = Device.string(row)
-            val content = Device.string(inside)
-            Device.scrollTo(activity, title)
-            assertNull("$title starts closed", Device.node(content))
-            Device.scrollToAndTap(activity, title)
-            Device.scrollTo(activity, content)
-            Device.scrollToAndTap(activity, title)
-            Device.await("$title closed") { Device.node(content) == null }
-        }
+        Device.openSettingsPage(activity, R.string.settings_page_display)
+        for (row in listOf(R.string.theme_high_contrast, R.string.size_largest, R.string.dock_end, R.string.units_title, R.string.keep_screen_title, R.string.mounted_home))
+            Device.scrollTo(activity, Device.string(row))
+        Device.screenshot("native-display", activity)
+        // Units open in place. Nothing inside is tapped.
+        val units = Device.string(R.string.units_title)
+        val metric = Device.string(R.string.units_metric_detail)
+        assertNull("closed at first", Device.node(metric))
+        Device.scrollToAndTap(activity, units)
+        Device.scrollTo(activity, metric)
+        Device.scrollToAndTap(activity, units)
+        Device.await("closed again") { Device.node(metric) == null }
+        Device.scrollToAndTap(activity, Device.string(R.string.dashboard_layouts))
+        Device.awaitNode(Device.string(R.string.layouts_save))
     }
 
     @Test

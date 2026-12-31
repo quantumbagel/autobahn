@@ -16,7 +16,6 @@ object ArrangeRooms {
         val edge = when (dock) {
             DockPosition.START -> Side.START
             DockPosition.END -> Side.END
-            DockPosition.TOP -> Side.TOP
             DockPosition.BOTTOM -> Side.BOTTOM
         }
         val stops = if (edge.axis == Axis.ROW) across(content.width) else down(content.height)

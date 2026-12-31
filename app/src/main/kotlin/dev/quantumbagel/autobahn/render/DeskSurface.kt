@@ -588,7 +588,6 @@ private suspend fun rollWhile(on: () -> Boolean, step: (Double) -> Unit) {
 internal fun RailModel.beyond(r: RectDp): RectDp = when (dock) {
     DockPosition.START -> r.copy(x = bounds.right - r.width - 8)
     DockPosition.END -> r.copy(x = bounds.x + 8)
-    DockPosition.TOP -> r.copy(y = bounds.bottom - r.height - 8)
     DockPosition.BOTTOM -> r.copy(y = bounds.y + 8)
 }
 

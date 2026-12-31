@@ -101,11 +101,9 @@ class HomeFixture(
     val onCar: HomeUiState get() = controller.carState.value
 
     /** The car [key] shows our picture: its own layout opens and its apps move there, as in the app. */
-    fun connectCar(
-        display: DisplayProfile = DisplayProfiles.WIDE_CAR, key: String = "acme/roadster/2026", first: List<String> = emptyList(),
-    ) {
+    fun connectCar(display: DisplayProfile = DisplayProfiles.WIDE_CAR, key: String = "acme/roadster/2026") {
         car = display
-        send(CarScreenIntent.Connected(key, display, first), AppPaneIntent.Host(onCar = true))
+        send(CarScreenIntent.Connected(key, display), AppPaneIntent.Host(onCar = true))
     }
 
     fun disconnectCar() {

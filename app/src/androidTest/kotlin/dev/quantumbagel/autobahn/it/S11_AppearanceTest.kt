@@ -28,7 +28,6 @@ import dev.quantumbagel.autobahn.core.screen.allSets
 import dev.quantumbagel.autobahn.developer.TestTiles
 import dev.quantumbagel.autobahn.home.EditIntent
 import dev.quantumbagel.autobahn.it.Device.observe
-import dev.quantumbagel.autobahn.theme.AccentChoice
 import dev.quantumbagel.autobahn.theme.Appearance
 import dev.quantumbagel.autobahn.theme.AutobahnTheme
 import dev.quantumbagel.autobahn.theme.ThemeResolver
@@ -97,7 +96,7 @@ class S11_AppearanceTest {
                             horizontalAlignment = Alignment.CenterHorizontally,
                         ) {
                             Appearance.entries.forEach { mode ->
-                                AutobahnTheme(ThemeResolver.palette(mode, AccentChoice.SIGNAL.hex)) {
+                                AutobahnTheme(ThemeResolver.palette(mode)) {
                                     Text(
                                         "App windows: $mode",
                                         modifier = Modifier.background(MaterialTheme.colorScheme.surface),

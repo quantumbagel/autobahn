@@ -286,7 +286,7 @@ class AssistantRig(
     }
     val calendar = FakeCalendar()
     val phone = FakePhoneControls()
-    val own = FakeAutobahn()
+    val own = FakeAutobahn { editor }
     val today = FixedToday(today)
     val phoneDay = FakeDayPhone()
 

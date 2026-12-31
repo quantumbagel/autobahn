@@ -507,7 +507,7 @@ class ParkedCarTool(
 
         /** From here on it isn't the next parking space but the next street. */
         const val ROUGH_M = 100.0
-        const val OFF = "Autobahn doesn't note where you park. You can turn that on, on your phone, in Settings, Car display."
+        const val OFF = "Autobahn doesn't note where you park. You can turn that on, on your phone, in Settings, Car."
         val WALK = Regex("\\b(walk|show me the way|on foot|zu fuss|zu fu\u00df|\u00e0 pied|a pie|a piedi|a p\u00e9|te voet)\\b", RegexOption.IGNORE_CASE)
     }
 }

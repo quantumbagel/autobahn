@@ -56,11 +56,8 @@ private const val OPENS_WITHIN_MS = 10_000L
 /**
  * Runs the car side of the app: follows the active [CarSource] into a [CarLinkBridge] (link events, head-unit
  * sensors, liveness and the car's identity into `:vehicle`), keeps the connected car's display profile (set by the car
- * picture's host), has Home open that car's own current layout when its picture appears and put it away when the session is
- * over, and remembers what the car shows.
- *
- * **Opening.** The car's layout is as it was left, also after a dropped link. A car without a layout of its own starts with
- * what it showed last ([CarPreference.lastScreen]).
+ * picture's host), and has Home open that car's own current layout when its picture appears, as it was left, and put it away
+ * when the session is over.
  *
  * All work runs in [scope] (the editor's worker), one coroutine at a time; the bridge is only touched from there. A
  * message or a state that cannot be handled is reported and the next one is handled as usual ([launchKept]).
@@ -70,7 +67,6 @@ class CarCoordinator(
     private val scope: CoroutineScope,
     private val sources: StateFlow<CarSource>,
     private val bridgeFactory: (CarLinkListener) -> CarLinkBridge,
-    private val preferences: CarPreferences,
     /** What the car display shows ([dev.quantumbagel.autobahn.home.HomeController.carState]). */
     private val home: StateFlow<HomeUiState>,
     private val send: (HomeIntent) -> Unit,
@@ -161,8 +157,7 @@ class CarCoordinator(
         val key = CarKeysFor.preferences(status.value.identity, profile)
         val before = opened
         if (before?.key == key && before.display == profile) return
-        val known = preferences.get(key)
-        val next = CarScreenIntent.Connected(key, profile, listOfNotNull(known?.lastScreen), known?.themeMode)
+        val next = CarScreenIntent.Connected(key, profile)
         if (before?.key != key) status.value = status.value.copy(opening = true)
         opened = next
         send(next)
@@ -170,9 +165,7 @@ class CarCoordinator(
 
     private fun follow(car: HomeUiState) {
         val open = opened ?: return
-        val doc = car.document
-        if (doc == null || car.carKey != open.key) return
+        if (car.document == null || car.carKey != open.key) return
         if (status.value.opening) status.value = status.value.copy(opening = false)
-        preferences.remember(open.key, doc)
     }
 }

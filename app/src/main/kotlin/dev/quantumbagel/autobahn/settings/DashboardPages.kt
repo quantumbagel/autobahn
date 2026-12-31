@@ -1,42 +1,27 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package dev.quantumbagel.autobahn.settings
 
-import androidx.annotation.StringRes
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
-import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalLocale
 import androidx.compose.ui.res.stringResource
 import dev.quantumbagel.autobahn.R
 import dev.quantumbagel.autobahn.app.AppContainer
 import dev.quantumbagel.autobahn.core.geometry.DisplayProfiles
 import dev.quantumbagel.autobahn.core.screen.DisplayShape
 import dev.quantumbagel.autobahn.core.screen.formatDp
-import dev.quantumbagel.autobahn.display.ChromeSettings
-import dev.quantumbagel.autobahn.display.DisplayPreferences
-import dev.quantumbagel.autobahn.display.KeepScreenOnSetting
-import dev.quantumbagel.autobahn.display.UnitChoice
 import dev.quantumbagel.autobahn.home.HomeUiState
-import dev.quantumbagel.autobahn.mounted.MountedSection
-import dev.quantumbagel.autobahn.prefs.SettingsPage
-import dev.quantumbagel.autobahn.prefs.StartChoice
 import dev.quantumbagel.autobahn.render.DashboardState
 import dev.quantumbagel.autobahn.render.DeskSurface
 import dev.quantumbagel.autobahn.theme.Dash
@@ -44,115 +29,6 @@ import dev.quantumbagel.autobahn.theme.Palette
 import dev.quantumbagel.autobahn.theme.toColor
 import dev.quantumbagel.autobahn.ui.Body
 import dev.quantumbagel.autobahn.ui.SectionTitle
-import dev.quantumbagel.autobahn.vehicle.signals.UnitSystem
-
-/**
- * The layouts, the rail and the units, then what is about this device and not the dashboard: each of those is one row with
- * its present value, and opens in place.
- */
-@Composable
-internal fun DashboardPage(ui: HomeUiState, container: AppContainer, onOpen: (SettingsPage) -> Unit) {
-    val context = LocalContext.current
-    val display = remember(context) { DisplayPreferences.get(context) }
-    val chrome by display.chrome.collectAsState()
-    var choice by remember { mutableStateOf(container.prefs.startChoice) }
-    fun use(on: StartChoice) {
-        container.prefs.startChoice = on
-        choice = on
-    }
-    SettingsGroup {
-        SettingRow(
-            stringResource(R.string.dashboard_layouts),
-            value = ui.namedScreens.size.takeIf { it > 0 }?.toString(),
-        ) { onOpen(SettingsPage.LAYOUTS) }
-        ui.document?.let { doc ->
-            SettingRow(
-                stringResource(R.string.settings_rail_position),
-                value = stringResource(railPositionLabel(doc.rail.position)),
-            ) { onOpen(SettingsPage.RAIL_POSITION) }
-        }
-    }
-    UnitSettings(display)
-
-    SectionTitle(stringResource(R.string.start_device))
-    FoldGroup(
-        stringResource(R.string.dashboard_use_on), Modifier.selectableGroup(),
-        value = choice?.let {
-            stringResource(if (it == StartChoice.CAR_SCREEN) R.string.start_car else R.string.start_device)
-        },
-    ) {
-        ChoiceRow(
-            stringResource(R.string.start_device),
-            selected = choice == StartChoice.THIS_DEVICE,
-            detail = stringResource(R.string.start_device_note),
-        ) { use(StartChoice.THIS_DEVICE) }
-        ChoiceRow(
-            stringResource(R.string.start_car),
-            selected = choice == StartChoice.CAR_SCREEN,
-        ) { use(StartChoice.CAR_SCREEN) }
-    }
-
-    KeepScreenOnSetting(display)
-    MountedSection(container.homeApp, container.openOnPower)
-
-    FoldGroup(stringResource(R.string.display_home_bars), value = stringResource(barsLabel(chrome))) {
-        SwitchRow(stringResource(R.string.display_hide_status), chrome.hideStatus) { hide ->
-            display.updateChrome { it.copy(hideStatus = hide) }
-        }
-        SwitchRow(
-            stringResource(R.string.display_hide_navigation), chrome.hideNavigation,
-            detail = stringResource(R.string.display_home_swipe),
-        ) { hide ->
-            display.updateChrome { it.copy(hideNavigation = hide) }
-        }
-    }
-}
-
-/** What Home does with Android's two bars, in a word. */
-@StringRes
-internal fun barsLabel(chrome: ChromeSettings): Int = when {
-    chrome.hideStatus && chrome.hideNavigation -> R.string.display_bars_hidden
-    chrome.hideStatus || chrome.hideNavigation -> R.string.display_bars_one_hidden
-    else -> R.string.display_bars_shown
-}
-
-@StringRes
-private fun unitLabel(choice: UnitChoice): Int = when (choice) {
-    UnitChoice.AUTOMATIC -> R.string.units_automatic
-    UnitChoice.METRIC -> R.string.units_metric
-    UnitChoice.US -> R.string.units_us
-    UnitChoice.UK -> R.string.units_uk
-}
-
-/** One choice for every speed, distance and temperature: automations and the assistant. */
-@Composable
-private fun UnitSettings(display: DisplayPreferences) {
-    val chosen by display.units.collectAsState()
-    val region = UnitChoice.AUTOMATIC.units(LocalLocale.current.platformLocale).system
-    FoldGroup(
-        stringResource(R.string.units_title), Modifier.selectableGroup(), value = stringResource(unitLabel(chosen)),
-    ) {
-        UnitChoice.entries.forEach { choice ->
-            ChoiceRow(
-                stringResource(unitLabel(choice)),
-                selected = choice == chosen,
-                detail = stringResource(
-                    when (choice) {
-                        UnitChoice.AUTOMATIC -> when (region) {
-                            UnitSystem.METRIC -> R.string.units_automatic_metric
-                            UnitSystem.US -> R.string.units_automatic_us
-                            UnitSystem.UK -> R.string.units_automatic_uk
-                        }
-
-                        UnitChoice.METRIC -> R.string.units_metric_detail
-                        UnitChoice.US -> R.string.units_us_detail
-                        UnitChoice.UK -> R.string.units_uk_detail
-                    },
-                ),
-            ) { display.setUnits(choice) }
-        }
-    }
-}
 
 /** Each `:core` display preset, drawn by the same renderer, with exact sizes and the layout's fit problems there. */
 @Composable

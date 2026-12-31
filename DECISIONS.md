@@ -65,6 +65,8 @@ arbitrary apps this way, so the companion is a prerequisite.
 - **No page for destinations, 2026-12-30.** Talk and automations go to saved places, and a place shared from another app can be saved or gone to. Sharing one again under its name corrects it; renaming and removing one is left to Talk.
   A route goes to a map window on the same display. The car opens one if none is there. On the phone it goes to the app that is guiding already, else to the one chosen by asking Talk, else to Android's default app. The last eight
   places gone to are kept, because automations offer them.
+- **One look, 2026-12-31.** One theme and one text size for the phone and every car. Automatic follows the phone's day and night, and in a car the car's night signal. The accent is one green, icons grow with the text, and Android's bars are hidden on
+  Home, where a swipe brings them back. The edge goes left or right by choice, and along the bottom only by itself, on an upright display. Settings have one page for all of that, and no picture of it: the page shows it.
 - Phone and car each own their sets, edge position, Undo and open pages. Saved layouts are shared and open as sets. A car opens as it was left; an automation can switch its layout when it connects. Keep missing apps in saved layouts and offer a
   repair; don't silently change the layout.
 - **An app asked for by voice, or opened to show something, gets a window it can be used in,** else a set of its own. A tap still puts it beside the others.
@@ -333,8 +335,8 @@ shorter loses Park in quiet cars. See [residual risks](vehicle/README.md#residua
 - **No stricter switch per car, 2026-12-31.** CarPlay has none either. Whoever wants the unlock at each connection says "Don't allow".
 - **The companion decides,** and closes by default: only for windows Autobahn marks as the car's, only while its car display exists, and not while Android asks for more than a lock does (after a restart, Lockdown, a remote or policy
   lock, too many wrong tries). Then every car is closed as a whole until the phone is really unlocked, also if the companion ends or the car is plugged in again.
-- **With a cable the phone doesn't lock itself.** "Keep screen on: While charging" is the default, so the apps in the car go on for the whole drive. The price: whoever holds the phone can use it; in a pocket, touches count. The car's
-  page says so. Not covered: a wireless car without a charger, unless "Always" is chosen, and a screen that is turned off by hand.
+- **While a car display runs the phone doesn't lock itself, 2026-12-31,** with a cable or without, so the apps in the car go on for the whole drive. "Keep the screen on" is one switch, on: also while the phone charges. The price: whoever holds
+  the phone can use it; in a pocket, touches count; without a cable it costs battery. The car's page says so. Not covered: a screen that is turned off by hand.
 - **Messages follow "Allow", apps don't.** In an allowed car a message can be read and answered behind the lock. Opening one needs its app, so that asks for the unlock.
 - **Apps don't go on behind the lock in 0.1.0.** They can, and that is built. But it makes windows change their display, and Android 17's SystemUI can keep such a display in mind for good and then lay a lock screen over the phone's own,
   which no swipe opens. **About one display in 480 is never forgotten. The phone [got stuck once more](docs/evidence/windows/emulator-api37-20261230-lock-release/README.md#with-the-switch-on-the-lock-screen-got-stuck)

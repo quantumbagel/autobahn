@@ -27,8 +27,8 @@ object CarProfiles {
     )
 
     /**
-     * The fallback key for per-car preferences when the head unit did not identify itself ([CarKeysFor.preferences]):
-     * the picture, so cars with the same picture size and density share preferences.
+     * The key of a car whose head unit did not identify itself ([CarKeysFor.preferences]): the picture, so cars with the same
+     * picture size and density share a layout.
      */
     fun preferenceKey(profile: DisplayProfile): String =
         "$PICTURE${profile.widthPx}x${profile.heightPx}@${profile.densityDpi}"

@@ -65,7 +65,6 @@ import dev.quantumbagel.autobahn.onboarding.SetupDevice
 import dev.quantumbagel.autobahn.onboarding.SetupPage
 import dev.quantumbagel.autobahn.places.ParkingSettings
 import dev.quantumbagel.autobahn.prefs.SettingsPage
-import dev.quantumbagel.autobahn.prefs.SettingsSection
 import dev.quantumbagel.autobahn.theme.Dash
 import dev.quantumbagel.autobahn.theme.LocalPalette
 import dev.quantumbagel.autobahn.theme.Palette
@@ -76,7 +75,6 @@ import dev.quantumbagel.autobahn.ui.IconAction
 import dev.quantumbagel.autobahn.ui.LocalPageBesideList
 import dev.quantumbagel.autobahn.ui.Page
 import dev.quantumbagel.autobahn.ui.PlainPage
-import dev.quantumbagel.autobahn.ui.SectionTitle
 import dev.quantumbagel.autobahn.ui.keyboardInsets
 import dev.quantumbagel.autobahn.ui.surfaceStill
 import dev.quantumbagel.autobahn.windows.ModeLabel
@@ -149,22 +147,12 @@ fun SettingsScreen(
     }
 }
 
-/** The title of each settings page and group, and the icon of each row of the list. */
+/** The title of each settings page, and the icon of each row of the list. */
 internal object SettingsLabels {
-    @StringRes
-    fun section(section: SettingsSection): Int? = when (section) {
-        SettingsSection.SETUP -> null
-        SettingsSection.DASHBOARD -> R.string.settings_section_dashboard
-        SettingsSection.CAR -> R.string.settings_section_car
-        SettingsSection.SYSTEM -> R.string.settings_section_system
-    }
-
     @StringRes
     fun title(page: SettingsPage): Int = when (page) {
         SettingsPage.SETUP -> R.string.settings_setup
-        SettingsPage.APPEARANCE -> R.string.settings_appearance
-        SettingsPage.DASHBOARD -> R.string.settings_page_dashboard
-        SettingsPage.RAIL_POSITION -> R.string.display_dock
+        SettingsPage.DISPLAY -> R.string.settings_page_display
         SettingsPage.LAYOUTS -> R.string.dashboard_layouts
         SettingsPage.APPS -> R.string.settings_page_apps
         SettingsPage.APP_WINDOWS -> R.string.settings_app_windows
@@ -186,15 +174,12 @@ internal object SettingsLabels {
     @DrawableRes
     fun icon(page: SettingsPage): Int? = when (page) {
         SettingsPage.SETUP -> R.drawable.ic_settings
-        SettingsPage.APPEARANCE -> R.drawable.ic_appearance
-        SettingsPage.DASHBOARD -> R.drawable.ic_layout
+        SettingsPage.DISPLAY -> R.drawable.ic_appearance
         SettingsPage.APPS -> R.drawable.ic_window
         SettingsPage.CAR_SCREEN -> R.drawable.ic_car
         SettingsPage.ASSISTANT -> R.drawable.ic_mic
         SettingsPage.DAY -> R.drawable.ic_clock
         SettingsPage.AUTOMATIONS -> R.drawable.ic_bolt
-        SettingsPage.PRIVACY -> R.drawable.ic_shield
-        SettingsPage.HEALTH -> R.drawable.ic_health
         SettingsPage.ABOUT -> R.drawable.ic_info
         else -> null
     }
@@ -210,16 +195,25 @@ internal object SettingsLabels {
     }
 }
 
-/** The one-column list: each part under its title. */
+/** App windows with its state in a word, at the end of the Setup page. */
+@Composable
+private fun AppWindowsRow(container: AppContainer, onOpen: (SettingsPage) -> Unit) {
+    val mode by container.windows.mode.collectAsState()
+    SettingsGroup {
+        SettingRow(
+            stringResource(R.string.settings_app_windows), value = stringResource(SettingsLabels.appWindowsState(mode)),
+            detail = stringResource(R.string.apps_windows_detail),
+        ) { onOpen(SettingsPage.APP_WINDOWS) }
+    }
+}
+
+/** The one-column list. */
 @Composable
 private fun DestinationList(onOpen: (SettingsPage) -> Unit, onBack: () -> Unit) {
     Page(stringResource(R.string.settings_title), onBack) {
-        SettingsSection.entries.forEach { section ->
-            SettingsLabels.section(section)?.let { SectionTitle(stringResource(it)) }
-            SettingsGroup {
-                section.pages.forEach { d ->
-                    SettingRow(stringResource(SettingsLabels.title(d)), SettingsLabels.icon(d)) { onOpen(d) }
-                }
+        SettingsGroup {
+            SettingsPage.destinations.forEach { d ->
+                SettingRow(stringResource(SettingsLabels.title(d)), SettingsLabels.icon(d)) { onOpen(d) }
             }
         }
     }
@@ -267,17 +261,12 @@ private fun DestinationColumn(
                 .padding(horizontal = Dash.space3, vertical = Dash.space2),
             verticalArrangement = Arrangement.spacedBy(Dash.space1),
         ) {
-            SettingsSection.entries.forEach { section ->
-                SettingsLabels.section(section)?.let { title ->
-                    Box(Modifier.padding(horizontal = Dash.space2)) { SectionTitle(stringResource(title)) }
-                }
-                section.pages.forEach { d ->
-                    SideRow(
-                        title = stringResource(SettingsLabels.title(d)),
-                        icon = SettingsLabels.icon(d),
-                        selected = d == selected,
-                    ) { onOpen(d) }
-                }
+            SettingsPage.destinations.forEach { d ->
+                SideRow(
+                    title = stringResource(SettingsLabels.title(d)),
+                    icon = SettingsLabels.icon(d),
+                    selected = d == selected,
+                ) { onOpen(d) }
             }
             Spacer(Modifier.size(Dash.space4))
         }
@@ -344,13 +333,15 @@ private fun PageFor(
         { content -> Page(title, onBack, content) }
     if (container.safeStart && SafeStart.leavesOut(page)) return scrolling { SafeStartPage(container::startNormally) }
     when (page) {
-        SettingsPage.SETUP -> scrolling { SetupPage(container, onOpen, onRunSetup) }
-        SettingsPage.APPEARANCE -> scrolling { AppearancePage(ui, container, onIntent) }
-        SettingsPage.DASHBOARD -> scrolling { DashboardPage(ui, container, onOpen) }
-        SettingsPage.RAIL_POSITION -> scrolling { RailPositionPage(ui, container, onIntent) }
+        SettingsPage.SETUP -> scrolling {
+            SetupPage(container, onOpen, onRunSetup)
+            AppWindowsRow(container, onOpen)
+        }
+
+        SettingsPage.DISPLAY -> scrolling { DisplayPage(ui, container, onOpen, onIntent) }
         SettingsPage.LAYOUTS -> scrolling { LayoutsPage(ui, container, !ui.drive.homeRestricted, ui.drive.summary.takeIf { ui.drive.homeRestricted }, onHome, onIntent) }
 
-        SettingsPage.APPS -> AppsPage(container, title, onOpen, onApp, onBack)
+        SettingsPage.APPS -> AppsPage(container, title, onApp, onBack)
         SettingsPage.APP ->
             if (appPackage == null) LaunchedEffect(Unit) { onOpen(SettingsPage.APPS) }
             else AppPage(container, title, appPackage, onOpen, checkNotNull(onBack))
@@ -394,7 +385,12 @@ private fun PageFor(
             container.developer?.SettingsPage() ?: Body(stringResource(R.string.developer_absent), muted = true)
         }
 
-        SettingsPage.ABOUT -> scrolling { AboutPage(onLicenses = { onOpen(SettingsPage.LICENSES) }) }
+        SettingsPage.ABOUT -> scrolling {
+            SettingsGroup {
+                for (d in listOf(SettingsPage.PRIVACY, SettingsPage.HEALTH)) SettingRow(stringResource(SettingsLabels.title(d))) { onOpen(d) }
+            }
+            AboutPage(onLicenses = { onOpen(SettingsPage.LICENSES) })
+        }
         SettingsPage.LICENSES -> scrolling { LicensesPage(onLicense) }
         SettingsPage.LICENSE ->
             if (license == null) LaunchedEffect(Unit) { onOpen(SettingsPage.LICENSES) } else LicensePage(license, onBack)

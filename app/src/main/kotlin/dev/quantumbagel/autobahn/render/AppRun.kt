@@ -6,6 +6,7 @@ import dev.quantumbagel.autobahn.core.arrange.Arranger
 import dev.quantumbagel.autobahn.core.geometry.RectDp
 import dev.quantumbagel.autobahn.core.screen.DockPosition
 import dev.quantumbagel.autobahn.core.screen.PaneContent
+import dev.quantumbagel.autobahn.theme.iconScale
 import dev.quantumbagel.autobahn.theme.labelLines
 import kotlin.math.abs
 import kotlin.math.ceil
@@ -36,7 +37,7 @@ val PaneContent.key: String
  * way; with the edge along the foot they lie below it and stay. [foot] is left free under it.
  *
  * On an upright display it is an ordinary [grid] instead: from left to right and then down, from the top, and what doesn't fit is scrolled to. In large
- * letters ([font]) there are fewer columns, so that names have room.
+ * letters ([font]) there are fewer columns, so that names have room, and the icons are larger too.
  *
  * [apps] are in the order of their names, [first] the ones to pick from, most wanted first. All of it is in dp of the display.
  */
@@ -49,6 +50,12 @@ internal class AppRun(plan: FarPlan, apps: List<DeskApp>, first: List<String>, s
     val sets: Double
     val cellWidth: Double
     val cells: List<Cell>
+
+    /** How large each app's icon is. */
+    val icon: Double
+
+    /** How high a row is in the list of open apps: two lines of words. */
+    val listed: Double = maxOf(72.0, 46.0 * font + 6)
 
     val grid: Boolean = !plan.upright && plan.content.height > plan.content.width
 
@@ -73,6 +80,8 @@ internal class AppRun(plan: FarPlan, apps: List<DeskApp>, first: List<String>, s
         val start = view.x - plan.content.x
         seen = if (plan.dock == DockPosition.END) view.width + 8 else plan.content.width - start
         val wider = maxOf(1.0, font * 0.7)
+        fun usual(width: Double) = if (width < 96) 48.0 else 56.0
+        fun iconIn(width: Double) = maxOf(usual(width), minOf(usual(width) * iconScale(font), width - 20))
         /** Which come first: as many as whole lines of [line] come nearest to [PICKED] with. */
         fun near(line: Int): Set<String> {
             val some = line * maxOf(1, (PICKED / line).roundToInt())
@@ -82,10 +91,11 @@ internal class AppRun(plan: FarPlan, apps: List<DeskApp>, first: List<String>, s
         if (grid) {
             val columns = maxOf(2, floor(view.width / (84 * wider)).toInt())
             cellWidth = view.width / columns
+            icon = iconIn(cellWidth)
             val (picked, rest) = near(columns).let { near -> apps.partition { it.key in near } }
             var y = 0.0
             fun lay(apps: List<DeskApp>) = apps.chunked(columns).flatMap { row ->
-                val height = NAMELESS + NAME * font * if (labelLines(font) > 1 && row.any { ' ' in it.label.trim() }) 2 else 1
+                val height = NAMELESS + icon - usual(cellWidth) + NAME * font * if (labelLines(font) > 1 && row.any { ' ' in it.label.trim() }) 2 else 1
                 row.mapIndexed { i, app -> Cell(app, i * cellWidth, y, height) }.also { y += height }
             }
             // A step in the order of the names, unless there is none.
@@ -95,10 +105,13 @@ internal class AppRun(plan: FarPlan, apps: List<DeskApp>, first: List<String>, s
             rests = listOf(0.0)
         } else {
             tall = 0.0
-            val rows = floor(view.height / if (upright) 118 else 88).toInt().coerceIn(1, 5)
-            val cellHeight = minOf(150.0, view.height / rows)
             val columns = maxOf(2, floor((seen - PART) / ((if (upright) 108 else 84) * wider) - 0.5).toInt())
             cellWidth = (seen - PART) / (columns + 0.5)
+            icon = iconIn(cellWidth)
+            // Large letters take a row less rather than being made small again.
+            val whole = if (font > 1) icon + AROUND + NAME * font * labelLines(font) else 0.0
+            val rows = floor(view.height / maxOf(if (upright) 118.0 else 88.0, whole)).toInt().coerceIn(1, 5)
+            val cellHeight = minOf(maxOf(150.0, whole), view.height / rows)
             val (picked, rest) = near(rows).let { near -> apps.partition { it.key in near } }
             val cut = ceil(picked.size / rows.toDouble()).toInt()
             val all = cut + ceil(rest.size / rows.toDouble()).toInt()
@@ -136,6 +149,9 @@ internal class AppRun(plan: FarPlan, apps: List<DeskApp>, first: List<String>, s
         /** Of a row in the grid what isn't its names: the icon, the mark of an open app and the room around them. One line of a name in normal letters. */
         private const val NAMELESS = 89.0
         private const val NAME = 20.0
+
+        /** The same without the icon, where rows are no higher than they have to be. */
+        private const val AROUND = 24.0
 
         /** How many are picked, or as near to it as whole columns come. */
         private const val PICKED = 12.0

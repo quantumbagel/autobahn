@@ -2,7 +2,6 @@
 package dev.quantumbagel.autobahn.assistant.tools
 
 import dev.quantumbagel.autobahn.assistant.dashboard.DashboardHost
-import dev.quantumbagel.autobahn.assistant.dashboard.ModeSwitch
 import dev.quantumbagel.autobahn.assistant.port.MediaAction
 import dev.quantumbagel.autobahn.assistant.port.MediaCatalogPort
 import dev.quantumbagel.autobahn.assistant.port.MediaControlResponse
@@ -25,7 +24,6 @@ import dev.quantumbagel.autobahn.core.edit.EditResult
 import dev.quantumbagel.autobahn.core.edit.EditSource
 import dev.quantumbagel.autobahn.core.edit.ScreenEditor
 import dev.quantumbagel.autobahn.core.screen.ScreenDocument
-import dev.quantumbagel.autobahn.core.screen.ThemeMode
 import dev.quantumbagel.autobahn.core.screen.allSets
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
@@ -33,7 +31,7 @@ import kotlinx.serialization.json.JsonPrimitive
 /**
  * "Undo that": takes back everything the person's last request changed, in one step, however many tools it took and on
  * whichever display that was, also when "undo" is said on another one. A second "undo" takes back the request before it.
- * The windows, sets, edge and theme return to how they were before it, a renamed layout gets its name back, and playback the
+ * The windows, sets and edge return to how they were before it, a renamed layout gets its name back, and playback the
  * request started, stopped or skipped is put back. Other tools take their own changes back ([TakesBack]). What cannot be taken back (something done in an app, a saved or deleted layout, a car display that is gone) is named, never passed over.
  *
  * When windows were changed by hand since (going to another set is no change), only the last change on that display is undone, whoever made it, as the
@@ -66,10 +64,6 @@ class UndoTool(
 
         /** How many of the editor's own Undo steps it made. A name is none, and neither is going to another set. */
         var steps = 0
-
-        /** Day or night as it was, and how to put it back where that is no edit of this display's layout. */
-        var mode: ThemeMode? = null
-        var modeSwitch: ModeSwitch? = null
     }
 
     private class Request(val turn: Long) {
@@ -104,20 +98,17 @@ class UndoTool(
         if (other != null && result.undo != null) {
             request.others += other to result.undo
             request.named = true
+            // The theme and the text size are settings, and part of what these displays show.
+            request.displays.values.forEach { it.after = it.editor.live }
             return
         }
         val from = result.number("previous_revision")
         val to = result.number("revision")
         val where = log.where(result.text("request_id"))
-        val switched = result.text(AutobahnTool.PREVIOUS_MODE)?.let { was -> where?.mode?.let { switch -> ThemeMode.valueOf(was.uppercase()) to switch } }
-        if ((from != null && to != null) || switched != null) {
+        if (from != null && to != null) {
             // The display it was made on, which need not be the one asked from.
             val editor = where?.editor ?: host.editor
             val changed = request.displays.getOrPut(editor) { Changed(editor, where?.name ?: host.display().takeIf { editor === host.editor }) }
-            if (switched != null && changed.mode == null) {
-                changed.mode = switched.first
-                changed.modeSwitch = switched.second
-            }
             if (result.tool == "layout_manage") {
                 request.named = true
                 when (result.text("action")) {
@@ -128,16 +119,14 @@ class UndoTool(
                         if (LayoutManageTool.REPLACED in result.facts) "What \"${result.text("name")}\" was before can't come back."
                         else "The saved layout \"${result.text("name")}\" stays. You can ask me to delete it."
                 }
-            } else if (switched == null) changed.screen = true
-            if (from != null && to != null) {
-                // Changed by hand in the middle of it: only what came after that is this request's.
-                if (changed.before == null || changed.last != from) {
-                    changed.before = from
-                    changed.steps = 0
-                }
-                changed.steps += result.number("undo_steps")?.toInt() ?: 0
-                changed.last = to
+            } else changed.screen = true
+            // Changed by hand in the middle of it: only what came after that is this request's.
+            if (changed.before == null || changed.last != from) {
+                changed.before = from
+                changed.steps = 0
             }
+            changed.steps += result.number("undo_steps")?.toInt() ?: 0
+            changed.last = to
             changed.after = editor.live
             return
         }
@@ -196,21 +185,19 @@ class UndoTool(
             result = renamed
         }
         for (changed in here) {
-            val mode = changed.mode
-            // Before the layout: restoring that would otherwise choose a theme anew, for the other display too.
-            val themed = mode != null && changed.editor.live.theme.mode != mode
-            if (themed) modeBack(ctx, changed, mode!!)?.let { stays += it }
-            if (changed.screen) {
-                val back = screenBefore(ctx, changed)
-                if (back.status == ResultStatus.REJECTED) return back
-                if (result?.status != ResultStatus.PARTIAL) result = back
-            }
-            if (changed.screen || themed) done += "Your windows are back as they were${nameOf(changed)?.let { " on $it" }.orEmpty()}."
+            if (!changed.screen) continue
+            val back = screenBefore(ctx, changed)
+            if (back.status == ResultStatus.REJECTED) return back
+            if (result?.status != ResultStatus.PARTIAL) result = back
+            done += "Your windows are back as they were${nameOf(changed)?.let { " on $it" }.orEmpty()}."
         }
         for ((app, action) in request.playback.asReversed()) {
             if (playbackBack(ctx, app, action)) done += "Playback is back." else stays += MUSIC_STAYS
         }
+        val left = host.editor.live.revision
         for ((tool, token) in request.others.asReversed()) tool.takeBack(token).let { (if (it.done) done else stays) += it.words }
+        // The theme and the text size went back as an edit of the phone's.
+        if (host.editor.live.revision != left) restored[host.editor] = host.editor.live.revision
         requests.removeLast()
         val words = (done + stays).distinct().joinToString(" ")
         val status = when {
@@ -242,7 +229,7 @@ class UndoTool(
 
     /** The editor's own Undo, as often as the request changed the screen, leads to the screen before it. */
     private fun leadsBack(changed: Changed): Boolean {
-        if (changed.steps == 0 || (changed.mode != null && changed.editor.ownsTheme)) return false
+        if (changed.steps == 0) return false
         val then = changed.editor.undone(changed.steps) ?: return false
         return log.screen(changed.editor, changed.before!!)?.let { then.showsWhat(it, changed.editor) } != false
     }
@@ -250,16 +237,6 @@ class UndoTool(
     /** A display that had no name while it was the only one is named once there are two. */
     private fun nameOf(changed: Changed): String? =
         if (host.display() == null) null else if (changed.editor === host.editor) host.display() else changed.display ?: "the other display"
-
-    /** Null when it is so again, else what to say. */
-    private fun modeBack(ctx: ToolContext, changed: Changed, mode: ThemeMode): String? {
-        val refused = try {
-            changed.modeSwitch?.invoke(mode, "${ctx.requestId}-theme")
-        } catch (e: IllegalStateException) {
-            return THEME_STAYS
-        }
-        return if (refused == null) null else THEME_STAYS
-    }
 
     private suspend fun playbackBack(ctx: ToolContext, app: String?, action: MediaAction): Boolean =
         if (app == null) player?.perform(action) == PlayerAnswer.Sent
@@ -269,7 +246,7 @@ class UndoTool(
      * The editor's own Undo, as often as the request changed the screen: the next Undo, by voice or on the screen, then goes on back from
      * there. It is looked up before anything is done whether that leads to the screen before the request, so an older change is never taken
      * back on the way. A request that only went to another set goes back to the one before. For the rest (unsaved changes, more steps than
-     * are kept, a theme that went back on its own) that revision is restored by its number.
+     * are kept, a theme that was changed along with it) that revision is restored by its number.
      */
     private suspend fun screenBefore(ctx: ToolContext, changed: Changed): ToolResult {
         val editor = changed.editor
@@ -301,7 +278,6 @@ class UndoTool(
         const val MOST_REQUESTS = 20
         const val LAST_UNDONE = "The last change to your windows is undone"
         const val MUSIC_STAYS = "The music doesn't go back to what it was."
-        const val THEME_STAYS = "The theme stays as it is."
 
         /** Each step works on what the one before it left, not on the revision the call was made for. */
         val NOTHING = ToolArgs(JsonObject(emptyMap()), emptyMap())

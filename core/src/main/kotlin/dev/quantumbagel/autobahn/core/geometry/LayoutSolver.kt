@@ -262,7 +262,6 @@ class LayoutSolver(private val quirks: SurfaceQuirks = SurfaceQuirks.NONE) {
             display.height
         )
 
-        DockPosition.TOP -> RectDp(0.0, 0.0, display.width, minOf(RAIL_BAR_DP, display.height))
         DockPosition.BOTTOM -> RectDp(
             0.0,
             maxOf(0.0, display.height - RAIL_BAR_DP),
@@ -277,7 +276,6 @@ class LayoutSolver(private val quirks: SurfaceQuirks = SurfaceQuirks.NONE) {
         return when (dock) {
             DockPosition.START -> RectDp(side, 0.0, display.width - side, display.height)
             DockPosition.END -> RectDp(0.0, 0.0, display.width - side, display.height)
-            DockPosition.TOP -> RectDp(0.0, bar, display.width, display.height - bar)
             DockPosition.BOTTOM -> RectDp(0.0, 0.0, display.width, display.height - bar)
         }
     }
@@ -303,7 +301,7 @@ class LayoutSolver(private val quirks: SurfaceQuirks = SurfaceQuirks.NONE) {
          */
         const val RAIL_SIDE_DP: Double = 112.0
 
-        /** The same along the top or the bottom. */
+        /** The same along the bottom. */
         const val RAIL_BAR_DP: Double = 72.0
 
         /** The length of one rail item when there is room. */

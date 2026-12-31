@@ -36,7 +36,7 @@ data class KnownCarDisplay(val key: String, val display: DisplayProfile) {
 }
 
 /**
- * Every car that has connected, with its display as it was the last time: the list of cars on the Car display page. A
+ * Every car that has connected, with its display as it was the last time: the list of cars on the Car page. A
  * simulated car is nobody's. [open] runs on the first use.
  */
 class CarDisplays(open: () -> CarDisplayStore) {

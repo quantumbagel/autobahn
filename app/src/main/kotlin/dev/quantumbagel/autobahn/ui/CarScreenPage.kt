@@ -591,7 +591,6 @@ private fun forget(container: AppContainer, context: Context, row: CarRow, heard
     container.carsWhileLocked.forget(row.key.takeUnless { row.unnamed })
     row.key?.let { key ->
         container.controller.onIntent(CarScreenIntent.Forget(key))
-        container.carPreferences.forget(key)
         if (!row.unnamed) container.gearSettings.forgetCar(key)
     }
     val picture = if (row.unnamed) heard?.let { CarPictures.key(it.carIdentity, it.pictureOffer) } else row.key

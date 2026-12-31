@@ -49,14 +49,14 @@
     <string name="own_why_wireless">Connecting without a cable didn’t work. Check that Bluetooth and Wi-Fi are on, then try again or use a cable.</string>
     <string name="own_why_bluetooth_off">Bluetooth was off. Turn it on, then connect again.</string>
     <string name="own_why_wifi_off">Wi-Fi was off. Turn it on, then connect again.</string>
-    <string name="own_why_not_allowed">Android didn’t allow it. Open Autobahn on your phone and look under Settings, Car display.</string>
+    <string name="own_why_not_allowed">Android didn’t allow it. Open Autobahn on your phone and look under Settings, Car.</string>
     <string name="own_why_other_app">Another app may have taken your car. Unplug, plug in again, and choose Autobahn when Android asks.</string>
     <string name="own_why_denied">Autobahn wasn’t allowed to use the cable. Plug in again, then tap Allow on your phone.</string>
     <string name="own_why_not_started">Your car never started. Check in the car’s own settings that phone projection is on, then plug in again.</string>
-    <string name="own_why_certificate">Your car didn’t accept this phone. Look under Settings, Car display, Certificate.</string>
+    <string name="own_why_certificate">Your car didn’t accept this phone. Look under Settings, Car, Certificate.</string>
     <string name="own_why_picture">Your phone couldn’t make the picture for your car. Unplug and plug in again. If that doesn’t help, restart the phone.</string>
     <string name="own_why_understood">Something went wrong between your phone and your car. Unplug the cable, wait a few seconds, then plug it in again.</string>
 
     <string name="own_back_cable">To get it back, unplug the cable and plug it in again.</string>
-    <string name="own_back_wireless">To get it back, connect again on your phone, in Settings, Car display.</string>
+    <string name="own_back_wireless">To get it back, connect again on your phone, in Settings, Car.</string>
 </resources>

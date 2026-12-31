@@ -44,7 +44,6 @@ internal data class FarPlan(val content: RectDp, val dock: DockPosition) {
     fun at(u: Double, v: Double, l: Double, t: Double): RectDp = when (dock) {
         DockPosition.START -> RectDp(content.x + u, content.y + v, l, t)
         DockPosition.END -> RectDp(content.right - u - l, content.y + v, l, t)
-        DockPosition.TOP -> RectDp(content.x + v, content.y + u, t, l)
         DockPosition.BOTTOM -> RectDp(content.x + v, content.bottom - u - l, t, l)
     }
 
@@ -52,7 +51,6 @@ internal data class FarPlan(val content: RectDp, val dock: DockPosition) {
     fun inward(dx: Double, dy: Double): Double = when (dock) {
         DockPosition.START -> dx
         DockPosition.END -> -dx
-        DockPosition.TOP -> dy
         DockPosition.BOTTOM -> -dy
     }
 

@@ -19,6 +19,7 @@ import dev.quantumbagel.autobahn.core.screen.ScreenLayout
 import dev.quantumbagel.autobahn.core.screen.Side
 import dev.quantumbagel.autobahn.core.screen.allSets
 import dev.quantumbagel.autobahn.core.screen.leaves
+import dev.quantumbagel.autobahn.theme.labelLines
 import kotlin.math.abs
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.launch
@@ -157,6 +158,26 @@ class DeskTest {
         assertEquals("the last row can be reached", many.cells.last().let { it.y + it.height }, many.tall + many.view.height, 0.001)
         assertEquals("large letters have room", 3, phone(40, font = 2f).cells.count { it.y == 0.0 })
         assertTrue(!AppRun(FarPlan(RectDp(112.0, 0.0, 1051.0, 480.0), DockPosition.START), apps, emptyList(), sets = false, HEAD_DP).grid)
+    }
+
+    /** What a cell has around the icon and the name: 6 dp twice and the mark of an open app. A line of a name is 1.2 times its letters. */
+    @Test
+    fun iconsGrowWithTheLettersAndLeaveWholeNamesTheirRoomOnEveryDisplay() {
+        val apps = (1..40).map { DeskApp(PaneContent.App("app.$it", HostingMode.EMBEDDED), "Long name $it") }
+        val wide = listOf(RectDp(112.0, 0.0, 1051.0, 480.0), RectDp(112.0, 0.0, 688.0, 480.0), RectDp(112.0, 0.0, 802.0, 411.0), RectDp(112.0, 0.0, 1168.0, 800.0))
+        val plans = wide.map { FarPlan(it, DockPosition.START) } + listOf(RectDp(0.0, 0.0, 411.0, 842.0), RectDp(0.0, 0.0, 360.0, 568.0)).map { FarPlan(it, DockPosition.BOTTOM) }
+        for (plan in plans) for (sets in listOf(false, true)) {
+            fun run(font: Float) = AppRun(plan, apps, emptyList(), sets, HEAD_DP, font = font)
+            val usual = run(1f)
+            for (font in listOf(1f, 1.15f, 1.3f, 1.5f, 2f)) {
+                val run = run(font)
+                val letters = if (run.cellWidth < 96) 14 else 16
+                val name = letters * font * 1.2 * labelLines(font)
+                val at = "${plan.content} at $font: ${run.icon} in ${run.cellWidth} x ${run.cells.first().height}"
+                assertTrue(at, run.cells.all { it.height >= run.icon + name + 17 } && run.icon <= run.cellWidth - 8)
+                assertTrue(at, run.icon >= usual.icon && (font == 1f || run.icon > usual.icon))
+            }
+        }
     }
 
     @Test

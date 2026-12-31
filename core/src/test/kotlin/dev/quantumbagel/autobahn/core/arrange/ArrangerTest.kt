@@ -96,8 +96,7 @@ class ArrangerTest {
             val dock = when (drawn.edge) {
                 Side.START -> DockPosition.START
                 Side.END -> DockPosition.END
-                Side.TOP -> DockPosition.TOP
-                Side.BOTTOM -> DockPosition.BOTTOM
+                else -> DockPosition.BOTTOM
             }
             val real = ArrangeRooms.of(DisplayProfile("d", w, h, 160), dock, drawn.area)
             assertEquals("${d["display"]}", drawn.stops.size, real.stops.size)

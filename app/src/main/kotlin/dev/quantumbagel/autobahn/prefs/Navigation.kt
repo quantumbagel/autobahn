@@ -9,30 +9,25 @@ import kotlinx.coroutines.flow.first
  * its [parent]'s page.
  */
 enum class SettingsPage {
-    SETUP,
-    APPEARANCE, DASHBOARD, RAIL_POSITION, LAYOUTS, APPS, APP_WINDOWS, APP,
-    CAR_SCREEN, ASSISTANT, DAY, AUTOMATIONS, AUTOMATION_EDITOR,
-    PRIVACY, HEALTH, PREVIEW, DEVELOPER, ABOUT, LICENSES, LICENSE;
+    SETUP, APP_WINDOWS,
+    DISPLAY, LAYOUTS,
+    CAR_SCREEN, ASSISTANT,
+    APPS, APP,
+    AUTOMATIONS, AUTOMATION_EDITOR,
+    DAY,
+    ABOUT, PRIVACY, HEALTH, PREVIEW, DEVELOPER, LICENSES, LICENSE;
 
     /** The page this one opens from, or null for a row of the settings list. */
     val parent: SettingsPage?
         get() = when (this) {
-            RAIL_POSITION, LAYOUTS -> DASHBOARD
-            APP_WINDOWS, APP -> APPS
+            APP_WINDOWS -> SETUP
+            LAYOUTS -> DISPLAY
+            APP -> APPS
             AUTOMATION_EDITOR -> AUTOMATIONS
             PREVIEW, DEVELOPER -> HEALTH
-            LICENSES -> ABOUT
+            PRIVACY, HEALTH, LICENSES -> ABOUT
             LICENSE -> LICENSES
             else -> null
-        }
-
-    /** The part of the settings list this page's destination is in. */
-    val section: SettingsSection
-        get() = when (destination) {
-            SETUP -> SettingsSection.SETUP
-            APPEARANCE, DASHBOARD, APPS -> SettingsSection.DASHBOARD
-            CAR_SCREEN, ASSISTANT, DAY, AUTOMATIONS -> SettingsSection.CAR
-            else -> SettingsSection.SYSTEM
         }
 
     /** The row of the settings list this page belongs to (itself for a top-level page). */
@@ -45,13 +40,6 @@ enum class SettingsPage {
         /** The page a saved name stands for; null (the list) for a name this build does not know. */
         fun fromSavedName(name: String): SettingsPage? = entries.firstOrNull { it.name == name }
     }
-}
-
-/** The parts of the settings list, in order. */
-enum class SettingsSection {
-    SETUP, DASHBOARD, CAR, SYSTEM;
-
-    val pages: List<SettingsPage> get() = SettingsPage.destinations.filter { it.section == this }
 }
 
 /** Where the activity is. */

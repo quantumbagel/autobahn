@@ -72,7 +72,6 @@ import dev.quantumbagel.autobahn.assistant.android.ui.TalkUiState
 import dev.quantumbagel.autobahn.assistant.android.ui.UiConfirmationPort
 import dev.quantumbagel.autobahn.assistant.dashboard.DashboardHost
 import dev.quantumbagel.autobahn.assistant.day.Day
-import dev.quantumbagel.autobahn.assistant.dashboard.ModeSwitch
 import dev.quantumbagel.autobahn.assistant.dashboard.OutcomeWatcher
 import dev.quantumbagel.autobahn.assistant.dashboard.WindowApps
 import dev.quantumbagel.autobahn.assistant.gate.AppPermissions
@@ -195,8 +194,6 @@ class AssistantDeps(
     val units: () -> UnitSystem = { UnitSystem.METRIC },
     /** Which display [editor] is of, in words that follow "on"; null while there is only one. */
     val display: () -> String? = { null },
-    /** Changes day or night on that display alone; null: as an edit of its layout. */
-    val modeSwitch: () -> ModeSwitch? = { null },
     /** Whether an editor's display is still there, for "undo that" after the car is gone. */
     val isOpen: (ScreenEditor) -> Boolean = { true },
     /** What that display remembers of its sets, shared with the host's own way to put apps there. Null: the assistant's own. */
@@ -729,7 +726,6 @@ class AssistantRuntime(private val platform: AssistantPlatform, scope: Coroutine
             focus = deps.focus ?: { deps.panes?.focused },
             showAgain = deps.showAgain,
             display = deps.display,
-            modeSwitch = deps.modeSwitch,
             isOpen = deps.isOpen,
             lock = deps.phoneLock,
             memory = deps.setMemory ?: SetMemory().let { { it } },

@@ -77,6 +77,7 @@ import dev.quantumbagel.autobahn.core.screen.DockPosition
 import dev.quantumbagel.autobahn.core.screen.PaneContent
 import dev.quantumbagel.autobahn.core.screen.PaneId
 import dev.quantumbagel.autobahn.theme.LocalPalette
+import dev.quantumbagel.autobahn.theme.iconScale
 import dev.quantumbagel.autobahn.theme.labelLines
 import dev.quantumbagel.autobahn.theme.toColor
 import kotlin.math.floor
@@ -125,7 +126,6 @@ internal class SetsSeen(
 class HomeWay(val words: String, val icon: Int, val go: () -> Unit)
 
 internal const val HEAD_DP = 60.0
-internal const val ROW_DP = 72.0
 
 /** The room for a [HomeWay], and the line itself. */
 internal const val WAY_DP = 72.0
@@ -278,7 +278,6 @@ private fun SetMarks(
     val room = when (plan.dock) {
         DockPosition.START -> RectDp(w + 8, 0.0, AppRun.ICONS, h)
         DockPosition.END -> RectDp(-8 - AppRun.ICONS, 0.0, AppRun.ICONS, h)
-        DockPosition.TOP -> RectDp(0.0, h + 6, w - AppRun.SHUT, 56.0)
         DockPosition.BOTTOM -> RectDp(0.0, -62.0, w - AppRun.SHUT, 56.0)
     }
     Box(Modifier.layoutId(room).then(Modifier.follow(true)).clearAndSetSemantics { }, contentAlignment = Alignment.Center) {
@@ -293,7 +292,6 @@ private fun SetMarks(
         val shut = when (plan.dock) {
             DockPosition.START -> RectDp(w + AppRun.ICONS + 16, (h - target) / 2, target, target)
             DockPosition.END -> RectDp(-AppRun.ICONS - 16 - target, (h - target) / 2, target, target)
-            DockPosition.TOP -> RectDp(w - AppRun.SHUT, h + 4, AppRun.SHUT, AppRun.SHUT)
             DockPosition.BOTTOM -> RectDp(w - AppRun.SHUT, -64.0, AppRun.SHUT, AppRun.SHUT)
         }
         Pressed(shut, Modifier.follow(true), stringResource(R.string.sets_close, title), { actions.closeSet(set.id) }, tag = "close_set_${set.id}") {
@@ -413,7 +411,6 @@ private fun Modifier.beside(strip: Strip, plan: FarPlan, run: AppRun): Modifier 
     when (plan.dock) {
         DockPosition.START -> translationX = (by * density).toFloat()
         DockPosition.END -> translationX = (-by * density).toFloat()
-        DockPosition.TOP -> translationY = (by * density).toFloat()
         DockPosition.BOTTOM -> translationY = (-by * density).toFloat()
     }
 }
@@ -444,7 +441,7 @@ private fun Run(strip: Strip, plan: FarPlan, run: AppRun, images: DashboardImage
                         Modifier.fillMaxSize().padding(horizontal = 4.dp), horizontalAlignment = Alignment.CenterHorizontally,
                         verticalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterVertically),
                     ) {
-                        ContentIcon(app.content, images, if (small) 48.dp else 56.dp)
+                        ContentIcon(app.content, images, run.icon.dp)
                         val style = if (small) MaterialTheme.typography.labelMedium else MaterialTheme.typography.labelLarge
                         // In large letters as large as it fits whole, and never smaller than in normal ones.
                         Box(Modifier.weight(1f, fill = false)) {
@@ -479,15 +476,15 @@ private fun OpenApps(strip: Strip, plan: FarPlan, run: AppRun, apps: List<DeskAp
                     val lifted = carry?.held == true && carry.content.key == app.key
                     Row(
                         Modifier.whenFocused {
-                            val top = (i / columns) * ROW_DP
-                            strip.rows.to(strip.rows.target.coerceAtLeast(top + ROW_DP - run.view.height).coerceAtMost(top).coerceAtLeast(0.0))
-                        }.offset(((i % columns) * wide).dp, ((i / columns) * ROW_DP).dp).size(wide.dp, ROW_DP.dp)
+                            val top = (i / columns) * run.listed
+                            strip.rows.to(strip.rows.target.coerceAtLeast(top + run.listed - run.view.height).coerceAtMost(top).coerceAtLeast(0.0))
+                        }.offset(((i % columns) * wide).dp, ((i / columns) * run.listed).dp).size(wide.dp, run.listed.dp)
                             .graphicsLayer { alpha = if (lifted) 0.36f else 1f },
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         PressBox(Modifier.weight(1f).fillMaxHeight(), listOfNotNull(app.label, app.where).joinToString(), { actions.app(app) }, { actions.holdApp(app) }, "open_${app.key}") {
                             Row(Modifier.fillMaxSize().padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                                ContentIcon(app.content, images, 40.dp)
+                                ContentIcon(app.content, images, 40.dp * iconScale(LocalDensity.current.fontScale))
                                 Column {
                                     Text(app.label, style = MaterialTheme.typography.titleMedium, color = palette.onSurface.toColor(), maxLines = 1, overflow = TextOverflow.Ellipsis)
                                     app.where?.let { Text(it, style = MaterialTheme.typography.bodyMedium, color = palette.onSurfaceMuted.toColor(), maxLines = 1, overflow = TextOverflow.Ellipsis) }

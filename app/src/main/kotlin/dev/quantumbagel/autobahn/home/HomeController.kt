@@ -28,9 +28,7 @@ import dev.quantumbagel.autobahn.core.screen.PaneId
 import dev.quantumbagel.autobahn.core.screen.ProblemCode
 import dev.quantumbagel.autobahn.core.screen.RailItem
 import dev.quantumbagel.autobahn.core.screen.ScreenDocument
-import dev.quantumbagel.autobahn.core.screen.ScreenNames
 import dev.quantumbagel.autobahn.core.screen.SetShelf
-import dev.quantumbagel.autobahn.core.screen.ThemeMode
 import dev.quantumbagel.autobahn.core.screen.ThemeRef
 import dev.quantumbagel.autobahn.core.screen.allSets
 import dev.quantumbagel.autobahn.core.screen.forDisplay
@@ -306,8 +304,7 @@ class HomeController(
 
     /**
      * Opens the layout of the car that connected, or goes on with it after a dropped link or a change of size. The phone's
-     * is not touched. A car that never had a layout of its own starts with the saved one it showed last, else with the
-     * phone's where that fits its display.
+     * is not touched. A car that never had a layout of its own starts with the phone's where that fits its display.
      */
     private fun openCar(to: CarScreenIntent.Connected) {
         val open = car
@@ -320,30 +317,21 @@ class HomeController(
         val phone = checkNotNull(editor)
         val first = {
             val live = phone.live
-            val saved = to.first.firstNotNullOfOrNull { name ->
-                phone.namedScreenLayouts.firstOrNull { ScreenNames.same(it.name, name) }
-            }
-            when {
-                saved != null && live.activeScreen?.let { ScreenNames.same(it, saved.name) } != true ->
-                    live.copy(layout = saved.layout, activeScreen = saved.name, sets = SetShelf())
-
-                saved != null -> live
-                // A set that has no room there could not be gone to.
-                else -> live.forDisplay { layout ->
-                    fit.validate(live.copy(layout = layout, fullscreen = null, sets = SetShelf()), listOf(to.display)).none { it.code != ProblemCode.RAIL_CROWDED }
-                } ?: live.copy(layout = defaults().layout, activeScreen = null, sets = SetShelf())
-            }
+            // A set that has no room there could not be gone to.
+            live.forDisplay { layout ->
+                fit.validate(live.copy(layout = layout, fullscreen = null, sets = SetShelf()), listOf(to.display)).none { it.code != ProblemCode.RAIL_CROWDED }
+            } ?: live.copy(layout = defaults().layout, activeScreen = null, sets = SetShelf())
         }
         opening = to.display
         var failed: String? = null
         val editor = try {
-            screens.open(to.key, to.mode, first = first)
+            screens.open(to.key, first = first)
         } catch (e: Exception) {
             // Without a layout the car display would stay empty: whatever is wrong with this car's, it gets one for now.
             failed = e.message ?: e.javaClass.simpleName
-            if (e is IOException) screens.open(to.key, to.mode, kept = false, first = first) else {
+            if (e is IOException) screens.open(to.key, kept = false, first = first) else {
                 failed(e)
-                screens.open(to.key, to.mode, kept = false) {
+                screens.open(to.key, kept = false) {
                     phone.live.copy(layout = defaults().layout, activeScreen = null, sets = SetShelf())
                 }
             }
@@ -358,15 +346,6 @@ class HomeController(
             ?: screens.recovered(to.key)?.let { StoreProblem.Recovered("${it.problem}. Opened ${it.recoveredFrom} instead.") }
         if (problem != null) say(storeNotice(problem), onCar = true)
         sync()
-    }
-
-    /**
-     * Day or night on one display alone, for the assistant ([DisplayScreens.setMode]); what was refused, or null when it is
-     * so. Call on [editorDispatcher].
-     */
-    fun setMode(onCar: Boolean, mode: ThemeMode, requestId: String): EditResult.Rejected? {
-        val key = if (onCar) checkNotNull(car) { "no car is connected" }.key else null
-        return screens.setMode(key, mode, requestId).also { sync() }
     }
 
     /** What a display has when nothing is open on it: only what both share. */

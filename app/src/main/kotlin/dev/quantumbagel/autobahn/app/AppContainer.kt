@@ -69,13 +69,10 @@ import dev.quantumbagel.autobahn.carlink.CarLinkListener
 import dev.quantumbagel.autobahn.carlink.CarLinkPhase
 import dev.quantumbagel.autobahn.carlink.CarMediaKeys
 import dev.quantumbagel.autobahn.carlink.CarPictures
-import dev.quantumbagel.autobahn.carlink.CarPreferences
 import dev.quantumbagel.autobahn.carlink.CarSource
 import dev.quantumbagel.autobahn.carlink.CarsWhileLocked
-import dev.quantumbagel.autobahn.carlink.InMemoryCarPreferenceStore
 import dev.quantumbagel.autobahn.carlink.Leave
 import dev.quantumbagel.autobahn.carlink.SessionIds
-import dev.quantumbagel.autobahn.carlink.SharedPreferencesCarPreferenceStore
 import dev.quantumbagel.autobahn.carlink.SharedPreferencesPictureStore
 import dev.quantumbagel.autobahn.carlink.SharedPreferencesSessionCounter
 import dev.quantumbagel.autobahn.carlink.MediaKeyResult
@@ -184,7 +181,6 @@ import dev.quantumbagel.autobahn.assistant.android.ports.PermissionRequester
 import dev.quantumbagel.autobahn.assistant.port.PhoneSurroundings
 import dev.quantumbagel.autobahn.talk.WindowHand
 import dev.quantumbagel.autobahn.talk.WindowPictures
-import dev.quantumbagel.autobahn.theme.AccentChoice
 import dev.quantumbagel.autobahn.theme.AndroidImages
 import dev.quantumbagel.autobahn.ui.AndroidPhone
 import dev.quantumbagel.autobahn.ui.AppHistory
@@ -816,19 +812,6 @@ class AppContainer(
         }
     }
 
-    /**
-     * What is remembered per car (screen, theme mode). Building it opens nothing: the preferences file
-     * is opened by the first read, on the worker that reads it (the car link), never on Main at start.
-     */
-    val carPreferences: CarPreferences = CarPreferences(
-        // In a safe start the built-in layout must not become what is remembered for a car.
-        if (safeStart) InMemoryCarPreferenceStore() else LazyCarPreferenceStore {
-            SharedPreferencesCarPreferenceStore(
-                context.getSharedPreferences(SharedPreferencesCarPreferenceStore.FILE, Context.MODE_PRIVATE),
-            )
-        },
-    )
-
     /** How each car's picture and touch are corrected, and the four-corner check. Opens nothing until read. */
     val carPictures: CarPictures = CarPictures(SharedPreferencesPictureStore(context))
 
@@ -869,7 +852,6 @@ class AppContainer(
         scope = CoroutineScope(scope.coroutineContext + controller.editorDispatcher),
         sources = carSources,
         bridgeFactory = { listener -> CarLinkBridge({ deviceMonitor }, vehicleClock, listener, sessionIds) },
-        preferences = carPreferences,
         home = controller.carState,
         send = controller::onIntent,
         listener = object : CarLinkListener {
@@ -1260,11 +1242,7 @@ class AppContainer(
     val developer: DeveloperTools? by lazy { developerFactory(this) }
 
     /** What a fresh install opens with, and Reset returns to: nothing. The acceptance tests start with windows they can press. */
-    fun defaultScreen(): ScreenDocument {
-        developer?.testLayout?.let { return it }
-        val doc = DefaultScreens.empty()
-        return doc.copy(theme = doc.theme.copy(accent = AccentChoice.SIGNAL.hex))
-    }
+    fun defaultScreen(): ScreenDocument = developer?.testLayout ?: DefaultScreens.empty()
 
     internal fun contentName(content: PaneContent, res: android.content.res.Resources): String = when (content) {
         is PaneContent.App -> content.label ?: content.packageName

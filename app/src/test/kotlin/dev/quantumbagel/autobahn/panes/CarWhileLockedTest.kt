@@ -288,7 +288,7 @@ class CarWhileLockedTest {
         val read = Rig(this, rig.store).cars
         assertEquals("after a restart", Leave.YES to Leave.NO, read.leaveFor(his) to read.leaveFor(hers))
 
-        // Forgotten on the Car display page, where both are one row.
+        // Forgotten on the Car page, where both are one row.
         read.forget(his.key)
         for (cars in listOf(read, Rig(this, rig.store).cars)) assertEquals(Leave.ASK to Leave.ASK, cars.leaveFor(his) to cars.leaveFor(hers))
     }
