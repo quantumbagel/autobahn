@@ -122,6 +122,7 @@ Autobahn as the home app, secure apps in a window, and signing a release with a 
 - **AI services.** `gemini-3.5-flash-lite` has done tasks in the app. On 2026-12-30 the live benchmark ran with that Gemini
   model, `gpt-6-luna` and `claude-haiku-5-5`, the last two through a proxy and not at their makers' own address. Only the models were real there, not the apps.
   `claude-sonnet-5-6` did the voice requests on the tablet, through the same proxy. `gemini-helium` comes from its maker's documentation and hasn't been tried.
+- **A search handed to an app** (companion 1.10.0) has only run against a pretend app and stand-ins. Not tried: whether real apps take it and stay in their window. The old way is used if not.
 - **Ways through apps that are known** have only run in automated tests with pretend apps and scripted models. No device has taken one, and nobody has looked at their part of the Memory page.
 - **Web search.** On 2026-12-30 a real Tavily key, real sites and real models through that proxy were used with the assistant's own code on a Mac, with stand-ins for the
   windows and the display. The later rounds, 24 questions, ran with `claude-haiku-5-5`: last results, all results of a day, a game that hasn't begun, news, a page to read, a company that

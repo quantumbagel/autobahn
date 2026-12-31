@@ -530,7 +530,8 @@ a second press could count twice (sending, switches, "Next").
 - Everything else is as for any click: the same words decide whether it asks, and what it never presses stays out of reach. A control without
   a name isn't tapped while the screen has a password or payment control.
 - A text field that takes text only with the focus is tapped first. A search field without an Enter of its own gets the
-  keyboard's Enter key (`AppPaneHosting.enter`). Ctrl and L (`addressBar`) go only to a browser.
+  keyboard's Enter key (`AppPaneHosting.enter`). Ctrl and L (`addressBar`) go only to a browser. A title to look up (`search`) goes to the
+  app itself, if it [takes one from other apps](../windows/README.md#the-interface-iwindowscompanionaidl-call-by-call).
 - An app that draws its buttons itself is seen as a picture (`AppPaneHosting.picture`), and `touch` presses a place in it. Neither happens while something else is in front on that display, such as the
   Play Store's page for paying, or while Android reports a password or payment field. The app takes the picture from its own window's surface, once it stands still or after 1.8 s (`WindowPictures`).
 - Android's question for a permission is the person's to answer. While it lies over an app, `reach` says so at once.

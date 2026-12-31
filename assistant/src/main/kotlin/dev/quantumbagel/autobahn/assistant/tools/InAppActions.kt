@@ -151,7 +151,7 @@ object InAppActions {
      * The consequence of doing [kind] on [node] (null for Back), or null when it is harmless. [exchange] are the person's words.
      */
     fun classify(kind: UiActionKind, node: UiNode?, exchange: Exchange, scene: StepScene = StepScene()): ConsequenceKind? = when (kind) {
-        UiActionKind.SCROLL_FORWARD, UiActionKind.SCROLL_BACKWARD, UiActionKind.BACK, UiActionKind.TYPE, UiActionKind.ADDRESS_BAR -> null
+        UiActionKind.SCROLL_FORWARD, UiActionKind.SCROLL_BACKWARD, UiActionKind.BACK, UiActionKind.TYPE, UiActionKind.ADDRESS_BAR, UiActionKind.SEARCH -> null
         // Enter in an ordinary field sends the message or the form it stands in.
         UiActionKind.SUBMIT -> when (node?.role) {
             in LOOKS_UP -> null

@@ -51,6 +51,8 @@ import dev.quantumbagel.autobahn.assistant.tool.ToolResult
 import dev.quantumbagel.autobahn.assistant.tool.Topic
 import dev.quantumbagel.autobahn.assistant.tool.result
 import dev.quantumbagel.autobahn.assistant.tool.sentenceOf
+import dev.quantumbagel.autobahn.assistant.ways.SearchDoors
+import dev.quantumbagel.autobahn.assistant.ways.WayBook
 import dev.quantumbagel.autobahn.core.Clock
 import dev.quantumbagel.autobahn.vehicle.policy.DrivingMonitor
 import dev.quantumbagel.autobahn.vehicle.signals.SignalId
@@ -223,6 +225,7 @@ object StandardTools {
         hour24: () -> Boolean = { true },
         /** See [AppActionTool]. */
         cautiousInApps: Boolean = true,
+        ways: WayBook = WayBook(),
     ): ToolRegistry {
         val lock = dashboard?.lock ?: PhoneLockPort { null }
         val read = { Units(units(), Locale.ROOT, hour24()) }
@@ -267,7 +270,7 @@ object StandardTools {
                 AutobahnTool(host, log, ports.autobahn),
                 UndoTool(host, log, ports.media, ports.player) { tools.filterIsInstance<TakesBack>().associateBy { (it as Tool).name } },
             )
-            ports.control?.let { tools += AppActionTool(it, host, clock, appActionBounds, metrics, { app -> ports.media?.playback(app) }, cautiousInApps) }
+            ports.control?.let { tools += AppActionTool(it, host, clock, appActionBounds, metrics, { app -> ports.media?.playback(app) }, cautiousInApps, SearchDoors(ways) { app -> ports.apps?.version(app) ?: 0 }) }
         }
         ports.calendar?.let { tools += listOf(CalendarReadTool(it), CalendarChangeTool(it)) }
         ports.phone?.let { tools += PhoneTool(it) }

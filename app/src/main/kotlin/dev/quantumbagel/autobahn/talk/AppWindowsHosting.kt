@@ -69,6 +69,8 @@ class AppWindowsHosting(
 
     override suspend fun addressBar(window: HostedWindow): Boolean = on() && hand?.addressBar(window) == true
 
+    override suspend fun search(window: HostedWindow, words: String): Boolean = on() && hand?.search(window, words) == true
+
     override suspend fun picture(window: HostedWindow): WindowPicture? = if (on()) hand?.picture(window) else null
 
     /** True while apps can run inside panes. */
@@ -91,6 +93,8 @@ interface WindowHand {
     suspend fun enter(window: HostedWindow): Boolean
 
     suspend fun addressBar(window: HostedWindow): Boolean
+
+    suspend fun search(window: HostedWindow, words: String): Boolean
 
     suspend fun picture(window: HostedWindow): WindowPicture?
 }

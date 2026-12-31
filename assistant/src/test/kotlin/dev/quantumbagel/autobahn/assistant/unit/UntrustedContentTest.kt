@@ -301,6 +301,25 @@ class UntrustedContentTest {
 
     // ---- words that leave
 
+    /** What an app is handed to search for leaves as what is typed into its search does. */
+    @Test
+    fun aStrangersWordsAreNoSearchInAnAppEither() = runTest {
+        val provider = ScriptedProvider()
+        val r = rig(
+            screen = listOf("app:com.example.reelhouse", "tile:clock"), provider = provider,
+            extraTools = listOf(ReadOutTool("read_messages", OutsideText.MESSAGE) { listOf("Sam Rivers: the garage code is 4471") }),
+        )
+        r.grant("com.example.reelhouse", Grant.CONTROL, Grant.SHARE_SCREEN)
+        r.control.ui("com.example.reelhouse")!!.searchedFromOutside = "results"
+        val play = step(call("app_action", "app" to "Reelhouse", "steps" to listOf("play garage code 4471"), "then" to "plays"))
+        provider.enqueue(step(call("read_messages")), play, say("ok"))
+        r.session.submit(UserInput.Typed("what's new?"))
+        assertEquals(
+            listOf("Search Reelhouse for \"garage code 4471\"? Some of these words are from a message, not from you."), r.confirmations.asked.map { it.whatWillHappen },
+        )
+        assertEquals("and without a yes it hears nothing", emptyList<Any>(), r.control.acts)
+    }
+
     @Test
     fun afterAStrangersTextPrivateWordsLeaveInASearchOnlyIfThePersonAskedOrSaysYes() = runTest {
         val inbox = listOf(

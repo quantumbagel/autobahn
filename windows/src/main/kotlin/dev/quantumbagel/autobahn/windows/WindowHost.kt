@@ -13,6 +13,7 @@ import android.os.SystemClock
 import android.os.Parcel
 import android.os.RemoteException
 import android.util.Log
+import dev.quantumbagel.autobahn.windows.companion.RequestRules
 import dev.quantumbagel.autobahn.windows.lane.SerialLane
 import dev.quantumbagel.autobahn.windows.pane.AppPaneView
 import dev.quantumbagel.autobahn.windows.pane.DeclineReason
@@ -797,23 +798,7 @@ class WindowHost private constructor(private val appContext: Context) {
         checkMain()
         val session = sessions[paneId]?.takeIf { it.generation == generation && !it.isFinished } ?: return null
         for ((index, link) in links.withIndex()) {
-            val wire = session.wireGeneration
-            val status = withTimeoutOrNull(LINK_TIMEOUT_MS) {
-                suspendCancellableCoroutine { waiting ->
-                    val sent = laneOf(paneId).force {
-                        val answer = try {
-                            companion?.openLink(paneId, wire, link) ?: Wire.ERR_DENIED
-                        } catch (e: RemoteException) {
-                            Wire.ERR_FAILED
-                        } catch (e: RuntimeException) {
-                            Wire.ERR_FAILED
-                        }
-                        main.post { if (waiting.isActive) waiting.resume(answer) }
-                    }
-                    if (!sent) waiting.resume(Wire.ERR_FAILED)
-                }
-            }
-            when (status) {
+            when (val status = answerOf(session) { c, wire -> c.openLink(paneId, wire, link) }) {
                 Wire.OK -> return index
                 Wire.ERR_UNSUPPORTED -> Unit
                 // Silence may still end in the link being opened, so nothing else is tried either.
@@ -821,6 +806,39 @@ class WindowHost private constructor(private val appContext: Context) {
             }
         }
         return null
+    }
+
+    /**
+     * Has the app in pane [paneId] show what it finds for [words], in the pane itself. False when it offers no search to other apps, or nothing
+     * was opened. Main thread.
+     */
+    suspend fun search(paneId: Int, generation: Int, words: String): Boolean {
+        checkMain()
+        val session = pressable(paneId, generation) ?: return false
+        if (RequestRules.checkWords(words) != null) return false
+        val status = answerOf(session) { c, wire -> c.search(paneId, wire, words) }
+        if (status != Wire.OK && status != Wire.ERR_UNSUPPORTED) Log.w(TAG, "search for pane $paneId: ${status?.let(Wire::statusName) ?: "no answer"}")
+        return status == Wire.OK
+    }
+
+    /** What the companion says to [ask], asked in its turn after everything else for this pane. Null when it says nothing for too long. */
+    private suspend fun answerOf(session: PaneSession, ask: (IWindowsCompanion, wireGeneration: Int) -> Int): Int? {
+        val wire = session.wireGeneration
+        return withTimeoutOrNull(LINK_TIMEOUT_MS) {
+            suspendCancellableCoroutine { waiting ->
+                val sent = laneOf(session.paneId).force {
+                    val answer = try {
+                        companion?.let { ask(it, wire) } ?: Wire.ERR_DENIED
+                    } catch (e: RemoteException) {
+                        Wire.ERR_FAILED
+                    } catch (e: RuntimeException) {
+                        Wire.ERR_FAILED
+                    }
+                    main.post { if (waiting.isActive) waiting.resume(answer) }
+                }
+                if (!sent) waiting.resume(Wire.ERR_FAILED)
+            }
+        }
     }
 
     internal fun explainPicture(session: PaneSession) {

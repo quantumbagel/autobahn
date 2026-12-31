@@ -69,7 +69,10 @@ class TouchOnlyAppTest {
     private var takenOver = 0
     private val pane = PaneId("p1")
 
+    private val searched = ArrayList<String>()
+
     private inner class Hosting(override val touches: Boolean) : AppPaneHosting {
+        override suspend fun search(window: HostedWindow, words: String) = searched.add(words)
         override fun embedded() = EmbeddedPanes.Available
         override fun window(pane: PaneId) = HostedWindow(1, 1, displayId = 7)
         override suspend fun enter(window: HostedWindow) = true.also { entered++ }
@@ -148,6 +151,14 @@ class TouchOnlyAppTest {
         assertEquals("nobody waits for that", 0, testScheduler.currentTime)
         val app = PaneContent.App("com.example.app", HostingMode.EMBEDDED, "App")
         assertEquals(ControlReasons.ASKS_PERMISSION, (control.reach(pane, app) as ControlAvailability.Unavailable).reason)
+
+
+        windows = screen(button("Search", Box(0, 0, 80, 80)))
+        suspend fun search(words: String) = control.act(binding, UiAction(UiActionKind.SEARCH, text = words))
+        assertEquals(ActOutcome.Done, search("Skylark"))
+        windows += W(3, button("Allow", Box(0, 0, 80, 80)), asks = true)
+        assertTrue("nothing is opened under it", search("Night Ferry") is ActOutcome.Refused)
+        assertEquals(listOf("Skylark"), searched)
     }
 
     @Test

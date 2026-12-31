@@ -378,6 +378,9 @@ enum class UiActionKind {
 
     /** Opens a browser's address bar, also where a page has pushed it out of sight. On no control. */
     ADDRESS_BAR,
+
+    /** Has the app show what it finds for a text, through the search it offers to other apps. On no control. Refused where it offers none. */
+    SEARCH,
 }
 
 /**

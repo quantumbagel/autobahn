@@ -10,6 +10,7 @@ package dev.quantumbagel.autobahn.windows.companion
 import android.annotation.SuppressLint
 import android.app.ActivityManager
 import android.app.ActivityOptions
+import android.app.SearchManager
 import android.app.admin.DevicePolicyManager
 import android.app.role.RoleManager
 import android.content.AttributionSource
@@ -548,12 +549,21 @@ internal class Platform private constructor(val context: Context) : PaneTouchscr
 
     /** The activities of [packageName] that open [link], best match first, for [TargetPolicy]. */
     @SuppressLint("QueryPermissionsNeeded")
-    fun linkActivities(packageName: String, link: String): List<ActivityFacts> =
-        context.packageManager.queryIntentActivities(view(link).setPackage(packageName), PackageManager.MATCH_DEFAULT_ONLY)
-            .map { r ->
-                val a = r.activityInfo
-                ActivityFacts(a.packageName, a.name, a.exported, a.isEnabled, a.permission)
-            }
+    fun linkActivities(packageName: String, link: String): List<ActivityFacts> = activities(view(link).setPackage(packageName))
+
+    /**
+     * What [packageName] offers for a search by other apps. Most apps have an activity for a search of their own as well, which nobody else may start:
+     * it is none of these.
+     */
+    fun searchActivities(packageName: String): List<ActivityFacts> = activities(searchFor("").setPackage(packageName)).filter { it.exported }
+
+    private fun activities(intent: Intent): List<ActivityFacts> =
+        context.packageManager.queryIntentActivities(intent, PackageManager.MATCH_DEFAULT_ONLY).map { r ->
+            val a = r.activityInfo
+            ActivityFacts(a.packageName, a.name, a.exported, a.isEnabled, a.permission)
+        }
+
+    private fun searchFor(words: String) = Intent(Intent.ACTION_SEARCH).addCategory(Intent.CATEGORY_DEFAULT).putExtra(SearchManager.QUERY, words)
 
     private fun view(link: String) = Intent(Intent.ACTION_VIEW, Uri.parse(link)).addCategory(Intent.CATEGORY_DEFAULT)
 
@@ -569,6 +579,10 @@ internal class Platform private constructor(val context: Context) : PaneTouchscr
     /** Hands [link] to [component] on [displayId]. Returns Android's start result (negative = error). */
     fun openOnDisplay(component: ComponentName, link: String, displayId: Int): Int =
         start(view(link).setComponent(component).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK), displayId)
+
+    /** Has [component] search for [words] on [displayId]. Returns Android's start result (negative = error). */
+    fun searchOnDisplay(component: ComponentName, words: String, displayId: Int): Int =
+        start(searchFor(words).setComponent(component).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK), displayId)
 
     private fun start(intent: Intent, displayId: Int): Int {
         val call = startActivity ?: throw UnsupportedOperationException(missing[Capability.LAUNCH])

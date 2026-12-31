@@ -76,6 +76,13 @@ class CallerGateTest {
         )) assertNotNull("$link", RequestRules.checkLink(link))
     }
 
+    /** What Autobahn hands an app to search for is a few words on one line, whatever they say. */
+    @Test
+    fun aSearchIsAFewWordsOnOneLine() {
+        for (words in listOf("Skylark", "Tom & Jerry's: 2 \u2013 caf\u00e9?", "https://example.com", "x".repeat(200))) assertNull(words, RequestRules.checkWords(words))
+        for (words in listOf(null, "", "  ", "a\nb", "a\u0000", "a\u2028b", "x".repeat(201))) assertNotNull("$words", RequestRules.checkWords(words))
+    }
+
     /** Security review N3: NaN passes `coerceIn`; a non-finite value is refused before any event is made. */
     @Test
     fun onlyFiniteCoordinates() {

@@ -80,6 +80,13 @@ object RequestRules {
         else -> null
     }
 
+    /** Words to look up in an app, on one line. */
+    fun checkWords(words: String?): String? = when {
+        words.isNullOrBlank() || words.length > MAX_WORDS -> "words length"
+        words.any { it.isISOControl() || it.category == CharCategory.LINE_SEPARATOR || it.category == CharCategory.PARAGRAPH_SEPARATOR } -> "words characters"
+        else -> null
+    }
+
     /** `.Foo` is relative to the package. */
     fun fullClassName(packageName: String, className: String): String =
         if (className.startsWith(".")) packageName + className else className
@@ -110,5 +117,8 @@ object RequestRules {
     /** Google Maps takes a route with stops only as this address. Which app gets it is the pane's, never a browser. */
     private const val GOOGLE_ROUTE = "https://www.google.com/maps/dir/?api=1&"
     private const val MAX_LINK = 2_000
+
+    /** Longer than any title, and too short to carry a page away. */
+    private const val MAX_WORDS = 200
     private val DISPLAY_NAME = Regex("[a-z][a-z0-9-]{0,39}")
 }

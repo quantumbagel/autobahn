@@ -900,27 +900,39 @@ internal class CompanionServer(
     }
 
     /** A place or a route for the map app of this pane. The link names where someone goes, so it is never logged. */
-    override fun openLink(paneId: Int, generation: Int, link: String?): Int {
-        val bad = RequestRules.checkPane(paneId, generation) ?: RequestRules.checkLink(link)
-        if (bad != null) return error(paneId, generation, Wire.ERR_BAD_REQUEST, "bad request: $bad")
+    override fun openLink(paneId: Int, generation: Int, link: String?): Int =
+        handOver(paneId, generation, "a link", RequestRules.checkLink(link), { platform.linkActivities(it, link!!) }) { target, display -> platform.openOnDisplay(target, link!!, display) }
+
+    /** Words for the search of this pane's app. They say what someone looks for, so they are never logged. */
+    override fun search(paneId: Int, generation: Int, words: String?): Int =
+        handOver(paneId, generation, "a search", RequestRules.checkWords(words), platform::searchActivities) { target, display -> platform.searchOnDisplay(target, words!!, display) }
+
+    /**
+     * Hands [what] to the app of this pane, on the pane's display: [start] with the first of its [takers] that the target policy allows. [bad]: what is
+     * wrong with the request itself.
+     */
+    private fun handOver(
+        paneId: Int, generation: Int, what: String, bad: String?, takers: (packageName: String) -> List<ActivityFacts>, start: (ComponentName, displayId: Int) -> Int,
+    ): Int {
+        (RequestRules.checkPane(paneId, generation) ?: bad)?.let { return error(paneId, generation, Wire.ERR_BAD_REQUEST, "bad request: $it") }
         val pane = synchronized(lock) { current(paneId, generation) } ?: return status(paneId, generation)
         val packageName = pane.packageName ?: return Wire.ERR_NO_PANE
-        heldByLock(pane)?.let { return error(paneId, generation, Wire.ERR_FAILED, "link refused: $it") }
+        heldByLock(pane)?.let { return error(paneId, generation, Wire.ERR_FAILED, "$what refused: $it") }
         val result = try {
-            val takers = platform.linkActivities(packageName, link!!)
-            if (takers.isEmpty()) return Wire.ERR_UNSUPPORTED
-            val component = when (val d = policy.decide(packageName, null, takers, null) { platform.holds(app.packageName, it) }) {
+            val all = takers(packageName)
+            if (all.isEmpty()) return Wire.ERR_UNSUPPORTED
+            val component = when (val d = policy.decide(packageName, null, all, null) { platform.holds(app.packageName, it) }) {
                 is TargetDecision.Allowed -> ComponentName(d.packageName, d.className)
-                is TargetDecision.Refused -> return refused(paneId, generation, d.refusal, "link refused: ${d.refusal}")
+                is TargetDecision.Refused -> return refused(paneId, generation, d.refusal, "$what refused: ${d.refusal}")
             }
-            platform.openOnDisplay(component, link, pane.displayId)
+            start(component, pane.displayId)
         } catch (e: Exception) {
-            return error(paneId, generation, Wire.ERR_FAILED, "could not open a link in $packageName: ${e.javaClass.simpleName}")
+            return error(paneId, generation, Wire.ERR_FAILED, "could not open $what in $packageName: ${e.javaClass.simpleName}")
         }
         if (result < 0) {
-            return error(paneId, generation, Wire.ERR_FAILED, "Android refused a link for $packageName (result $result)")
+            return error(paneId, generation, Wire.ERR_FAILED, "Android refused $what for $packageName (result $result)")
         }
-        log("pane $paneId/$generation: opened a link in $packageName (result $result)")
+        log("pane $paneId/$generation: opened $what in $packageName (result $result)")
         return Wire.OK
     }
 

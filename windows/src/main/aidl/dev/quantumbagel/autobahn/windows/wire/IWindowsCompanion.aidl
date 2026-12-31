@@ -71,6 +71,12 @@ interface IWindowsCompanion {
     int openLink(int paneId, int generation, String link);
 
     /**
+     * Has the app this pane was opened for search for [words], on the pane's display. Only the words are the caller's: the companion makes
+     * the request itself, and only for a search the app offers to every other app. ERR_UNSUPPORTED: it offers none (protocol 9).
+     */
+    int search(int paneId, int generation, String words);
+
+    /**
      * A car is connected: its picture is Autobahn's own display [carDisplay], and [may] (a CarMay) is what the person lets it do while
      * the phone is locked. Null: none is any more, and no input gets into the apps of its windows behind the lock when this returns. The
      * companion decides (LockRule) and answers with onWhileLocked and [call], every time (protocol 8). It never unlocks the phone.

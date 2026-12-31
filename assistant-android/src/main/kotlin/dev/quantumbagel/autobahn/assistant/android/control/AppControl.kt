@@ -544,6 +544,10 @@ class AssistedAppControl(
             val hosted = found.place.hosted?.takeIf { hosting.touches } ?: return ActOutcome.Refused("its address bar can't be opened here")
             return own(binding, action) { hosting.addressBar(hosted) }
         }
+        if (action.kind == UiActionKind.SEARCH) {
+            val hosted = found.place.hosted?.takeIf { hosting.touches } ?: return ActOutcome.Refused("it can't be asked to search here")
+            return own(binding, action) { hosting.search(hosted, action.text.orEmpty()) }
+        }
         if (action.kind == UiActionKind.BACK) {
             val hosted = found.place.hosted
             if (hosted != null) return own(binding, action) { hosting.back(hosted) }
@@ -624,7 +628,7 @@ class AssistedAppControl(
                 own(binding, action) { node.perform(a, null) }
             }
 
-            UiActionKind.BACK, UiActionKind.ADDRESS_BAR -> ActOutcome.Refused("unreachable")
+            UiActionKind.BACK, UiActionKind.ADDRESS_BAR, UiActionKind.SEARCH -> ActOutcome.Refused("unreachable")
         }
     }
 

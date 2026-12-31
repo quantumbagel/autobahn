@@ -26,6 +26,9 @@ internal interface AppHands {
     /** Presses [place], for which the model has to have been shown a picture. Null where it wasn't. */
     suspend fun touch(place: AppStep.Place, screen: AppScreen): Used?
 
+    /** This app took a [UiActionKind.SEARCH] and showed nothing for it, while its own search found something. */
+    fun searchLedNowhere()
+
     /** What the app's own player says; null where it can't be seen. */
     fun playing(): PlaybackState?
 
@@ -269,10 +272,15 @@ internal class StepWalk(private val hands: AppHands, private val clock: Clock) {
         val there = here && if (season != null) open.nodes.any { !it.behind && pressed(it) && season.fits(it) in 0..1 } else start(open) != null
         val waits = whole && played?.status != PlaybackStatus.PLAYING && NameWords.of(played?.title).containsAll(NameWords.of(step.title)) && start(open) != null
         if (!there && !waits) {
-            openSearch(open, step.said)
-            type(step.title, null, step.said)
+            val asked = use(UiActionKind.SEARCH, null, step.title, open, step.said)
+            val shows = asked && showsWhatItWasAskedFor(open, step.title)
+            if (!shows) {
+                openSearch(look(), step.said)
+                type(step.title, null, step.said)
+            }
             // A search that finds several of that name puts what is meant most often first.
             tap(title, step.said, first = true)
+            if (asked && !shows) hands.searchLedNowhere()
         }
         if (season != null) {
             // A series with one season often doesn't name it.
@@ -310,6 +318,13 @@ internal class StepWalk(private val hands: AppHands, private val clock: Clock) {
         // The app says which one it is, and may have started another: the row of episodes can run on into the next season.
         val wanted = listOfNotNull(step.title, step.season?.let { "Season $it" }, step.episode?.let { "Episode $it" }).joinToString(" ")
         if (isWhat(wanted) == false) halt(Walked.Stop.PLAYS_OTHER)
+    }
+
+    /** Whether the app, on [open] before, shows [text] now: over its results, or in one of them. How long those take doesn't matter then. */
+    private suspend fun showsWhatItWasAskedFor(open: AppScreen, text: String): Boolean {
+        val words = NameWords.of(text)
+        val old = open.nodes.map { it.id to it.label }.toSet()
+        return within(ANSWERS_MS) { look().nodes.any { !it.behind && (it.id to it.label) !in old && NameWords.of(it.label).containsAll(words) } }
     }
 
     /** Opens the app's search from [open]. A player often lies over everything else and has none, so it is left first. */
@@ -526,7 +541,7 @@ internal class StepWalk(private val hands: AppHands, private val clock: Clock) {
             before = screen
             pressedOn = screen.takeIf { kind == UiActionKind.CLICK }
             usedAt = clock.nowMillis()
-            typed = kind == UiActionKind.TYPE || typed && kind == UiActionKind.SUBMIT
+            typed = kind == UiActionKind.TYPE || kind == UiActionKind.SEARCH || typed && kind == UiActionKind.SUBMIT
         }
         return when (used) {
             AppHands.Used.DONE -> true
@@ -612,7 +627,7 @@ internal class StepWalk(private val hands: AppHands, private val clock: Clock) {
         /** Only a page with a player has these. */
         private val PLAYER = listOf("Video player", "Pause", "Pause video", "Skip ad", "Skip ads", "Minimize", "Enter fullscreen", "Videoplayer", "Pausieren", "Werbung überspringen", "Lecteur vidéo", "Reproductor de video", "Omitir anuncio")
         private val BESIDE_SEARCH = Regex("voice|sprach|vocal|\\bvoz\\b|vocale|spraak|\\bmic|clear|löschen|effacer|borrar|cancella|limpar|wissen", RegexOption.IGNORE_CASE)
-        private val MAY_BE_REFUSED = setOf(UiActionKind.SCROLL_FORWARD, UiActionKind.SCROLL_BACKWARD, UiActionKind.ADDRESS_BAR)
+        private val MAY_BE_REFUSED = setOf(UiActionKind.SCROLL_FORWARD, UiActionKind.SCROLL_BACKWARD, UiActionKind.ADDRESS_BAR, UiActionKind.SEARCH)
 
         /** How long to wait for a change before looking again. Players and some apps that draw themselves tell of none. */
         private const val TICK_MS = 150L
@@ -622,6 +637,9 @@ internal class StepWalk(private val hands: AppHands, private val clock: Clock) {
 
         /** A press that showed no effect by then has none that could still take the next control away. */
         private const val UNMOVED_MS = 700L
+
+        /** An app that is asked to search shows at least the words by then. It costs this once for an app that doesn't. */
+        private const val ANSWERS_MS = 2_000L
 
         /** A search over the network answers by then, or with nothing. */
         private const val RESULTS_MS = 2_500L

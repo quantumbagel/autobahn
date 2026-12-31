@@ -47,6 +47,8 @@ import dev.quantumbagel.autobahn.assistant.tool.WayTaken
 import dev.quantumbagel.autobahn.assistant.tool.fact
 import dev.quantumbagel.autobahn.assistant.tool.result
 import dev.quantumbagel.autobahn.assistant.tool.sentenceOf
+import dev.quantumbagel.autobahn.assistant.ways.SearchDoors
+import dev.quantumbagel.autobahn.assistant.ways.WayBook
 import dev.quantumbagel.autobahn.core.Clock
 import dev.quantumbagel.autobahn.core.arrange.WindowSize
 import dev.quantumbagel.autobahn.core.edit.EditOp
@@ -135,6 +137,7 @@ class AppActionTool(
     private val playback: (packageName: String) -> PlaybackState? = { null },
     /** Asks about buttons nobody knows ([StepScene.cautious]). What says that it sends, calls, buys, deletes or changes an account asks either way. */
     private val cautious: Boolean = true,
+    private val doors: SearchDoors = SearchDoors(WayBook()) { 0 },
 ) : Tool, LifecycleAware {
     override val name = "app_action"
     override val sayings = Sayings(Topic.WINDOWS, "Find tram videos in my video app")
@@ -168,7 +171,7 @@ class AppActionTool(
         Param("pane", ParamType.STRING, "Instead of app: its window.", required = false, ref = RefKind.PANE, offered = false),
         Param("op", ParamType.STRING, "The step.", required = false, allowed = listOf("inspect", "act", "finish"), offered = false),
         Param("node", ParamType.STRING, "For act: the control's id.", required = false, offered = false),
-        Param("action", ParamType.STRING, "For act.", required = false, allowed = (UiActionKind.entries - UiActionKind.ADDRESS_BAR).map { it.name.lowercase() }, offered = false),
+        Param("action", ParamType.STRING, "For act.", required = false, allowed = (UiActionKind.entries - UiActionKind.ADDRESS_BAR - UiActionKind.SEARCH).map { it.name.lowercase() }, offered = false),
         Param("text", ParamType.STRING, "For type.", required = false, offered = false),
         Param("enter", ParamType.BOOLEAN, "For type: false leaves out the Enter that follows in a field that looks something up.", required = false, offered = false),
     )
@@ -515,7 +518,7 @@ class AppActionTool(
     /** Asks what has to be asked before this step. Its end when it may not be taken, else null. */
     private suspend fun judged(r: Run, kind: UiActionKind, node: UiNode?, text: String?, screen: AppScreen, ctx: ToolContext): ToolResult? {
         val empty = control.emptyFields(r.binding)
-        if (kind == UiActionKind.TYPE && node?.role in InAppActions.LOOKS_UP && !ctx.exchange.dictated(text) &&
+        if ((kind == UiActionKind.SEARCH || kind == UiActionKind.TYPE && node?.role in InAppActions.LOOKS_UP) && !ctx.exchange.dictated(text) &&
             !asking(r, ctx) { ctx.mayCarry("Search ${appName(r)} for", text.orEmpty()) }
         ) return declined(r, ctx)
         // A web page hears of every letter, also without Enter.
@@ -663,6 +666,8 @@ class AppActionTool(
             trail.movedAtMs += ms
         }
 
+        override fun searchLedNowhere() = doors.ledNowhere(r.binding.packageName)
+
         /** The step before this led to [screen]. */
         fun arrived(screen: AppScreen?) {
             val t = taken ?: return
@@ -673,6 +678,7 @@ class AppActionTool(
         override suspend fun use(kind: UiActionKind, node: UiNode?, text: String?, screen: AppScreen, said: String, anyway: Boolean): AppHands.Used {
             arrived(screen)
             fun over(result: ToolResult) = AppHands.Used.OVER.also { end = result }
+            if (kind == UiActionKind.SEARCH && !doors.worthTrying(r.binding.packageName)) return AppHands.Used.REFUSED
             precheck(r, ctx, bounds.actCost)?.let { return over(it) }
             if (node?.sensitive != null) return over(end(r, ctx, RunEnd.HANDED_OVER_SENSITIVE, node.sensitive.name.lowercase()))
             val step = "${kind.name} ${node?.role} ${node?.label ?: node?.name ?: node?.id} ${text.orEmpty()}"

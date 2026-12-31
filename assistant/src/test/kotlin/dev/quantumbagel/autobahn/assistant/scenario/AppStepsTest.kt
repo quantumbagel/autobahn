@@ -6,6 +6,7 @@ import dev.quantumbagel.autobahn.assistant.fake.RigCorpus
 import dev.quantumbagel.autobahn.assistant.gate.Grant
 import dev.quantumbagel.autobahn.assistant.port.AppScreen
 import dev.quantumbagel.autobahn.assistant.port.ConfirmationAnswer
+import dev.quantumbagel.autobahn.assistant.port.PlaybackState
 import dev.quantumbagel.autobahn.assistant.port.PlaybackStatus
 import dev.quantumbagel.autobahn.assistant.port.UiActionKind
 import dev.quantumbagel.autobahn.assistant.port.UiNode
@@ -108,6 +109,37 @@ class AppStepsTest {
         r.control.ui("com.example.reelhouse")!!.screen = "home"
         val out = r.ask("play Skylark season 1 episode 2 in Reelhouse", use("Reelhouse", "play Skylark season 1 episode 2", then = "plays"), say("ok"))
         assertEquals(out.last.message, "S1:E2 - Low Water, Skylark", r.media.playback("com.example.reelhouse").title)
+    }
+
+    /** Many apps let others search in them. That skips the way to their own search, and a player that lies over it. */
+    @Test
+    fun anAppThatTakesASearchFromOutsideIsAskedForItAndOneThatShowsNothingForItOnlyOnce() = runTest {
+        val r = apps("reelhouse")
+        val ui = r.control.ui("com.example.reelhouse")!!
+        suspend fun play(): Long {
+            r.control.acts.clear()
+            ui.screen = "home"
+            r.media.app("com.example.reelhouse")!!.playback = PlaybackState(PlaybackStatus.STOPPED)
+            val began = currentTime
+            val out = r.ask("play Skylark season 2 episode 2 in Reelhouse", use("Reelhouse", "play Skylark season 2 episode 2", then = "plays"), say("ok"))
+            assertEquals(out.last.message.take(300) + r.pressed, "S2:E2 - Watch It Go, Skylark", r.media.playback("com.example.reelhouse").title)
+            return currentTime - began
+        }
+        val itsOwnWay = play()
+        val own = r.pressed
+        ui.searchedFromOutside = "results"
+        val outside = play()
+        assertEquals(listOf(UiActionKind.SEARCH to "Skylark", UiActionKind.CLICK to null), r.control.acts.take(2).map { it.second.kind to it.second.text })
+        assertTrue("$outside of $itsOwnWay", outside < itsOwnWay && UiActionKind.TYPE !in r.control.acts.map { it.second.kind })
+
+        ui.searchedFromOutside = "home"
+        val inVain = play()
+        assertEquals(listOf(null) + own, r.pressed)
+        assertTrue("$inVain", inVain in itsOwnWay + 1_500..itsOwnWay + 2_500)
+        assertEquals("it isn't waited for again", itsOwnWay, play())
+        r.apps.versions = mapOf("com.example.reelhouse" to 2)
+        ui.searchedFromOutside = "results"
+        assertEquals("another version may show something", outside, play())
     }
 
     /** On a tablet the answer to "play it on YouTube" began with why the app's library had refused, while the video was playing. */

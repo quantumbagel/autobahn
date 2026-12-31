@@ -33,8 +33,14 @@ class KnownWay(val way: Way, val label: String, val steps: List<String>, val the
 class WayBook(private val store: PreferenceStore = InMemoryPreferenceStore(), private val clock: Clock = Clock.SYSTEM) {
     private var read: List<Pair<Way, Long>>? = null
 
-    private fun all(): List<Pair<Way, Long>> = read ?: store.load().mapNotNull { p ->
-        runCatching { Json.decodeFromString(Way.serializer(), p.value) }.getOrNull()?.takeIf(WayWords::clean)?.let { it to p.updatedAtMs }
+    /** The apps that showed nothing for a search from outside, and in which version. See [SearchDoors]. */
+    private var silent: Map<String, Long> = emptyMap()
+
+    private fun all(): List<Pair<Way, Long>> = read ?: store.load().let { kept ->
+        silent = kept.filter { it.value == SILENT }.mapNotNull { p -> p.key.split(' ').let { k -> k.getOrNull(1)?.toLongOrNull()?.let { k[0] to it } } }.toMap()
+        kept.mapNotNull { p ->
+            runCatching { Json.decodeFromString(Way.serializer(), p.value) }.getOrNull()?.takeIf(WayWords::clean)?.let { it to p.updatedAtMs }
+        }
     }.also { read = it }
 
     @Synchronized
@@ -68,23 +74,47 @@ class WayBook(private val store: PreferenceStore = InMemoryPreferenceStore(), pr
 
     /** Every way through [app]. */
     @Synchronized
-    fun forgetApp(app: String) = save(all().filterNot { it.first.app == app })
+    fun forgetApp(app: String) = all().let { ways -> save(ways.filterNot { it.first.app == app }, silent - app) }
+
+    @Synchronized
+    fun isSilent(app: String, version: Long): Boolean = all().let { silent[app] == version }
+
+    @Synchronized
+    fun silent(app: String, version: Long) = all().let { ways -> save(ways, (silent - app).entries.map { it.toPair() }.takeLast(MOST - 1).toMap() + (app to version)) }
 
     /** Also what the store kept aside of a damaged file. */
     @Synchronized
     fun forgetAll() {
-        save(emptyList())
+        save(emptyList(), emptyMap())
         store.deleteKeptAside()
     }
 
-    private fun save(ways: List<Pair<Way, Long>>) {
+    private fun save(ways: List<Pair<Way, Long>>, silent: Map<String, Long> = this.silent) {
         read = null
-        store.save(ways.map { (w, at) -> Preference("${w.app} ${w.version} ${w.said}", Json.encodeToString(Way.serializer(), w), at, at) })
+        store.save(
+            ways.map { (w, at) -> Preference("${w.app} ${w.version} ${w.said}", Json.encodeToString(Way.serializer(), w), at, at) } +
+                    silent.map { (app, version) -> Preference("$app $version", SILENT, 0, 0) },
+        )
+        this.silent = silent
         read = ways
     }
 
     private companion object {
         /** More than anybody has apps they ask for in this way. The one that wasn't used for longest goes. */
         const val MOST = 60
+        const val SILENT = "shows nothing for a search from outside"
+    }
+}
+
+/**
+ * Which apps are worth asking for a search from outside ([UiActionKind.SEARCH][dev.quantumbagel.autobahn.assistant.port.UiActionKind.SEARCH]). Some
+ * say that they take one and then show nothing. Waiting for that costs two seconds, so it is remembered in [book] until the app has another version.
+ */
+class SearchDoors(private val book: WayBook, private val versionOf: (app: String) -> Long) {
+    fun worthTrying(app: String): Boolean = !runCatching { book.isSilent(app, versionOf(app)) }.getOrDefault(false)
+
+    /** Where that can't be written down, it is waited for once more. */
+    fun ledNowhere(app: String) {
+        runCatching { book.silent(app, versionOf(app)) }
     }
 }

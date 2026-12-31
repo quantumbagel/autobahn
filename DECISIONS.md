@@ -224,6 +224,8 @@ simulation or parked.
 - **What offers no click is pressed by touch,** only in Autobahn's own windows and by the way a finger's touch takes. Since 2026-12-30. Apps made for televisions name their buttons and say of none that it can be pressed.
 - **A way through an app that worked is kept without asking, and holds no word of the person's.** Since 2026-12-30. The second "play X in that app" needs no model, which saves about four seconds and works without a network to
   the AI service. That it can hold nothing private is so by construction: only words from a list in the code can be written down. It is never used for a kind of step that can ask.
+- **The companion may hand an app words to search for, and builds that request itself.** Since 2026-12-30. Autobahn can't choose an action, an address or an activity, so the companion is no way to start other things. Left out: links to a site's
+  results, which need a rule for every site, and Android's "play from a search", where the app starts whatever it finds before anybody can check it.
 - **An app that draws its own buttons is shown to the model as a picture,** under the same switch as its text. Decided 2026-12-30 by the owner. Without one, games can't be used at all. It is taken only where names are too few,
   never with a password or payment field that Android reports, and kept nowhere. The price: nothing on the phone can read what is drawn, so a press is judged by the model's words alone.
 - **What decides who sees, hears or may do something isn't changed by voice.** Since 2026-12-30. Anyone in the car can speak, and a stranger's text can steer a model. So

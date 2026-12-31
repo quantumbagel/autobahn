@@ -218,7 +218,7 @@ Autobahn has one place in its code that looks up a position (`:app`'s `places/He
 | The profile as it was before the last import | `files/profiles/before-import.json` | For undoing an import completely. Same contents as an export (below). |
 | Projection identity | `noBackupFilesDir/car-identity/` | The encrypted file; its key is in Android Keystore. See [credentials](#how-the-credentials-are-stored). |
 | What you call somebody, and how often you wrote to or called a contact with the assistant | `noBackupFilesDir/assistant/people.json` | A contact's name and Android's key for it. No number and no message. See and delete it in Settings → Assistant → Memory. Never exported, or sent to a provider. |
-| Ways through apps that worked, so that the next time needs no AI provider | `noBackupFilesDir/assistant/ways.json` | The app, its version, when it was last used, and a sentence and steps such as "play … season … in …". Only words from a fixed list in Autobahn can be in them, never yours or an app's. Which apps are listed shows what you ask for by voice. Kept without asking you. See and forget them in Settings → Assistant → Memory. Never exported, or sent to a provider. |
+| Ways through apps that worked, so that the next time needs no AI provider | `noBackupFilesDir/assistant/ways.json` | The app, its version, when it was last used, and a sentence and steps such as "play … season … in …". Only words from a fixed list in Autobahn can be in them, never yours or an app's. Which apps are listed shows what you ask for by voice. Kept without asking you. See and forget them in Settings → Assistant → Memory. Also which apps, in which version, showed nothing when they were handed a search. Never exported, or sent to a provider. |
 | AI provider key, search and places keys and tokens | `noBackupFilesDir/assistant/vault-<name>.bin` | One encrypted file and one Keystore key per credential. See [credentials](#how-the-credentials-are-stored). |
 | Assistant settings, per-app grants, your choices in **When to ask** and **Privacy**, preferences you chose to keep | Private preferences and `noBackupFilesDir` | Endpoint and model name are not secrets; keys and tokens are never stored here. |
 | Only if you turn on **Record what happens**: each step of the assistant | `noBackupFilesDir/assistant-journal/` | Private words. See [below](#recordings-of-the-assistant). |
@@ -592,6 +592,10 @@ What you are trusting:
   opens only a package's launcher entry or a named exported activity that needs no permission Autobahn lacks, never a
   non-exported activity. It also hands a map link (`geo:` and the map apps' own schemes, no other) to the app a pane
   already shows, under the same rules, and does not log it.
+- **It can hand an app words to search for.** When you ask the assistant to play something in an app, Autobahn may give the companion the title, and the
+  companion asks the app that the pane already shows to search for it, as Android lets any app do. Autobahn hands over nothing but the words: at most 200
+  characters on one line. The companion makes the request itself, only for a search that the app offers to all other apps, only on that pane's
+  display and under the rules above. It doesn't log the words. Words that come from a message or a page and not from you are asked about first, as for typing.
 - **It refuses a deny list of system surfaces,** resolved on the phone at start: Settings, app info, permission dialogs
   and management, installers, autofill and credential-provider settings, device admin and provisioning, the
   device-policy holder, system UI and the credential selector. It also refuses a fixed list of the usual AOSP and Google

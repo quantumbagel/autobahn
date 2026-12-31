@@ -635,6 +635,10 @@ class AppContainer(
                 appInteraction.allowed() && windows.enter(window.number, window.generation)
             }
 
+            override suspend fun search(window: HostedWindow, words: String) = withContext(Dispatchers.Main.immediate) {
+                appInteraction.allowed() && windows.search(window.number, window.generation, words)
+            }
+
             override suspend fun picture(window: HostedWindow) = withContext(Dispatchers.Main.immediate) {
                 if (!appInteraction.allowed() || windows.displayOf(window.number, window.generation) != window.displayId) null
                 else appPaneControls.showing(window.number)?.let { WindowPictures.of(it) }

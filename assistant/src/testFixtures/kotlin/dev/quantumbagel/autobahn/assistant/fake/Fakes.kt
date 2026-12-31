@@ -479,6 +479,9 @@ class FakeAppUi(
     val plays: Map<String, String> = emptyMap(),
 ) {
     var screen: String = start
+
+    /** The screen a search from another app leads to. The same one: it takes the search and shows nothing for it. Null: it takes none. */
+    var searchedFromOutside: String? = null
 }
 
 class FakeAppControl(
@@ -608,6 +611,8 @@ class FakeAppControl(
     }
 
     override suspend fun act(binding: PaneBinding, action: UiAction): ActOutcome {
+        // Nothing happens in the app then, so it is no act.
+        if (action.kind == UiActionKind.SEARCH && byPackage[binding.packageName]?.searchedFromOutside == null) return ActOutcome.Refused("it takes no search from other apps")
         beforeAct(binding, action)
         if (staleActs > 0) {
             staleActs--
@@ -618,6 +623,10 @@ class FakeAppControl(
         val ui = byPackage[binding.packageName] ?: return ActOutcome.Gone
         if (deaf > 0) {
             deaf--
+            return ActOutcome.Done
+        }
+        if (action.kind == UiActionKind.SEARCH) {
+            later { ui.screen = ui.searchedFromOutside!! }
             return ActOutcome.Done
         }
         val does = ui.screens[ui.screen].orEmpty().firstOrNull { it.id == action.nodeId }?.consequence

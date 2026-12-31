@@ -317,7 +317,7 @@ class AssistantRig(
         clock, monitor, dashboard, automation, memory, metrics, appActionBounds, { units.system },
         // As in the app: no car's message carries these.
         unreadable = setOf(Signals.IGNITION, Signals.FUEL_RANGE, Signals.BATTERY_LEVEL),
-        peopleBook = peopleBook, cautiousInApps = cautiousInApps,
+        peopleBook = peopleBook, cautiousInApps = cautiousInApps, ways = ways ?: WayBook(),
     ).withAll(extraTools)
     val session = AssistantSession(
         provider, registry, monitor, confirmations, clock, scope, dashboard, apps, tiles, audio,

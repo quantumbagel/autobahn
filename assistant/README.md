@@ -164,6 +164,9 @@ The defaults suit a new tool. Say these when they don't:
 - **A list of steps is no way round anything.** Each press meets the same checks and questions as a single one, right before it happens. A touch, Stop or a "no" ends the list.
 - **What asks inside an app:** sending, calling, buying, deleting, and changes to an account, by the words on a control and around it. In chats, shops, ride and money apps unknown buttons ask too, unless `cautiousInApps` is off, as in
   [the beta](../DECISIONS.md#superseded-choices). A yes is for what stood there: the page is read again after it.
+- **A search from outside first.** `play X` hands the app the title (`UiActionKind.SEARCH`), which skips the way to its own search. An app that offers none says so at once. One that shows neither the words nor a
+  result within 2 s is used the normal way, and `SearchDoors` remembers that until it has another version.
+- **The limits are a request's own.** A run goes on with the next request, because something typed may still wait to be sent, but time, steps and the report start anew.
 - **Which chat.** The name in the question is the page's title (`AppScreen.title`), never a name in a list, where anybody can have written it.
 - **Where it stops,** the result has what was done, why, the screen, and what could have been meant. The model gives the rest in one more call.
 - **Pictures.** With fewer than three named controls the result brings a picture of the window (`ToolResult.picture`), and a step is a place in it: `tap 50% 89% Claim`. One place a call. Not for a screen that isn't shared, an app about money or keys, or while

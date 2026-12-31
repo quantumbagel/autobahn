@@ -69,6 +69,9 @@ interface AppPaneHosting {
     /** The keys that open a browser's address bar (Ctrl and L), in [window]. False as for [tap]. */
     suspend fun addressBar(window: HostedWindow): Boolean = false
 
+    /** Has the app in [window] show what it finds for [words]. False as for [tap], and where the app offers no search to others. */
+    suspend fun search(window: HostedWindow, words: String): Boolean = false
+
     /**
      * What [window] shows, once it stands still or a moment has passed, for the caller to keep in memory only. Null when the app protects its
      * screen, or it can't be copied.
