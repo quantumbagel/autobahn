@@ -78,7 +78,9 @@ object DayWords {
 
     /** What is left, as exactly as somebody wants to hear it. */
     fun left(ms: Long): String = when {
-        ms < 10 * MINUTE -> length((ms + 999) / 1000 * 1000)
+        ms < 2 * MINUTE -> length((ms + 999) / 1000 * 1000)
+        // Nobody says "7 minutes 59 seconds".
+        ms < 10 * MINUTE -> length((ms + 5_000) / 10_000 * 10_000)
         else -> length((ms + MINUTE - 1) / MINUTE * MINUTE)
     }
 

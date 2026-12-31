@@ -15,7 +15,7 @@
 # When something under "cannot" becomes possible, move the task and change what it expects.
 @format autobahn-bench 1
 @name Autobahn live tasks
-@version 8
+@version 9
 @categories windows sets music routes places weather web messages calls apps automations calendar phone autobahn car memory day lists locked cannot orders
 
 # ====================================================================== windows and layouts
@@ -741,8 +741,7 @@ misheard What's the record of the harbor city girls?
 model web_search {"query":"Harbor City Gulls standings"}
 model say The Gulls are 30-6-3, for 63 points.
 expect used web_search
-expect says 30
-expect not-says \b(28|29)\b
+expect says 30-6|30 wins
 expect unchanged
 end
 

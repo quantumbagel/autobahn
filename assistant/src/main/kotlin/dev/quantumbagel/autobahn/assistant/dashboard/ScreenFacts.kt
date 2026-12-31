@@ -35,10 +35,11 @@ fun ScreenView.setFacts(): Map<String, JsonElement> = buildMap {
     if (putAway.isNotEmpty()) put("put_away", toJson(putAway.map { it.label }))
 }
 
-/** What a request says of the display it came from, by its name while there are two. */
+/** What a request says of the display it came from: its name while there are two, or that there is no other. */
 fun DashboardHost.context(): JsonObject = view().let { v ->
     JsonObject(buildMap {
-        display()?.let { put("display", JsonPrimitive(it)) }
+        val name = display()
+        if (name != null) put("display", JsonPrimitive(name)) else put("car_display", JsonPrimitive("not connected"))
         put("revision", JsonPrimitive(v.revision))
         put("size_class", JsonPrimitive(v.sizeClass.name.lowercase()))
         put("shape", JsonPrimitive(v.shape.name.lowercase()))

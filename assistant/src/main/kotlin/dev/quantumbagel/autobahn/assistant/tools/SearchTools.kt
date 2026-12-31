@@ -234,7 +234,8 @@ class PlacesSearchTool(
         val words = onMap(args)
         val runs = map?.routeRunning == true
         val question = "Search the map for $words? " + if (runs) "This can end the route you are on." else "No route is started."
-        if (!ctx.confirm(Consequence(ConsequenceKind.START_NAVIGATION, question, askedFor = ctx.said(args.string("query"))))) {
+        // Who drives by a route loses it to a search that the model thought of on the way.
+        if (!ctx.confirm(Consequence(ConsequenceKind.START_NAVIGATION, question, askedFor = !runs && ctx.said(args.string("query")), always = runs))) {
             return ctx.result(this, ResultStatus.DECLINED, "Not confirmed. The map stays as it is.")
         }
         return when (val r = map?.navigate(NavDestination(null, words, null, null, null), preview = true) ?: NavigationResponse.Unavailable("there is no map app")) {

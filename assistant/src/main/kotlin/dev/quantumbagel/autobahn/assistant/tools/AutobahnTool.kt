@@ -76,7 +76,7 @@ class AutobahnTool(host: DashboardHost, log: EditLog, private val own: AutobahnP
         }
     }
     override val description =
-        "Autobahn itself. settings: each setting and what it is now. set: change one. alerts: whose messages come up. status: the car connection, why it last ended, and if the phone is too warm. " +
+        "Autobahn itself. settings: each setting and what it is now. set: change one. alerts: whose messages come up, such as \"only calls\" or \"show Chat's messages again\". status: the car connection, why it last ended, and if the phone is too warm. " +
                 "open_page: one of its settings pages on the phone. exit: close the car display. abilities: when they ask what you can do or what they can say. For windows use the window tools."
     override val params = listOf(
         Param("action", ParamType.STRING, "What to do.", allowed = listOf(SETTINGS, SET, ALERTS, STATUS, OPEN_PAGE, EXIT, ABILITIES)),
