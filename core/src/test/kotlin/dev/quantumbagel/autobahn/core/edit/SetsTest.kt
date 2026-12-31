@@ -42,7 +42,7 @@ class SetsTest {
     private fun editor() = ScreenEditor(
         store = FileScreenStore.open(folder.root.toPath(), clock) { rowDoc(PaneContent.Empty) },
         registry = TestTiles.registry(), clock = clock, activeProfile = { profile },
-        driving = DrivingCheck.UNRESTRICTED, capability = CapabilityCheck.ANY,
+        capability = CapabilityCheck.ANY,
     )
 
     private fun ScreenEditor.run(op: EditOp) = submit(EditRequest("r${++n}", EditSource.TOUCH, live.revision, op)).also {

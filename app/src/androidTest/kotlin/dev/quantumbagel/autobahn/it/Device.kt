@@ -41,7 +41,6 @@ import dev.quantumbagel.autobahn.core.geometry.RectPx
 import dev.quantumbagel.autobahn.core.geometry.SolvedLayout
 import dev.quantumbagel.autobahn.core.screen.Axis
 import dev.quantumbagel.autobahn.core.screen.DockPosition
-import dev.quantumbagel.autobahn.core.screen.HostingMode
 import dev.quantumbagel.autobahn.core.screen.PaneContent
 import dev.quantumbagel.autobahn.core.screen.PaneId
 import dev.quantumbagel.autobahn.core.screen.allSets
@@ -87,7 +86,7 @@ object Device {
     }
 
     /** That app in a window, for tests that open one and don't care which. App windows has to be on. */
-    val clock: PaneContent.App get() = PaneContent.App(CLOCK_APP, HostingMode.EMBEDDED, CLOCK_LABEL)
+    val clock: PaneContent.App get() = PaneContent.App(CLOCK_APP, CLOCK_LABEL)
 
     val instrumentation get() = InstrumentationRegistry.getInstrumentation()
     val ui: UiAutomation by lazy { instrumentation.getUiAutomation(UiAutomation.FLAG_DONT_SUPPRESS_ACCESSIBILITY_SERVICES) }

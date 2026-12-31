@@ -20,9 +20,7 @@ import dev.quantumbagel.autobahn.assistant.android.ports.CallbackRailNavigator
 import dev.quantumbagel.autobahn.assistant.android.ports.AppPaneHosting
 import dev.quantumbagel.autobahn.assistant.android.ports.ResolvedComponent
 import dev.quantumbagel.autobahn.core.edit.CapabilityCheck
-import dev.quantumbagel.autobahn.core.edit.CapabilityVerdict
 import dev.quantumbagel.autobahn.core.edit.ScreenEditor
-import dev.quantumbagel.autobahn.assistant.android.ports.DisplayMode
 import dev.quantumbagel.autobahn.assistant.android.settings.CarNeed
 import dev.quantumbagel.autobahn.assistant.android.ui.TalkIntent
 import dev.quantumbagel.autobahn.assistant.bridge.ScreenEditorActionExecutor
@@ -70,9 +68,7 @@ import dev.quantumbagel.autobahn.vehicle.automation.RunLedger
 import dev.quantumbagel.autobahn.vehicle.automation.StoreFiles
 import dev.quantumbagel.autobahn.vehicle.automation.Trigger
 import dev.quantumbagel.autobahn.vehicle.policy.DrivingMonitor
-import dev.quantumbagel.autobahn.drive.EditGate
 import dev.quantumbagel.autobahn.drive.ReadingSupport
-import dev.quantumbagel.autobahn.vehicle.policy.Capability
 import dev.quantumbagel.autobahn.vehicle.signals.SignalRegistry
 import dev.quantumbagel.autobahn.vehicle.time.VehicleClock
 import dev.quantumbagel.autobahn.web.PhonePageOpener
@@ -127,14 +123,8 @@ class AssistantHost(
     private val tickMs: Long = 250,
     /** App windows mode, read live by the assistant's catalog and tools ([AppWindowsHosting] in the app). */
     private val appPaneHosting: AppPaneHosting = AppPaneHosting.NONE,
-    /** The edit pipeline's capability check (Home's), for choosing an automation's hosting mode when it runs. */
-    private val capability: CapabilityCheck = CapabilityCheck { CapabilityVerdict.Unsupported("") },
-    /** The reason an automation could not open an app window (from the app's strings). */
-    private val unavailableWords: (String) -> String = { "$it needs App windows" },
-    /** The approval preview's words for opening an app whose hosting is chosen when the rule runs (app strings). */
-    private val hostingWords: (String) -> String = {
-        "open $it in a new window if App windows is on"
-    },
+    /** The edit pipeline's capability check (Home's), for an automation that opens an app. */
+    private val capability: CapabilityCheck = CapabilityCheck.OWN_CONTENT_ONLY,
     /**
      * False while approved automations must not be carried out: in debug builds, while a simulated drive or the bench
      * feeds the monitor, unless the developer allows it (the engine does not step at all then). Always true in a release
@@ -197,7 +187,6 @@ class AssistantHost(
     /** Hears what happens while the person records it. */
     private val journal: Journal = Journal(),
 ) {
-    private val interactions = controller.interactions
     private val opened = MutableStateFlow<TalkSurfaceKind?>(null)
     private val talkEnabled = MutableStateFlow(false)
     private val talkOffered = MutableStateFlow(false)
@@ -297,11 +286,7 @@ class AssistantHost(
             (asked != display && (always || !questionWaits)).also { if (it) asked = display }
         }
 
-    // The hosting mode of an open_app action is chosen when it runs, by the edit pipeline's capability check.
-    private fun executorOn(display: TalkSurfaceKind) = LiveHostingExecutor(
-        ScreenEditorActionExecutor { displays.getValue(display) },
-        capability, unavailableWords, hostingWords,
-    )
+    private fun executorOn(display: TalkSurfaceKind) = ScreenEditorActionExecutor(capability) { displays.getValue(display) }
 
     private val readings = ReadingSupport(signals, monitor::view, automationText)
 
@@ -348,11 +333,7 @@ class AssistantHost(
         }
     }
 
-    private val automationModel by lazy {
-        AutomationsModel(engine, signals, executor, units) {
-            (interactions.check(Capability.AUTOMATION_EDITING) as? EditGate.Closed)?.message
-        }
-    }
+    private val automationModel by lazy { AutomationsModel(engine, signals, executor, units) }
 
     /** Created on first use: [start]'s policy collector does that on the editor's worker, after Home is published. */
     val runtime: AssistantRuntime by lazy { newRuntime() }
@@ -374,7 +355,6 @@ class AssistantHost(
             // Home's own new attempt, in the layout whose edit is awaited again. The session runs on the editor's worker too.
             showAgain = { pane, _ -> askedEditor()?.let { controller.showAgain(it, pane) } },
             automation = SimpleAutomationHost({ engine }, signals, units),
-            displayMode = { if (car.value.projecting) DisplayMode.PROJECTED else DisplayMode.LOCAL },
             micPermission = micPermission,
             carAudio = carAudio,
             useCarAudio = { useCarAudio() },

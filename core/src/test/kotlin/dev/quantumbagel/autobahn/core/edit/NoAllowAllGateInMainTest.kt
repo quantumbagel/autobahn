@@ -6,7 +6,6 @@ import dev.quantumbagel.autobahn.core.app
 import dev.quantumbagel.autobahn.core.geometry.DisplayProfiles
 import dev.quantumbagel.autobahn.core.id
 import dev.quantumbagel.autobahn.core.rowDoc
-import dev.quantumbagel.autobahn.core.screen.HostingMode
 import dev.quantumbagel.autobahn.core.store.InMemoryScreenStore
 import dev.quantumbagel.autobahn.core.tile
 import dev.quantumbagel.autobahn.core.tile.TestTiles
@@ -16,9 +15,9 @@ import org.junit.Test
 import java.io.File
 
 /**
- * Driving state restricts nothing, and that is decided in one place, `:vehicle`'s `CapabilityPolicy`. Every other gate
- * must still look at something (CONTRIBUTING.md). This reads every Kotlin file of every module's `src/main` and fails on a gate that answers
- * yes without looking at anything, and on a parameter default that is one. Test gates live in `:core`'s test fixtures.
+ * The check of what this device can show must look at something (CONTRIBUTING.md). This reads every Kotlin file of every
+ * module's `src/main` and fails on one that answers yes without looking at anything, and on a parameter default that is
+ * one. The tests' own lives in `:core`'s test fixtures.
  */
 class NoAllowAllGateInMainTest {
     private val root: File = generateSequence(File(System.getProperty("user.dir")).absoluteFile) { it.parentFile }
@@ -29,12 +28,9 @@ class NoAllowAllGateInMainTest {
         .filter { it.isDirectory }
         .flatMap { dir -> dir.walk().filter { it.isFile && it.extension == "kt" }.toList() }
 
-    /** A lambda that ignores its argument and allows: `DrivingCheck { DrivingVerdict.Allowed }`, `{ _ -> ... }`. */
+    /** A lambda that ignores its argument and allows: `CapabilityCheck { CapabilityVerdict.Supported }`, `{ _ -> ... }`. */
     private val allowAll = listOf(
-        Regex("""DrivingCheck\s*\{\s*(\w+\s*->\s*)?DrivingVerdict\.Allowed\s*}"""),
         Regex("""CapabilityCheck\s*\{\s*(\w+\s*->\s*)?CapabilityVerdict\.Supported\s*}"""),
-        Regex("""ParkGate\s*\{\s*(\w+\s*->\s*)?DriveState\.(PARKED_VERIFIED|OFF_TRIP)\s*}"""),
-        Regex("""\bUNRESTRICTED\b"""),
         Regex("""CapabilityCheck\.ANY\b"""),
     )
 
@@ -62,11 +58,10 @@ class NoAllowAllGateInMainTest {
         val clock = FakeClock()
         val editor = ScreenEditor(
             InMemoryScreenStore(rowDoc(tile("clock"), tile("trip")), clock),
-            TestTiles.registry(), clock, { DisplayProfiles.WIDE_CAR }, ParkGate { DriveState.OFF_TRIP },
+            TestTiles.registry(), clock, { DisplayProfiles.WIDE_CAR },
         )
         val app = editor.submit(
-            EditRequest("r1", EditSource.TOUCH, editor.live.revision,
-                EditOp.ReplaceContent(id("b"), app("com.example.maps", HostingMode.SHORTCUT))),
+            EditRequest("r1", EditSource.TOUCH, editor.live.revision, EditOp.ReplaceContent(id("b"), app("com.example.maps"))),
         )
         assertEquals(Stage.CAPABILITY, (app as EditResult.Rejected).stage)
         val tile = editor.submit(

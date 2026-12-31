@@ -21,7 +21,6 @@ import dev.quantumbagel.autobahn.assistant.tool.Tool
 import dev.quantumbagel.autobahn.assistant.tool.ToolCapability
 import dev.quantumbagel.autobahn.assistant.tool.sentenceOf
 import dev.quantumbagel.autobahn.assistant.tools.PersonWords
-import dev.quantumbagel.autobahn.vehicle.policy.DrivingMonitor
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.async
@@ -47,8 +46,7 @@ enum class Grant {
 }
 
 /**
- * Where [AppPermissions] keeps what the person allowed, so grants survive a restart when the app supplies a durable one.
- * The default, [InMemoryGrantStore], keeps them for the life of the object only (as [AppPermissions] always did).
+ * Where [AppPermissions] keeps what the person allowed, so that grants survive a restart.
  *
  * A store may be slow or fail; see [AppPermissions] for what each failure means. Methods are called one at a time.
  */
@@ -66,35 +64,16 @@ interface GrantStore {
 /** What counts as taken back once the grants change from [before] to [now]. */
 fun Set<Grant>.withdrawnAfter(before: Set<Grant>, now: Set<Grant>): Set<Grant> = this + (before - now) - now
 
-/** A [GrantStore] in memory. [initial] seeds it, for a host that restores grants some other way. */
-class InMemoryGrantStore(initial: Map<String, Set<Grant>> = emptyMap()) : GrantStore {
-    private val data = HashMap<String, Set<Grant>>(initial)
-    private val withdrawn = HashMap<String, Set<Grant>>()
-
-    @Synchronized
-    override fun load(): Map<String, Set<Grant>> = data.toMap()
-
-    @Synchronized
-    override fun save(packageName: String, grants: Set<Grant>) {
-        withdrawn[packageName] = withdrawn[packageName].orEmpty().withdrawnAfter(data[packageName].orEmpty(), grants)
-        if (grants.isEmpty()) data.remove(packageName) else data[packageName] = grants.toSet()
-    }
-
-    @Synchronized
-    override fun withdrawn(packageName: String, grant: Grant): Boolean = grant in withdrawn[packageName].orEmpty()
-}
-
 /**
  * Per-app grants, default deny. Revoking notifies listeners at once, so a running app task can stop before its next
  * step. Thread-safe.
  *
- * Grants are written through to [store] (in memory unless the app passes a durable one) and read back from it when this
- * is built. **Failures fail safe**: if [GrantStore.load] throws, nothing is granted; if [GrantStore.save] throws on a
+ * Grants are written through to [store] and read back from it when this is built. **Failures fail safe**: if [GrantStore.load] throws, nothing is granted; if [GrantStore.save] throws on a
  * [grant], the grant is *not* made and the exception reaches the caller; on a [revoke] the revoke takes effect and
  * notifies at once, *then* the exception reaches the caller (a revoke must never be lost to a storage error, even if it
  * may not survive a restart).
  */
-class AppPermissions(private val store: GrantStore = InMemoryGrantStore()) : PermissionView {
+class AppPermissions(private val store: GrantStore) : PermissionView {
     private val lock = Any()
     private val grants = HashMap<String, MutableSet<Grant>>()
     private val listeners = ArrayList<(String, Grant) -> Unit>()
@@ -187,14 +166,12 @@ sealed interface GateVerdict {
     data class Pass(val text: String? = null) : GateVerdict
 
     /**
-     * [reason] is a sentence for people. For a driving block, [drivingCode] is `:vehicle`'s stable decision code
-     * (`driving_speed`): branch on that, never on the sentence. [unanswered]: nobody said no, but nobody said yes in time either.
+     * [reason] is a sentence for people. [unanswered]: nobody said no, but nobody said yes in time either.
      */
     data class Blocked(
         val stage: GateStage,
         val status: ResultStatus,
         val reason: String,
-        val drivingCode: String? = null,
         val unanswered: Boolean = false,
     ) : GateVerdict
 }
@@ -216,7 +193,6 @@ sealed interface GateVerdict {
 class Gate(
     private val switches: CapabilitySwitch,
     private val permissions: AppPermissions,
-    private val monitor: DrivingMonitor,
     private val confirmations: ConfirmationPort,
     private val metrics: AssistantMetrics,
     /** An app's name for a question to the person. */
@@ -382,7 +358,6 @@ class Gate(
         }
         notAllowed(assessment)?.let { app -> allow(tool, app, assessment.readsScreen, task, said, assessment.meant)?.let { return it } }
         assessment.app?.takeIf { assessment.needsControlGrant && assessment.readsScreen }?.let { shareScreen(tool, it, task) }
-        monitor.recheck()
         var text: String? = null
         assessment.consequence?.let { consequence ->
             val answer = ask(tool.name, consequence, task)
@@ -520,14 +495,9 @@ class Gate(
         over && countdown.running.value
     }
 
-    private fun blocked(
-        stage: GateStage,
-        status: ResultStatus,
-        reason: String,
-        drivingCode: String? = null,
-    ): GateVerdict.Blocked {
+    private fun blocked(stage: GateStage, status: ResultStatus, reason: String): GateVerdict.Blocked {
         metrics.count(Counter.GATE_BLOCKED)
-        return GateVerdict.Blocked(stage, status, reason, drivingCode)
+        return GateVerdict.Blocked(stage, status, reason)
     }
 
     private companion object {

@@ -57,7 +57,6 @@ internal sealed interface Plan {
      */
     data class Ready(
         val document: ScreenDocument,
-        val kind: EditKind,
         val named: NamedScreen? = null,
         val namedChange: NamedChange? = null,
         val noRoom: String? = null,
@@ -69,8 +68,8 @@ internal sealed interface Plan {
 }
 
 /**
- * Turns one [EditOp] and the live document into a candidate document. Pure: nothing is checked for capability, driving
- * or fit here, and nothing is written. Undo and Restore need history and are planned by [ScreenEditor].
+ * Turns one [EditOp] and the live document into a candidate document. Pure: nothing is checked for capability or fit
+ * here, and nothing is written. Undo and Restore need history and are planned by [ScreenEditor].
  */
 internal class EditPlanner(
     private val solver: LayoutSolver,
@@ -98,17 +97,17 @@ internal class EditPlanner(
             is EditOp.ReplaceContent -> ifPane(live, op.pane) {
                 val plain = live.replacing(op.pane, op.content)
                 val sized = if (fits(plain)) null else room.reflowed(plain, displays)?.takeIf(fits)
-                Plan.Ready(sized ?: plain, EditKind.DETAILED)
+                Plan.Ready(sized ?: plain)
             }
 
             is EditOp.Arrange -> {
-                live.arranged(op.set ?: live.sets.current, op.root, op.new, op.ground, shape)?.let { Plan.Ready(it, EditKind.SIMPLE) }
+                live.arranged(op.set ?: live.sets.current, op.root, op.new, op.ground, shape)?.let { Plan.Ready(it) }
                     ?: Plan.Refused("That set isn't there anymore.")
             }
 
             is EditOp.VisitSet -> when {
                 op.set == live.sets.current -> Plan.Refused("That set is already on screen.")
-                else -> live.visiting(op.set)?.let { Plan.Ready(it, EditKind.SIMPLE, step = false) }
+                else -> live.visiting(op.set)?.let { Plan.Ready(it, step = false) }
                     ?: Plan.Refused("That set isn't there anymore.")
             }
 
@@ -116,21 +115,21 @@ internal class EditPlanner(
                 val pane = Pane(live.paneIdFor(op.content), op.content)
                 val own = live.allSets.firstOrNull { set -> set.layout.panes.singleOrNull()?.id == pane.id }
                 when {
-                    own == null -> Plan.Ready(live.withSet(ScreenLayout.single(pane), pane.id, op.shown), EditKind.SIMPLE)
+                    own == null -> Plan.Ready(live.withSet(ScreenLayout.single(pane), pane.id, op.shown))
                     own.id == live.sets.current || !op.shown -> Plan.Refused("It already has a set of its own.")
-                    else -> Plan.Ready(live.visiting(own.id)!!, EditKind.SIMPLE, step = false)
+                    else -> Plan.Ready(live.visiting(own.id)!!, step = false)
                 }
             }
 
-            is EditOp.CloseSet -> live.withoutSet(op.set)?.let { Plan.Ready(it, EditKind.SIMPLE) }
+            is EditOp.CloseSet -> live.withoutSet(op.set)?.let { Plan.Ready(it) }
                 ?: Plan.Refused("That's the only set.")
 
-            is EditOp.MoveSet -> live.movingSet(op.set, op.to)?.let { Plan.Ready(it, EditKind.SIMPLE) }
+            is EditOp.MoveSet -> live.movingSet(op.set, op.to)?.let { Plan.Ready(it) }
                 ?: Plan.Refused("That set isn't there anymore.")
 
             is EditOp.CloseApp ->
                 if (live.openPanes.none { it.id == op.pane }) Plan.Refused("That app isn't open.")
-                else Plan.Ready(live.closing(op.pane), EditKind.SIMPLE)
+                else Plan.Ready(live.closing(op.pane))
 
             is EditOp.AddPane -> addPane(op, live, profile, displays, fits)
             is EditOp.ClosePane -> ifPane(live, op.pane) {
@@ -145,7 +144,7 @@ internal class EditPlanner(
                             panes = layout.panes.filterNot { it.id == op.pane },
                         ).mapArrangements { it.without(op.pane) ?: it })
                 }
-                Plan.Ready(doc.copy(fullscreen = live.fullscreen?.takeIf { it != op.pane }), EditKind.SIMPLE)
+                Plan.Ready(doc.copy(fullscreen = live.fullscreen?.takeIf { it != op.pane }))
             }
 
             is EditOp.MovePane -> when {
@@ -157,10 +156,7 @@ internal class EditPlanner(
                             Plan.Refused("That's the only window here.")
                         } else {
                             val moved = removed.withPaneBeside(op.beside, op.pane, op.side)
-                            Plan.Ready(
-                                live.copy(layout = layout.withArrangementFor(shape, moved)),
-                                EditKind.DETAILED
-                            )
+                            Plan.Ready(live.copy(layout = layout.withArrangementFor(shape, moved)))
                         }
                     }
                 }
@@ -171,29 +167,22 @@ internal class EditPlanner(
                 else -> ifPane(live, op.first) {
                     ifPane(live, op.second) {
                         val swapped = layout.arrangementFor(shape).swapped(op.first, op.second)
-                        Plan.Ready(live.copy(layout = layout.withArrangementFor(shape, swapped)), EditKind.DETAILED)
+                        Plan.Ready(live.copy(layout = layout.withArrangementFor(shape, swapped)))
                     }
                 }
             }
 
             is EditOp.DockPane -> ifPane(live, op.pane) { dock(op, live, profile, fits) }
-            is EditOp.Fullscreen -> ifPane(live, op.pane) { Plan.Ready(live.copy(fullscreen = op.pane), EditKind.SIMPLE) }
+            is EditOp.Fullscreen -> ifPane(live, op.pane) { Plan.Ready(live.copy(fullscreen = op.pane)) }
 
             EditOp.ExitFullscreen ->
-                if (live.fullscreen == null) Plan.Refused("No window is full screen.") else Plan.Ready(
-                    live.copy(
-                        fullscreen = null
-                    ), EditKind.SIMPLE
-                )
+                if (live.fullscreen == null) Plan.Refused("No window is full screen.") else Plan.Ready(live.copy(fullscreen = null))
 
-            is EditOp.SetDockPosition -> Plan.Ready(
-                live.copy(rail = live.rail.copy(dock = op.position, autoDock = false)),
-                EditKind.DETAILED
-            )
+            is EditOp.SetDockPosition -> Plan.Ready(live.copy(rail = live.rail.copy(dock = op.position, autoDock = false)))
 
-            EditOp.UseDefaultDock -> Plan.Ready(live.copy(rail = live.rail.copy(autoDock = true)), EditKind.DETAILED)
+            EditOp.UseDefaultDock -> Plan.Ready(live.copy(rail = live.rail.copy(autoDock = true)))
 
-            is EditOp.SetTheme -> Plan.Ready(live.copy(theme = op.theme), EditKind.SIMPLE)
+            is EditOp.SetTheme -> Plan.Ready(live.copy(theme = op.theme))
             is EditOp.ReplaceScreen -> Plan.Ready(
                 live.copy(
                     layout = op.layout,
@@ -202,7 +191,6 @@ internal class EditPlanner(
                     activeScreen = null,
                     fullscreen = null,
                 ),
-                EditKind.DETAILED,
             )
 
             is EditOp.SaveAs -> {
@@ -214,7 +202,6 @@ internal class EditPlanner(
 
                     else -> Plan.Ready(
                         live.copy(activeScreen = name),
-                        EditKind.SIMPLE,
                         named = NamedScreen(name, layout)
                     )
                 }
@@ -233,7 +220,7 @@ internal class EditPlanner(
                         there != null -> live.visiting(there.id)!!
                         else -> live.withSet(opened, ground = null, shown = true)
                     }
-                    Plan.Ready(doc.copy(activeScreen = screen.name), EditKind.SIMPLE)
+                    Plan.Ready(doc.copy(activeScreen = screen.name))
                 }
             }
 
@@ -251,7 +238,6 @@ internal class EditPlanner(
                         val change = NamedChange.Rename(existing.name, to)
                         Plan.Ready(
                             live.copy(activeScreen = change.remap(live.activeScreen)),
-                            EditKind.DETAILED,
                             namedChange = change,
                         )
                     }
@@ -270,14 +256,13 @@ internal class EditPlanner(
                         val change = NamedChange.Delete(existing.name)
                         Plan.Ready(
                             live.copy(activeScreen = change.remap(live.activeScreen)),
-                            EditKind.DETAILED,
                             namedChange = change,
                         )
                     }
                 }
             }
 
-            EditOp.Reset -> Plan.Ready(defaults().copy(revision = live.revision), EditKind.SIMPLE)
+            EditOp.Reset -> Plan.Ready(defaults().copy(revision = live.revision))
             EditOp.Undo, is EditOp.RestoreRevision -> error("planned by ScreenEditor")
         }
     }
@@ -300,7 +285,7 @@ internal class EditPlanner(
         val ways = layout.arrangementFor(shape).dockings(op.pane, op.edge)
             .map { live.copy(layout = layout.withArrangementFor(shape, it)) }
         // When none fits, the fit stage refuses the first and says why.
-        return Plan.Ready(ways.firstOrNull(fits) ?: ways.first(), EditKind.DETAILED)
+        return Plan.Ready(ways.firstOrNull(fits) ?: ways.first())
     }
 
     /**
@@ -319,7 +304,7 @@ internal class EditPlanner(
         // An app is one app, whichever set it is in. Asked for by itself it is gone to; beside something here, it comes here too.
         val known = live.paneIdFor(op.content).takeIf { id -> id !in layout.ids && live.openPanes.any { it.id == id } }
         val home = known?.takeIf { op.beside == null }?.let { id -> live.sets.others.firstOrNull { id in it.layout.ids } }
-        if (home != null) return Plan.Ready(live.visiting(home.id)!!, EditKind.SIMPLE, step = false)
+        if (home != null) return Plan.Ready(live.visiting(home.id)!!, step = false)
         val id = known ?: op.newPane ?: live.freshId()
         if (layout.content(id) != null) return Plan.Refused("There's already a window with that id.")
         // Every arrangement the document has gets the pane, so each keeps every pane.
@@ -329,18 +314,18 @@ internal class EditPlanner(
         val most = displays.minOfOrNull { it.maxWindows } ?: profile.maxWindows
         if (layout.panes.size >= most) {
             val close = room.smallestFirst(live, profile).firstOrNull()?.let { " Close ${fit.label(it.content)} first." }
-            return Plan.Ready(asked, EditKind.DETAILED, noRoom = "A set holds at most $most windows." + close.orEmpty())
+            return Plan.Ready(asked, noRoom = "A set holds at most $most windows." + close.orEmpty())
         }
         val askedFits = fits(asked)
         if (askedFits && (pane.content != PaneContent.Empty || room.holdsAnything(asked, id, displays))) {
-            return Plan.Ready(asked, EditKind.DETAILED)
+            return Plan.Ready(asked)
         }
         val wanted = WindowRoom.Wanted(pane, op.beside, op.side)
         val placed = room.add(live, wanted, displays)?.let { doc -> doc.rested().let { withPairing(it, profile, id).takeIf(fits) ?: it } }
         return when {
-            placed != null && fits(placed) -> Plan.Ready(placed, EditKind.DETAILED)
-            askedFits -> Plan.Ready(asked, EditKind.DETAILED)
-            else -> Plan.Ready(asked, EditKind.DETAILED, noRoom = noRoom(live, wanted, displays))
+            placed != null && fits(placed) -> Plan.Ready(placed)
+            askedFits -> Plan.Ready(asked)
+            else -> Plan.Ready(asked, noRoom = noRoom(live, wanted, displays))
         }
     }
 

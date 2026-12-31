@@ -12,7 +12,6 @@ import dev.quantumbagel.autobahn.core.screen.PaneContent
 import dev.quantumbagel.autobahn.core.screen.PaneId
 import dev.quantumbagel.autobahn.core.screen.RailItem
 import dev.quantumbagel.autobahn.core.screen.ScreenDocument
-import dev.quantumbagel.autobahn.core.store.ScreenStore
 import dev.quantumbagel.autobahn.core.tile.TapEffect
 import dev.quantumbagel.autobahn.core.tile.TileRegistry
 
@@ -23,7 +22,7 @@ sealed interface TapResult {
     /** A tile pane: its registered tap handler ran and returned [effect]. */
     data class Tile(val pane: PaneId, val tileId: String, val effect: TapEffect) : TapResult
 
-    /** A pane that is not a tile (app, widget, empty); the host decides, e.g. after checking its input permit. */
+    /** A pane that is not a tile (app, empty); the host decides, e.g. after checking its input permit. */
     data class OtherPane(val pane: PaneId, val content: PaneContent) : TapResult
 
     data class Divider(val ref: DividerRef) : TapResult
@@ -38,17 +37,8 @@ sealed interface TapResult {
  * or a pane, running tile tap handlers from the [registry]. The Android renderer and the car link feed their touches
  * through this same path, so a test here proves what a tap on the car does.
  *
- * **Which document it hit-tests** depends on how it is built; the document is read again on every call, so it follows
- * edits:
- *
- * | Constructor                                | Document                                                                      |
- * | ------------------------------------------ | ----------------------------------------------------------------------------- |
- * | `HeadlessDashboard(editor, registry, profile)`       | the editor's **live** screen: saved, plus any temporary (mid-edit, unsaved) changes |
- * | `HeadlessDashboard(store, registry, profile)`        | the store's **saved** head only; temporary changes are invisible to it        |
- * | `HeadlessDashboard({ document }, registry, profile)` | whatever the lambda returns (a presented or transformed copy, a test document) |
- *
- * What is drawn while a person is editing is the live screen, so a renderer or a car link that must hit-test what the
- * person sees uses the editor form.
+ * [document] is read again on every call, so it follows edits. A renderer or a car link that must hit-test what the person
+ * sees passes the editor, whose live screen that is.
  */
 class HeadlessDashboard(
     private val document: () -> ScreenDocument,
@@ -56,11 +46,7 @@ class HeadlessDashboard(
     private val profile: DisplayProfile,
     compat: CompatProfiles = CompatProfiles.builtIn(),
 ) {
-    /** The **saved** head of [store] (temporary changes are not in a store). See the table on the class. */
-    constructor(store: ScreenStore, registry: TileRegistry, profile: DisplayProfile) :
-            this({ store.read().head.document }, registry, profile)
-
-    /** The **live** screen of [editor], temporary changes included. See the table on the class. */
+    /** The live screen of [editor]. */
     constructor(
         editor: ScreenEditor,
         registry: TileRegistry,

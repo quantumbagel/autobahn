@@ -58,13 +58,10 @@ class AssistedControlService : AccessibilityService() {
 
         override val seesOtherDisplays: Boolean get() = Build.VERSION.SDK_INT >= Build.VERSION_CODES.R
 
-        // getWindows() covers the phone's own display only.
-        override fun windows(displayId: Int): List<A11yWindow>? = when {
-            displayId == Display.DEFAULT_DISPLAY -> service.windows
-            Build.VERSION.SDK_INT >= Build.VERSION_CODES.R -> listed(displayId) ?: if (forgets()) listed(displayId) else null
-
-            else -> null
-        }?.sortedByDescending { it.layer }?.map(::Window)
+        override fun windows(displayId: Int): List<A11yWindow>? {
+            if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) return null
+            return (listed(displayId) ?: if (forgets()) listed(displayId) else null)?.sortedByDescending { it.layer }?.map(::Window)
+        }
 
         @RequiresApi(Build.VERSION_CODES.R)
         private fun listed(displayId: Int) = service.windowsOnAllDisplays.get(displayId)?.takeIf { it.isNotEmpty() }
@@ -90,8 +87,6 @@ class AssistedControlService : AccessibilityService() {
             val all = service.windowsOnAllDisplays
             return (0 until all.size()).firstOrNull { i -> all.valueAt(i).any { it.id == windowId } }?.let(all::keyAt)
         }
-
-        override fun globalBack(): Boolean = service.performGlobalAction(GLOBAL_ACTION_BACK)
 
         override fun restrictEventsTo(packages: Set<String>) {
             val info = service.serviceInfo ?: return

@@ -265,9 +265,8 @@ abstract class EditTool(protected val host: DashboardHost, protected val log: Ed
     protected fun ToolContext.ask(question: String, among: List<Candidate>): ToolResult =
         result(this@EditTool, ResultStatus.NEEDS_CLARIFICATION, question, clarification = among)
 
-    /** The app itself runs in that window, rather than Autobahn drawing something for it. */
-    protected fun runs(content: PaneContent?): Boolean =
-        content is PaneContent.App && content.mode.presentation.isIndependentApp
+    /** An app runs in that window, rather than Autobahn drawing something of its own. */
+    protected fun runs(content: PaneContent?): Boolean = content is PaneContent.App
 
     /** The set on screen in words, once it became another one. */
     protected fun nowOnScreen(): String = host.view().sets.first { it.current }.apps.let {

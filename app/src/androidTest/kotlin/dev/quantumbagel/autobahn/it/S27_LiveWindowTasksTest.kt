@@ -13,6 +13,9 @@ import dev.quantumbagel.autobahn.assistant.android.provider.VaultChatProvider
 import dev.quantumbagel.autobahn.assistant.android.settings.CredentialField
 import dev.quantumbagel.autobahn.assistant.gate.AppPermissions
 import dev.quantumbagel.autobahn.assistant.gate.Grant
+import dev.quantumbagel.autobahn.assistant.gate.InMemoryGrantStore
+import dev.quantumbagel.autobahn.assistant.memory.InMemoryPreferenceStore
+import dev.quantumbagel.autobahn.assistant.memory.LongTermMemory
 import dev.quantumbagel.autobahn.assistant.port.*
 import dev.quantumbagel.autobahn.assistant.provider.*
 import dev.quantumbagel.autobahn.assistant.session.AssistantSession
@@ -21,6 +24,8 @@ import dev.quantumbagel.autobahn.assistant.session.TurnStatus
 import dev.quantumbagel.autobahn.assistant.session.UserInput
 import dev.quantumbagel.autobahn.assistant.tool.ToolRegistry
 import dev.quantumbagel.autobahn.assistant.tools.*
+import dev.quantumbagel.autobahn.assistant.ways.SearchDoors
+import dev.quantumbagel.autobahn.assistant.ways.WayBook
 import dev.quantumbagel.autobahn.carlink.CarLinkPhase
 import dev.quantumbagel.autobahn.core.edit.*
 import dev.quantumbagel.autobahn.core.pane.PaneState
@@ -48,7 +53,7 @@ class S27_LiveWindowTasksTest {
     private val labels = mapOf(PROBE to "probe (embeddable)", CALC to "Calculator", CLOCK to "Clock")
     private val apps = object : AppCatalogPort {
         override fun installed() = labels.map { (pkg, name) ->
-            InstalledApp(pkg, name, setOf(HostingMode.EMBEDDED), false, if (pkg == PROBE) "accessibility" else null)
+            InstalledApp(pkg, name, true, false, if (pkg == PROBE) "accessibility" else null)
         }
     }
     private val hosting = AppWindowsHosting(
@@ -94,7 +99,7 @@ class S27_LiveWindowTasksTest {
 
     private fun session(scope: CoroutineScope): AssistantSession {
         val dashboard = checkNotNull(runtime.session?.dashboard)
-        val grants = AppPermissions().apply { grant(PROBE, Grant.CONTROL) }
+        val grants = AppPermissions(InMemoryGrantStore()).apply { grant(PROBE, Grant.CONTROL) }
         val probeOnly = AssistedControlHub.host == null && Args.flag("probeRunner")
         report("probeRunner", probeOnly)
         val real = AssistedAppControl(
@@ -115,11 +120,11 @@ class S27_LiveWindowTasksTest {
         val log = EditLog()
         val tools = ToolRegistry.of(listOf(
             InstalledAppsTool(apps), WindowPlaceTool(dashboard, log), WindowChangeTool(dashboard, log), WindowCloseTool(dashboard, log),
-            AppActionTool(restricted, dashboard, c.clock),
+            AppActionTool(restricted, dashboard, c.clock, doors = SearchDoors(WayBook(InMemoryPreferenceStore())) { 0 }),
         ))
         return AssistantSession(
             provider(), tools, c.deviceMonitor, ConfirmationPort { ConfirmationAnswer.DECLINED }, c.clock, scope,
-            dashboard, apps, permissions = grants,
+            dashboard, apps, permissions = grants, memory = LongTermMemory(InMemoryPreferenceStore(), c.clock),
             limits = SessionLimits(maxToolRounds = 4, maxAppRounds = 5, providerTimeoutMs = 20_000, turnTimeoutMs = 50_000, appTurnExtraMs = 10_000),
         )
     }
@@ -206,7 +211,7 @@ class S27_LiveWindowTasksTest {
             val failures = mutableListOf<String>()
             try {
                 val p = PaneId("p1")
-                val probe = PaneContent.App(PROBE, HostingMode.EMBEDDED, labels.getValue(PROBE))
+                val probe = PaneContent.App(PROBE, labels.getValue(PROBE))
                 onEditor { edit(EditOp.ReplaceScreen(ScreenLayout(listOf(Pane(p, probe)), LayoutNode.Leaf(p)))) }
                 Device.await("probe live", 25_000) { interactive(PROBE) }
                 val split = { interactive(PROBE, CALC) && bounds(PROBE).x < bounds(CALC).x && typed("Orbit 42") }

@@ -9,8 +9,8 @@
   asked for apart from it, for the weather, places nearby and the parking spot;
   :assistant-android INTERNET for configured providers and
   RECORD_AUDIO (asked on the first Talk) and the calendar (asked beforehand, or at the first question about it).
-  The launcher query only lets the pin picker list launchable apps and lets a pinned shortcut be opened; it is a
-  visibility declaration, not a permission.
+  The launcher query only lets Autobahn list the apps that can be opened, and open them; it is a visibility declaration,
+  not a permission.
   Backup: nothing goes to a cloud. From Android 12 on, setting up a new phone from this one copies the few files that
   data_extraction_rules.xml names (BackupRulesTest pins them), none of them of :car or :assistant-android.
 -->

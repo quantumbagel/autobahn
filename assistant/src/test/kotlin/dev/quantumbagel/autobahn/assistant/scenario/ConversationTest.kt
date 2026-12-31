@@ -35,7 +35,6 @@ import dev.quantumbagel.autobahn.core.edit.EditOp
 import dev.quantumbagel.autobahn.core.edit.EditRequest
 import dev.quantumbagel.autobahn.core.edit.EditSource
 import dev.quantumbagel.autobahn.core.screen.Axis
-import dev.quantumbagel.autobahn.core.screen.HostingMode
 import dev.quantumbagel.autobahn.core.screen.LayoutNode
 import dev.quantumbagel.autobahn.core.screen.Pane
 import dev.quantumbagel.autobahn.core.screen.PaneContent
@@ -437,7 +436,7 @@ class ConversationTest {
         val r = rig(screen = listOf("tile:clock"), provider = provider)
         r.apps.installed().forEach { r.apps.uninstall(it.packageName) }
         (0 until 150).forEach {
-            r.apps.install(InstalledApp("com.example.number$it.application", "App $it", setOf(HostingMode.EMBEDDED, HostingMode.SHORTCUT), false, null))
+            r.apps.install(InstalledApp("com.example.number$it.application", "App $it", true, false, null))
         }
 
         val out = r.session.submit(UserInput.Typed("open the second of my apps"))
@@ -452,7 +451,7 @@ class ConversationTest {
         assertEquals("app:com.example.number149.application", last.items.single().id)
 
         // What they are for is not what they are called.
-        r.apps.install(InstalledApp("com.example.tunes", "Tunes", setOf(HostingMode.EMBEDDED), false, null, AppKind.MUSIC))
+        r.apps.install(InstalledApp("com.example.tunes", "Tunes", true, false, null, AppKind.MUSIC))
         for (args in listOf("kind" to "music", "query" to "music")) {
             provider.enqueue(step(call("installed_apps", args)), say("Tunes."))
             assertEquals("Tunes", r.session.submit(UserInput.Typed("which music apps do I have?")).exec("installed_apps").result.card!!.let { (it.shape as Card.Rows).rows.single().title })

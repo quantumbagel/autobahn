@@ -3,11 +3,6 @@ package dev.quantumbagel.autobahn.panes
 
 import dev.quantumbagel.autobahn.core.pane.PaneState
 import dev.quantumbagel.autobahn.core.screen.PaneId
-import dev.quantumbagel.autobahn.vehicle.policy.Capability
-import dev.quantumbagel.autobahn.vehicle.policy.CapabilityPolicy
-import dev.quantumbagel.autobahn.vehicle.policy.DrivingDecision
-import dev.quantumbagel.autobahn.vehicle.policy.DrivingMonitor
-import dev.quantumbagel.autobahn.vehicle.policy.capabilityAnswer
 import dev.quantumbagel.autobahn.windows.pane.AppLeftReason
 import dev.quantumbagel.autobahn.windows.pane.PaneFailure
 import kotlin.math.roundToInt
@@ -17,8 +12,6 @@ data class AppPaneContext(
     val slots: Map<PaneId, AppPaneSlot> = emptyMap(),
     /** App windows mode is on. */
     val modeOn: Boolean = false,
-    /** `:vehicle`'s gate for arbitrary app interaction. */
-    val interactionAllowed: Boolean = false,
     /** This host runs app panes live, all but [elsewhere]. The settings preview never does. */
     val liveHere: Boolean = false,
     /**
@@ -57,7 +50,6 @@ data class AppPaneRender(
     val show: AppPaneShow,
     val number: Int,
     val generation: Int,
-    val interactionAllowed: Boolean,
     val offerOpenOnPhone: Boolean,
     /** The live app opened another screen over itself; the pane offers Back. Null otherwise. */
     val covered: AppLeftReason? = null,
@@ -72,32 +64,8 @@ data class AppPaneRender(
     val transforming: Boolean = false,
 )
 
-/**
- * The live gate on input into a hosted app, asked by `:windows` at the moment of every forwarded touch event, Back and
- * focus request (`AppPane(interactionAllowedProvider = …)`), in every host. Allowed only with verified Park or off-trip
- * (`:vehicle`'s arbitrary-app-interaction capability). It reads the monitor's published decision **and** a fresh
- * evaluation that is not published ([DrivingMonitor.view]: a lock and in-memory reads, no I/O, no listener calls), so
- * a reading that went stale since the last tick restricts at once even when the ticker's worker is busy; either one
- * restricting wins. It never blocks on the editor's worker.
- */
-class AppInteractionGate(private val monitor: () -> DrivingMonitor) {
-    fun allowed(): Boolean {
-        val m = monitor()
-        return AppPanePresenter.interactionAllowed(m.decision.value) &&
-                AppPanePresenter.interactionAllowed(m.view().decision)
-    }
-
-    /** `:vehicle`'s sentence for why a hosted app cannot be operated now; null while it can. */
-    fun restrictedSentence(): String? =
-        monitor().capabilityAnswer(Capability.ARBITRARY_APP_INTERACTION).takeIf { it.restricted }?.message
-}
-
 /** Turns a pane, its runtime slot and the host's situation into how it is drawn. Pure. */
 object AppPanePresenter {
-    /** Whether a hosted app may be operated under [decision]: only with verified Park or off-trip. */
-    fun interactionAllowed(decision: DrivingDecision): Boolean =
-        CapabilityPolicy.permits(decision, Capability.ARBITRARY_APP_INTERACTION)
-
     /**
      * [boundHere]: this host's view already shows the pane's current attempt. Such a view stays bound when the other
      * host takes the pane over (`:windows` then shows "Shown on another screen" in it, and hands the app back when the
@@ -127,7 +95,6 @@ object AppPanePresenter {
             show = show,
             number = slot?.number ?: 0,
             generation = slot?.generation ?: 0,
-            interactionAllowed = show == AppPaneShow.LIVE && ctx.interactionAllowed,
             offerOpenOnPhone = show == AppPaneShow.OFF && ctx.onPhone,
             covered = slot?.covered?.takeIf { show == AppPaneShow.LIVE },
             elsewhereLabel = ctx.elsewhereLabel.takeIf { ctx.onPhone && !liveHere && interactive },

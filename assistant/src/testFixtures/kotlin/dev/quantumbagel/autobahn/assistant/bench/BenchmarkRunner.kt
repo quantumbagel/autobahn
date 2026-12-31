@@ -2,12 +2,10 @@
 package dev.quantumbagel.autobahn.assistant.bench
 
 import dev.quantumbagel.autobahn.assistant.bridge.ScreenEditorActionExecutor
-import dev.quantumbagel.autobahn.assistant.bridge.VehicleBridge
 import dev.quantumbagel.autobahn.assistant.dashboard.DashboardHost
 import dev.quantumbagel.autobahn.assistant.day.Due
 import dev.quantumbagel.autobahn.assistant.fake.AssistantRig
 import dev.quantumbagel.autobahn.assistant.fake.DrawnGame
-import dev.quantumbagel.autobahn.assistant.fake.FakeAppCatalog
 import dev.quantumbagel.autobahn.assistant.fake.RigCorpus
 import dev.quantumbagel.autobahn.assistant.fake.ScriptedConfirmations
 import dev.quantumbagel.autobahn.assistant.fake.Screens
@@ -61,9 +59,7 @@ import dev.quantumbagel.autobahn.core.edit.EditSource
 import dev.quantumbagel.autobahn.core.edit.ScreenEditor
 import dev.quantumbagel.autobahn.core.geometry.DisplayProfiles
 import dev.quantumbagel.autobahn.core.screen.Axis
-import dev.quantumbagel.autobahn.core.screen.HostingMode
 import dev.quantumbagel.autobahn.core.screen.LayoutNode
-import dev.quantumbagel.autobahn.core.screen.PaneContent
 import dev.quantumbagel.autobahn.core.screen.PaneId
 import dev.quantumbagel.autobahn.core.screen.ScreenDocument
 import dev.quantumbagel.autobahn.core.screen.ThemeMode
@@ -213,7 +209,6 @@ class BenchmarkRunner(
         val rig = AssistantRig(
             now = now, scope = scope, corpus = corpus,
             initialScreen = { apps ->
-                if (live) inWindows(apps)
                 val descriptors = screen?.rest?.split(' ')?.filter { it.isNotBlank() } ?: empty
                 Screens.row(descriptors, apps, if (screen?.verb == "screen-column") Axis.COLUMN else Axis.ROW)
             },
@@ -238,11 +233,6 @@ class BenchmarkRunner(
         } finally {
             rig.session.close()
         }
-    }
-
-    /** As the app lists them with App windows on: every app that can be opened runs in a window. */
-    private fun inWindows(apps: FakeAppCatalog) = apps.installed().forEach {
-        apps.install(it.copy(hostingModes = setOf(HostingMode.EMBEDDED, HostingMode.SHORTCUT)))
     }
 
     private suspend fun play(task: BenchTask, s: State, setup: List<BenchLine>): TaskResult {
@@ -407,6 +397,7 @@ class BenchmarkRunner(
             }
 
             "uninstall" -> r.apps.uninstall(line.rest)
+            "windows-off" -> r.apps.installed().forEach { r.apps.install(it.copy(runsInWindow = false)) }
             "profile" -> r.profile = if (line.rest == "compact") DisplayProfiles.COMPACT else DisplayProfiles.WIDE_CAR
             "saved" -> {
                 val e = r.editor
@@ -430,10 +421,7 @@ class BenchmarkRunner(
                 val rule = AutomationRule(
                     words[0], words.drop(2).joinToString(" ").ifEmpty { words[0] }, Trigger.BecameParked(),
                     actions = listOf(
-                        ActionSpec(
-                            ScreenEditorActionExecutor.OPEN_APP,
-                            mapOf("package" to words[1], "mode" to "system_split")
-                        )
+                        ActionSpec(ScreenEditorActionExecutor.OPEN_APP, mapOf("package" to words[1]))
                     ),
                 )
                 r.engine.propose(rule)
@@ -445,7 +433,7 @@ class BenchmarkRunner(
                 val (hour, minute) = words[0].split(':').map { it.toInt() }
                 val rule = AutomationRule(
                     "wake", words.drop(2).joinToString(" "), Trigger.TimeOfDay(hour * 60 + minute),
-                    actions = listOf(ActionSpec(ScreenEditorActionExecutor.OPEN_APP, mapOf("package" to words[1], "mode" to "system_split"))),
+                    actions = listOf(ActionSpec(ScreenEditorActionExecutor.OPEN_APP, mapOf("package" to words[1]))),
                 )
                 r.engine.propose(rule)
                 r.engine.approve(rule.id, r.engine.preview(rule.id)!!.fingerprint)
@@ -615,15 +603,15 @@ class BenchmarkRunner(
         lateinit var replay: ReplaySession
         val clock = Clock { replay.clock.nowMs() }
         val store by lazy { InMemoryScreenStore(r.editor.live.copy(revision = 1), clock).also { s.replayStore = it } }
+        // The benchmark's own "every content can be shown"; the editor's default refuses apps.
+        val everything = CapabilityCheck { CapabilityVerdict.Supported }
         val host by lazy {
             val editor = ScreenEditor(
                 store,
                 r.tiles,
                 clock,
                 { DisplayProfiles.WIDE_CAR },
-                VehicleBridge.parkGate { replay.monitor },
-                // The benchmark's own "every content can be shown"; the editor's default refuses apps.
-                CapabilityCheck { CapabilityVerdict.Supported })
+                everything)
             DashboardHost(
                 editor,
                 r.tiles,
@@ -632,7 +620,7 @@ class BenchmarkRunner(
             )
         }
         replay =
-            ReplaySession(timeline, r.signals, rules = r.engine.rules(), executor = ScreenEditorActionExecutor { host })
+            ReplaySession(timeline, r.signals, rules = r.engine.rules(), executor = ScreenEditorActionExecutor(everything) { host })
         r.engine = replay.engine
         replay.runToEnd()
         s.replay = replay
@@ -774,11 +762,6 @@ class BenchmarkRunner(
             }
 
             "went-to" -> r.navigation.requests.lastOrNull()?.first?.placeId.let { if (it == w[1]) null else fail(it) }
-
-            "mode" -> {
-                val mode = (paneOf(w[1])?.content as? PaneContent.App)?.mode?.name?.lowercase()
-                if (mode == w[2]) null else fail(mode)
-            }
 
             "mic-closed" -> if (!r.audio.captureOpen) null else fail("capture open")
             "memory" -> if (r.memory.view().size == w[1].toInt()) null else fail(r.memory.view().map { it.key })

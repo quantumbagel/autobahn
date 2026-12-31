@@ -29,7 +29,6 @@ import dev.quantumbagel.autobahn.assistant.tool.WhatToSay
 import dev.quantumbagel.autobahn.assistant.android.ports.AppPaneHosting
 import dev.quantumbagel.autobahn.assistant.android.ports.AppWindowsTools
 import dev.quantumbagel.autobahn.assistant.android.ports.ClockToday
-import dev.quantumbagel.autobahn.assistant.android.ports.DisplayMode
 import dev.quantumbagel.autobahn.assistant.android.ports.IntentLauncher
 import dev.quantumbagel.autobahn.assistant.android.ports.IntentNavigation
 import dev.quantumbagel.autobahn.assistant.android.ports.PageFetcher
@@ -79,7 +78,6 @@ import dev.quantumbagel.autobahn.assistant.gate.Grant
 import dev.quantumbagel.autobahn.assistant.android.journal.JournalFiles
 import dev.quantumbagel.autobahn.assistant.journal.Journal
 import dev.quantumbagel.autobahn.assistant.journal.Noted
-import dev.quantumbagel.autobahn.assistant.memory.InMemoryPreferenceStore
 import dev.quantumbagel.autobahn.assistant.memory.LongTermMemory
 import dev.quantumbagel.autobahn.assistant.memory.PreferenceStore
 import dev.quantumbagel.autobahn.assistant.metrics.AssistantMetrics
@@ -160,7 +158,6 @@ class AssistantDeps(
     val showAgain: ((PaneId, PaneContent) -> Unit)? = null,
     /** The pane the person last focused, for "it", "smaller" without a pane; default: the pane runtime's focus. */
     val focus: (() -> PaneId?)? = null,
-    val displayMode: () -> DisplayMode = { DisplayMode.LOCAL },
     /** Shows the RECORD_AUDIO prompt; null while no phone Activity is in front. */
     val micPermission: () -> MicPermissionRequester? = { null },
     /** The car's microphone and reply audio, when a car is connected and the car module provides them. */
@@ -270,10 +267,10 @@ interface AssistantPlatform {
     fun preferences(): PreferenceStore
 
     /** Where [PeopleBook] keeps what it learned. */
-    fun peopleStore(): PreferenceStore = InMemoryPreferenceStore()
+    fun peopleStore(): PreferenceStore
 
     /** Where [WayBook] keeps the ways through apps that worked. */
-    fun wayStore(): PreferenceStore = InMemoryPreferenceStore()
+    fun wayStore(): PreferenceStore
 
     /** The version of an app that is installed. 0 where that can't be told. */
     fun appVersion(packageName: String): Long = 0
@@ -758,26 +755,19 @@ class AssistantRuntime(private val platform: AssistantPlatform, scope: Coroutine
             sessions = platform.activeSessions(),
             clock = deps.clock,
         )
-        var sessionRef: AssistantSession? = null
         val control = AssistedAppControl(
             host = platform::accessibility,
             grants = perms,
             paneApp = { pane -> current().shownApp(pane) },
             clock = deps.clock,
             hosting = deps.appPaneHosting,
-            onTakeover = { pkg ->
-                val pane =
-                    current().live.layout.panes.firstOrNull { (it.content as? PaneContent.App)?.packageName == pkg }?.id
-                // A touch in the app is a takeover, not a choice: the selection must not move.
-                if (pane != null) sessionRef?.manualTakeover(pane)
-            },
             watch = platform::watchAccessibility,
             journal = journal,
             missing = platform::accessibilityMissing,
         )
         platform.listenAccessibility { event -> confinedPoster.post { control.onEvent(event) } }
         val catalog = AndroidAppCatalog(
-            platform.packages(), deps.displayMode, media, { control },
+            platform.packages(), media, { control },
             platform.ownPackage, deps.clock,
             hosting = deps.appPaneHosting, versionOf = platform::appVersion,
             usual = { kind ->
@@ -794,7 +784,7 @@ class AssistantRuntime(private val platform: AssistantPlatform, scope: Coroutine
             places = search.places,
             apps = catalog,
             media = media,
-            navigation = IntentNavigation(platform.intents(), deps.displayMode),
+            navigation = IntentNavigation(platform.intents()),
             control = control,
             today = ClockToday(deps.clock),
             player = deps.player,
@@ -842,7 +832,6 @@ class AssistantRuntime(private val platform: AssistantPlatform, scope: Coroutine
                 settingsController.refresh()
             }
         }
-        sessionRef = session
         session.mic?.captureAllowed = deps.captureAllowed
         if (policyMuted) session.mic?.setPolicyMuted(true)
         audio.events = { e -> session.mic?.onAudio(e) }

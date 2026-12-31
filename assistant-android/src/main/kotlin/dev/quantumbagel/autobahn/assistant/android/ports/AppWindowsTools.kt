@@ -9,23 +9,18 @@ import dev.quantumbagel.autobahn.assistant.tool.ToolContext
 import dev.quantumbagel.autobahn.assistant.tool.ToolRegistry
 import dev.quantumbagel.autobahn.assistant.tool.ToolResult
 import dev.quantumbagel.autobahn.assistant.tool.result
-import dev.quantumbagel.autobahn.core.screen.HostingMode
 import dev.quantumbagel.autobahn.core.screen.PaneContent
 import kotlinx.serialization.json.JsonPrimitive
 
 /**
- * Carries "App windows exist but are off" to the model, which `:assistant`'s ports cannot express: `InstalledApp` has
- * no field for a mode that exists but is unavailable, and `ReferenceResolver` builds an app pane from the modes
- * available *now* (`bestMode`), so with the mode off a placement asks for a shortcut pane. Two thin decorators, nothing
- * else changes:
+ * Carries "App windows exist but are off" to the model, which `:assistant`'s ports cannot express: `InstalledApp` only says
+ * whether an app runs in a window *now*. Two thin decorators, nothing else changes:
  *
  * - `installed_apps`: the result gets the fact [FIELD] (`on`, `off`, `unsupported`), once for all apps.
- * - `window_place` and `sets`: a *new* app window that would only be a shortcut, while the mode exists but is off or unsupported,
- *   is answered `UNSUPPORTED` with that hint and nothing is submitted. Everything else (an `EMBEDDED` pane, an app
- *   already on screen, a tile, a host without the mode) goes to the real tool and `:core`'s own capability check,
- *   which reads the live mode again, so a mode that drops in between is refused there.
- *
- * Hosts with [AppPaneHosting.NONE] see exactly the old behaviour.
+ * - `window_place` and `sets`: a *new* app window, while the mode exists but is off or unsupported, is answered `UNSUPPORTED`
+ *   with that hint and nothing is submitted. Everything else (an app already on screen, a host without the mode) goes to the
+ *   real tool and `:core`'s own capability check, which reads the live mode again, so a mode that drops in between is refused
+ *   there.
  */
 object AppWindowsTools {
     const val FIELD: String = "app_windows"
@@ -83,13 +78,12 @@ private class PlaceWithHint(
 
     override suspend fun execute(args: ToolArgs, ctx: ToolContext): ToolResult {
         val new = (listOfNotNull(args.content("app")) + args.contents("apps"))
-            .firstOrNull { it.existingPane == null && (it.content as? PaneContent.App)?.mode == HostingMode.SHORTCUT }
+            .firstOrNull { it.existingPane == null && it.content is PaneContent.App }
         val app = new?.content as? PaneContent.App
         if (app != null) {
             val now = hosting.embedded()
             val hint = AppWindowsTools.hint(now)
-            val launchable =
-                catalog.installed().any { it.packageName == app.packageName && HostingMode.SHORTCUT in it.hostingModes }
+            val launchable = catalog.capabilities().any { it.packageName == app.packageName && it.launchable }
             if (hint != null && launchable) {
                 val message = when (hint) {
                     AppWindowsHint.OFF ->

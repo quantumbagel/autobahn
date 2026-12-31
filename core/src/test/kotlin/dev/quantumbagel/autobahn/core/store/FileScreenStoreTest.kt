@@ -3,8 +3,6 @@ package dev.quantumbagel.autobahn.core.store
 
 import dev.quantumbagel.autobahn.core.FakeClock
 import dev.quantumbagel.autobahn.core.app
-import dev.quantumbagel.autobahn.core.edit.DrivingCheck
-import dev.quantumbagel.autobahn.core.edit.UNRESTRICTED
 import dev.quantumbagel.autobahn.core.edit.EditOp
 import dev.quantumbagel.autobahn.core.edit.EditRequest
 import dev.quantumbagel.autobahn.core.edit.EditResult
@@ -13,7 +11,6 @@ import dev.quantumbagel.autobahn.core.edit.ScreenEditor
 import dev.quantumbagel.autobahn.core.edit.Stage
 import dev.quantumbagel.autobahn.core.geometry.DisplayProfiles
 import dev.quantumbagel.autobahn.core.id
-import dev.quantumbagel.autobahn.core.pane
 import dev.quantumbagel.autobahn.core.rowDoc
 import dev.quantumbagel.autobahn.core.screen.DefaultScreens
 import dev.quantumbagel.autobahn.core.screen.ThemeRef
@@ -41,7 +38,7 @@ class FileScreenStoreTest {
     private fun open() = FileScreenStore.open(dir, clock) { start }
 
     private fun editor(store: ScreenStore) =
-        ScreenEditor(store, TestTiles.registry(), clock, { DisplayProfiles.WIDE_CAR }, DrivingCheck.UNRESTRICTED)
+        ScreenEditor(store, TestTiles.registry(), clock, { DisplayProfiles.WIDE_CAR })
 
     private fun ScreenEditor.run(op: EditOp): EditResult =
         submit(EditRequest("r${++n}", EditSource.TOUCH, live.revision, op))
@@ -150,17 +147,5 @@ class FileScreenStoreTest {
         assertTrue(store.loadReport is LoadReport.Recovered)
         assertEquals(start, store.read().head.document)
         assertFalse(DefaultScreens.empty().sameContentAs(store.read().head.document))
-    }
-
-    /** Development builds wrote four of the windows, and the whole layout beside them. */
-    @Test
-    fun aLayoutOfMoreThanFourWindowsFromADevelopmentBuildOpensWhole() {
-        val five = (1..5).map { "p$it" }
-        fun layout(ids: List<String>, more: String = "") = """{"panes":${ids.map { """{"id":"$it","content":{"kind":"app","packageName":"com.example.$it","mode":"embedded"}}""" }},
-            "wide":{"kind":"split","axis":"row","children":${ids.map { """{"kind":"pane","pane":"$it"}""" }}}$more}"""
-        Files.createDirectories(dir)
-        Files.write(main(), """{"storeFormat":1,"history":[{"document":{"schemaVersion":1,"revision":1,"layout":${layout(five.take(4), ""","whole":${layout(five)}""")},
-            "rail":{"dock":"start","shortcuts":[],"autoDock":true}},"origin":"edit"}],"revisionFloor":65}""".toByteArray())
-        assertEquals(five, open().read().head.document.layout.ids.map { it.value })
     }
 }

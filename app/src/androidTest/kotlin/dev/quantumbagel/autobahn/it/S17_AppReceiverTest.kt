@@ -7,7 +7,6 @@ import android.view.inspector.WindowInspector
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import dev.quantumbagel.autobahn.car.service.SurfacePhase
 import dev.quantumbagel.autobahn.carlink.CarLinkPhase
-import dev.quantumbagel.autobahn.core.screen.HostingMode
 import dev.quantumbagel.autobahn.core.screen.PaneContent
 import dev.quantumbagel.autobahn.developer.TestTiles
 import dev.quantumbagel.autobahn.headunit.HeadUnitProfile
@@ -61,7 +60,7 @@ class S17_AppReceiverTest {
                 original.layout.panes.firstOrNull { (it.content as? PaneContent.Tile)?.tileId == TestTiles.FIRST }?.id
             assumeTrue("requires the test layout", id != null)
             val pane = checkNotNull(id)
-            val content = PaneContent.App(pkg, HostingMode.EMBEDDED, label)
+            val content = PaneContent.App(pkg, label)
             val bench = Device.developer.bench
             val activity = Device.activity(scenario)
             val host = Device.onMain { activity.window.decorView.display.displayId }

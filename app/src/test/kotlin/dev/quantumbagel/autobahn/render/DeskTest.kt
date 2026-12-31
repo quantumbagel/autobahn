@@ -9,7 +9,6 @@ import dev.quantumbagel.autobahn.core.geometry.LayoutSolver
 import dev.quantumbagel.autobahn.core.geometry.RectDp
 import dev.quantumbagel.autobahn.core.screen.Axis
 import dev.quantumbagel.autobahn.core.screen.DockPosition
-import dev.quantumbagel.autobahn.core.screen.HostingMode
 import dev.quantumbagel.autobahn.core.screen.LayoutNode
 import dev.quantumbagel.autobahn.core.screen.Pane
 import dev.quantumbagel.autobahn.core.screen.PaneContent
@@ -148,7 +147,7 @@ class DeskTest {
     /** "Music full screen", said to the assistant: the edge has to bring the other one back, as when a hand made it so. */
     @Test
     fun uprightTheAppsAreAGridFromTheTopThatIsScrolledAndBesideTheEdgeTheyStayARun() {
-        val apps = (1..40).map { DeskApp(PaneContent.App("app.$it", HostingMode.EMBEDDED), "Name $it") }
+        val apps = (1..40).map { DeskApp(PaneContent.App("app.$it"), "Name $it") }
         fun phone(count: Int, font: Float = 1f) = AppRun(FarPlan(RectDp(0.0, 0.0, 411.0, 842.0), DockPosition.BOTTOM), apps.take(count), emptyList(), sets = false, HEAD_DP, font = font)
         val few = phone(6)
         assertEquals(listOf(4, 2), few.cells.groupBy { it.y }.values.map { it.size })
@@ -163,7 +162,7 @@ class DeskTest {
     /** What a cell has around the icon and the name: 6 dp twice and the mark of an open app. A line of a name is 1.2 times its letters. */
     @Test
     fun iconsGrowWithTheLettersAndLeaveWholeNamesTheirRoomOnEveryDisplay() {
-        val apps = (1..40).map { DeskApp(PaneContent.App("app.$it", HostingMode.EMBEDDED), "Long name $it") }
+        val apps = (1..40).map { DeskApp(PaneContent.App("app.$it"), "Long name $it") }
         val wide = listOf(RectDp(112.0, 0.0, 1051.0, 480.0), RectDp(112.0, 0.0, 688.0, 480.0), RectDp(112.0, 0.0, 802.0, 411.0), RectDp(112.0, 0.0, 1168.0, 800.0))
         val plans = wide.map { FarPlan(it, DockPosition.START) } + listOf(RectDp(0.0, 0.0, 411.0, 842.0), RectDp(0.0, 0.0, 360.0, 568.0)).map { FarPlan(it, DockPosition.BOTTOM) }
         for (plan in plans) for (sets in listOf(false, true)) {
@@ -194,7 +193,7 @@ class DeskTest {
     @Test
     fun aWindowAskedForAloneLeavesTheOthersAtTheEdge() {
         val profile = DisplayProfiles.WIDE_CAR
-        val panes = listOf(music, maps).map { Pane(it, PaneContent.App("com.example.${it.value}", HostingMode.EMBEDDED)) }
+        val panes = listOf(music, maps).map { Pane(it, PaneContent.App("com.example.${it.value}")) }
         val doc = ScreenDocument(revision = 1, layout = ScreenLayout(panes, wide = start.tree), fullscreen = music)
         val plans = DeskPlans(LayoutSolver(), null)
         val desk = plans.rules(doc, profile)

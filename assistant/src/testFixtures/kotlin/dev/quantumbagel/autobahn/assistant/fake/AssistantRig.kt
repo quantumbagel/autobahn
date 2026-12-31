@@ -4,6 +4,7 @@ package dev.quantumbagel.autobahn.assistant.fake
 import dev.quantumbagel.autobahn.assistant.port.AppKind
 import dev.quantumbagel.autobahn.assistant.port.PlaybackState
 import dev.quantumbagel.autobahn.assistant.port.PlaybackStatus
+import dev.quantumbagel.autobahn.vehicle.policy.inMemoryGearDelivery
 import dev.quantumbagel.autobahn.vehicle.signals.UnitSystem
 import dev.quantumbagel.autobahn.vehicle.signals.Units
 import java.util.Locale
@@ -19,6 +20,7 @@ import dev.quantumbagel.autobahn.assistant.day.Moment
 import dev.quantumbagel.autobahn.assistant.gate.AppPermissions
 import dev.quantumbagel.autobahn.assistant.gate.AskingChoices
 import dev.quantumbagel.autobahn.assistant.gate.Grant
+import dev.quantumbagel.autobahn.assistant.gate.InMemoryGrantStore
 import dev.quantumbagel.autobahn.assistant.journal.Journal
 import dev.quantumbagel.autobahn.assistant.memory.InMemoryPreferenceStore
 import dev.quantumbagel.autobahn.assistant.memory.LongTermMemory
@@ -45,14 +47,11 @@ import dev.quantumbagel.autobahn.assistant.ways.WayBook
 import dev.quantumbagel.autobahn.core.Clock
 import dev.quantumbagel.autobahn.core.edit.CapabilityCheck
 import dev.quantumbagel.autobahn.core.edit.CapabilityVerdict
-import dev.quantumbagel.autobahn.core.edit.DrivingCheck
-import dev.quantumbagel.autobahn.core.edit.DrivingVerdict
 import dev.quantumbagel.autobahn.core.edit.ScreenEditor
 import dev.quantumbagel.autobahn.core.geometry.DisplayProfile
 import dev.quantumbagel.autobahn.core.geometry.DisplayProfiles
 import dev.quantumbagel.autobahn.core.pane.PaneRuntime
 import dev.quantumbagel.autobahn.core.screen.Axis
-import dev.quantumbagel.autobahn.core.screen.HostingMode
 import dev.quantumbagel.autobahn.core.screen.LayoutNode
 import dev.quantumbagel.autobahn.core.screen.Pane
 import dev.quantumbagel.autobahn.core.screen.PaneContent
@@ -73,10 +72,8 @@ import dev.quantumbagel.autobahn.vehicle.automation.ActionSpec
 import dev.quantumbagel.autobahn.vehicle.automation.AutomationEngine
 import dev.quantumbagel.autobahn.vehicle.automation.AutomationRule
 import dev.quantumbagel.autobahn.vehicle.automation.InMemoryRunLedger
-import dev.quantumbagel.autobahn.vehicle.policy.Capability
 import dev.quantumbagel.autobahn.vehicle.policy.DrivingMonitor
 import dev.quantumbagel.autobahn.vehicle.policy.LinkEvent
-import dev.quantumbagel.autobahn.vehicle.policy.capabilityAnswer
 import dev.quantumbagel.autobahn.vehicle.signals.GearPosition
 import dev.quantumbagel.autobahn.vehicle.signals.SignalId
 import dev.quantumbagel.autobahn.vehicle.signals.SignalRegistry
@@ -101,16 +98,13 @@ class RigCorpus(
     val appUis: String = """{"apps":[]}""",
 )
 
-/** Screens from content descriptors: `tile:<id>`, `app:<package>` (hosted in its best mode), `empty`. */
+/** Screens from content descriptors: `tile:<id>`, `app:<package>`, `empty`. */
 object Screens {
     fun content(descriptor: String, apps: FakeAppCatalog? = null): PaneContent = when {
         descriptor.startsWith("tile:") -> PaneContent.Tile(descriptor.removePrefix("tile:"))
         descriptor.startsWith("app:") -> {
             val pkg = descriptor.removePrefix("app:")
-            val app = apps?.installed()?.firstOrNull { it.packageName == pkg }
-            val mode = app?.let { dev.quantumbagel.autobahn.assistant.select.ReferenceResolver.bestMode(it) }
-                ?: HostingMode.SYSTEM_SPLIT
-            PaneContent.App(pkg, mode, app?.label)
+            PaneContent.App(pkg, apps?.installed()?.firstOrNull { it.packageName == pkg }?.label)
         }
 
         else -> PaneContent.Empty
@@ -188,7 +182,7 @@ class AssistantRig(
     val clock: Clock = Clock { now() }
     val vehicleClock: VehicleClock = VehicleClock { now() }
     val signalStore = SignalStore(signals, vehicleClock)
-    val monitor = DrivingMonitor(signalStore, vehicleClock)
+    val monitor = DrivingMonitor(signalStore, vehicleClock, gearDelivery = inMemoryGearDelivery())
     val apps = FakeAppCatalog(FixtureCorpus.apps(corpus.apps))
     val paneRuntime = PaneRuntime(clock)
     val paneHost = SimulatedPaneHost({ apps.installed().map { it.packageName }.toSet() }, paneRuntime) { pkg ->
@@ -198,25 +192,14 @@ class AssistantRig(
     val screenStore: ScreenStore =
         storeDir?.let { FileScreenStore.open(it, clock) { first } } ?: InMemoryScreenStore(first, clock)
 
-    /** Hosting modes the device supports per app; an app not installed is left to fail visibly when shown. */
-    private val capability = CapabilityCheck { content ->
-        val app = (content as? PaneContent.App)?.let { c ->
-            apps.installed().firstOrNull { it.packageName == c.packageName } to c
-        }
-        when {
-            app == null || app.first == null -> CapabilityVerdict.Supported
-            app.second.mode == HostingMode.SHORTCUT || app.second.mode in app.first!!.hostingModes -> CapabilityVerdict.Supported
-            else -> CapabilityVerdict.Unsupported("${app.first!!.label} cannot be shown that way on this phone.")
-        }
-    }
-
-    /** The editor's driving check as `:app` wires it: `:vehicle`'s policy answers, from a fresh evaluation. */
-    private val driving = DrivingCheck {
-        val answer = monitor.capabilityAnswer(Capability.DETAILED_LAYOUT_EDITING)
-        if (answer.allowed) DrivingVerdict.Allowed else DrivingVerdict.Restricted(answer.message)
+    /** An app that doesn't run in a window is refused, as with App windows off; one not installed is left to fail visibly when shown. */
+    val capability = CapabilityCheck { content ->
+        val app = (content as? PaneContent.App)?.let { c -> apps.installed().firstOrNull { it.packageName == c.packageName } }
+        if (app == null || app.runsInWindow) CapabilityVerdict.Supported
+        else CapabilityVerdict.Unsupported("Turn on App windows to run ${app.label} here.", passing = true)
     }
     val editor = ScreenEditor(
-        screenStore, tiles, clock, { profile }, driving, capability, defaults = { Screens.row(defaultScreen) },
+        screenStore, tiles, clock, { profile }, capability, defaults = { Screens.row(defaultScreen) },
     )
     private val labels = { pkg: String -> apps.installed().firstOrNull { it.packageName == pkg }?.label }
 
@@ -242,7 +225,7 @@ class AssistantRig(
 
     fun connectCar(screen: List<String> = listOf("empty")) {
         car = ScreenEditor(
-            InMemoryScreenStore(Screens.row(screen, apps), clock), tiles, clock, { profile }, driving, capability, defaults = { Screens.row(defaultScreen) },
+            InMemoryScreenStore(Screens.row(screen, apps), clock), tiles, clock, { profile }, capability, defaults = { Screens.row(defaultScreen) },
         )
     }
 
@@ -276,7 +259,6 @@ class AssistantRig(
     val player = FakePlayer(media, apps).also { p -> apps.usual = { kind -> if (kind == AppKind.MUSIC) p.last() else if (kind == AppKind.MAPS) route.app()?.packageName else null } }
     val control = FakeAppControl(
         FixtureCorpus.appUis(corpus.appUis),
-        embedded = { (editor.live.layout.content(it) as? PaneContent.App)?.mode == HostingMode.EMBEDDED },
     ) { pane ->
         (editor.live.layout.content(pane) as? PaneContent.App)?.packageName
     }.also { c ->
@@ -298,20 +280,20 @@ class AssistantRig(
 
     private fun moment() = Moment(now() + phoneDay.clockOffMs, now(), phoneDay.boot, phoneDay.zone)
     val people = FakePeople(clock)
-    val peopleBook = PeopleBook(clock = clock)
+    val peopleBook = PeopleBook(InMemoryPreferenceStore(), clock)
     val ledger = InMemoryRunLedger()
-    val executor: ActionExecutor = AppActions(ScreenEditorActionExecutor { dashboard })
+    val executor: ActionExecutor = AppActions(ScreenEditorActionExecutor(capability) { dashboard })
     var engine: AutomationEngine = AutomationEngine(signals, monitor, ledger, executor, vehicleClock)
     val automation = SimpleAutomationHost({ engine }, signals) { units }
     val metrics = AssistantMetrics(Journal(now, now))
-    val permissions = AppPermissions()
+    val permissions = AppPermissions(InMemoryGrantStore())
     val memory = LongTermMemory(preferences, clock)
     val registry = StandardTools.registry(
         StandardPorts(web, places, apps, media, navigation, control, this.today, player, this.savedPlaces, day, pages, opener, people.ports, calendar, phone, own, route, here, parked, weather),
         clock, monitor, dashboard, automation, memory, metrics, appActionBounds, { units.system },
         // As in the app: no car's message carries these.
         unreadable = setOf(Signals.IGNITION, Signals.FUEL_RANGE, Signals.BATTERY_LEVEL),
-        peopleBook = peopleBook, cautiousInApps = cautiousInApps, ways = ways ?: WayBook(),
+        peopleBook = peopleBook, cautiousInApps = cautiousInApps, ways = ways ?: WayBook(InMemoryPreferenceStore(), clock),
     ).withAll(extraTools)
     val session = AssistantSession(
         provider, registry, monitor, confirmations, clock, scope, dashboard, apps, tiles, audio,

@@ -47,7 +47,6 @@ import dev.quantumbagel.autobahn.assistant.tool.fact
 import dev.quantumbagel.autobahn.assistant.tool.result
 import dev.quantumbagel.autobahn.assistant.tool.sentenceOf
 import dev.quantumbagel.autobahn.assistant.ways.SearchDoors
-import dev.quantumbagel.autobahn.assistant.ways.WayBook
 import dev.quantumbagel.autobahn.core.Clock
 import dev.quantumbagel.autobahn.core.arrange.WindowSize
 import dev.quantumbagel.autobahn.core.edit.EditOp
@@ -55,10 +54,8 @@ import dev.quantumbagel.autobahn.core.edit.EditRequest
 import dev.quantumbagel.autobahn.core.edit.EditResult
 import dev.quantumbagel.autobahn.core.edit.EditSource
 import dev.quantumbagel.autobahn.core.pane.InputPermit
-import dev.quantumbagel.autobahn.core.screen.HostingMode
 import dev.quantumbagel.autobahn.core.screen.PaneContent
 import dev.quantumbagel.autobahn.core.screen.PaneId
-import dev.quantumbagel.autobahn.vehicle.policy.Capability
 import kotlinx.coroutines.delay
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
@@ -90,7 +87,6 @@ enum class RunEnd {
     PERMISSION_LOST,
     DISCONNECTED,
     STOPPED,
-    STARTED_MOVING,
     PANE_REPLACED,
     HANDED_OVER_SENSITIVE,
     STEP_LIMIT,
@@ -110,10 +106,10 @@ enum class RunEnd {
 /**
  * Operating an app's UI where a supported and permitted mechanism exists: inspect, choose (the model chooses from the
  * inspected nodes), act, observe. A run is bound to one pane, the pane's attach generation and the window token seen
- * at the start; all three, the control grant and the driving policy are re-checked before every step. The token stands for
+ * at the start; all three and the control grant are re-checked before every step. The token stands for
  * the app in that place, so a new activity or a dialog of the same app is followed. After each action the port waits,
  * bounded, for the screen to stop changing before it is read. Manual touch in
- * the pane, a lost permission, disconnect, Stop, moving off, or the pane being replaced end the run. Password and payment fields are never operated and
+ * the pane, a lost permission, disconnect, Stop, or the pane being replaced end the run. Password and payment fields are never operated and
  * never read: touching one ends the run and hands over to the person, that one is on the screen stops nothing. A permission
  * dialog of Android's ends it at once, because it lies over everything.
  *
@@ -134,7 +130,7 @@ class AppActionTool(
     private val playback: (packageName: String) -> PlaybackState? = { null },
     /** Asks about buttons nobody knows ([StepScene.cautious]). What says that it sends, calls, buys, deletes or changes an account asks either way. */
     private val cautious: Boolean = true,
-    private val doors: SearchDoors = SearchDoors(WayBook()) { 0 },
+    private val doors: SearchDoors,
 ) : Tool, LifecycleAware {
     override val name = "app_action"
     override val sayings = Sayings(Topic.WINDOWS, "Find tram videos in my video app")
@@ -317,7 +313,6 @@ class AppActionTool(
             CancelCause.STOP, CancelCause.END, CancelCause.TALK_BARGE_IN -> RunEnd.STOPPED
             CancelCause.DISCONNECT -> RunEnd.DISCONNECTED
             CancelCause.PERMISSION_LOST -> RunEnd.PERMISSION_LOST
-            CancelCause.STARTED_MOVING -> RunEnd.STARTED_MOVING
             CancelCause.MANUAL_TAKEOVER -> RunEnd.MANUAL_TAKEOVER
             CancelCause.PANE_REPLACED -> RunEnd.PANE_REPLACED
             CancelCause.TIMEOUT -> RunEnd.TIME_LIMIT
@@ -340,7 +335,7 @@ class AppActionTool(
         // An app nothing here can operate is not worth a question: the call itself says why.
         val operable = pkg != null && host.lock.away() == null && control.availability(pkg) is ControlAvailability.Available && !outOfReach(args, pkg)
         return Assessment(
-            app = pkg, needsControlGrant = operable, readsScreen = true, driving = Capability.ARBITRARY_APP_INTERACTION,
+            app = pkg, needsControlGrant = operable, readsScreen = true,
         )
     }
 
@@ -923,8 +918,7 @@ class AppActionTool(
         if (token == null) return null to ctx.result(
             this,
             ResultStatus.REJECTED,
-            if (app.mode == HostingMode.EMBEDDED) "${host.label(app)} hasn't come up in its window, or something else is in front there. Try once more."
-            else "${host.label(app)} isn't open in front on your phone.",
+            "${host.label(app)} hasn't come up in its window, or something else is in front there. Try once more.",
             outsideWords = true,
         )
         val r = Run("run-${++runs}", PaneBinding(pane, generation, token, app.packageName), clock.nowMillis())
@@ -1082,7 +1076,6 @@ class AppActionTool(
             RunEnd.REPLACED_BY_NEW_RUN -> "Stopped. A new task started."
             RunEnd.DISCONNECTED -> "Stopped. The connection ended."
             RunEnd.STOPPED -> "Stopped."
-            RunEnd.STARTED_MOVING -> "Stopped. The car started moving."
         }
         val done = if (why == RunEnd.FINISHED && r.steps.isEmpty()) "Nothing was done in the app this time." else "I saw $observed of ${r.steps.size} actions work."
         return ctx.result(

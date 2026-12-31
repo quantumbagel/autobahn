@@ -10,9 +10,9 @@ import dev.quantumbagel.autobahn.core.store.InMemoryScreenStore
 import dev.quantumbagel.autobahn.core.tile.CounterState
 import dev.quantumbagel.autobahn.core.tile.TestTiles
 import dev.quantumbagel.autobahn.core.tile.TileRegistry
-import dev.quantumbagel.autobahn.drive.InteractionPolicy
 import dev.quantumbagel.autobahn.prefs.InMemoryAppPrefs
 import dev.quantumbagel.autobahn.vehicle.policy.DrivingMonitor
+import dev.quantumbagel.autobahn.vehicle.policy.inMemoryGearDelivery
 import dev.quantumbagel.autobahn.vehicle.signals.SignalRegistry
 import dev.quantumbagel.autobahn.vehicle.signals.SignalStore
 import dev.quantumbagel.autobahn.vehicle.time.ManualClock
@@ -22,7 +22,6 @@ import kotlinx.coroutines.test.TestScope
 /** Test doubles for the capability messages: the sentence says which case it is. */
 object FakeMessages : CapabilityMessages {
     override fun notInstalled(label: String) = "$label is not installed"
-    override fun appPanesLater(label: String) = "$label in a pane arrives later"
     override fun needsAppWindows(label: String) = "$label needs App windows"
 }
 
@@ -59,8 +58,7 @@ class HomeFixture(
     val counters = CounterState()
     val registry: TileRegistry = TestTiles.registry(counters)
     val vehicleClock = ManualClock(0)
-    val localMonitor = DrivingMonitor(SignalStore(SignalRegistry.standard(), vehicleClock), vehicleClock)
-    val simulated = kotlinx.coroutines.flow.MutableStateFlow(false)
+    val localMonitor = DrivingMonitor(SignalStore(SignalRegistry.standard(), vehicleClock), vehicleClock, gearDelivery = inMemoryGearDelivery())
 
     /** The connected car's picture. Home is told that it came or went by [AppPaneIntent.Host], as in the app. */
     var car: DisplayProfile? = null
@@ -70,7 +68,6 @@ class HomeFixture(
     /** Those in the car's windows go on behind it. */
     var carGoesOn = false
 
-    val interactions = InteractionPolicy({ localMonitor })
     private var ids = 0
 
     val capability = AppCapabilityCheck(InstalledApps { it in installed }, FakeMessages) { appWindowsOn }
@@ -81,7 +78,6 @@ class HomeFixture(
         openStore = openStore,
         registry = registry,
         compat = CompatProfiles.builtIn(),
-        monitor = localMonitor,
         prefs = prefs,
         clock = Clock { 1_000L },
         capability = capability,
@@ -89,8 +85,6 @@ class HomeFixture(
         defaults = TestTiles::screen,
         optionalServices = optional,
         newRequestId = { "r${++ids}" },
-        simulated = simulated,
-        interactions = interactions,
         appControl = appControl,
         appPanes = dev.quantumbagel.autobahn.panes.AppPaneTracker(Clock { 1_000L }) { onCar -> phoneLocked && !(onCar && carGoesOn) },
     )

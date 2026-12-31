@@ -5,6 +5,8 @@ package dev.quantumbagel.autobahn.talk
 
 import dev.quantumbagel.autobahn.assistant.android.settings.EndpointField
 import dev.quantumbagel.autobahn.assistant.android.ui.ConfirmationUi
+import dev.quantumbagel.autobahn.core.edit.ANY
+import dev.quantumbagel.autobahn.core.edit.CapabilityCheck
 import java.util.Locale
 import dev.quantumbagel.autobahn.vehicle.signals.UnitSystem
 import dev.quantumbagel.autobahn.vehicle.signals.Units
@@ -28,7 +30,6 @@ import dev.quantumbagel.autobahn.assistant.android.provider.SecretCipher
 import dev.quantumbagel.autobahn.assistant.android.provider.SecretStorage
 import dev.quantumbagel.autobahn.assistant.android.provider.VaultState
 import dev.quantumbagel.autobahn.assistant.android.settings.CredentialField
-import dev.quantumbagel.autobahn.assistant.android.settings.InMemoryKeyValueStore
 import dev.quantumbagel.autobahn.assistant.android.settings.KeyValueStore
 import dev.quantumbagel.autobahn.assistant.android.settings.SearchMode
 import dev.quantumbagel.autobahn.assistant.android.settings.SettingsIntent
@@ -49,7 +50,6 @@ import dev.quantumbagel.autobahn.carlink.CarLinkPhase
 import dev.quantumbagel.autobahn.carlink.CarStatus
 import dev.quantumbagel.autobahn.core.Clock
 import dev.quantumbagel.autobahn.core.geometry.DisplayProfiles
-import dev.quantumbagel.autobahn.core.screen.HostingMode
 import dev.quantumbagel.autobahn.core.screen.PaneContent
 import dev.quantumbagel.autobahn.core.screen.PaneId
 import dev.quantumbagel.autobahn.core.screen.RailItem
@@ -102,6 +102,8 @@ class AssistantWiringTest {
         override fun settings(): KeyValueStore = kv
         override fun vault(field: CredentialField) = CredentialVault(sealed.getOrPut(field.name.lowercase()) { MemorySecrets() }, PlainCipher())
         override fun preferences(): PreferenceStore = InMemoryPreferenceStore()
+        override fun peopleStore(): PreferenceStore = InMemoryPreferenceStore()
+        override fun wayStore(): PreferenceStore = InMemoryPreferenceStore()
         override fun access(): SpecialAccessControls = object : SpecialAccessControls {
             override fun mediaAccess() = false
             override fun assistedControl() = ServiceState.OFF
@@ -509,7 +511,7 @@ class AssistantWiringTest {
 
         // A change of it in the editor is that rule and no copy, and what was approved holds until it is saved.
         val units = Units(UnitSystem.METRIC, Locale.ROOT)
-        val editor = AutomationEditor(engine, SignalRegistry.standard(), ScreenEditorActionExecutor { error("nothing runs here") }) { units }
+        val editor = AutomationEditor(engine, SignalRegistry.standard(), ScreenEditorActionExecutor(CapabilityCheck.ANY) { error("nothing runs here") }) { units }
         val open = editor.edit(rule.id)!!.let { editor.change(it, it.draft.copy(name = "At seven", trigger = Trigger.TimeOfDay(420))) }
         assertEquals(rule.fingerprint, engine.rules().single().approval?.fingerprint)
         editor.save(open, open.preview!!.fingerprint, turnOn = false)
@@ -518,7 +520,7 @@ class AssistantWiringTest {
     }
 
     @Test
-    fun anApprovedParkOnlyActionIsHeldBackWhileDrivingAlthoughInteractionIsAllowed() = runTest {
+    fun anApprovedParkOnlyActionIsHeldBackWhileDriving() = runTest {
         val s = Setup(this, temp.root.toPath())
         s.home.controller.start()
         s.host.start()
@@ -537,7 +539,6 @@ class AssistantWiringTest {
         val last = checkNotNull(engine.explain(rule.id)?.lastRun)
         assertEquals(RunStatus.HELD_BACK, last.status)
         assertEquals(HoldReason.POLICY_RESTRICTED, last.holdReason)
-        assertTrue(s.home.interactions.allowed())
     }
 
     @Test

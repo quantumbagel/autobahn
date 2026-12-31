@@ -207,7 +207,6 @@ class S9_BenchCarTest {
         }
         observe(name, "close to restricted, ms", SystemClock.elapsedRealtime() - closedAt)
         assertEquals(SensorLossReason.CHANNEL_CLOSED, monitor.recheck().gear.sensorsLost)
-        Device.await("Home restricted") { Device.home.drive.restricted }
         val lostText = Device.string(R.string.car_data_lost, SensorLossReason.CHANNEL_CLOSED.sentence)
         // The windows can still be changed, and liveness alone does not bring Park back.
         Device.changeWindows("without car data")

@@ -61,9 +61,7 @@ import dev.quantumbagel.autobahn.assistant.tool.fact
 import dev.quantumbagel.autobahn.assistant.tool.plainId
 import dev.quantumbagel.autobahn.assistant.tool.result
 import dev.quantumbagel.autobahn.assistant.tool.sentenceOf
-import dev.quantumbagel.autobahn.core.screen.HostingMode
 import dev.quantumbagel.autobahn.core.screen.PaneContent
-import dev.quantumbagel.autobahn.vehicle.policy.Capability
 import dev.quantumbagel.autobahn.vehicle.policy.DrivingMonitor
 import dev.quantumbagel.autobahn.vehicle.policy.code
 import dev.quantumbagel.autobahn.vehicle.policy.sentence
@@ -92,7 +90,7 @@ class InstalledAppsTool(
     override val plain = PlainWords("I looked at the apps on the phone.", "looking at the apps")
     override val outsideText = OutsideText.NAMES
     override val description =
-        "Find installed apps and what works with each here (can_do): run_in_pane is the real app in a window, shortcut_only is not; browse_media and operate_ui are named where they work. allowed names what the person already allowed. Other tools take an app by the name the person said, without this one."
+        "Find installed apps and what works with each here (can_do): run_in_pane is the app in a window; browse_media and operate_ui are named where they work. allowed names what the person already allowed. Other tools take an app by the name the person said, without this one."
     override val params = listOf(
         Param("query", ParamType.STRING, "An app's name or part of it. Without it, a long list is cut short.", required = false),
         Param("kind", ParamType.STRING, "Instead of a name: what they are for.", required = false, allowed = AppKind.entries.map { it.name.lowercase() }),
@@ -105,7 +103,7 @@ class InstalledAppsTool(
 
     /** One with music that can stand in a window, else the map. Any other could be one they'd rather not have named, such as a bank's. */
     override suspend fun suggestion(): Suggestion? =
-        (catalog.installed().firstOrNull { HostingMode.EMBEDDED in it.hostingModes && it.mediaBrowsable }?.label ?: map())?.let { Suggestion("Open $it") }
+        (catalog.installed().firstOrNull { it.runsInWindow && it.mediaBrowsable }?.label ?: map())?.let { Suggestion("Open $it") }
 
     override suspend fun execute(args: ToolArgs, ctx: ToolContext): ToolResult {
         val q = args.string("query")?.trim()?.lowercase()?.ifEmpty { null }
@@ -123,11 +121,7 @@ class InstalledAppsTool(
         val more = found.size - apps.size
         val items = apps.map { app ->
             val canDo = buildList {
-                when {
-                    app.hostingModes.any { it.presentation.isIndependentApp } -> add("run_in_pane")
-                    HostingMode.MIRROR in app.hostingModes -> add("mirror_only")
-                    HostingMode.SHORTCUT in app.hostingModes -> add("shortcut_only")
-                }
+                if (app.runsInWindow) add("run_in_pane")
                 if (app.mediaBrowsable) add("browse_media")
                 if (app.controlMechanism != null) add("operate_ui")
             }
@@ -141,7 +135,7 @@ class InstalledAppsTool(
                 kind = "app",
                 fields = mapOf("label" to JsonPrimitive(app.label), "can_do" to JsonArray(canDo.map { JsonPrimitive(it) })) +
                         if (allowed.isEmpty()) emptyMap() else mapOf("allowed" to JsonArray(allowed.map { JsonPrimitive(it) })),
-                placeAs = PaneContent.App(app.packageName, ReferenceResolver.bestMode(app), app.label),
+                placeAs = PaneContent.App(app.packageName, app.label),
             )
         }
         return ctx.result(
@@ -159,8 +153,7 @@ class InstalledAppsTool(
     private companion object {
         const val MOST = 40
         val ABILITIES = mapOf(
-            "run_in_pane" to "Opens in a window", "mirror_only" to "Shows the phone's screen", "shortcut_only" to "Opens on its own",
-            "browse_media" to "Can be searched", "operate_ui" to "Can be used for you",
+            "run_in_pane" to "Opens in a window", "browse_media" to "Can be searched", "operate_ui" to "Can be used for you",
         )
     }
 }
@@ -413,7 +406,7 @@ class MediaControlTool internal constructor(
         val what = (item?.let(ReferenceResolver::label) ?: args.string("item"))?.let { "\"$it\"" } ?: "the current item"
         return Assessment(
             // The person's playback keys need no app allowed: Autobahn's own media access is the leave for them.
-            app = app?.packageName, needsControlGrant = app != null, driving = Capability.MEDIA_TRANSPORT, 
+            app = app?.packageName, needsControlGrant = app != null,
             // One that played last can be a browser, too. Playing there is fine, but opening it up is asked.
             meant = chosenApp != null && music.app(chosenApp.packageName)?.kind == AppKind.MUSIC,
             consequence = if (unasked) Consequence(

@@ -17,7 +17,7 @@ enum class DrivingReason {
     GEAR_NOT_PARK,
 }
 
-/** Why there is neither proof of Park nor proof of driving. Treated as driving for every restriction. */
+/** Why there is neither proof of Park nor proof of driving. Never taken for Park. */
 enum class UnknownCause {
     /** The link dropped but the car surface is still ours. Never Park, whatever the last samples said. */
     LINK_LOST,
@@ -39,11 +39,12 @@ enum class UnknownCause {
 }
 
 /**
- * The driving policy's verdict. [restricted] is the one thing most callers need: it is false only for [VerifiedPark]
- * and [OffTrip], so [Unknown] is treated as [Driving] for every restriction.
+ * The driving policy's verdict. It forbids nothing (DECISIONS.md, Driving state): automations and "only while parked"
+ * go by it, and what Autobahn says about the car. [restricted] is false only for [VerifiedPark] and [OffTrip], so
+ * [Unknown] counts as [Driving].
  */
 sealed interface DrivingDecision {
-    /** True when driving restrictions apply. */
+    /** The car may be moving: neither verified Park nor off trip. */
     val restricted: Boolean
 
     /**
@@ -79,7 +80,7 @@ sealed interface DrivingDecision {
             }
     }
 
-    /** No proof either way. Restricted exactly like [Driving]. */
+    /** No proof either way. [restricted] exactly like [Driving]. */
     data class Unknown(val cause: UnknownCause) : DrivingDecision {
         override val restricted: Boolean get() = true
         override val summary: String

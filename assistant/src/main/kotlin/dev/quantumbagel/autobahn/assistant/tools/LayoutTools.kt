@@ -22,7 +22,6 @@ import dev.quantumbagel.autobahn.core.edit.EditOp
 import dev.quantumbagel.autobahn.core.screen.NamedScreen
 import dev.quantumbagel.autobahn.core.screen.ScreenLayout
 import dev.quantumbagel.autobahn.core.screen.ScreenNames
-import dev.quantumbagel.autobahn.vehicle.policy.Capability
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonPrimitive
 
@@ -92,7 +91,6 @@ class LayoutManageTool(host: DashboardHost, log: EditLog) : EditTool(host, log) 
             )
 
             DELETE -> if (old == null) Assessment(noConsequenceBecause = "No saved layout has that name, so there is nothing to delete.") else Assessment(
-                driving = Capability.DETAILED_LAYOUT_EDITING,
                 consequence = Consequence(ConsequenceKind.DELETE_NAMED_SCREEN, "Delete the saved layout \"${old.name}\". This can't be undone."),
             )
 

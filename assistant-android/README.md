@@ -303,8 +303,7 @@ same; otherwise nothing is done and the model gets the new screen. After an act 
 one, at most 4 s. Oversized input is refused, never cut.
 
 **Manual takeover.** The user's touch in that app ends the run and calls `session.manualTakeover`. In a window, Autobahn sees every finger and
-every press of the knob itself, so only that counts there. On the phone's own display a click or a long press that Autobahn didn't cause counts; a
-touch that produces no such event goes unseen.
+every press of the knob itself, so only that counts. A click that Android reports by itself doesn't, and the recording says why.
 
 **Pressing by touch.** Some apps, mostly those made for a television or that draw themselves, name their buttons but offer no click. In a window
 such a control gets one tap (`Touchable`, `AppPaneHosting.tap`) through the companion and the same gate, in the control and under nothing else.

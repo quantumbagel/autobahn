@@ -30,21 +30,6 @@ interface KeyValueStore {
     fun flush(): Boolean = true
 }
 
-class InMemoryKeyValueStore : KeyValueStore {
-    private val map = LinkedHashMap<String, String>()
-
-    override fun get(key: String): String? = map[key]
-
-    override fun put(key: String, value: String?) {
-        if (value == null) map.remove(key) else map[key] = value
-    }
-
-    override fun keys(): Set<String> = map.keys.toSet()
-
-    /** Every stored value, for tests that check nothing secret was written. */
-    fun dump(): String = map.entries.joinToString("\n") { "${it.key}=${it.value}" }
-}
-
 class SharedPreferencesStore(private val prefs: SharedPreferences) : KeyValueStore {
     override fun get(key: String): String? = prefs.getString(key, null)
 

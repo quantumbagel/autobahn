@@ -8,7 +8,6 @@ import dev.quantumbagel.autobahn.car.service.SurfacePhase
 import dev.quantumbagel.autobahn.car.service.SurfaceStatus
 import dev.quantumbagel.autobahn.car.service.TimedSensorBatch
 import dev.quantumbagel.autobahn.core.geometry.DisplayProfiles
-import dev.quantumbagel.autobahn.core.screen.HostingMode
 import dev.quantumbagel.autobahn.core.screen.PaneContent
 import dev.quantumbagel.autobahn.core.screen.PaneId
 import dev.quantumbagel.autobahn.core.screen.changedFrom
@@ -96,7 +95,7 @@ class CarRestoreTest {
         f.controller.start()
         runCurrent()
         f.send(
-            EditIntent.ChooseContent(PaneId("p1"), PaneContent.App(music, HostingMode.EMBEDDED, "Music")),
+            EditIntent.ChooseContent(PaneId("p1"), PaneContent.App(music, "Music")),
             EditIntent.SaveAs("Apps")
         )
         runCurrent()
@@ -117,7 +116,7 @@ class CarRestoreTest {
         r.car(speedE3 = 14_000, gear = SensorBatch.GEAR_DRIVE) // driving
         assertTrue(r.f.localMonitor.recheck().decision is DrivingDecision.Driving)
         assertEquals("Apps", r.f.onCar.document!!.activeScreen)
-        assertTrue(r.f.onCar.notice?.kind != NoticeKind.REJECTED_DRIVING)
+        assertNull(r.f.onCar.notice)
         val revision = r.f.onCar.document!!.revision
         repeat(8) { r.car(speedE3 = 14_000, gear = SensorBatch.GEAR_DRIVE) }
 
@@ -139,9 +138,6 @@ class CarRestoreTest {
         r.connect(acme)
         r.car(speedE3 = 14_000, gear = SensorBatch.GEAR_DRIVE)
         assertTrue(r.f.localMonitor.decision.value is DrivingDecision.Driving)
-        assertTrue(r.f.state.drive.restricted)
-        assertEquals(false, r.f.state.drive.homeRestricted)
-        assertTrue(r.f.interactions.allowed())
         assertEquals("Apps", r.f.onCar.document!!.activeScreen)
         r.f.send(OnDisplay(DisplayProfiles.WIDE_CAR, EditIntent.ChooseContent(PaneId("p1"), PaneContent.Empty)))
         runCurrent()

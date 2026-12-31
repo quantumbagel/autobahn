@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package dev.quantumbagel.autobahn.assistant.ways
 
-import dev.quantumbagel.autobahn.assistant.memory.InMemoryPreferenceStore
 import dev.quantumbagel.autobahn.assistant.memory.Preference
 import dev.quantumbagel.autobahn.assistant.memory.PreferenceStore
 import dev.quantumbagel.autobahn.core.Clock
@@ -27,7 +26,7 @@ class KnownWay(val way: Way, val label: String, val steps: List<String>, val the
  *
  * Kept as preferences are, in a file of its own. It is read once. Methods that write can throw where that isn't possible.
  */
-class WayBook(private val store: PreferenceStore = InMemoryPreferenceStore(), private val clock: Clock = Clock.SYSTEM) {
+class WayBook(private val store: PreferenceStore, private val clock: Clock = Clock.SYSTEM) {
     private var read: List<Pair<Way, Long>>? = null
 
     /** The apps that showed nothing for a search from outside, and in which version. See [SearchDoors]. */

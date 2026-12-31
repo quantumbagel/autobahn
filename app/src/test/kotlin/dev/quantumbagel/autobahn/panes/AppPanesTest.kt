@@ -6,7 +6,6 @@ package dev.quantumbagel.autobahn.panes
 import dev.quantumbagel.autobahn.R
 import dev.quantumbagel.autobahn.core.edit.EditOutcome
 import dev.quantumbagel.autobahn.core.pane.PaneState
-import dev.quantumbagel.autobahn.core.screen.HostingMode
 import dev.quantumbagel.autobahn.core.screen.PaneContent
 import dev.quantumbagel.autobahn.core.screen.PaneId
 import dev.quantumbagel.autobahn.core.screen.RailItem
@@ -21,11 +20,7 @@ import dev.quantumbagel.autobahn.home.LaunchableApp
 import dev.quantumbagel.autobahn.home.NoticeKind
 import dev.quantumbagel.autobahn.home.ShellIntent
 import dev.quantumbagel.autobahn.home.SurfaceIntent
-import dev.quantumbagel.autobahn.vehicle.policy.DrivingDecision
-import dev.quantumbagel.autobahn.vehicle.policy.DrivingReason
 import dev.quantumbagel.autobahn.vehicle.policy.LinkEvent
-import dev.quantumbagel.autobahn.vehicle.policy.ParkBasis
-import dev.quantumbagel.autobahn.vehicle.policy.UnknownCause
 import dev.quantumbagel.autobahn.home.AppPaneAction
 import dev.quantumbagel.autobahn.windows.ModeState
 import dev.quantumbagel.autobahn.windows.pane.AppLeftReason
@@ -46,7 +41,7 @@ import org.junit.Test
 
 class AppPanesTest {
     private val clock = PaneId("p1")
-    private val music = PaneContent.App("com.example.music", HostingMode.EMBEDDED, "Music")
+    private val music = PaneContent.App("com.example.music", "Music")
 
     private fun TestScope.home(on: Boolean = true): HomeFixture {
         val f = HomeFixture(this, installed = setOf("com.example.music", "com.example.maps"), appWindowsOn = on)
@@ -92,7 +87,7 @@ class AppPanesTest {
     @Test
     fun aClosedAppGoesOnUntilUndoHasGoneAndOneAppRunsOnceInAllSets() = runTest {
         val f = home()
-        val maps = PaneContent.App("com.example.maps", HostingMode.EMBEDDED, "Maps")
+        val maps = PaneContent.App("com.example.maps", "Maps")
         f.send(EditIntent.NewSet(maps), EditIntent.NewSet(music))
         runCurrent()
         val id = f.state.document!!.paneIdFor(music)
@@ -167,16 +162,9 @@ class AppPanesTest {
         assertEquals(before, f.state.document)
         assertEquals(NoticeKind.REJECTED_CAPABILITY, f.state.notice!!.kind)
         assertEquals("Music needs App windows", f.state.notice!!.detail)
-        // A shortcut still works, and other hosting kinds say they are not built.
-        assertTrue(
-            AppCapabilityCheckProbe.verdict(on = false, PaneContent.App("com.example.music", HostingMode.SHORTCUT)),
-        )
-        assertFalse(
-            AppCapabilityCheckProbe.verdict(on = true, PaneContent.App("com.example.music", HostingMode.SYSTEM_SPLIT)),
-        )
-        assertFalse(
-            AppCapabilityCheckProbe.verdict(on = true, PaneContent.App("com.not.installed", HostingMode.EMBEDDED)),
-        )
+        assertFalse(AppCapabilityCheckProbe.verdict(on = false, music))
+        assertTrue(AppCapabilityCheckProbe.verdict(on = true, music))
+        assertFalse(AppCapabilityCheckProbe.verdict(on = true, PaneContent.App("com.not.installed")))
     }
 
     @Test
@@ -210,7 +198,7 @@ class AppPanesTest {
 
         // From another set Back must not reach it. In its own set again, it is still the one that was touched last.
         val own = f.state.document!!.sets.current
-        f.send(EditIntent.NewSet(PaneContent.App("com.example.maps", HostingMode.EMBEDDED, "Maps")), ShellIntent.Back)
+        f.send(EditIntent.NewSet(PaneContent.App("com.example.maps", "Maps")), ShellIntent.Back)
         runCurrent()
         assertNull(f.state.focusedApp)
         assertEquals(1, f.appCalls.size)
@@ -245,25 +233,17 @@ class AppPanesTest {
 
     @Test
     fun aHostedAppCanBePlacedAndOperatedInEveryDrivingState() = runTest {
-        assertTrue(AppPanePresenter.interactionAllowed(DrivingDecision.OffTrip))
-        assertTrue(AppPanePresenter.interactionAllowed(DrivingDecision.VerifiedPark(ParkBasis.TRUSTED_GEAR_PARK)))
-        assertTrue(AppPanePresenter.interactionAllowed(DrivingDecision.Driving(DrivingReason.SPEED_ABOVE_ZERO)))
-        assertTrue(AppPanePresenter.interactionAllowed(DrivingDecision.Unknown(UnknownCause.NO_FRESH_DATA)))
-
-        // End to end: a car connects with no Park evidence, and Home still places the app and lets it be operated.
+        // A car connects with no Park evidence, and Home still places the app and lets it be operated.
         val f = home()
-        assertTrue(f.state.appInteraction)
         f.localMonitor.onLink(LinkEvent.LinkUp("car-1"))
         runCurrent()
-        assertTrue(f.state.drive.restricted)
-        assertTrue(f.state.appInteraction)
+        assertTrue(f.localMonitor.decision.value.restricted)
         f.send(EditIntent.ChooseContent(clock, music))
         runCurrent()
         val render =
             AppPanePresenter.render(clock, music.packageName, "Music", f.state.appContext(onPhone = true), true)
         assertEquals(f.slot().number, render.number)
         assertEquals(AppPaneShow.LIVE, render.show)
-        assertTrue(render.interactionAllowed)
     }
 
     private fun fakeSlot() = AppPaneSlot(clock, 1, 1, music, PaneState.INTERACTIVE, null)
@@ -274,16 +254,14 @@ class AppPanesTest {
         fun show(ctx: AppPaneContext, interactive: Boolean = true) =
             AppPanePresenter.render(clock, music.packageName, "Music", ctx, interactive)
 
-        val phone = AppPaneContext(slots, modeOn = true, interactionAllowed = true, liveHere = true, onPhone = true)
+        val phone = AppPaneContext(slots, modeOn = true, liveHere = true, onPhone = true)
         assertEquals(AppPaneShow.LIVE, show(phone).show)
-        assertTrue(show(phone).interactionAllowed)
         assertEquals(1, show(phone).number)
 
         // Mode off: the library's placeholder, with "Open on this phone instead" only on the phone.
         val off = show(phone.copy(modeOn = false))
         assertEquals(AppPaneShow.OFF, off.show)
         assertTrue(off.offerOpenOnPhone)
-        assertFalse(off.interactionAllowed)
         assertFalse(show(phone.copy(modeOn = false, onPhone = false)).offerOpenOnPhone)
 
         // Never two live copies: the phone says the app is on the car; the preview is static.

@@ -23,7 +23,6 @@ import dev.quantumbagel.autobahn.carlink.CarSource
 import dev.quantumbagel.autobahn.core.Clock
 import dev.quantumbagel.autobahn.core.geometry.DisplayProfile
 import dev.quantumbagel.autobahn.core.tile.TestTiles
-import dev.quantumbagel.autobahn.core.screen.HostingMode
 import dev.quantumbagel.autobahn.core.screen.PaneContent
 import dev.quantumbagel.autobahn.core.screen.PaneId
 import dev.quantumbagel.autobahn.core.screen.RailItem
@@ -246,7 +245,7 @@ class ProductTest {
         val app = App(this, temp.root.toPath())
         val host = app.talk.askingEverything().host
         app.plugIn()
-        app.home.sendOnCar(EditIntent.ChooseContent(PaneId("p1"), PaneContent.App(MUSIC, HostingMode.EMBEDDED, "Music")))
+        app.home.sendOnCar(EditIntent.ChooseContent(PaneId("p1"), PaneContent.App(MUSIC, "Music")))
         app.home.send(EditIntent.ChooseContent(PaneId("p1"), PaneContent.Empty), SurfaceIntent.RailTapped(RailItem.Talk))
         app.after(100)
         val phone = app.home.state.document!!.layout
@@ -286,7 +285,7 @@ class ProductTest {
         val opened = mutableListOf<HomeEffect>()
         backgroundScope.launch { app.home.controller.effects.collect { opened += it } }
         app.plugIn()
-        app.home.sendOnCar(EditIntent.ChooseContent(PaneId("p1"), PaneContent.App(MUSIC, HostingMode.EMBEDDED, "Music")))
+        app.home.sendOnCar(EditIntent.ChooseContent(PaneId("p1"), PaneContent.App(MUSIC, "Music")))
         app.after(100)
         app.musicIs(HostState.Failed("gone"))
 
@@ -315,7 +314,7 @@ class ProductTest {
         // A notification that can't be opened in the car waits in the list. One that was opened leaves it.
         for (on in listOf(true, false)) assertFalse(opensOnPhone(car = true, appsOnCar = true, windowsOn = on))
         var opens = false
-        val alerts = BannerSlot(backgroundScope).apply { attach(restricted = false) }
+        val alerts = BannerSlot(backgroundScope).apply { attach() }
         alerts.post("1", MUSIC, BannerDetail.TEXT, open = { opens }) { "New song" }
         fun press() = alerts.consume(alerts.history.value.single(), fromHistory = true)!!.open!!(3)
         assertFalse(press())

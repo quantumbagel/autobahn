@@ -45,7 +45,7 @@ val ScreenDocument.lastSet: AppSet?
     get() = sets.others.firstOrNull { it.id == sets.previous } ?: sets.others.firstOrNull()
 
 private fun PaneContent.sameThingAs(other: PaneContent): Boolean = when (this) {
-    is PaneContent.App -> other is PaneContent.App && other.packageName == packageName && other.mode == mode
+    is PaneContent.App -> other is PaneContent.App && other.packageName == packageName
     is PaneContent.Tile -> other is PaneContent.Tile && other.tileId == tileId
     else -> this == other
 }

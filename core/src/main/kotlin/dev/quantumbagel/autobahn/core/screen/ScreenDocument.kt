@@ -3,7 +3,6 @@ package dev.quantumbagel.autobahn.core.screen
 
 import kotlinx.serialization.EncodeDefault
 import kotlinx.serialization.ExperimentalSerializationApi
-import kotlinx.serialization.KeepGeneratedSerializer
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
@@ -42,9 +41,7 @@ enum class DisplayShape {
  * without that shows [wide]; a compact landscape display without [compact] shows [wide]. A document that has only
  * [wide] and [compact] therefore needs no third.
  */
-@OptIn(ExperimentalSerializationApi::class)
-@KeepGeneratedSerializer
-@Serializable(with = ScreenLayoutSerializer::class)
+@Serializable
 data class ScreenLayout(
     val panes: List<Pane>,
     val wide: LayoutNode,

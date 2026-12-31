@@ -7,7 +7,6 @@ import dev.quantumbagel.autobahn.R
 import dev.quantumbagel.autobahn.car.service.SurfacePhase
 import dev.quantumbagel.autobahn.carlink.CarLinkPhase
 import dev.quantumbagel.autobahn.core.pane.PaneState
-import dev.quantumbagel.autobahn.core.screen.HostingMode
 import dev.quantumbagel.autobahn.core.screen.PaneContent
 import dev.quantumbagel.autobahn.core.screen.PaneId
 import dev.quantumbagel.autobahn.developer.TestTiles
@@ -98,7 +97,7 @@ class S5b_AppWindowsOnTest {
         }
     }
 
-    private val clockApp = PaneContent.App(Device.CLOCK_APP, HostingMode.EMBEDDED, "Clock")
+    private val clockApp = PaneContent.App(Device.CLOCK_APP, "Clock")
 
     private fun appPane(): PaneId = Device.home.document!!.layout.panes.first { it.content is PaneContent.App }.id
 

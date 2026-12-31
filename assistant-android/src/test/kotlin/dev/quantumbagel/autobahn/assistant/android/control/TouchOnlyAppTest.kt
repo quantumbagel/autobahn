@@ -17,7 +17,6 @@ import dev.quantumbagel.autobahn.assistant.port.UiNode
 import dev.quantumbagel.autobahn.assistant.tool.ConsequenceKind
 import dev.quantumbagel.autobahn.assistant.tool.PermissionView
 import dev.quantumbagel.autobahn.core.Clock
-import dev.quantumbagel.autobahn.core.screen.HostingMode
 import dev.quantumbagel.autobahn.core.screen.PaneContent
 import dev.quantumbagel.autobahn.core.screen.PaneId
 import kotlinx.coroutines.async
@@ -68,7 +67,6 @@ class TouchOnlyAppTest {
     private var taken: Picture? = null
     private var whileTaken: () -> Unit = {}
     private val taps = ArrayList<Pair<Float, Float>>()
-    private var takenOver = 0
     private val pane = PaneId("p1")
 
     private val searched = ArrayList<String>()
@@ -102,7 +100,6 @@ class TouchOnlyAppTest {
                     override val seesOtherDisplays = true
                     override fun windows(displayId: Int) = windows.takeIf { listed }
                     override fun displayOf(windowId: Int) = 7
-                    override fun globalBack() = false
                     override fun restrictEventsTo(packages: Set<String>) = Unit
                 }
             },
@@ -110,7 +107,7 @@ class TouchOnlyAppTest {
                 override fun controlGranted(packageName: String) = true
                 override fun shareGranted(packageName: String) = true
             },
-            paneApp = { PaneContent.App("com.example.app", HostingMode.EMBEDDED, "App") }, clock = Clock { 0 }, hosting = hosting, onTakeover = { takenOver++ },
+            paneApp = { PaneContent.App("com.example.app", "App") }, clock = Clock { 0 }, hosting = hosting,
         )
     }
     private val binding get() = PaneBinding(pane, 0, control.windowToken(pane)!!, "com.example.app")
@@ -131,7 +128,6 @@ class TouchOnlyAppTest {
         assertEquals("a switched-off one stays what it is", emptySet<UiActionKind>(), first.the("Broken").actions)
         assertEquals(ActOutcome.Done, click(first.the("Search")))
         assertEquals("the middle of it", 40f to 140f, taps.single())
-        assertEquals("a tap of Autobahn's is no touch by the person", 0, takenOver)
 
         val into = look().nodes.single { it.role == "search_field" }
         assertEquals(setOf(UiActionKind.TYPE, UiActionKind.SUBMIT), into.actions)
@@ -152,7 +148,7 @@ class TouchOnlyAppTest {
         windows = listOf(W(3, button("Allow", Box(0, 0, 80, 80)), asks = true))
         assertEquals(null, control.awaitWindow(pane))
         assertEquals("nobody waits for that", 0, testScheduler.currentTime)
-        val app = PaneContent.App("com.example.app", HostingMode.EMBEDDED, "App")
+        val app = PaneContent.App("com.example.app", "App")
         assertEquals(ControlReasons.ASKS_PERMISSION, (control.reach(pane, app) as ControlAvailability.Unavailable).reason)
 
 
@@ -244,7 +240,7 @@ class TouchOnlyAppTest {
 
     @Test
     fun anAppThatIsNotUpYetIsNoFaultOfTheDeviceOnceAWindowWasSeen() = runTest {
-        fun reach() = control.reach(pane, PaneContent.App("com.example.app", HostingMode.EMBEDDED, "App"))
+        fun reach() = control.reach(pane, PaneContent.App("com.example.app", "App"))
         listed = false
         assertTrue("nothing was ever listed here", reach() is ControlAvailability.Unavailable)
         listed = true

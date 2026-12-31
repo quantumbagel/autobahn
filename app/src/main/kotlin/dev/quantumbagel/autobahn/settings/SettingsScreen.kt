@@ -339,7 +339,7 @@ private fun PageFor(
         }
 
         SettingsPage.DISPLAY -> scrolling { DisplayPage(ui, container, onOpen, onIntent) }
-        SettingsPage.LAYOUTS -> scrolling { LayoutsPage(ui, container, !ui.drive.homeRestricted, ui.drive.summary.takeIf { ui.drive.homeRestricted }, onHome, onIntent) }
+        SettingsPage.LAYOUTS -> scrolling { LayoutsPage(ui, container, onHome, onIntent) }
 
         SettingsPage.APPS -> AppsPage(container, title, onApp, onBack)
         SettingsPage.APP ->

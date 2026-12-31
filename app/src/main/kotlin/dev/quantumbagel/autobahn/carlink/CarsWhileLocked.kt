@@ -216,14 +216,6 @@ class CarsWhileLocked(
         override fun write(changes: Map<String, String?>) = prefs.edit { for ((k, v) in changes) if (v == null) remove(k) else putString(k, v) }
     }
 
-    class InMemory(private val map: MutableMap<String, String> = HashMap()) : Store {
-        override fun read(): Map<String, String> = map.toMap()
-
-        override fun write(changes: Map<String, String?>) {
-            for ((k, v) in changes) if (v == null) map.remove(k) else map[k] = v
-        }
-    }
-
     companion object {
         const val FILE = "autobahn-cars-while-locked"
         const val LIMIT = 24

@@ -40,9 +40,8 @@ sealed interface ActionResult {
     data class Done(val detail: String = "") : ActionResult
 
     /**
-     * The action was carried out, but not in the form the rule asked for, or its effect is not confirmed yet: an app
-     * placed as a shortcut because in-pane app windows are off, a pane requested whose appearance has not been
-     * observed. [detail] says in plain words what was and was not done; it is shown to the person, so it is required.
+     * The action was carried out, but not in the form the rule asked for, or its effect is not confirmed yet: a place that
+     * was only shown on the map, an app whose window has not been observed. [detail] says in plain words what was and was not done; it is shown to the person, so it is required.
      *
      * The engine treats it as having run: the next action still runs, the firing is recorded as
      * [RunStatus.EXECUTED_REDUCED] (when nothing else went wrong), and the cooldown counts it, so the

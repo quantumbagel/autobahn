@@ -5,7 +5,6 @@ import dev.quantumbagel.autobahn.core.Parsed
 import dev.quantumbagel.autobahn.core.geometry.RectDp
 import dev.quantumbagel.autobahn.core.geometry.SurfaceAdjustment
 import dev.quantumbagel.autobahn.core.geometry.SurfaceQuirks
-import dev.quantumbagel.autobahn.core.screen.HostingMode
 import dev.quantumbagel.autobahn.core.screen.PaneContent
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.builtins.ListSerializer
@@ -84,7 +83,7 @@ data class CompatProfile(
     }
 }
 
-/** The compatibility table, keyed by package. Only apps actually drawn into a pane (not shortcuts) are adjusted. */
+/** The compatibility table, keyed by package. */
 class CompatProfiles(profiles: List<CompatProfile>) : SurfaceQuirks {
     private val byPackage: Map<String, CompatProfile> = profiles.associateBy { it.packageName }
 
@@ -97,8 +96,7 @@ class CompatProfiles(profiles: List<CompatProfile>) : SurfaceQuirks {
     val all: List<CompatProfile> get() = byPackage.values.toList()
 
     override fun adjust(content: PaneContent, bounds: RectDp, densityDpi: Int): SurfaceAdjustment {
-        val app = content as? PaneContent.App
-        val profile = app?.takeIf { it.mode != HostingMode.SHORTCUT }?.let { byPackage[it.packageName] }
+        val profile = (content as? PaneContent.App)?.let { byPackage[it.packageName] }
             ?: return SurfaceAdjustment(bounds, densityDpi)
         return SurfaceAdjustment(profile.surface(bounds), profile.densityDpi ?: densityDpi)
     }
@@ -108,7 +106,6 @@ class CompatProfiles(profiles: List<CompatProfile>) : SurfaceQuirks {
 
     override fun pairedWidth(content: PaneContent, areaWidthDp: Double, areaHeightDp: Double): Double? {
         val app = content as? PaneContent.App ?: return null
-        if (app.mode == HostingMode.SHORTCUT) return null
         return pairedWidth(app.packageName, areaWidthDp, areaHeightDp)
     }
 

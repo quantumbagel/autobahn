@@ -24,7 +24,6 @@ import dev.quantumbagel.autobahn.assistant.port.WebHit
 import dev.quantumbagel.autobahn.assistant.port.WeeklyHours
 import dev.quantumbagel.autobahn.assistant.tool.ConsequenceKind
 import dev.quantumbagel.autobahn.assistant.tools.PlaceHours
-import dev.quantumbagel.autobahn.core.screen.HostingMode
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
@@ -36,7 +35,7 @@ import java.time.DayOfWeek
  * - web: `{"pages": [{"title", "url", "snippet", "published_ms"?}]}`
  * - places: `{"places": [{"id", "name", "address", "lat"?, "lon"?, "category"?, "source", "hours"?}]}` where `hours`
  *   maps a weekday to `"closed"` or a list of `["HH:MM", "HH:MM"]` intervals; a missing weekday is unknown.
- * - apps: `{"apps": [{"package", "label", "modes": [...], "media_browsable", "control"?, "kind"?}]}`
+ * - apps: `{"apps": [{"package", "label", "media_browsable", "control"?, "kind"?}]}`
  * - media: `{"catalogs": [{"package", "searchable", "reason"?, "playback"?, "items": [{"id", "title", "artist"?, "kind"}]}]}`
  * - app UIs: `{"apps": [{"package", "available", "reason"?, "start", "screens": {"name": [node...]}}]}` where a node
  *   is `{"id", "role", "label"?, "actions": [...], "sensitive"?, "consequence"?, "web"?, "to"?: {"click": "screen"}, "refuse"?: [...]}`.
@@ -82,8 +81,7 @@ object FixtureCorpus {
         val o = a as JsonObject
         InstalledApp(
             packageName = o.str("package")!!, label = o.str("label")!!,
-            hostingModes = o.arrOrEmpty("modes")
-                .map { m -> HostingMode.valueOf((m as JsonPrimitive).content.uppercase()) }.toSet(),
+            runsInWindow = true,
             mediaBrowsable = o.bool("media_browsable") ?: false,
             controlMechanism = o.str("control"),
             kind = o.str("kind")?.let { AppKind.valueOf(it.uppercase()) },

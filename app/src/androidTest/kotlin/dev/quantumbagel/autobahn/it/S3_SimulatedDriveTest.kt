@@ -4,13 +4,12 @@ package dev.quantumbagel.autobahn.it
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import dev.quantumbagel.autobahn.core.screen.PaneContent
 import dev.quantumbagel.autobahn.home.EditIntent
-import dev.quantumbagel.autobahn.home.NoticeKind
 
 import dev.quantumbagel.autobahn.it.Device.observe
 import dev.quantumbagel.autobahn.vehicle.policy.DrivingDecision
 import dev.quantumbagel.autobahn.vehicle.policy.sentence
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertNotEquals
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -37,8 +36,8 @@ class S3_SimulatedDriveTest {
         Device.await("Clock opened while driving") { clock() != null }
         val opened = Device.home.document!!.layout
         observe(name, "window opened while driving", monitor.decision.value.sentence)
-        assertTrue("Home still reports the drive", Device.home.drive.restricted)
-        assertNotEquals(NoticeKind.EDITING_BLOCKED, Device.home.notice?.kind)
+        assertTrue("the drive goes on", monitor.decision.value.restricted)
+        assertNull("nothing on Home says otherwise", Device.home.notice)
 
         // The stop at the light and the parking close nothing either.
         Device.await("parked again", timeoutMs = 40_000) { monitor.decision.value is DrivingDecision.VerifiedPark }

@@ -196,17 +196,10 @@ class MapHost(
  * screen** ([NavigationShown.OPENED_ON_PHONE]); in car-screen mode that is not in the car picture. Nothing is opened there
  * while that screen is locked or off ([MapHost.phoneAway]). A link that shows the
  * place and asks for no route is [NavigationShown.PLACE_ONLY]. Autobahn cannot see whether guidance started, so the
- * result is never reported as observed. [displayMode] is kept for callers; the result is the same in both modes. Android
- * may also hold back an activity start while Autobahn is not in the foreground on the phone (background activity launch
- * rules); that cannot be detected here.
+ * result is never reported as observed. Android may also hold back an activity start while Autobahn is not in the
+ * foreground on the phone (background activity launch rules); that cannot be detected here.
  */
-class IntentNavigation(
-    private val launcher: IntentLauncher,
-    private val host: () -> MapHost,
-    private val displayMode: () -> DisplayMode,
-) : NavigationPort {
-    constructor(launcher: IntentLauncher, displayMode: () -> DisplayMode) : this(launcher, { MapHost.current }, displayMode)
-
+class IntentNavigation(private val launcher: IntentLauncher, private val host: () -> MapHost = { MapHost.current }) : NavigationPort {
     override val available: Boolean get() = launcher.handlerLabel(ViewIntent(PROBE)) != null
 
     override val routeRunning: Boolean get() = host().routeRunning()

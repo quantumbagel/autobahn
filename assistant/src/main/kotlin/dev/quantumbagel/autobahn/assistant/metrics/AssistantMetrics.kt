@@ -82,7 +82,6 @@ enum class CancelCause {
     NEW_INPUT,
     TALK_BARGE_IN,
     PERMISSION_LOST,
-    STARTED_MOVING,
     MANUAL_TAKEOVER,
     PANE_REPLACED,
     TIMEOUT,

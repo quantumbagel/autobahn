@@ -4,7 +4,6 @@ package dev.quantumbagel.autobahn.home
 import dev.quantumbagel.autobahn.core.edit.CapabilityCheck
 import dev.quantumbagel.autobahn.core.edit.CapabilityVerdict
 import dev.quantumbagel.autobahn.core.importer.InstalledApps
-import dev.quantumbagel.autobahn.core.screen.HostingMode
 import dev.quantumbagel.autobahn.core.screen.PaneContent
 
 /** An app the launcher can start. */
@@ -19,18 +18,14 @@ fun interface LaunchableApps {
 interface CapabilityMessages {
     fun notInstalled(label: String): String
 
-    /** A way of hosting an app this build does not have (Android's split screen, a mirror). */
-    fun appPanesLater(label: String): String
-
     /** An app running in a pane while App windows mode is off: how to turn it on. */
     fun needsAppWindows(label: String): String
 }
 
 /**
- * What this build can show. Own windows and empty panes always; an installed app
- * running in its pane ([HostingMode.EMBEDDED]) only while App windows mode is on ([appWindowsOn]), otherwise refused
- * with a sentence saying how to turn it on. Split screen and mirroring are not built, and say so. The edit
- * pipeline asks this at its capability stage, so every source (touch, assistant, automation) gets the same answer.
+ * What this build can show. Own windows and empty panes always; an installed app only while App windows mode is on
+ * ([appWindowsOn]), otherwise refused with a sentence saying how to turn it on. The edit pipeline asks this at its
+ * capability stage, so every source (touch, assistant, automation) gets the same answer.
  */
 class AppCapabilityCheck(
     private val installed: InstalledApps,
@@ -43,9 +38,7 @@ class AppCapabilityCheck(
             val label = content.label ?: content.packageName
             when {
                 !installed.isInstalled(content.packageName) -> CapabilityVerdict.Unsupported(messages.notInstalled(label))
-                content.mode == HostingMode.SHORTCUT -> CapabilityVerdict.Supported
-                content.mode != HostingMode.EMBEDDED -> CapabilityVerdict.Unsupported(messages.appPanesLater(label))
-                !appWindowsOn() -> CapabilityVerdict.Unsupported(messages.needsAppWindows(label))
+                !appWindowsOn() -> CapabilityVerdict.Unsupported(messages.needsAppWindows(label), passing = true)
                 else -> CapabilityVerdict.Supported
             }
         }

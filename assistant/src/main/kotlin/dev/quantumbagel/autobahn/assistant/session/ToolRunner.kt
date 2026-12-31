@@ -397,7 +397,7 @@ internal class ToolRunner(
         }
         when (verdict) {
             is GateVerdict.Blocked -> return args to call.ended(
-                verdict.status, verdict.reason, drivingCode = verdict.drivingCode, blockedAt = verdict.stage, unanswered = verdict.unanswered,
+                verdict.status, verdict.reason, blockedAt = verdict.stage, unanswered = verdict.unanswered,
             )
 
             is GateVerdict.Pass -> {
@@ -537,7 +537,6 @@ internal class ToolRunner(
             message: String,
             candidates: List<Candidate> = emptyList(),
             stale: Boolean = false,
-            drivingCode: String? = null,
             facts: Map<String, JsonElement> = emptyMap(),
             outsideWords: Boolean = false,
         ): ToolResult = ToolResult(
@@ -545,7 +544,6 @@ internal class ToolRunner(
             facts = buildMap {
                 putAll(facts)
                 if (stale) put("stale", JsonPrimitive(true))
-                if (drivingCode != null) put("driving_code", JsonPrimitive(drivingCode))
             },
             clarification = candidates,
             outsideWords = outsideWords,
@@ -557,13 +555,12 @@ internal class ToolRunner(
             message: String,
             candidates: List<Candidate> = emptyList(),
             stale: Boolean = false,
-            drivingCode: String? = null,
             facts: Map<String, JsonElement> = emptyMap(),
             outsideWords: Boolean = false,
             blockedAt: GateStage? = null,
             unanswered: Boolean = false,
         ) = ToolExecution(
-            callId, request.name, arguments.takeIf { tool != null }, plain(status, message, candidates, stale, drivingCode, facts, outsideWords), blockedAt, tool,
+            callId, request.name, arguments.takeIf { tool != null }, plain(status, message, candidates, stale, facts, outsideWords), blockedAt, tool,
             unanswered,
             // It says nothing of what the tool holds, but it can offer something that another one found.
             onPhone = candidates.any { c -> errand.selection.findItem(c.ref)?.let { onPhone.keeps(registry[it.first.tool]) } == true },

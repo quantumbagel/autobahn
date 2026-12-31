@@ -4,6 +4,7 @@ package dev.quantumbagel.autobahn.vehicle
 import dev.quantumbagel.autobahn.vehicle.policy.DrivingDecision
 import dev.quantumbagel.autobahn.vehicle.policy.DrivingMonitor
 import dev.quantumbagel.autobahn.vehicle.policy.LinkEvent
+import dev.quantumbagel.autobahn.vehicle.policy.inMemoryGearDelivery
 import dev.quantumbagel.autobahn.vehicle.signals.GearPosition
 import dev.quantumbagel.autobahn.vehicle.signals.SignalId
 import dev.quantumbagel.autobahn.vehicle.signals.SignalRegistry
@@ -23,7 +24,7 @@ val PHONE: SignalSource = SignalSource("phone", trusted = false)
 class Rig(val registry: SignalRegistry = SignalRegistry.standard()) {
     val clock = ManualClock(0)
     val store = SignalStore(registry, clock)
-    val monitor = DrivingMonitor(store, clock)
+    val monitor = DrivingMonitor(store, clock, gearDelivery = inMemoryGearDelivery())
 
     fun put(id: SignalId, value: SignalValue, source: SignalSource = CAR) =
         monitor.onSample(SignalSample(id, value, source, clock.nowMs()))

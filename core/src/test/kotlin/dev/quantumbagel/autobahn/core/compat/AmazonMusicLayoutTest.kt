@@ -6,7 +6,6 @@ import dev.quantumbagel.autobahn.core.geometry.DisplayProfiles
 import dev.quantumbagel.autobahn.core.geometry.LayoutSolver
 import dev.quantumbagel.autobahn.core.geometry.RectDp
 import dev.quantumbagel.autobahn.core.rowDoc
-import dev.quantumbagel.autobahn.core.screen.HostingMode
 import dev.quantumbagel.autobahn.core.tile
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -22,7 +21,7 @@ class AmazonMusicLayoutTest {
     private val amazon = requireNotNull(compat["com.amazon.mp3"])
     private val solver = LayoutSolver(compat)
 
-    private fun lone(mode: HostingMode = HostingMode.EMBEDDED) = rowDoc(app("com.amazon.mp3", mode, "Amazon Music"))
+    private fun lone() = rowDoc(app("com.amazon.mp3", "Amazon Music"))
 
     @Test
     fun compactCarKeepsAmazonMusicAloneBesideTheRail() {
@@ -71,9 +70,6 @@ class AmazonMusicLayoutTest {
         // Beside a tile the pane is no longer 672–800 dp wide, so nothing changes.
         val paired = solver.solve(rowDoc(app("com.amazon.mp3"), tile("clock")), DisplayProfiles.COMPACT).panes.first()
         assertEquals(paired.boundsDp, paired.surfaceDp)
-        // A shortcut draws Autobahn's own icon, not Amazon's player: no quirk.
-        val shortcut = solver.solve(lone(HostingMode.SHORTCUT), DisplayProfiles.COMPACT).panes.single()
-        assertEquals(shortcut.boundsDp, shortcut.surfaceDp)
         // Another app in the same pane is untouched.
         val other = solver.solve(rowDoc(app("org.example.music")), DisplayProfiles.COMPACT).panes.single()
         assertEquals(other.boundsDp, other.surfaceDp)

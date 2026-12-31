@@ -3,6 +3,7 @@ package dev.quantumbagel.autobahn.panes
 
 import android.os.Handler
 import android.os.Looper
+import androidx.annotation.StringRes
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
@@ -108,10 +109,8 @@ class AppPaneControllers(private val main: Handler = Handler(Looper.getMainLoope
  * car's `Presentation`). The pane id is `:core`'s pane's stable number and the generation its current attempt; the
  * app sees the density `:core` solved for it; every event goes to [onEvent], which hands it to Home's pane runtime.
  *
- * Input reaches the app only while [interactionGate] says so **at that moment** (verified Park or off-trip): `:windows`
- * asks it for every forwarded touch event, Back and focus request, and once a frame during a gesture, so the car
- * starting to move cancels a finger already on the app without waiting for a recomposition. A pane drawn as anything
- * but [AppPaneShow.LIVE] never takes input. `:windows` denies by default; this always supplies the live gate.
+ * A pane drawn as anything but [AppPaneShow.LIVE], or being moved, takes no input: `:windows` denies by default and asks for
+ * every forwarded touch event, Back and focus request, and once a frame during a gesture.
  */
 class WindowsAppPanes(
     private val controllers: AppPaneControllers,
@@ -123,9 +122,6 @@ class WindowsAppPanes(
     private val hasWindow: (number: Int, generation: Int) -> Boolean,
     private val onEvent: (PaneEvent) -> Unit,
     private val onNotice: (PaneNotice) -> Unit = {},
-    private val interactionGate: () -> Boolean = { false },
-    /** `:vehicle`'s sentence while hosted apps may not be operated; null while they may. */
-    private val restrictedSentence: () -> String? = { null },
 ) : AppPaneRenderer {
     @Composable
     override fun Content(
@@ -164,12 +160,8 @@ class WindowsAppPanes(
                 }
             }
             // The last declined input's hint, on the pane the tap came from; a new decline refreshes it.
-            var hint by remember { mutableStateOf<DeclineHint?>(null) }
+            var hint by remember { mutableStateOf<Int?>(null) }
             var hintSeq by remember { mutableIntStateOf(0) }
-            // Don't leave it over the app once it no longer holds.
-            LaunchedEffect(render.interactionAllowed) {
-                if (render.interactionAllowed && hint is DeclineHint.Driving) hint = null
-            }
             LaunchedEffect(hintSeq) {
                 if (hint != null) {
                     delay(DeclineHints.SHOWN_MILLIS)
@@ -182,11 +174,11 @@ class WindowsAppPanes(
             val keys = remember { HostedKeys() }
             val driven = if (!byKnob) Modifier else Modifier.hostedKeys(
                 keys,
-                live = cover == null && render.show == AppPaneShow.LIVE && render.interactionAllowed,
+                live = cover == null && render.show == AppPaneShow.LIVE,
                 onEnter = {
                     send(SurfaceIntent.AppPaneTouched(pane.id))
                     controller.focusApp()
-                    hint = DeclineHint.Plain(R.string.hosted_keys_inside)
+                    hint = R.string.hosted_keys_inside
                     hintSeq++
                 },
                 press = { cover?.action?.let(press) },
@@ -208,9 +200,7 @@ class WindowsAppPanes(
                                 send(SurfaceIntent.AppPaneTouched(pane.id))
                             }
                         },
-                    interactionAllowedProvider = {
-                        render.show == AppPaneShow.LIVE && !render.transforming && interactionGate()
-                    },
+                    interactionAllowedProvider = { render.show == AppPaneShow.LIVE && !render.transforming },
                     elsewhereLabel = render.elsewhereLabel,
                     displayParams = PaneDisplayParams(densityDpi = dpi, preferredFps = paneFps(load)),
                     controller = controller,
@@ -224,7 +214,7 @@ class WindowsAppPanes(
                     onEvent = onEvent,
                     onNotice = { n ->
                         onNotice(n)
-                        DeclineHints.of(n, restrictedSentence)?.let {
+                        DeclineHints.of(n)?.let {
                             hint = it
                             hintSeq++
                         }
@@ -251,7 +241,7 @@ class WindowsAppPanes(
                                 .takeIf { !car && reason == AppLeftReason.DENIED_SURFACE },
                         ) { send(SurfaceIntent.AppPaneButton(pane.id, AppPaneAction.BACK)) }
                     }
-                    hint?.takeUnless { it.repeats(render.covered) }?.let { HintLine(it) }
+                    hint?.takeUnless { repeats(it, render.covered) }?.let { HintLine(it) }
                 }
             }
         }
@@ -263,8 +253,8 @@ internal fun PaneCover.naming(app: String): PaneCover =
     copy(message = app, detail = listOfNotNull(message, detail).joinToString("\n"))
 
 /** The banner of a [covered] app says this already, and has the Back that this only talks about. */
-internal fun DeclineHint.repeats(covered: AppLeftReason?): Boolean = covered != null && this is DeclineHint.Plain &&
-        (text == R.string.app_pane_declined_app_left || text == R.string.app_pane_declined_denied_surface)
+internal fun repeats(@StringRes hint: Int, covered: AppLeftReason?): Boolean =
+    covered != null && (hint == R.string.app_pane_declined_app_left || hint == R.string.app_pane_declined_denied_surface)
 
 /**
  * "This app opened another screen", with Back, which returns to the app (it was not restarted). A permission question or another screen of
@@ -305,14 +295,10 @@ private fun CoveredBanner(reason: AppLeftReason, onPhone: (() -> Unit)?, onBack:
 
 /** Read out, and no obstacle: a touch on it goes to the app underneath. */
 @Composable
-private fun HintLine(hint: DeclineHint) {
+private fun HintLine(@StringRes hint: Int) {
     val palette = LocalPalette.current
-    val text = when (hint) {
-        is DeclineHint.Driving -> hint.sentence
-        is DeclineHint.Plain -> stringResource(hint.text)
-    }
     Text(
-        text,
+        stringResource(hint),
         style = MaterialTheme.typography.bodyLarge,
         color = palette.onSurface.toColor(),
         maxLines = 3,

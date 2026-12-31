@@ -2,7 +2,6 @@
 package dev.quantumbagel.autobahn.assistant.scenario
 
 import dev.quantumbagel.autobahn.assistant.bridge.ScreenEditorActionExecutor
-import dev.quantumbagel.autobahn.assistant.bridge.VehicleBridge
 import dev.quantumbagel.autobahn.assistant.dashboard.DashboardHost
 import dev.quantumbagel.autobahn.assistant.fake.AssistantRig
 import dev.quantumbagel.autobahn.assistant.fake.Screens
@@ -33,12 +32,17 @@ import dev.quantumbagel.autobahn.core.edit.ScreenEditor
 import dev.quantumbagel.autobahn.core.geometry.DisplayProfiles
 import dev.quantumbagel.autobahn.core.screen.PaneContent
 import dev.quantumbagel.autobahn.core.store.InMemoryScreenStore
+import dev.quantumbagel.autobahn.vehicle.automation.ActionCheck
+import dev.quantumbagel.autobahn.vehicle.automation.ActionContext
+import dev.quantumbagel.autobahn.vehicle.automation.ActionPosition
+import dev.quantumbagel.autobahn.vehicle.automation.ActionResult
 import dev.quantumbagel.autobahn.vehicle.automation.ActionSpec
 import dev.quantumbagel.autobahn.vehicle.automation.AutomationEngine
 import dev.quantumbagel.autobahn.vehicle.automation.AutomationRule
 import dev.quantumbagel.autobahn.vehicle.automation.CarState
 import dev.quantumbagel.autobahn.vehicle.automation.Condition
 import dev.quantumbagel.autobahn.vehicle.automation.InMemoryRunLedger
+import dev.quantumbagel.autobahn.vehicle.automation.RunKey
 import dev.quantumbagel.autobahn.vehicle.automation.RunOutcome
 import dev.quantumbagel.autobahn.vehicle.automation.RunStatus
 import dev.quantumbagel.autobahn.vehicle.automation.Trigger
@@ -63,6 +67,8 @@ import org.junit.Test
 class AutomationScenarioTest {
     /** A dashboard the replayed engine acts on: its own editor, whose driving check reads the replay's monitor. */
     private class ReplayDashboard(rig: AssistantRig, replay: () -> ReplaySession) {
+        /** This test's own "every content can be shown"; the editor's default refuses apps. */
+        val everything = CapabilityCheck { CapabilityVerdict.Supported }
         private val clock = Clock { replay().clock.nowMs() }
         val store by lazy { InMemoryScreenStore(Screens.row(listOf("tile:clock", "tile:trip"), rig.apps), clock) }
         val host by lazy {
@@ -71,9 +77,7 @@ class AutomationScenarioTest {
                 rig.tiles,
                 clock,
                 { DisplayProfiles.WIDE_CAR },
-                VehicleBridge.parkGate { replay().monitor },
-                // This test's own "every content can be shown"; the editor's default refuses apps.
-                CapabilityCheck { CapabilityVerdict.Supported })
+                everything)
             DashboardHost(
                 editor,
                 rig.tiles,
@@ -126,7 +130,7 @@ class AutomationScenarioTest {
         val dash = ReplayDashboard(r) { replay }
         replay = ReplaySession(
             timeline("drive-light-gap-park"), r.signals, rules = r.engine.rules(), ledger = InMemoryRunLedger(),
-            executor = ScreenEditorActionExecutor { dash.host },
+            executor = ScreenEditorActionExecutor(dash.everything) { dash.host },
         )
         r.engine = replay.engine
 
@@ -146,8 +150,7 @@ class AutomationScenarioTest {
         replay.runTo("parked")
         assertEquals(1, replay.executed())
         val ran = r.session.submit(UserInput.Speech("Did it run?"))
-        // open_app without a mode places a shortcut pane (the app is not running in it), so the run is reduced.
-        assertEquals(JsonPrimitive("ran_reduced"), ran.exec("automation_list").result.facts["outcome"])
+        assertEquals(JsonPrimitive("ran"), ran.exec("automation_list").result.facts["outcome"])
 
         replay.runTo("repeated")
         assertEquals(1, replay.executed())
@@ -162,6 +165,20 @@ class AutomationScenarioTest {
         assertEquals("exactly one edit was committed", 1, dash.store.commits)
     }
 
+    @Test
+    fun aRuleThatOpensAnAppCanBeApprovedWithAppWindowsOffAndChangesNothingUntilItIsOn() = runTest {
+        val r = rig()
+        r.apps.installed().forEach { r.apps.install(it.copy(runsInWindow = false)) }
+        val open = ActionSpec(ScreenEditorActionExecutor.OPEN_APP, mapOf("package" to "com.example.moonfin", "label" to "Moonfin"))
+        val why = "Turn on App windows to run Moonfin here."
+        assertEquals(ActionCheck.Note(why), r.executor.check(open))
+        val before = r.editor.live
+        val run = RunKey("on-park", "s1", 1)
+        val context = ActionContext(run, "s1", r.monitor.decision.value, 0)
+        assertEquals(ActionResult.Failed(why), r.executor.execute(open, context, ActionPosition(run, 0, 1)))
+        assertEquals(before, r.editor.live)
+    }
+
     /** The person approved "only while you're parked", so nothing but verified Park will do. */
     @Test
     fun aRuleApprovedForParkOnlyIsHeldToParkAndTheExplanationCarriesThePolicysCode() = runTest {
@@ -171,7 +188,7 @@ class AutomationScenarioTest {
             actions = listOf(
                 ActionSpec(
                     ScreenEditorActionExecutor.OPEN_APP,
-                    mapOf("package" to "com.example.moonfin", "label" to "Moonfin", "mode" to "shortcut"),
+                    mapOf("package" to "com.example.moonfin", "label" to "Moonfin"),
                 )
             ),
         ).let { it.approvedAs("user", 0) }
@@ -179,7 +196,7 @@ class AutomationScenarioTest {
         val dash = ReplayDashboard(r) { replay }
         replay = ReplaySession(
             timeline("drive-light-gap-park"), r.signals, rules = listOf(rule),
-            executor = ScreenEditorActionExecutor { dash.host },
+            executor = ScreenEditorActionExecutor(dash.everything) { dash.host },
         )
         r.engine = replay.engine
 
@@ -336,12 +353,12 @@ class AutomationScenarioTest {
             timeline("two-parks"),
             r.signals,
             rules = r.engine.rules(),
-            executor = ScreenEditorActionExecutor { dash.host })
+            executor = ScreenEditorActionExecutor(dash.everything) { dash.host })
         replay.runToEnd()
         assertEquals("both parks after driving fire", 2, replay.executed())
         assertEquals(
-            "the first opens a shortcut (reduced); the second finds the app already on screen (nothing left to do)",
-            listOf(RunStatus.EXECUTED_REDUCED, RunStatus.EXECUTED),
+            "the first opens the app; the second finds it already on screen (nothing left to do)",
+            listOf(RunStatus.EXECUTED, RunStatus.EXECUTED),
             replay.ledger.records().map { it.status },
         )
         assertEquals("the second run finds PodCatch already open and edits nothing", 1, dash.store.commits)

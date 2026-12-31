@@ -9,12 +9,8 @@ import dev.quantumbagel.autobahn.vehicle.signals.Signals
 import dev.quantumbagel.autobahn.vehicle.signals.SignalSnapshot
 import dev.quantumbagel.autobahn.vehicle.signals.SignalStore
 import dev.quantumbagel.autobahn.vehicle.time.VehicleClock
-import kotlinx.coroutines.CompletableDeferred
-import kotlinx.coroutines.async
-import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.selects.select
 
 /** Everything one evaluation saw: the link, the signals at [atMs], and the decision made from them. */
 data class VehicleView(
@@ -33,28 +29,11 @@ data class VehicleView(
     val sessionSinceMs: Long? = null,
 )
 
-/** A held subscription; close it to stop receiving. */
-fun interface Subscription : AutoCloseable
-
-/** The result of running work under a [DrivingMonitor.guarded] guard. */
-sealed interface Guarded<out T> {
-    data class Completed<T>(val value: T) : Guarded<T>
-
-    /** Refused up front: the capability was not permitted when asked. */
-    data class Denied(val permission: Permission.Denied) : Guarded<Nothing>
-
-    /** Cancelled in flight because the decision stopped permitting the capability. */
-    data class Cancelled(val decision: DrivingDecision) : Guarded<Nothing>
-}
-
 /**
- * Ties the link state, the [SignalStore] and the clock to the pure [DrivingPolicy], and gives callers the three
- * things they need:
+ * Ties the link state, the [SignalStore] and the clock to the pure [DrivingPolicy], and gives callers two things:
  *
- * - [recheck]: evaluate right now, from the live store, immediately before acting;
- * - [decision] / [subscribe] / [onBecameRestricted]: be told when the car starts moving (or the link drops, or data
- *   goes stale) so in-flight work can be cancelled;
- * - [guarded]: run a block that is cancelled automatically when a capability stops being permitted.
+ * - [recheck]: evaluate right now, from the live store;
+ * - [decision]: follow the published decision as the car starts moving, the link drops or data goes stale.
  *
  * Staleness happens with the passage of time, not with an event, so the host must call [refresh] on a ticker (the
  * automation engine does so on every step). Nothing here sleeps or owns a thread.
@@ -71,10 +50,10 @@ class DrivingMonitor(
     /** Which car this is, for remembering what is learned and for the built-in table; null: not identified (yet). */
     carKey: String? = null,
     /**
-     * Decides how this car delivers its gear (a setting, the built-in table, or what was learned) and remembers it. The
-     * default remembers nothing between runs; pass one on a [FileGearDeliveryStore] to keep settings and what is learned.
+     * Decides how this car delivers its gear (a setting, the built-in table, or what was learned) and remembers it, on the
+     * store it was given.
      */
-    val gearDelivery: GearDeliveryResolver = GearDeliveryResolver.inMemory(),
+    val gearDelivery: GearDeliveryResolver,
 ) {
     private val lock = Any()
     private var link: LinkState = initialLink
@@ -143,8 +122,6 @@ class DrivingMonitor(
     /** What this session learned while the car was not identified; filed under its key if it is identified later. */
     private var sessionRecord = CarGearRecord()
     private val sessionFindings = ArrayList<Finding>()
-    private val listeners = LinkedHashMap<Int, (DrivingDecision, DrivingDecision) -> Unit>()
-    private var nextListenerId = 0
     private val state = MutableStateFlow(evaluate().decision)
 
     /** The latest published decision. Updated by every [refresh], [onLink], [onSample] and [recheck]. */
@@ -501,51 +478,8 @@ class DrivingMonitor(
         return view
     }
 
-    /** Evaluates now without publishing: for explanations and previews that must not notify anyone. */
+    /** Evaluates now without publishing: for explanations and previews that must not publish. */
     fun view(): VehicleView = evaluate()
-
-    /** Evaluates now and says whether [capability] is permitted. Call this immediately before acting. */
-    fun recheck(capability: Capability): Permission {
-        val decision = recheck().decision
-        return if (CapabilityPolicy.permits(decision, capability)) Permission.Allowed(decision) else Permission.Denied(
-            capability,
-            decision
-        )
-    }
-
-    /** Calls [listener] with (previous, new) whenever the published decision changes to a different one. */
-    fun subscribe(listener: (from: DrivingDecision, to: DrivingDecision) -> Unit): Subscription {
-        val id = synchronized(lock) { nextListenerId++.also { listeners[it] = listener } }
-        return Subscription { synchronized(lock) { listeners.remove(id) } }
-    }
-
-    /** Calls [listener] when the decision goes from unrestricted (verified Park or off trip) to restricted. */
-    fun onBecameRestricted(listener: (DrivingDecision) -> Unit): Subscription =
-        subscribe { from, to -> if (!from.restricted && to.restricted) listener(to) }
-
-    /**
-     * Runs [block] only if [capability] is permitted now, and cancels it if the decision stops permitting it while it
-     * runs (the car started moving, the link dropped, data went stale and a [refresh] noticed).
-     */
-    suspend fun <T> guarded(capability: Capability, block: suspend () -> T): Guarded<T> = coroutineScope {
-        val stopped = CompletableDeferred<DrivingDecision>()
-        val subscription = subscribe { _, to -> if (!CapabilityPolicy.permits(to, capability)) stopped.complete(to) }
-        try {
-            // Subscribe first, then check, so a change between the two cannot be missed.
-            val permission = recheck(capability)
-            if (permission is Permission.Denied) return@coroutineScope Guarded.Denied(permission)
-            val work = async { block() }
-            select<Guarded<T>> {
-                work.onAwait { Guarded.Completed(it) }
-                stopped.onAwait {
-                    work.cancel()
-                    Guarded.Cancelled(it)
-                }
-            }
-        } finally {
-            subscription.close()
-        }
-    }
 
     private fun evaluate(): VehicleView {
         val now = clock.nowMs()
@@ -679,12 +613,6 @@ class DrivingMonitor(
     }
 
     private fun publish(decision: DrivingDecision) {
-        val (previous, toNotify) = synchronized(lock) {
-            val previous = state.value
-            if (previous == decision) return
-            state.value = decision
-            previous to listeners.values.toList()
-        }
-        toNotify.forEach { it(previous, decision) }
+        synchronized(lock) { state.value = decision }
     }
 }

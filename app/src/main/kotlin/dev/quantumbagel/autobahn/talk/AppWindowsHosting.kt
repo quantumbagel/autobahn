@@ -12,7 +12,6 @@ import dev.quantumbagel.autobahn.windows.ModeState
 /**
  * App windows mode as the assistant and the edit pipeline see it, from `WindowHost.mode`, read at every call. Both the
  * assistant's catalog and Home's [dev.quantumbagel.autobahn.home.AppCapabilityCheck] ask this one object, so they agree.
- * Split screen is not built in this app, so it is never offered.
  *
  * [hosted] says where the app of a window runs now, [sendBack] presses Back there and [hand] presses a place or Enter, for assisted control. [elsewhere]
  * are the windows whose app the other display shows meanwhile: one that is asked for here is not operated there.
@@ -48,8 +47,6 @@ class AppWindowsHosting(
     )
 
     override fun embedded(): EmbeddedPanes = of(mode())
-
-    override fun systemSplit(): Boolean = false
 
     override fun window(pane: PaneId): HostedWindow? = if (on() && !elsewhere(pane)) hosted(pane) else null
 

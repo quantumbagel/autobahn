@@ -36,6 +36,4 @@
     <string name="automations_delete">Delete</string>
     <string name="automations_delete_title">Delete “%1$s”?</string>
     <string name="automations_delete_body">This can\'t be undone.</string>
-    <string name="automation_open_app_hosting">open %1$s in a new window if App windows is on</string>
-    <string name="automation_needs_app_windows">Turn on App windows to open %1$s.</string>
 </resources>

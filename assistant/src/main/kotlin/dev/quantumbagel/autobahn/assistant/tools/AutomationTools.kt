@@ -47,7 +47,6 @@ import dev.quantumbagel.autobahn.vehicle.automation.StoreFailure
 import dev.quantumbagel.autobahn.vehicle.automation.code
 import dev.quantumbagel.autobahn.vehicle.automation.decisionCode
 import dev.quantumbagel.autobahn.vehicle.automation.Trigger
-import dev.quantumbagel.autobahn.vehicle.policy.Capability
 import dev.quantumbagel.autobahn.vehicle.signals.PersonUnit
 import dev.quantumbagel.autobahn.vehicle.signals.SignalId
 import dev.quantumbagel.autobahn.vehicle.signals.SignalRegistry
@@ -330,12 +329,7 @@ class AutomationProposeTool(
 
     /** [app] or [value] is what [command] needs. Null without it. */
     private fun action(command: String, app: Resolved.App?, value: String?): ActionSpec? = when (command) {
-        ScreenEditorActionExecutor.OPEN_APP -> app?.let {
-            val installed = apps?.installed()?.firstOrNull { it.packageName == app.packageName }
-            val mode = installed?.let { ReferenceResolver.bestMode(it) }?.name?.lowercase() ?: "shortcut"
-            ActionSpec(command, mapOf("package" to app.packageName, "label" to app.label, "mode" to mode))
-        }
-
+        ScreenEditorActionExecutor.OPEN_APP -> app?.let { ActionSpec(command, mapOf("package" to app.packageName, "label" to app.label)) }
         ScreenEditorActionExecutor.SWITCH_SCREEN -> value?.let { ActionSpec(command, mapOf("name" to it)) }
         "navigate" -> value?.let { ActionSpec(command, mapOf("place" to it)) }
         else -> ActionSpec(command)
@@ -365,7 +359,6 @@ class AutomationProposeTool(
     override fun assess(args: ToolArgs, ctx: ToolContext): Assessment {
         val d = draft(args, ctx)
         return Assessment(
-            driving = Capability.AUTOMATION_EDITING,
             // A rule that can't be approved is not shown for approval; execution reports the reasons instead.
             consequence = d?.takeIf { it.preview.problems.isEmpty() && !it.onlyRenamed }?.let {
                 Consequence(
@@ -632,12 +625,11 @@ class AutomationChangeTool(private val host: AutomationHost) : Tool {
 
     override fun assess(args: ToolArgs, ctx: ToolContext): Assessment {
         if (args.string("change") != DELETE) {
-            return Assessment(driving = Capability.AUTOMATION_EDITING, noConsequenceBecause = "It can be paused and resumed again.")
+            return Assessment(noConsequenceBecause = "It can be paused and resumed again.")
         }
         val rule = (findRule(host, args.string("rule"), ctx) as? RuleRef.Found)?.rule
         confirmed.put(ctx, rule)
         return Assessment(
-            driving = Capability.AUTOMATION_EDITING,
             consequence = rule?.let {
                 Consequence(
                     ConsequenceKind.DELETE_AUTOMATION,

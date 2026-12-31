@@ -78,15 +78,12 @@ internal class BannerSlot(
     val fresh: StateFlow<String?> = latest.asStateFlow()
     private val current = MutableStateFlow<HomeBanner?>(null)
     val visible = current.asStateFlow()
-    private val blocked = MutableStateFlow(false)
-    val restricted = blocked.asStateFlow()
     private var expiry: Job? = null
 
     /** The notification being read aloud: its banner stays, with its Stop, and the newest other one waits as [next]. */
     private var held: String? = null
     private var next: String? = null
     private var homes = 0
-    private var restrictedHomes = 0
     val hasHome: Boolean get() = homes > 0
 
     /** A car display runs Autobahn: alerts go on there while the phone is locked. */
@@ -131,30 +128,13 @@ internal class BannerSlot(
         private set
     private var activeBurst: String? = null
 
-    fun attach(restricted: Boolean): () -> Unit {
+    fun attach(): () -> Unit {
         // Recheck the shared grant and keyguard before a returning host draws retained content.
         if (entries.values.lastOrNull()?.valid?.invoke() == false) {
             if (carSession) lock() else clearHistory()
         }
         homes++
-        if (restricted && ++restrictedHomes == 1) {
-            blocked.value = true
-            pending.clear()
-            if (current.value?.preview != null) hide()
-            // Even the other display must lose the old pixels, grouping and reply capability.
-            for (entry in entries.values) {
-                val old = entry.banner
-                if (old.preview == null) continue
-                entry.reply = null
-                entry.banner = HomeBanner(
-                    old.packageName, null, old.category, entry.open?.let { Deferred() },
-                    receivedAt = old.receivedAt, key = old.key,
-                )
-            }
-            publish()
-        }
         return {
-            if (restricted) blocked.value = --restrictedHomes > 0
             homes--
             if (!hasHome && held == null) hide() // A sheet or temporary app can briefly replace both hosts.
         }
@@ -187,8 +167,8 @@ internal class BannerSlot(
         if (refresh && before == null) return
         invalidate(key)
         if (stamp.own) return answered(key, stamp)
-        val preview = if (!blocked.value && shows == BannerDetail.TEXT) BannerPolicy.line(readText()) else null
-        val sender = if (preview != null || (!blocked.value && shows == BannerDetail.SENDER)) readSender() else null
+        val preview = if (shows == BannerDetail.TEXT) BannerPolicy.line(readText()) else null
+        val sender = if (preview != null || shows == BannerDetail.SENDER) readSender() else null
         val conversation = if (preview != null || sender != null) readConversation() else null
         val reply = if (preview != null) readReply() else null
         val oldest = before?.takeIf { it.unread }?.since ?: stamp.at
@@ -300,7 +280,7 @@ internal class BannerSlot(
     }
 
     /** Whether [key] may be read aloud now. */
-    fun mayHear(key: String): Boolean = entries[key]?.takeIf { !blocked.value && it.banner.spoken != null }?.valid?.invoke() == true
+    fun mayHear(key: String): Boolean = entries[key]?.takeIf { it.banner.spoken != null }?.valid?.invoke() == true
 
     /**
      * The phone was locked in a car that isn't allowed then. All but the apps and the kinds of alerts leaves memory, and nothing can be
@@ -327,7 +307,7 @@ internal class BannerSlot(
     }
 
     fun markRead(banner: HomeBanner) {
-        if (blocked.value || !hasHome) return
+        if (!hasHome) return
         val entry = find(banner)?.value ?: return
         if (current.value === banner && held == null) hide()
         if (entry.unread) {
@@ -368,13 +348,13 @@ internal class BannerSlot(
     }
 
     fun canAct(banner: HomeBanner): Boolean =
-        hasHome && !blocked.value && find(banner)?.value?.valid?.invoke() == true
+        hasHome && find(banner)?.value?.valid?.invoke() == true
 
     // The token is unique even across identical reposts. No original PendingIntent escapes the slot.
     private inner class Deferred : (Int) -> Boolean {
         override fun invoke(display: Int): Boolean {
             val claim = pending[this] ?: return false
-            val valid = runCatching { !blocked.value && claim.valid() }.getOrDefault(false)
+            val valid = runCatching { claim.valid() }.getOrDefault(false)
             // Check identity *after* Binder calls: removal or revocation may have raced the check.
             val opened = pending.remove(this, claim) && valid && claim.send(display)
             if (opened) scope.launch { if (entries[claim.key]?.banner?.open === this@Deferred) drop(claim.key) }
@@ -386,19 +366,18 @@ internal class BannerSlot(
      * Claim before handing off to the asynchronous host. No display is required to stay attached. The notification stays in the
      * list, as seen, until it was opened: one that can't be opened is there for later. Null while it is on its way already.
      */
-    fun consume(banner: HomeBanner, fromHistory: Boolean = false, allowed: () -> Boolean = { true }): HomeBanner? {
-        if ((!fromHistory && current.value !== banner) || !canAct(banner) || !allowed()) return null
+    fun consume(banner: HomeBanner, fromHistory: Boolean = false): HomeBanner? {
+        if ((!fromHistory && current.value !== banner) || !canAct(banner)) return null
         val (key, entry) = find(banner) ?: return null
         val action = entry.open ?: return null
         val token = banner.open ?: return null
         if (pending.containsKey(token)) return null
-        val valid = entry.valid
         if (key == activeKey) hide()
         release(key)
         entry.unread = false
         publish()
         if (pending.size >= LIMIT) pending.keys.firstOrNull()?.let { pending.remove(it) }
-        val claim = Pending(key, banner.packageName, { allowed() && valid() }, action)
+        val claim = Pending(key, banner.packageName, entry.valid, action)
         pending[token] = claim
         scope.launch {
             delay(30_000L)

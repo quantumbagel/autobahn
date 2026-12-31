@@ -21,7 +21,6 @@ import android.media.projection.MediaProjectionManager
 import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
-import dev.quantumbagel.autobahn.AutobahnApplication
 import dev.quantumbagel.autobahn.R
 import dev.quantumbagel.autobahn.car.CarProjection
 import dev.quantumbagel.autobahn.car.audio.ReplyOutcome
@@ -74,7 +73,6 @@ internal class MusicProbeService : Service() {
                 .setSmallIcon(android.R.drawable.ic_media_play).setOngoing(true)
                 .addAction(Notification.Action.Builder(null, getString(R.string.probe_stop), stop).build()).build()
             startForeground(6821, notification, ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PROJECTION)
-            check(allowed()) { "Park before starting this test." }
             @Suppress("DEPRECATION")
             val consent = checkNotNull(intent.getParcelableExtra<Intent>(GRANT))
             val mp = checkNotNull(getSystemService(MediaProjectionManager::class.java)
@@ -126,8 +124,6 @@ internal class MusicProbeService : Service() {
         return START_NOT_STICKY
     }
 
-    private fun allowed() = (application as AutobahnApplication).container.appInteraction.allowed()
-
     private fun samples(mp: MediaProjection) = flow {
         val uid = packageManager.getApplicationInfo("com.amazon.mp3", 0).uid
         check(packageManager.getPackagesForUid(uid)?.singleOrNull() == "com.amazon.mp3")
@@ -153,7 +149,6 @@ internal class MusicProbeService : Service() {
                 if (n == 0) delay(5)
                 filled += n
                 if (filled == block.size) {
-                    check(allowed())
                     emit(block)
                     block = ByteArray(MusicProbe.BLOCK)
                     filled = 0

@@ -12,7 +12,6 @@ import dev.quantumbagel.autobahn.core.leaf
 import dev.quantumbagel.autobahn.core.pane.PaneObservation
 import dev.quantumbagel.autobahn.core.row
 import dev.quantumbagel.autobahn.core.rowDoc
-import dev.quantumbagel.autobahn.core.screen.HostingMode
 import dev.quantumbagel.autobahn.core.screen.ProblemCode
 import dev.quantumbagel.autobahn.core.store.FileScreenStore
 import dev.quantumbagel.autobahn.core.store.LoadReport
@@ -35,7 +34,6 @@ class PersonalizationFlowTest {
 
     private val clock = FakeClock()
     private var profile: DisplayProfile = DisplayProfiles.WIDE_CAR
-    private var drive = DriveState.PARKED_VERIFIED
     private val start = rowDoc(tile("clock"), tile("trip"), tile("media"))
     private var n = 0
 
@@ -44,7 +42,6 @@ class PersonalizationFlowTest {
         registry = TestTiles.registry(),
         clock = clock,
         activeProfile = { profile },
-        driving = ParkGate { drive },
         capability = CapabilityCheck.ANY,
     )
 
@@ -106,7 +103,7 @@ class PersonalizationFlowTest {
         val e = editor("missing")
         val before = e.live
         val put = e.run(
-            EditOp.ReplaceContent(id("c"), app("org.example.music", HostingMode.SYSTEM_SPLIT, "Music")),
+            EditOp.ReplaceContent(id("c"), app("org.example.music", "Music")),
             EditSource.VOICE
         ) as EditResult.Committed
         val failed = e.report(
@@ -118,17 +115,6 @@ class PersonalizationFlowTest {
         assertTrue(e.run(EditOp.RestoreRevision(put.previousRevision), EditSource.TOUCH) is EditResult.Committed)
         assertTrue(e.live.sameContentAs(before))
         assertTrue(editor("missing").live.sameContentAs(before))
-    }
-
-    @Test
-    fun voiceIsHeldToTheSameDrivingRulesAsTouch() {
-        val e = editor("driving")
-        drive = DriveState.MOVING
-        val swap = EditOp.SwapPanes(id("a"), id("b"))
-        val byVoice = e.run(swap, EditSource.VOICE) as EditResult.Rejected
-        val byTouch = e.run(swap, EditSource.TOUCH) as EditResult.Rejected
-        assertEquals(Stage.DRIVING, byVoice.stage)
-        assertEquals(byVoice.reason, byTouch.reason)
     }
 
     @Test

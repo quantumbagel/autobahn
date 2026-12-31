@@ -28,7 +28,7 @@ class S22_NotificationsPageAndSettingsTest {
             Device.await("Home ready") { Device.home.ready && Device.home.document != null }
             assumeTrue(
                 "needs no car, no driving restriction and Talk closed",
-                Device.container.car.state.value.phase == CarLinkPhase.NONE && !Device.home.drive.homeRestricted &&
+                Device.container.car.state.value.phase == CarLinkPhase.NONE &&
                         Device.container.assistant.openOn.value == null,
             )
             test(Device.activity(scenario))

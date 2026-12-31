@@ -1,16 +1,10 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package dev.quantumbagel.autobahn.core.geometry
 
-import dev.quantumbagel.autobahn.core.screen.Axis
-
 import dev.quantumbagel.autobahn.core.screen.DpSize
-import dev.quantumbagel.autobahn.core.screen.HostingMode
-import dev.quantumbagel.autobahn.core.screen.LayoutNode
 import dev.quantumbagel.autobahn.core.screen.PaneContent
 import dev.quantumbagel.autobahn.core.screen.ProblemCode
-import dev.quantumbagel.autobahn.core.screen.RailItem
 import dev.quantumbagel.autobahn.core.screen.ScreenDocument
-import dev.quantumbagel.autobahn.core.screen.ScreenLayout
 import dev.quantumbagel.autobahn.core.screen.ScreenProblem
 import dev.quantumbagel.autobahn.core.screen.ScreenRules
 import dev.quantumbagel.autobahn.core.screen.ThemeRef
@@ -21,7 +15,7 @@ import dev.quantumbagel.autobahn.core.tile.TileRegistry
  * theme's text scale.
  */
 object PaneMinimums {
-    /** An app running in a pane, split window or mirror: the measured usable minimum. */
+    /** An app running in a pane: the measured usable minimum. */
     val APP: DpSize = DpSize(280.0, 200.0)
 
     /**
@@ -30,9 +24,6 @@ object PaneMinimums {
      */
     val ASKED: DpSize = DpSize(APP.width, 426.0)
     val ASKED_LYING: DpSize = DpSize(426.0, 320.0)
-
-    /** A shortcut pane: one large icon and its name. */
-    val SHORTCUT: DpSize = DpSize(120.0, 120.0)
 
     /** An empty pane is still a "tap to fill" target. */
     val EMPTY: DpSize = DpSize(96.0, 96.0)
@@ -57,7 +48,7 @@ class FitValidator(private val registry: TileRegistry, private val solver: Layou
         }
             ?: PaneMinimums.EMPTY
 
-        is PaneContent.App -> if (content.mode == HostingMode.SHORTCUT) PaneMinimums.SHORTCUT else PaneMinimums.APP
+        is PaneContent.App -> PaneMinimums.APP
         PaneContent.Empty -> PaneMinimums.EMPTY
     }
 

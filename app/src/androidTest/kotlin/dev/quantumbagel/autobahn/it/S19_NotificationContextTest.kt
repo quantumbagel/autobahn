@@ -27,7 +27,7 @@ class S19_NotificationContextTest {
         assumeTrue(Args.flag("syntheticBanner"))
         DeviceLock.requireUnlocked()
         Device.launch().use { scenario ->
-            Device.await("unrestricted Home") { Device.onMain { homeBanners.hasHome } && !Device.home.drive.homeRestricted }
+            Device.await("Home") { Device.onMain { homeBanners.hasHome } }
             val context = Device.app
             val action = PendingIntent.getActivity(
                 context, 19, Intent(context, MainActivity::class.java).putExtra("fixture_thread", 72),

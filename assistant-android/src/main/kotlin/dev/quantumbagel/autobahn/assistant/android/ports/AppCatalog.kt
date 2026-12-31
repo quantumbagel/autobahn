@@ -12,16 +12,6 @@ import dev.quantumbagel.autobahn.assistant.port.AppKind
 import dev.quantumbagel.autobahn.assistant.port.ControlAvailability
 import dev.quantumbagel.autobahn.assistant.port.InstalledApp
 import dev.quantumbagel.autobahn.core.Clock
-import dev.quantumbagel.autobahn.core.screen.HostingMode
-
-/** Where Autobahn is drawing right now. Hosting possibilities differ (docs/COMPATIBILITY.md). */
-enum class DisplayMode {
-    /** The phone's or tablet's own screen. */
-    LOCAL,
-
-    /** The car's screen, from Autobahn's own encoded surface. */
-    PROJECTED,
-}
 
 /** One package as `PackageManager` shows it to Autobahn (visibility comes from the manifest's `<queries>`). */
 data class PackageEntry(
@@ -46,7 +36,10 @@ fun interface MediaAcceptance {
 data class AppCapabilities(
     val packageName: String,
     val label: String,
-    val hostingModes: Set<HostingMode>,
+    /** It can be opened at all. What only plays something for others can't. */
+    val launchable: Boolean,
+    /** It can be opened in a window now. */
+    val runsInWindow: Boolean,
     val mediaBrowsable: Boolean,
     val control: ControlAvailability,
     val kind: AppKind? = null,
@@ -54,7 +47,7 @@ data class AppCapabilities(
     fun toInstalledApp(): InstalledApp = InstalledApp(
         packageName = packageName,
         label = label,
-        hostingModes = hostingModes,
+        runsInWindow = runsInWindow,
         mediaBrowsable = mediaBrowsable,
         controlMechanism = (control as? ControlAvailability.Available)?.mechanism,
         kind = kind,
@@ -64,17 +57,14 @@ data class AppCapabilities(
 /**
  * Installed apps and what Autobahn can honestly do with each, from capability data:
  *
- * - **Hosting** follows docs/COMPATIBILITY.md and the host's [hosting], **read on every call** (App windows can go on
- *   or off at any moment). `EMBEDDED` (the app running in a pane, on the phone or the car picture) only while
- *   [AppPaneHosting.embedded] is available. Local mode adds Android's split screen when the host offers it
- *   ([AppPaneHosting.systemSplit]; simulated on the emulator, unverified on phones). A shortcut always. `MIRROR` is not built.
+ * - **Windows** follow the host's [hosting], **read on every call** (App windows can go on or off at any moment): an app that
+ *   can be opened runs in one while [AppPaneHosting.embedded] is available, on the phone or the car picture.
  * - **Media browsing** is `true` only after the app's media browser service actually accepted Autobahn; exposing a
  *   service is not enough, because many services accept only allow-listed callers.
  * - **Control** comes from the control port (unavailable unless its service is enabled in Android).
  */
 class AndroidAppCatalog(
     private val source: PackageSource,
-    private val displayMode: () -> DisplayMode,
     private val acceptance: MediaAcceptance,
     private val control: () -> AppControlPort,
     private val ownPackage: String,
@@ -98,16 +88,9 @@ class AndroidAppCatalog(
 
     fun capabilitiesOf(e: PackageEntry): AppCapabilities {
         // Read now, never cached: only the package list is cached.
-        val embedded = if (e.launchable) hosting.embedded() else EmbeddedPanes.Absent
-        val modes = buildSet {
-            if (e.launchable) {
-                if (embedded == EmbeddedPanes.Available) add(HostingMode.EMBEDDED)
-                if (displayMode() == DisplayMode.LOCAL && hosting.systemSplit()) add(HostingMode.SYSTEM_SPLIT)
-                add(HostingMode.SHORTCUT)
-            }
-        }
+        val windowed = e.launchable && hosting.embedded() == EmbeddedPanes.Available
         return AppCapabilities(
-            e.packageName, e.label, modes, e.mediaBrowserService && acceptance.accepted(e.packageName) == true,
+            e.packageName, e.label, e.launchable, windowed, e.mediaBrowserService && acceptance.accepted(e.packageName) == true,
             control().availability(e.packageName), e.kind,
         )
     }

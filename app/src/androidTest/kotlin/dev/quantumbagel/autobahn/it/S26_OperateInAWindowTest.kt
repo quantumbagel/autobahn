@@ -16,7 +16,6 @@ import dev.quantumbagel.autobahn.assistant.gate.Grant
 import dev.quantumbagel.autobahn.assistant.json.obj
 import dev.quantumbagel.autobahn.assistant.session.TurnStatus
 import dev.quantumbagel.autobahn.core.pane.PaneState
-import dev.quantumbagel.autobahn.core.screen.HostingMode
 import dev.quantumbagel.autobahn.core.screen.PaneContent
 import dev.quantumbagel.autobahn.core.screen.PaneId
 import dev.quantumbagel.autobahn.home.EditIntent
@@ -113,7 +112,7 @@ class S26_OperateInAWindowTest {
             Device.await("Home ready") { Device.home.ready && Device.home.document != null }
             val c = Device.container.controller
             c.onIntent(EditIntent.Reset)
-            c.onIntent(EditIntent.ChooseContent(pane, PaneContent.App(Probe.PACKAGE, HostingMode.EMBEDDED, PROBE)))
+            c.onIntent(EditIntent.ChooseContent(pane, PaneContent.App(Probe.PACKAGE, PROBE)))
             Device.await("probe interactive", 30_000) { Device.home.appPanes[pane]?.state == PaneState.INTERACTIVE }
 
             assistant.runtime.onTalkIntent(TalkIntent.Send("Put Clock beside the probe and find $WORDS, but don't play it"))

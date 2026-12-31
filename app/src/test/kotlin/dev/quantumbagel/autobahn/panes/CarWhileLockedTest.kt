@@ -3,7 +3,6 @@
 
 package dev.quantumbagel.autobahn.panes
 
-import dev.quantumbagel.autobahn.assistant.android.ports.DisplayMode
 import dev.quantumbagel.autobahn.assistant.android.ports.IntentLauncher
 import dev.quantumbagel.autobahn.assistant.android.ports.IntentNavigation
 import dev.quantumbagel.autobahn.assistant.android.ports.MapApp
@@ -52,7 +51,7 @@ class CarWhileLockedTest {
 
     private fun mark(marks: CarMarks) = CarMark.of(state(LinkState.Streaming(true), 1, marks))!!
 
-    private inner class Rig(scope: TestScope, val store: CarsWhileLocked.Store = CarsWhileLocked.InMemory()) {
+    private inner class Rig(scope: TestScope, val store: CarsWhileLocked.Store = InMemoryRules()) {
         val test = scope
         val cars = CarsWhileLocked(store, { test.testScheduler.currentTime }).also { it.load() }
         val car = MutableStateFlow(ProjectionState())
@@ -364,11 +363,22 @@ class CarWhileLockedTest {
             override fun handlerLabel(intent: ViewIntent) = "Maps"
             override fun launch(intent: ViewIntent) = launched.add(intent)
         }
-        val navigation = IntentNavigation(phone, { MapHost(phoneAway = { away }) }) { DisplayMode.PROJECTED }
+        val navigation = IntentNavigation(phone, { MapHost(phoneAway = { away }) })
         assertTrue(navigation.navigate(home, preview = false) is NavigationResponse.Unavailable)
         assertTrue(launched.isEmpty())
         away = false
         assertTrue(navigation.navigate(home, preview = false) is NavigationResponse.Requested)
         assertEquals(1, launched.size)
+    }
+}
+
+/** What a car may do lasts as long as this. */
+private class InMemoryRules : CarsWhileLocked.Store {
+    private val map = HashMap<String, String>()
+
+    override fun read(): Map<String, String> = map.toMap()
+
+    override fun write(changes: Map<String, String?>) {
+        for ((k, v) in changes) if (v == null) map.remove(k) else map[k] = v
     }
 }

@@ -18,7 +18,6 @@ import androidx.compose.ui.res.stringResource
 import dev.quantumbagel.autobahn.R
 import dev.quantumbagel.autobahn.app.AppContainer
 import dev.quantumbagel.autobahn.banners.homeBanners
-import dev.quantumbagel.autobahn.core.screen.HostingMode
 import dev.quantumbagel.autobahn.core.screen.PaneContent
 import dev.quantumbagel.autobahn.core.screen.PaneId
 import dev.quantumbagel.autobahn.core.screen.RailItem
@@ -101,10 +100,7 @@ internal class Workspace(private val container: AppContainer, val car: Boolean) 
     }
 
     /** The app's window on this display's screen. */
-    fun window(pkg: String): PaneId? = home.document?.layout?.panes?.firstOrNull {
-        val app = it.content as? PaneContent.App
-        app?.packageName == pkg && app.mode == HostingMode.EMBEDDED
-    }?.id
+    fun window(pkg: String): PaneId? = home.document?.layout?.panes?.firstOrNull { (it.content as? PaneContent.App)?.packageName == pkg }?.id
 
     /** Hardware keys and touch unwind the same layers of this display before they reach Home. */
     fun route(intent: HomeIntent, send: (HomeIntent) -> Unit) {
@@ -153,11 +149,11 @@ internal fun workspaceFrame(
 }
 
 @Composable
-internal fun BoxScope.WorkspaceAlerts(container: AppContainer, frame: WorkspaceFrame, restricted: Boolean) {
+internal fun BoxScope.WorkspaceAlerts(container: AppContainer, frame: WorkspaceFrame) {
     val ws = frame.workspace
     val failed = stringResource(if (ws.car) R.string.home_banner_not_here else R.string.home_banner_open_failed)
 
-    HomeNotificationBanner(container, restricted, ws) { banner ->
+    HomeNotificationBanner(container, ws) { banner ->
         val pkg = banner.packageName
         val launch = banner.open ?: return@HomeNotificationBanner
         // Said on the display that was pressed, and the notification stays in the list. On no display it is not opened at all.

@@ -10,6 +10,7 @@ import dev.quantumbagel.autobahn.vehicle.automation.RunLedger
 import dev.quantumbagel.autobahn.vehicle.automation.RunOutcome
 import dev.quantumbagel.autobahn.vehicle.automation.StepReport
 import dev.quantumbagel.autobahn.vehicle.policy.DrivingMonitor
+import dev.quantumbagel.autobahn.vehicle.policy.inMemoryGearDelivery
 import dev.quantumbagel.autobahn.vehicle.signals.SignalRegistry
 import dev.quantumbagel.autobahn.vehicle.signals.SignalSample
 import dev.quantumbagel.autobahn.vehicle.signals.SignalStore
@@ -74,7 +75,7 @@ class ReplaySession(
 
     private fun build() {
         store = SignalStore(registry, clock)
-        monitor = DrivingMonitor(store, clock)
+        monitor = DrivingMonitor(store, clock, gearDelivery = inMemoryGearDelivery())
         engine = AutomationEngine(
             registry, monitor, ledger, executor, clock, currentRules,
             localTime = { startsAt?.plusNanos(clock.nowMs() * 1_000_000) }, cooldownMs = cooldownMs,

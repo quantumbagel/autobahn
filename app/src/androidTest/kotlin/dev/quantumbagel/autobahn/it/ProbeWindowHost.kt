@@ -17,7 +17,6 @@ import dev.quantumbagel.autobahn.assistant.android.control.NodeAction
 internal object ProbeWindowHost : A11yHost {
     override val seesOtherDisplays = true
     override fun restrictEventsTo(packages: Set<String>) = Unit
-    override fun globalBack() = false
     override fun displayOf(windowId: Int): Int? = display()?.takeIf { d -> windows(d)?.any { it.id == windowId } == true }
     private fun display() = Device.onMain { Device.container.appPaneControls.displayFor(Probe.PACKAGE) }
 

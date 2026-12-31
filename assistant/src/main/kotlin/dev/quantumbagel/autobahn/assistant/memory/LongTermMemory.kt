@@ -21,16 +21,6 @@ interface PreferenceStore {
     fun deleteKeptAside() = Unit
 }
 
-class InMemoryPreferenceStore(initial: List<Preference> = emptyList()) : PreferenceStore {
-    private var all = initial
-
-    override fun load(): List<Preference> = all
-
-    override fun save(preferences: List<Preference>) {
-        all = preferences
-    }
-}
-
 /**
  * Long-term memory, separate from the conversation: End never clears it, and nothing is stored unless the person
  * chose it (a confirmed `remember` request, or the settings screen). View, edit and forget are plain calls for the

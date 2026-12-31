@@ -3,7 +3,7 @@
 # `:assistant`: one conversation for speech and typed text
 
 Pure Kotlin/JVM, with no Android and no HTTP client. It depends on `:core`, `:vehicle`, coroutines and
-kotlinx-serialization. Layout edits go through `:core`'s `ScreenEditor`; driving checks and automations go through
+kotlinx-serialization. Layout edits go through `:core`'s `ScreenEditor`, and automations through
 `:vehicle`. Anything networked or Android-specific is a port with a deterministic fake, so the whole module runs on
 virtual time.
 
@@ -32,7 +32,7 @@ are grouped by benchmark, corpus, provider and timeline.
 | `prompt` | `PromptBuilder`, `Disclosure`, `LoginCodes` | The instructions, which name no tool, and what a provider may see |
 | `provider` | `ModelProvider`, `ScriptedProvider`; `provider.chat`: `ChatCompletionsProvider`, `HttpPort` | Replaceable models |
 | `voice` | `Microphone`, `AudioPort`, `Guesses` | The microphone's state machine, whose `StateFlow` the indicator reads |
-| `dashboard`, `bridge` | `DashboardHost`, `ScreenView`, `VehicleBridge`, `ScreenEditorActionExecutor` | The display asked from, and automation actions as edits |
+| `dashboard`, `bridge` | `DashboardHost`, `ScreenView`, `ScreenEditorActionExecutor` | The display asked from, and automation actions as edits |
 | `day`, `people`, `memory`, `web` | `DayBook`, `ListBook`, `PeopleDesk`, `LongTermMemory`, `HtmlPage` | Timers and lists, who a name means, what was remembered, pages as text |
 | `ways` | `WayBook`, `WayWords` | [Ways through apps](#ways-that-are-known) that worked, taken again without a model |
 | `metrics`, `journal` | `AssistantMetrics`, `Journal`, `Unkept` | Numbers without text; everything, while the user records it |
@@ -49,7 +49,7 @@ are grouped by benchmark, corpus, provider and timeline.
 3. **Check for duplicates.** An identical change in the same task returns `DUPLICATE`. Then `Tool.prepare` may look something up, and can end the call before anybody is asked.
 4. **Gate** (`Gate.check`), first failure wins: the capability is there (`AVAILABILITY`), the app is allowed (`APP_PERMISSION`), the user agrees (`CONFIRMATION`). A `CONSEQUENTIAL` tool names its `Assessment.consequence` or says in
    `noConsequenceBecause` why there is none; the gate refuses one that does neither. The first two are checked again after a yes.
-5. **Execute,** bounded by `toolTimeoutMs`, through `DrivingMonitor.guarded`. Driving blocks nothing today. Layout tools send `EditRequest`s with the call's id and a base revision, so `:core` never applies one twice.
+5. **Execute,** bounded by `toolTimeoutMs`. Driving blocks nothing. Layout tools send `EditRequest`s with the call's id and a base revision, so `:core` never applies one twice.
 6. **Drop late results** of a task that was stopped, ended, disconnected or replaced.
 7. **Disclose** only [what the tool declares](#what-a-provider-receives-and-what-is-withheld).
 
@@ -307,7 +307,7 @@ None of these touch long-term memory. The microphone opens on a press of Talk or
 - **`AppControlPort.off`** and the other `off` reasons are sentences of your own, without words from outside, that say where to turn it on.
 - **Automations** run on the car's display while one is connected, else on the phone's. What must be so as well is said with the `only_` parameters and `days`, which become `:vehicle`'s conditions. `automation_propose` turns its rule on at once.
 - **Branch on codes, never on sentences:** `ReasonCode.wire`, `DecisionCode.wire` (`driving_code`).
-- `:app` connects `:core`'s `DrivingCheck` with `:vehicle`'s decision. `VehicleBridge.parkGate` is an older adapter that only the benchmark uses, and `ReplaySession` keeps replays off the live screen.
+- **`ScreenEditorActionExecutor(capability)`** gets the edit pipeline's own check: a rule can't open an app that has no window to open in. `ReplaySession` keeps replays off the live screen.
 
 ## Bounds
 

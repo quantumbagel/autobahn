@@ -137,7 +137,7 @@ data class AutomationsUi(
 sealed interface PageChange {
     data object Done : PageChange
 
-    /** Refused before anything changed (restricted while driving, a stale review, no such rule); [message] says why. */
+    /** Refused before anything changed (a stale review, no such rule); [message] says why. */
     data class Refused(val message: String) : PageChange
 
     data class NotSaved(val problem: SaveProblem) : PageChange
@@ -146,10 +146,6 @@ sealed interface PageChange {
 /**
  * What the Automations page does, over `:vehicle`'s [AutomationEngine]: list rules with their preview, approval
  * state and explanation, and approve exactly the reviewed preview, pause, resume and delete. Call from the engine's thread.
- *
- * [editingBlocked] is asked at the moment of each approve, pause, resume and delete (the page's
- * buttons were only disabled when it was drawn): `:vehicle`'s sentence while automation editing is restricted, else
- * null. A blocked change does nothing and returns that sentence.
  */
 class AutomationsModel(
     private val engine: AutomationEngine,
@@ -158,7 +154,6 @@ class AutomationsModel(
     executor: ActionExecutor,
     /** How the person reads speeds, distances and temperatures. The rules keep the units they were made in. */
     private val units: () -> Units = { Units(UnitSystem.METRIC, Locale.getDefault()) },
-    private val editingBlocked: () -> String? = { null },
 ) {
     private val editor = AutomationEditor(engine, registry, executor, units)
 
@@ -235,22 +230,19 @@ class AutomationsModel(
 
     /** Approves the definition the person saw, by its fingerprint, and turns it on; a rule edited since is not approved. */
     fun approve(id: String, reviewedFingerprint: String): PageChange =
-        gated { turnOn(engine, id, reviewedFingerprint, AutomationIntent.Approve(id, reviewedFingerprint)) }
+        turnOn(engine, id, reviewedFingerprint, AutomationIntent.Approve(id, reviewedFingerprint))
 
-    fun pause(id: String): PageChange = gated { outcome(engine.pause(id), AutomationIntent.Pause(id)) }
+    fun pause(id: String): PageChange = outcome(engine.pause(id), AutomationIntent.Pause(id))
 
-    fun resume(id: String): PageChange = gated { outcome(engine.resume(id), AutomationIntent.Resume(id)) }
+    fun resume(id: String): PageChange = outcome(engine.resume(id), AutomationIntent.Resume(id))
 
-    fun delete(id: String): PageChange = gated { outcome(engine.delete(id), AutomationIntent.Delete(id)) }
+    fun delete(id: String): PageChange = outcome(engine.delete(id), AutomationIntent.Delete(id))
 
     /** Retry for a pause or delete in effect but not saved: stores the rules as they are now. */
-    fun saveAgain(ruleName: String?): PageChange = gated {
-        val failure = engine.saveRules() ?: return@gated PageChange.Done
-        PageChange.NotSaved(SaveProblem(ruleName.orEmpty(), failure, inEffect = true, AutomationIntent.SaveAgain))
+    fun saveAgain(ruleName: String?): PageChange {
+        val failure = engine.saveRules() ?: return PageChange.Done
+        return PageChange.NotSaved(SaveProblem(ruleName.orEmpty(), failure, inEffect = true, AutomationIntent.SaveAgain))
     }
-
-    private inline fun gated(change: () -> PageChange): PageChange =
-        editingBlocked()?.let { PageChange.Refused(it) } ?: change()
 
     /**
      * What [explanation] says about now, without what the row says already. Whether Park is confirmed is only of interest to

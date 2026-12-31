@@ -12,7 +12,6 @@ import dev.quantumbagel.autobahn.assistant.gate.Provenance
 import dev.quantumbagel.autobahn.assistant.gate.Grant
 import dev.quantumbagel.autobahn.assistant.journal.Noted
 import dev.quantumbagel.autobahn.assistant.json.obj
-import dev.quantumbagel.autobahn.assistant.memory.InMemoryPreferenceStore
 import dev.quantumbagel.autobahn.assistant.memory.LongTermMemory
 import dev.quantumbagel.autobahn.assistant.metrics.AssistantMetrics
 import dev.quantumbagel.autobahn.assistant.metrics.CancelCause
@@ -136,8 +135,8 @@ class AssistantSession(
     private val apps: AppCatalogPort? = null,
     tiles: TileRegistry? = dashboard?.tiles,
     audio: AudioPort? = null,
-    val permissions: AppPermissions = AppPermissions(),
-    val memory: LongTermMemory = LongTermMemory(InMemoryPreferenceStore(), clock),
+    val permissions: AppPermissions,
+    val memory: LongTermMemory,
     val metrics: AssistantMetrics = AssistantMetrics(),
     switches: CapabilitySwitch = CapabilitySwitch.ALL_ON,
     val limits: SessionLimits = SessionLimits(),
@@ -171,7 +170,7 @@ class AssistantSession(
 
     private val taskScope = CoroutineScope(scope.coroutineContext + SupervisorJob(scope.coroutineContext[Job]))
     private val gate = Gate(
-        switches, permissions, monitor, confirmations, metrics,
+        switches, permissions, confirmations, metrics,
         appName = { app -> apps?.installed()?.firstOrNull { it.packageName == app }?.label ?: app },
         onQuestion = ::question,
         said = { mic?.state?.first { it != MicState.SPEAKING } },

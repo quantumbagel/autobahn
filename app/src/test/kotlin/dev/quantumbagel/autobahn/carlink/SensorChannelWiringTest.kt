@@ -21,6 +21,7 @@ import dev.quantumbagel.autobahn.drive.CarDataPresenter
 import dev.quantumbagel.autobahn.vehicle.policy.SensorLossDetail
 import dev.quantumbagel.autobahn.vehicle.policy.SensorLossReason
 import dev.quantumbagel.autobahn.vehicle.policy.UnknownCause
+import dev.quantumbagel.autobahn.vehicle.policy.inMemoryGearDelivery
 import dev.quantumbagel.autobahn.vehicle.signals.SignalRegistry
 import dev.quantumbagel.autobahn.vehicle.signals.SignalStore
 import dev.quantumbagel.autobahn.vehicle.time.ManualClock
@@ -42,7 +43,7 @@ import org.junit.Test
  */
 class SensorChannelWiringTest {
     private val clock = ManualClock(10_000)
-    private val monitor = DrivingMonitor(SignalStore(SignalRegistry.standard(), clock), clock)
+    private val monitor = DrivingMonitor(SignalStore(SignalRegistry.standard(), clock), clock, gearDelivery = inMemoryGearDelivery())
 
     private fun started(type: Int, at: Long = clock.nowMs()) = SensorChannelEvent.Started(type, at)
 

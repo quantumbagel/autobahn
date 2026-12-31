@@ -40,7 +40,7 @@ graph TD
     whether App windows can run apps.
   - `panes/` connects `:core`'s pane runtime to `:windows`' pane view and its interaction gate.
   - `banners/` handles notifications and phone calls (see [app/README.md](../app/README.md)).
-  - `drive/` turns `:vehicle`'s decision into `:core`'s driving check.
+  - `drive/` publishes `:vehicle`'s decision and readings for the screens that show them.
 - `:probe` has no project dependencies. It's a test app of its own and doesn't ship in the product APK.
 - `:app` uses `:car`, `:assistant-android` and `:windows`. The assistant starts off. App windows is required, so Home
   waits until the companion is running. Connecting to a real car needs a projection identity, either imported or created
@@ -53,7 +53,7 @@ Each feature lives in one module, and the others go through that module's API.
 | Feature | Owner | Others use it through |
 | --- | --- | --- |
 | Screen document, layout solver, fit validation, per-app quirks, pane runtime, stores | `:core` | `ScreenEditor`, `HeadlessDashboard` |
-| Signals and freshness, the Park rule, per-car gear delivery, capabilities, automations | `:vehicle` | `DrivingMonitor.capabilityAnswer`, `SignalRegistry` |
+| Signals and freshness, the Park rule, per-car gear delivery, automations | `:vehicle` | `DrivingMonitor`, `SignalRegistry` |
 | Car-link wire protocol, identity validation, session, diagnosis codes, startup timeline | `:link` | `CarSession`, `LinkController`, `IdentityImporter` |
 | The simulated receiver and the throwaway test identities | `:headunit-sim` | `SimulatedHeadUnit`, the TCP runner |
 | Identity vault, USB accessory, H.264 output, car input and audio, foreground service | `:car` | `CarProjection` |
@@ -80,12 +80,10 @@ Touch, voice and automations all change a screen the same way: they submit an `E
 2. **Capability**: every pane the edit adds must be supported and registered. App panes are accepted only
    while App windows is available. A layout brought back whole (a switch, Undo) keeps the window of an app that
    can't run here, and the window says why.
-3. **Driving**: ask a `DrivingCheck` about this kind of edit. `:app`'s always allows it (see
-   [below](#what-the-driving-decision-is-used-for)).
-4. **Fit**: the result must fit the display the layout is for, unless it already didn't.
-5. **Revision**: the request's base revision must equal the live revision. Edits are never merged.
-6. **Execution**: one store transaction.
-7. **Observed outcome**: the host reports what happened to each affected pane. The result is `AllAppeared`, or
+3. **Fit**: the result must fit the display the layout is for, unless it already didn't.
+4. **Revision**: the request's base revision must equal the live revision. Edits are never merged.
+5. **Execution**: one store transaction.
+6. **Observed outcome**: the host reports what happened to each affected pane. The result is `AllAppeared`, or
    `PaneFailed`. A completed request id never executes twice.
 
 Undo (50 steps), Reset, named screens and delete (which needs confirmation) use the same path. The editor publishes
@@ -117,20 +115,19 @@ pane and their deadlines.
 ## What the driving decision is used for
 
 `:vehicle` works out one decision: `VerifiedPark`, `OffTrip`, `Driving` or `Unknown`. **It doesn't restrict anything you ask
-for** ([driving policy](../DECISIONS.md#driving-state)). `CapabilityPolicy.permits` answers yes in every state, so edits,
-app input, typing, assistant tools and opening a car's own layout never wait for Park.
+for** ([driving policy](../DECISIONS.md#driving-state)): edits, app input, typing, assistant tools and opening a car's own
+layout never ask for it.
 
 The decision is used for:
 
-- **Display** (`:app`): the Car page and Home's status text.
+- **Display** (`:app`): the Car page.
 - **Automations** (`:vehicle`): the "parked" and "started driving" triggers, and rules that run only while you're parked or
   driving, which the engine rechecks right before each action.
 - **Gear hold** (`:vehicle`): when an old Park report still counts. See
   [vehicle/README.md](../vehicle/README.md#what-is-held-and-what-is-not).
 
-`EditGate`, `InteractionPolicy`, `AppInteractionGate` and the `DrivingCheck` adapter are still on these paths and always
-allow; removing them is a separate cleanup. The other gates still apply: device capability and fit in `:core`, per-app
-grants and confirmations in `:assistant`, and the target policy in `:windows`.
+What does decide whether something may happen: what this phone can show and what fits in `:core`, per-app grants and
+confirmations in `:assistant`, and the target policy in `:windows`.
 
 ## What is debug-only
 

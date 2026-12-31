@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package dev.quantumbagel.autobahn.assistant.people
 
-import dev.quantumbagel.autobahn.assistant.memory.InMemoryPreferenceStore
 import dev.quantumbagel.autobahn.assistant.memory.Preference
 import dev.quantumbagel.autobahn.assistant.memory.PreferenceStore
 import dev.quantumbagel.autobahn.assistant.port.Contact
@@ -16,7 +15,7 @@ class KnownAs(val called: String, val contactKey: String, val name: String)
  *
  * Its entries are kept like preferences are, in a file of their own. Methods can throw where that can't be written.
  */
-class PeopleBook(private val store: PreferenceStore = InMemoryPreferenceStore(), private val clock: Clock = Clock.SYSTEM) {
+class PeopleBook(private val store: PreferenceStore, private val clock: Clock = Clock.SYSTEM) {
     fun names(): List<KnownAs> = store.load().filter { it.key.startsWith(CALLED) }.mapNotNull { p ->
         val (key, name) = p.value.split(PARTS, limit = 2).takeIf { it.size == 2 } ?: return@mapNotNull null
         KnownAs(p.key.removePrefix(CALLED), key, name)

@@ -2,10 +2,8 @@
 package dev.quantumbagel.autobahn.core.pane
 
 import dev.quantumbagel.autobahn.core.Clock
-import dev.quantumbagel.autobahn.core.screen.HostingMode
 import dev.quantumbagel.autobahn.core.screen.PaneContent
 import dev.quantumbagel.autobahn.core.screen.PaneId
-import dev.quantumbagel.autobahn.core.screen.Presentation
 
 /**
  * The life of one pane on screen.
@@ -24,19 +22,12 @@ enum class PaneState { REQUESTED, ATTACHED, VISIBLE, INTERACTIVE, FAILED, CLOSED
 @JvmInline
 value class Generation(val value: Long)
 
-/**
- * What the host observed in a pane, to compare with what was asked for. A shortcut or mirror has its own identity,
- * so a host cannot pass one off as an app running in the pane.
- */
+/** What the host observed in a pane, to compare with what was asked for. */
 sealed interface ContentIdentity {
     data class OwnTile(val tileId: String) : ContentIdentity
 
-    /** The app itself, running in the pane or in Android's split screen. */
+    /** The app itself, running in the pane. */
     data class RunningApp(val packageName: String) : ContentIdentity
-
-    data class Mirror(val packageName: String) : ContentIdentity
-
-    data class Shortcut(val packageName: String) : ContentIdentity
 
     data object Empty : ContentIdentity
 
@@ -44,12 +35,7 @@ sealed interface ContentIdentity {
         /** The identity a host must observe for [content]. */
         fun expectedFor(content: PaneContent): ContentIdentity = when (content) {
             is PaneContent.Tile -> OwnTile(content.tileId)
-            is PaneContent.App -> when (content.mode) {
-                HostingMode.EMBEDDED, HostingMode.SYSTEM_SPLIT -> RunningApp(content.packageName)
-                HostingMode.MIRROR -> Mirror(content.packageName)
-                HostingMode.SHORTCUT -> Shortcut(content.packageName)
-            }
-
+            is PaneContent.App -> RunningApp(content.packageName)
             PaneContent.Empty -> Empty
         }
     }
@@ -89,10 +75,7 @@ data class PaneStatus(
     val reason: String?,
     val identityVerified: Boolean,
     val frameSeen: Boolean,
-) {
-    /** What the user is really looking at; a shortcut or mirror is never an independent app. */
-    val presentation: Presentation get() = expected.presentation
-}
+)
 
 /**
  * Runtime state of every pane, keyed by [PaneId]: generations, the frame-and-identity gate on input, keyboard focus
@@ -270,8 +253,6 @@ class PaneRuntime(
     private fun describe(identity: ContentIdentity): String = when (identity) {
         is ContentIdentity.OwnTile -> "the ${identity.tileId} tile"
         is ContentIdentity.RunningApp -> identity.packageName
-        is ContentIdentity.Mirror -> "a mirror of ${identity.packageName}"
-        is ContentIdentity.Shortcut -> "a shortcut to ${identity.packageName}"
         ContentIdentity.Empty -> "nothing"
     }
 

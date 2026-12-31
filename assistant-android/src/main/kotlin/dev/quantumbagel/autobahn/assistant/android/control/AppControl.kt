@@ -20,7 +20,6 @@ import dev.quantumbagel.autobahn.assistant.tools.InAppActions
 
 import dev.quantumbagel.autobahn.assistant.tool.PermissionView
 import dev.quantumbagel.autobahn.core.Clock
-import dev.quantumbagel.autobahn.core.screen.HostingMode
 import dev.quantumbagel.autobahn.core.screen.PaneContent
 import dev.quantumbagel.autobahn.core.screen.PaneId
 import kotlinx.coroutines.delay
@@ -204,9 +203,6 @@ interface A11yHost {
     /** The phone's calling app, in whose lists a tap can place a call. */
     val dialer: String? get() = null
 
-    /** Back on the phone's own display. A window's app gets its Back from its host ([AppPaneHosting.back]). */
-    fun globalBack(): Boolean
-
     /** Limits the events the service receives to these packages. */
     fun restrictEventsTo(packages: Set<String>)
 
@@ -249,11 +245,9 @@ data class AssistedBounds(
 /**
  * Assisted control: operates an app the person granted control for, through the accessibility service they enabled in Android.
  *
- * - An app running in a window is reached on that window's **own display**, also while a car display runs; one that a
- *   window only links to is reached while it is open in front on the phone itself. A run is bound by its token to the
- *   display, the window's attempt ([HostedWindow.generation]) and the person not having touched the app since. It names no
- *   single screen of the app: a new activity or a dialog is followed. Where Android lists nothing on a window's display,
- *   [reach] says so and nothing is tried.
+ * - An app is reached on its window's **own display**, also while a car display runs, and nowhere else. A run is bound by its
+ *   token to the display and the window's attempt ([HostedWindow.generation]). It names no single screen of the app: a new
+ *   activity or a dialog is followed. Where Android lists nothing on a window's display, [reach] says so and nothing is tried.
  * - [inspect] reads a bounded, compact node tree of the app's windows there, the front one first and those under it only
  *   while the front one leaves them in use (a list of suggestions does, a dialog with focus does not). Each act re-reads
  *   its node and compares it with what was inspected. One that moved is used only if exactly one node still matches it;
@@ -261,10 +255,9 @@ data class AssistedBounds(
  * - [settle] waits after an act until the app's screen stops changing, by its events, for a bounded time.
  * - Password fields (flag or input type), payment fields, buttons that pay, and any system permission prompt on
  *   that display are flagged [SensitiveKind]; `:assistant`'s loop then hands over, and [act] refuses them as well.
- * - A touch by the person in that app on the phone itself (a click or a long press Autobahn did not cause) ends the run's token at
- *   once and calls [onTakeover]; the run stops and nothing more is done there. Scrolling and new text don't: apps do both by
- *   themselves. In a window Autobahn sees every touch itself and tells the session, so there no event counts as one.
- * - What offers no click is pressed by touch, in a window ([Touchable], [press]): one tap in it, where nothing lies over it.
+ * - A touch by the person ends the run. Autobahn sees every touch in a window itself and tells the session, so no event from
+ *   Android counts as one ([onEvent]).
+ * - What offers no click is pressed by touch ([Touchable], [press]): one tap in it, where nothing lies over it.
  * - Screen contents reach the AI provider only when that app's screen-sharing grant is on; `:assistant`'s
  *   disclosure filter withholds them otherwise. This class never sends anything anywhere.
  */
@@ -276,7 +269,6 @@ class AssistedAppControl(
     private val clock: Clock,
     private val hosting: AppPaneHosting = AppPaneHosting.NONE,
     private val bounds: AssistedBounds = AssistedBounds(),
-    private val onTakeover: (String) -> Unit = {},
     /** Where the person's allowed packages go: the service's event filter (through the hub in the app). */
     private val watch: (Set<String>) -> Unit = { host()?.restrictEventsTo(it) },
     private val journal: Journal = Journal(),
@@ -295,16 +287,12 @@ class AssistedAppControl(
     /** [guarded]: a password or a payment was asked for on it. */
     private class Seen(val token: String, val packageName: String, val displayId: Int, val prints: Map<String, Print>, val nodes: Map<String, UiNode>, val guarded: Boolean)
 
-    /** Where the app of a pane is now. [hosted] is null on the phone's own display. */
-    private class Place(val hosted: HostedWindow?) {
-        val displayId: Int get() = hosted?.displayId ?: PHONE_DISPLAY
-    }
-
     /**
-     * Everything on the app's display, and of that the app's own windows that are in use, front first. [menu]: the front
-     * one lies over another of the app's, as a menu or a dialog does, and is no list of suggestions for a search.
+     * The window of Autobahn's that an app runs in ([hosted]), everything on that one's display, and of that the app's own
+     * windows that are in use, front first. [menu]: the front one lies over another of the app's, as a menu or a dialog does,
+     * and is no list of suggestions for a search.
      */
-    private class Found(val place: Place, val windows: List<A11yWindow>, val own: List<A11yWindow>, val menu: Boolean)
+    private class Found(val hosted: HostedWindow, val windows: List<A11yWindow>, val own: List<A11yWindow>, val menu: Boolean)
 
     /** Autobahn's last action, and which of its own events are still to come. */
     private class Own(val packageName: String, val kind: UiActionKind, val at: Long) {
@@ -312,7 +300,6 @@ class AssistedAppControl(
         var clickSeen = false
     }
 
-    private val epochs = HashMap<String, Int>()
     private var lastOwn: Own? = null
 
     /** Counts what happens on the screen of the app being operated, for [settle]. */
@@ -337,7 +324,6 @@ class AssistedAppControl(
         off?.let { ControlAvailability.Unavailable(it) } ?: ControlAvailability.Available(MECHANISM)
 
     override fun reach(pane: PaneId, content: PaneContent.App): ControlAvailability {
-        if (content.mode != HostingMode.EMBEDDED) return ControlAvailability.Available(MECHANISM)
         val h = host() ?: return ControlAvailability.Unavailable(missing())
         if (!h.seesOtherDisplays) return ControlAvailability.Unavailable(ControlReasons.WINDOWS_NEED_ANDROID_11)
         if (hosting.shownElsewhere(pane)) return ControlAvailability.Unavailable(ControlReasons.WINDOW_ON_CAR)
@@ -361,20 +347,18 @@ class AssistedAppControl(
 
     /** The app of [pane] where it runs now, or null when it is not to be seen there. */
     private fun find(h: A11yHost, pane: PaneId, app: PaneContent.App): Found? {
-        val place = if (app.mode == HostingMode.EMBEDDED) Place(hosting.window(pane) ?: return null) else Place(null)
-        val windows = (h.windows(place.displayId) ?: return null).also { if (place.hosted != null) reported = true }.let { if (place.hosted != null && hosting.touches) it.map(::TouchableWindow) else it }
+        val hosted = hosting.window(pane) ?: return null
+        val windows = (h.windows(hosted.displayId) ?: return null).also { reported = true }.let { if (hosting.touches) it.map(::TouchableWindow) else it }
         val all = windows.filter { it.packageName == app.packageName && !it.system }
         if (all.isEmpty()) return null
         // The window's display is this app's alone: whatever else is in front there (Settings, say) is not to be worked.
-        if (place.hosted != null) {
-            val front = front(windows)
-            if (front != null && front.packageName != app.packageName && !isPermissionPrompt(front)) return null
-        }
+        val front = front(windows)
+        if (front != null && front.packageName != app.packageName && !isPermissionPrompt(front)) return null
         // Under a window with focus nothing of the app can be used. Android names no focus on a display that is not in
         // front, so there every window of the app counts, and those under the first one are marked as such.
         val focus = all.indexOfFirst { it.focused }
         val menu = all.size > 1 && (focus == 0 || (focus < 0 && all.drop(1).none { w -> w.root?.let { hasSearch(it, 0) } == true }))
-        return Found(place, windows, if (focus < 0) all else all.take(focus + 1), menu)
+        return Found(hosted, windows, if (focus < 0) all else all.take(focus + 1), menu)
     }
 
     private fun hasSearch(node: A11yNode, depth: Int): Boolean = depth <= SEARCH_DEPTH && node.visible &&
@@ -419,7 +403,7 @@ class AssistedAppControl(
         if (found.windows.any { isPermissionPrompt(it) }) {
             nodes += UiNode("system-dialog", "dialog", null, emptySet(), SensitiveKind.SYSTEM_PERMISSION_DIALOG)
         }
-        inspected = Seen(binding.windowToken, binding.packageName, found.place.displayId, read.associate { it.node.id to it.print }, read.associate { it.node.id to it.node }, guarded = read.any { it.node.sensitive != null })
+        inspected = Seen(binding.windowToken, binding.packageName, found.hosted.displayId, read.associate { it.node.id to it.print }, read.associate { it.node.id to it.node }, guarded = read.any { it.node.sensitive != null })
         // Beside a field to write in it is whose page this is, and nothing else will do: the question before sending says it.
         val header = title(roots.first().second)
         val writes = read.any { it.node.actions.contains(UiActionKind.TYPE) && it.node.role !in InAppActions.LOOKS_UP && !it.node.behind }
@@ -524,21 +508,14 @@ class AssistedAppControl(
             return ActOutcome.Refused("a permission prompt is showing. That one is yours to answer")
         }
         if (action.kind == UiActionKind.ADDRESS_BAR) {
-            val hosted = found.place.hosted?.takeIf { hosting.touches } ?: return ActOutcome.Refused("its address bar can't be opened here")
-            return own(binding, action) { hosting.addressBar(hosted) }
+            if (!hosting.touches) return ActOutcome.Refused("its address bar can't be opened here")
+            return own(binding, action) { hosting.addressBar(found.hosted) }
         }
         if (action.kind == UiActionKind.SEARCH) {
-            val hosted = found.place.hosted?.takeIf { hosting.touches } ?: return ActOutcome.Refused("it can't be asked to search here")
-            return own(binding, action) { hosting.search(hosted, action.text.orEmpty()) }
+            if (!hosting.touches) return ActOutcome.Refused("it can't be asked to search here")
+            return own(binding, action) { hosting.search(found.hosted, action.text.orEmpty()) }
         }
-        if (action.kind == UiActionKind.BACK) {
-            val hosted = found.place.hosted
-            if (hosted != null) return own(binding, action) { hosting.back(hosted) }
-            if (front(found.windows)?.id != found.own.first().id) {
-                return ActOutcome.Refused("the app is not in front")
-            }
-            return own(binding, action) { h.globalBack() }
-        }
+        if (action.kind == UiActionKind.BACK) return own(binding, action) { hosting.back(found.hosted) }
         val id = action.nodeId ?: return ActOutcome.Refused("which control?")
         val print = inspected?.takeIf { it.token == binding.windowToken }?.prints?.get(id)
             ?: return ActOutcome.Refused("that control wasn't on the screen when I looked")
@@ -568,7 +545,7 @@ class AssistedAppControl(
                 else -> {
                     val clicked = own(binding, action) { node.perform(NodeAction.CLICK, null) }
                     val again = when {
-                        found.place.hosted == null || !hosting.touches -> false
+                        !hosting.touches -> false
                         clicked != ActOutcome.Done -> true
                         // An app that reacts to touches only takes the click and does nothing.
                         else -> mayPressAgain(id) && withTimeoutOrNull(bounds.firstChangeMs) { changes.first { it != changesBeforeAct } } == null &&
@@ -592,9 +569,8 @@ class AssistedAppControl(
             UiActionKind.SUBMIT -> when {
                 !node.submittable && !(action.anyway && node.editable && !node.multiLine && hosting.touches) -> ActOutcome.Refused("that field doesn't take Enter")
                 !node.submittable || node.entersByKey -> {
-                    val hosted = found.place.hosted ?: return ActOutcome.Refused("that field doesn't take Enter")
                     // The key goes to whatever has the focus, so that has to be this field.
-                    if (node.focused || opened(binding, action, found, print, node).focused) own(binding, action) { hosting.enter(hosted) }
+                    if (node.focused || opened(binding, action, found, print, node).focused) own(binding, action) { hosting.enter(found.hosted) }
                     else ActOutcome.Refused("that field doesn't take Enter")
                 }
 
@@ -640,7 +616,7 @@ class AssistedAppControl(
         val h = usable(binding.packageName) ?: return null
         val found = current(h, binding) ?: return null
         if (found.windows.any { isPermissionPrompt(it) } || readAll(h, binding, found)?.any { it.node.sensitive != null } != false) return null
-        return found.place.hosted
+        return found.hosted
     }
 
     override suspend fun picture(binding: PaneBinding): Picture? {
@@ -660,17 +636,16 @@ class AssistedAppControl(
 
     /** [node], pressed as a finger does it: one tap in it, at a place where nothing else is. */
     private suspend fun press(binding: PaneBinding, action: UiAction, found: Found, windowId: Int, node: A11yNode): ActOutcome {
-        val hosted = found.place.hosted ?: return ActOutcome.Refused("that control cannot be clicked")
         val at = freePlace(found, windowId, node) ?: return ActOutcome.Refused("that control is covered or off the screen")
-        return own(binding, action) { hosting.tap(hosted, at.first, at.second) }
+        return own(binding, action) { hosting.tap(found.hosted, at.first, at.second) }
     }
 
     /** A long press on [node], let go at [to] if that is given. */
     private suspend fun byFinger(binding: PaneBinding, action: UiAction, found: Found, windowId: Int, node: A11yNode, to: Pair<Float, Float>?): ActOutcome {
-        val hosted = found.place.hosted?.takeIf { hosting.touches } ?: return ActOutcome.Refused("that can't be done here")
+        if (!hosting.touches) return ActOutcome.Refused("that can't be done here")
         if (label(node)?.let { PAYS.matches(it) } == true) return ActOutcome.Refused("that one is yours to press")
         val at = freePlace(found, windowId, node) ?: return ActOutcome.Refused("that control is covered or off the screen")
-        return own(binding, action) { hosting.hold(hosted, at, to) }
+        return own(binding, action) { hosting.hold(found.hosted, at, to) }
     }
 
     /** Where in [node] a tap reaches it and nothing else, the middle first. The window's display is the app's alone, so its pixels are the window's. */
@@ -738,7 +713,7 @@ class AssistedAppControl(
 
     override suspend fun awaitWindow(pane: PaneId): String? {
         windowToken(pane)?.let { return it }
-        val app = paneApp(pane)?.takeIf { it.mode == HostingMode.EMBEDDED && !hosting.shownElsewhere(pane) } ?: return null
+        val app = paneApp(pane)?.takeIf { !hosting.shownElsewhere(pane) } ?: return null
         if (usable(app.packageName)?.seesOtherDisplays != true) return null
         return withTimeoutOrNull(bounds.appearMs) {
             var token: String? = null
@@ -759,7 +734,6 @@ class AssistedAppControl(
     }
 
     override suspend fun settle(binding: PaneBinding) {
-        val epoch = epochs[binding.packageName]
         withTimeoutOrNull(bounds.settleMs) {
             withTimeoutOrNull(bounds.firstChangeMs) { changes.first { it != changesBeforeAct } }
             while (true) {
@@ -767,12 +741,12 @@ class AssistedAppControl(
                 val more = withTimeoutOrNull(bounds.quietMs) { changes.first { it != seen } }
                 // Between two screens of an app there can be a moment with no window of it at all.
                 val there = usable(binding.packageName)?.let { current(it, binding) } != null
-                if (more == null && (there || epochs[binding.packageName] != epoch)) break
+                if (more == null && there) break
             }
         }
         // It is quiet, but the app shows that something is still to come: a page, the next part of a list.
         withTimeoutOrNull(bounds.loadMs) {
-            while (epochs[binding.packageName] == epoch && usable(binding.packageName)?.let { current(it, binding) }?.own?.any { w -> w.root?.let(::loads) == true } == true) {
+            while (usable(binding.packageName)?.let { current(it, binding) }?.own?.any { w -> w.root?.let(::loads) == true } == true) {
                 delay(LOAD_POLL_MS)
             }
         }
@@ -787,36 +761,31 @@ class AssistedAppControl(
         host()?.followScreen(false)
     }
 
-    /** From the accessibility service: something happened in an app. */
+    /**
+     * From the accessibility service: something happened in an app. A click there is never taken for the person's touch, and the
+     * recording says why: every finger and every press of the knob in a window goes through Autobahn, which reports it itself.
+     */
     fun onEvent(event: A11yEvent) {
         val pkg = event.packageName ?: return
         if (!grants.controlGranted(pkg)) return
-        val active = inspected?.takeIf { it.packageName == pkg }
-        if (active != null) changes.value++
-        if (event.signal == null) return
+        val active = inspected?.takeIf { it.packageName == pkg } ?: return
+        changes.value++
+        val signal = event.signal ?: return
         val sinceOwn = lastOwn?.takeIf { it.packageName == pkg }?.let { clock.nowMillis() - it.at }
-        val display = event.windowId?.let { host()?.displayOf(it) } ?: active?.displayId
-        fun noted(counts: Boolean, why: String) {
-            if (active != null) journal.note(Noted.TOUCH) {
-                mapOf(
-                    "by" to "accessibility", "signal" to event.signal, "package" to pkg, "counts" to counts, "why" to why, "since_own_ms" to sinceOwn,
-                    "window" to event.windowId, "display" to display,
-                )
-            }
+        val display = event.windowId?.let { host()?.displayOf(it) } ?: active.displayId
+        val why = when {
+            !signal.byFinger -> "apps_do_that_by_themselves"
+            causedHere(pkg, signal) -> "autobahn_did_it"
+            // The same app can be open on the phone and in a window.
+            display != active.displayId -> "another_display"
+            else -> "autobahn_would_have_seen_the_finger"
         }
-        if (!event.signal.byFinger) return noted(false, "apps_do_that_by_themselves")
-        if (causedHere(pkg, event.signal)) return noted(false, "autobahn_did_it")
-        // The same app can be open on the phone and in a window. A touch in the other one takes nothing over here.
-        if (active != null && display != active.displayId) return noted(false, "another_display")
-        // Every finger and every press of the knob in a window of Autobahn's goes through Autobahn, which reports it itself. So what is
-        // clicked there by anything else is the app's own doing, or Autobahn's.
-        if (display != null && display != PHONE_DISPLAY) return noted(false, "autobahn_would_have_seen_the_finger")
-        noted(true, "nothing_of_autobahns_explains_it")
-        // Any later step needs a fresh token, so an inspected screen is never acted on after the person touched it.
-        epochs[pkg] = (epochs[pkg] ?: 0) + 1
-        if (active == null) return
-        inspected = null
-        onTakeover(pkg)
+        journal.note(Noted.TOUCH) {
+            mapOf(
+                "by" to "accessibility", "signal" to signal, "package" to pkg, "counts" to false, "why" to why, "since_own_ms" to sinceOwn,
+                "window" to event.windowId, "display" to display,
+            )
+        }
     }
 
     /**
@@ -844,7 +813,7 @@ class AssistedAppControl(
     }
 
     private fun token(f: Found, pkg: String): String =
-        "a11y:${f.place.displayId}:${f.place.hosted?.generation ?: 0}:$pkg:${epochs[pkg] ?: 0}"
+        "a11y:${f.hosted.displayId}:${f.hosted.generation}:$pkg"
 
     private inline fun own(binding: PaneBinding, action: UiAction, block: () -> Boolean): ActOutcome {
         lastOwn = Own(binding.packageName, action.kind, clock.nowMillis())
@@ -1083,9 +1052,6 @@ class AssistedAppControl(
         private const val LABEL_END = 24
 
         const val MECHANISM: String = "assisted control (accessibility service the person enabled)"
-
-        /** `android.view.Display.DEFAULT_DISPLAY`. */
-        const val PHONE_DISPLAY: Int = 0
 
         private val PERMISSION_PACKAGES = setOf(
             "com.google.android.permissioncontroller",

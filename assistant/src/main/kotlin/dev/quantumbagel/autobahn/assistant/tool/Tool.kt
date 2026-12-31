@@ -12,7 +12,6 @@ import dev.quantumbagel.autobahn.assistant.select.SelectionView
 import dev.quantumbagel.autobahn.assistant.tools.Exchange
 import dev.quantumbagel.autobahn.core.screen.PaneContent
 import dev.quantumbagel.autobahn.core.screen.PaneId
-import dev.quantumbagel.autobahn.vehicle.policy.Capability
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
@@ -297,15 +296,14 @@ data class Consequence(
 )
 
 /**
- * A tool's description of one concrete call, for the gate: which app it touches, which grant it needs, which driving
- * capability must still be permitted immediately before it runs, and whether it needs confirmation.
+ * A tool's description of one concrete call, for the gate: which app it touches, which grant it needs, and whether
+ * it needs confirmation.
  */
 data class Assessment(
     val app: String? = null,
     val needsControlGrant: Boolean = false,
     /** The call works from what is on the app's screen, so asking to allow the app asks to share that too. */
     val readsScreen: Boolean = false,
-    val driving: Capability? = null,
     /** The person named no app and code told which one they mean, such as their player for "play some jazz". It counts as if they had named it. */
     val meant: Boolean = false,
     val consequence: Consequence? = null,

@@ -13,7 +13,6 @@ import dev.quantumbagel.autobahn.assistant.tool.Candidate
 import dev.quantumbagel.autobahn.assistant.tool.RefKind
 import dev.quantumbagel.autobahn.assistant.tool.Resolved
 import dev.quantumbagel.autobahn.assistant.tool.ResultItem
-import dev.quantumbagel.autobahn.core.screen.HostingMode
 import dev.quantumbagel.autobahn.core.screen.PaneContent
 import dev.quantumbagel.autobahn.core.screen.PaneId
 import dev.quantumbagel.autobahn.core.tile.TileRegistry
@@ -441,7 +440,7 @@ class ReferenceResolver(
     private fun appContent(pkg: String, v: ScreenView?): Resolution {
         val app = installed(pkg) ?: return Resolution.Invalid("$pkg is not installed on this phone.")
         val existing = v?.panes?.firstOrNull { (it.content as? PaneContent.App)?.packageName == app.packageName }
-        val content = existing?.content ?: PaneContent.App(app.packageName, bestMode(app), app.label)
+        val content = existing?.content ?: PaneContent.App(app.packageName, app.label)
         return Resolution.Ok(Resolved.Content(content, existing?.id))
     }
 
@@ -528,10 +527,6 @@ class ReferenceResolver(
         private const val LAST = -1
         private val NOT_FOR_A_WINDOW = Resolution.Invalid("That can't be shown in a window.")
         private val PANE_ID_SHAPE = Regex("p[0-9]+|[a-z]")
-
-        fun bestMode(app: InstalledApp): HostingMode =
-            listOf(HostingMode.EMBEDDED, HostingMode.SYSTEM_SPLIT, HostingMode.MIRROR, HostingMode.SHORTCUT)
-                .firstOrNull { it in app.hostingModes } ?: HostingMode.SHORTCUT
 
         /** The human label of an item: its name, title or label field. */
         fun label(item: ResultItem): String =

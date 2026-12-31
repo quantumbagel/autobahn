@@ -8,7 +8,6 @@
     <string name="probe_stop">Stop test</string>
     <string name="probe_cancelled">Permission not granted. Nothing captured.</string>
     <string name="probe_not_ready">Sending needs a connected car with an available media channel.</string>
-    <string name="probe_park">Park before starting diagnostics.</string>
     <string name="scroll_title">Car scroll timing</string>
     <string name="scroll_detail">While parked, start a sample, scroll on the car display, then return here. Measures touch dispatch and video timing, not when the picture appears on the car. No touch locations or pictures are saved.</string>
     <string name="scroll_start">Measure for 15 s</string>

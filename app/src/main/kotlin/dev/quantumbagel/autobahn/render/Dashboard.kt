@@ -120,7 +120,6 @@ internal fun paneTitle(pane: PaneModel, environment: DashboardEnvironment): Stri
 private fun kindTitle(kind: PaneKind, environment: DashboardEnvironment): String = when (kind) {
     is PaneKind.Tile -> stringResource(environment.tile(kind.tileId)?.title ?: R.string.pane_empty)
     is PaneKind.App -> kind.label
-    is PaneKind.External -> kind.label
     PaneKind.Empty -> stringResource(R.string.pane_empty)
 }
 

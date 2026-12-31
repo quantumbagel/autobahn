@@ -25,7 +25,6 @@ import dev.quantumbagel.autobahn.assistant.android.control.ServiceLink
 import dev.quantumbagel.autobahn.assistant.android.control.ServiceState
 import dev.quantumbagel.autobahn.assistant.android.ports.AndroidIntentLauncher
 import dev.quantumbagel.autobahn.assistant.android.ports.AndroidMediaBrowserGateway
-import dev.quantumbagel.autobahn.assistant.android.ports.DisplayMode
 import dev.quantumbagel.autobahn.assistant.android.ports.HostedWindow
 import dev.quantumbagel.autobahn.assistant.android.ports.IntentNavigation
 import dev.quantumbagel.autobahn.assistant.android.ports.MapApp
@@ -97,7 +96,6 @@ import dev.quantumbagel.autobahn.display.DisplayPreferences
 import dev.quantumbagel.autobahn.display.SharedPreferencesCarDisplayStore
 import dev.quantumbagel.autobahn.drive.ElapsedRealtimeClock
 import dev.quantumbagel.autobahn.drive.GearSettings
-import dev.quantumbagel.autobahn.drive.InteractionPolicy
 import dev.quantumbagel.autobahn.drive.LazyGearDeliveryStore
 import dev.quantumbagel.autobahn.drive.VehicleFeed
 import dev.quantumbagel.autobahn.home.AppCapabilityCheck
@@ -378,9 +376,7 @@ class AppContainer(
             // The window is tried by the service, which knows the display that asked.
             IntentNavigation(AndroidIntentLauncher(context), {
                 MapHost(guiding = ::routeApp, phoneAway = phoneLock::hidesApps, started = routeAhead::started)
-            }) {
-                if (car.state.value.projecting) DisplayMode.PROJECTED else DisplayMode.LOCAL
-            },
+            }),
             scope,
             Dispatchers.IO,
             window = { to, onCar ->
@@ -571,25 +567,24 @@ class AppContainer(
         displayOf = { number, generation -> windows.displayOf(number, generation) },
         sendBack = { appPaneControls.back(it.number) },
         hand = object : WindowHand {
-            // The gate of every finger's touch holds for these too.
             override suspend fun tap(window: HostedWindow, x: Float, y: Float) = withContext(Dispatchers.Main.immediate) {
-                appInteraction.allowed() && windows.tap(window.number, window.generation, x, y)
+                windows.tap(window.number, window.generation, x, y)
             }
 
             override suspend fun hold(window: HostedWindow, at: Pair<Float, Float>, to: Pair<Float, Float>?) = withContext(Dispatchers.Main.immediate) {
-                appInteraction.allowed() && windows.hold(window.number, window.generation, at, to)
+                windows.hold(window.number, window.generation, at, to)
             }
 
             override suspend fun enter(window: HostedWindow) = withContext(Dispatchers.Main.immediate) {
-                appInteraction.allowed() && windows.enter(window.number, window.generation)
+                windows.enter(window.number, window.generation)
             }
 
             override suspend fun search(window: HostedWindow, words: String) = withContext(Dispatchers.Main.immediate) {
-                appInteraction.allowed() && windows.search(window.number, window.generation, words)
+                windows.search(window.number, window.generation, words)
             }
 
             override suspend fun picture(window: HostedWindow) = withContext(Dispatchers.Main.immediate) {
-                if (!appInteraction.allowed() || windows.displayOf(window.number, window.generation) != window.displayId) null
+                if (windows.displayOf(window.number, window.generation) != window.displayId) null
                 else appPaneControls.showing(window.number)?.let { WindowPictures.of(it) }
             }
 
@@ -599,14 +594,11 @@ class AppContainer(
                     controller.stateOn(onCar).value.appPanes.values.firstOrNull { it.number == window.number }?.content?.packageName
                 }
                 if (withContext(Dispatchers.IO) { PageWindows.browsers(context) }.none { it.packageName == app }) return false
-                return withContext(Dispatchers.Main.immediate) { appInteraction.allowed() && windows.addressBar(window.number, window.generation) }
+                return withContext(Dispatchers.Main.immediate) { windows.addressBar(window.number, window.generation) }
             }
         },
         mode = { if (safeStart) ModeState.Off else windows.mode.value },
     )
-
-    /** Asked by `:windows` at every event forwarded into a hosted app, on the phone and on the car picture. */
-    val appInteraction = InteractionPolicy({ deviceMonitor })
 
     /** The composed app panes' controllers, for Back and keyboard focus. */
     val appPaneControls: AppPaneControllers = AppPaneControllers()
@@ -632,8 +624,6 @@ class AppContainer(
                 },
                 onEvent = { controller.onIntent(AppPaneIntent.Event(it)) },
                 onNotice = { controller.onIntent(AppPaneIntent.Notice(it)) },
-                interactionGate = appInteraction::allowed,
-                restrictedSentence = appInteraction::restrictedSentence,
             ),
         ),
         images = images,
@@ -666,11 +656,10 @@ class AppContainer(
 
     private val messages = object : CapabilityMessages {
         override fun notInstalled(label: String) = context.getString(R.string.capability_not_installed, label)
-        override fun appPanesLater(label: String) = context.getString(R.string.capability_app_panes_later, label)
         override fun needsAppWindows(label: String) = context.getString(R.string.capability_needs_app_windows, label)
     }
 
-    /** What this build can show, live; the edit pipeline and the automations' hosting choice both ask it. */
+    /** What this build can show, live; the edit pipeline and the automations both ask it. */
     val capability: AppCapabilityCheck = AppCapabilityCheck(installed, messages, appWindowsHosting::on)
 
     /** The cars that have connected. Read on first use, off the main thread. */
@@ -690,15 +679,12 @@ class AppContainer(
         },
         registry = tileRegistry,
         compat = compat,
-        monitor = deviceMonitor,
         prefs = prefs,
         clock = clock,
         capability = capability,
         initialProfile = deviceProfile(),
         defaults = { if (safeStart) SafeStart.layout() else defaultScreen() },
         optionalServices = listOf(clockService, vehicleFeed),
-        simulated = vehicleSimulated,
-        interactions = appInteraction,
         appControl = appPaneControls,
         appPanes = AppPaneTracker(clock, appsHidden = phoneLock::hidesApps),
         failed = problems::record,
@@ -998,8 +984,6 @@ class AppContainer(
             create = { s, deps -> AssistantAndroid.create(context, s, deps) },
             appPaneHosting = appWindowsHosting,
             capability = capability,
-            unavailableWords = { app -> context.getString(R.string.automation_needs_app_windows, app) },
-            hostingWords = { app -> context.getString(R.string.automation_open_app_hosting, app) },
             // Release builds have no developer tools and never simulate, so this is always true there.
             automationsLive = { !vehicleSimulated.value || developer?.realAutomationsWhileSimulated == true },
             boot = ::bootClock,

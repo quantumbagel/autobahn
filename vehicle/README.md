@@ -16,7 +16,7 @@ and its [synthetic drive timelines](src/test/resources/timelines/).
 | --- | --- |
 | `time` | `VehicleClock` (the only "now"), `ManualClock`, `MonotonicClock` |
 | `signals` | `SignalRegistry`, `SignalStore` (ages samples on read), `SignalReading`. Unknown is `SignalValue.Unknown(reason)`, never a number. `Units` and `UnitSystem` say and read values in the person's units: signals, rules and stored data keep their own |
-| `policy` | `DrivingPolicy.decide` (pure), `DrivingMonitor`, `CapabilityPolicy`, and how a car sends its gear (`GearDeliveryResolver`, `GearLearner`, `MovementCoverage`) |
+| `policy` | `DrivingPolicy.decide` (pure), `DrivingMonitor`, and how a car sends its gear (`GearDeliveryResolver`, `GearLearner`, `MovementCoverage`) |
 | `automation` | `AutomationRule`, `Condition`, `AutomationEngine`, `ActionExecutor`, `RunLedger`, explanations, previews |
 | `replay`, in `src/testFixtures` | The `Timeline` text format, `ReplaySession` (builds its own store, monitor, engine and clock), `TimelinePlayer` (replays into objects you have). For tests and debug builds: a release never contains it |
 
@@ -24,8 +24,7 @@ and its [synthetic drive timelines](src/test/resources/timelines/).
 
 A decision is `VerifiedPark`, `OffTrip`, `Driving` or `Unknown`, and **`Unknown` never counts as Park**. Displays and
 automations use the decision; it doesn't restrict anything you ask for ([driving policy](../DECISIONS.md#driving-state)).
-`CapabilityPolicy.permits` answers yes in every state, and only automations approved as "only while you're parked" wait for
-`VerifiedPark`.
+Only automations approved as "only while you're parked" wait for `VerifiedPark`.
 
 Only fresh readings count: 2 s for speed, gear, parking brake and the head unit's restriction flag. Contrary evidence is
 accepted from any source, positive evidence only from a trusted one. The first match wins.
@@ -57,15 +56,8 @@ explicit `SurfaceReleased` reaches `OffTrip`, never silence or a timeout. A new 
 ## Codes and sentences
 
 Every answer has a **stable code** for logs, tool results and tests, and a **sentence** to show people. Branch on the code and
-never parse a sentence. `DecisionCode`, `ReasonCode`, `Outcome`, `GearHoldCode` and `Capability` wire names are never renamed
-or reused. Keep enum names out of what people read.
-
-## Asking from another module
-
-`:vehicle` and `:core` don't depend on each other, so a module that sees both needs an adapter, such as `:app`'s
-`DrivingGate`. `monitor.capabilityAnswer(cap)` re-evaluates the policy now and returns the decision, whether the capability is
-allowed, its code and a sentence. `capabilityGate(cap) { monitor }` looks the monitor up on every call, for a host that swaps
-the active one.
+never parse a sentence. `DecisionCode`, `ReasonCode`, `Outcome` and `GearHoldCode` wire names are never renamed or
+reused. Keep enum names out of what people read.
 
 ## Gear delivery
 

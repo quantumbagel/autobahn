@@ -34,10 +34,8 @@ enum class RunStatus {
 
     /**
      * Every action was carried out and at least one ([ActionResult.Partial]) in a reduced form, for example an app
-     * placed as a shortcut, or a pane requested but not yet observed; the record's `detail` and `actionResults` say
-     * which. Not [PARTIAL], which means the run stopped part way. Added after the first ledgers were written: those
-     * files load unchanged (the schema did not change), but a build older than this value cannot read a ledger that
-     * contains it and reports it unreadable rather than guessing.
+     * whose window was requested but not yet observed; the record's `detail` and `actionResults` say which. Not
+     * [PARTIAL], which means the run stopped part way.
      */
     EXECUTED_REDUCED,
     ;
@@ -74,10 +72,7 @@ enum class HoldReason {
     /** A claimed run was found unfinished after a restart; it is not run again. */
     INTERRUPTED,
 
-    /**
-     * Its time of day passed while nothing watched. Added after the first ledgers were written, like
-     * [RunStatus.EXECUTED_REDUCED]: a build older than this value cannot read a ledger that contains it.
-     */
+    /** Its time of day passed while nothing watched. */
     MISSED,
 }
 
@@ -95,7 +90,7 @@ data class RunRecord(
     val actionResults: List<String> = emptyList(),
     /**
      * The boot [claimedAtMs] was stamped in ([BootClock.bootId]) and the wall clock then, set by the ledger at claim.
-     * Null in records from before they existed; see [Cooldown] for how such a record is judged.
+     * Null where that boot was not known; see [Cooldown] for how such a record is judged.
      */
     val bootId: String? = null,
     val wallMs: Long? = null,
@@ -374,11 +369,7 @@ private class LedgerFile(val schemaVersion: Int, val records: List<RunRecord>, v
 sealed interface LedgerOpen {
     val ledger: RunLedger
 
-    /**
-     * [migrationPending]: records from before boot ids were given one ([FileRunLedger.open]) but it could not be
-     * stored yet (why, in the system's words); the ledger's next write stores it.
-     */
-    data class Opened(override val ledger: FileRunLedger, val migrationPending: String? = null) : LedgerOpen
+    data class Opened(override val ledger: FileRunLedger) : LedgerOpen
 
     /**
      * The file could not be read or decoded ([problem]); it is never deleted. Its bytes were kept as [keptAs] and the
@@ -391,8 +382,7 @@ sealed interface LedgerOpen {
 /**
  * A ledger stored as one JSON file, `{"schemaVersion":1,"records":[...]}`, through [StoreFiles]. Every change is written
  * to a temporary file next to it, forced to storage and renamed over the original ([replace]), so a crash leaves either
- * the old file or the new one. The whole (bounded, see [RunRetention]) file is written each time; a file from before
- * retention is compacted on load and rewritten on migration or the first change.
+ * the old file or the new one. The whole (bounded, see [RunRetention]) file is written each time.
  */
 class FileRunLedger private constructor(
     private val path: Path,
@@ -441,7 +431,7 @@ class FileRunLedger private constructor(
                 val problem = "it cannot be read: ${e.message ?: e::class.java.simpleName}"
                 return recover(path, clock, files, retention, boot, problem, null)
             }
-            // Decode once, without building a second JSON tree for large legacy ledgers. Never put excerpts
+            // Decode once, without building a second JSON tree for large ledgers. Never put excerpts
             // from a malformed file in the replacement ledger or the user-visible failure message.
             val decoded = try {
                 JSON.decodeFromString(LedgerFile.serializer(), bytes.decodeToString(throwOnInvalidSequence = true))
@@ -472,7 +462,7 @@ class FileRunLedger private constructor(
                 try {
                     ledger.persist(records)
                 } catch (e: IOException) {
-                    return LedgerOpen.Opened(ledger, migrationPending = e.message ?: "not writable")
+                    // The next change stores it.
                 }
             }
             return LedgerOpen.Opened(ledger)

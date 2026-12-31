@@ -12,8 +12,10 @@ before changing product behavior or module boundaries.
   `:assistant` and `:headunit-sim` Android-free. Put adapters in the module that already sees both sides, usually `:app`.
 - Route layout changes through `:core`'s `ScreenEditor.submit`. Phone and car share `DashboardSurface` and
   `LayoutSolver`. Don't add a second edit, rendering or hit-testing path.
-- Use `:vehicle` for driving decisions and automation policy. Unknown is not Park. Preserve the App windows setup
-  requirement, assistant opt-ins, permissions, confirmations and capability checks. Keep test bypasses out of `src/main`.
+- Use `:vehicle` for driving decisions and automation policy. Unknown is not Park. Driving restricts nothing a person asks
+  for, so no edit, tool or page asks about it. App windows is the one way an app is shown.
+- Preserve the App windows setup requirement, assistant opt-ins, permissions, confirmations, and the check of what this
+  phone can show (`CapabilityCheck`). Keep test bypasses out of `src/main`.
 
 ## Keep tests lean and preserve existing coverage
 

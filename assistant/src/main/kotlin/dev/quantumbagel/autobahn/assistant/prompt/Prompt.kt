@@ -83,7 +83,7 @@ object Disclosure {
 
     /** What the session itself adds to any tool's facts, in its own words. */
     private val SESSION_FACTS =
-        setOf("unknown_tool", "problem", "stale", "driving_code", "playback_started", "playback_paused", PHONE)
+        setOf("unknown_tool", "problem", "stale", "playback_started", "playback_paused", PHONE)
 
     /** With this result came a picture. It stays said when the picture is gone. */
     internal fun pictured(content: JsonObject): Boolean = PICTURED in content

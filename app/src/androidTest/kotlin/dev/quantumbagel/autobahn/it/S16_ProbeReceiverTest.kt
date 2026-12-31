@@ -8,7 +8,6 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import dev.quantumbagel.autobahn.car.service.SurfacePhase
 import dev.quantumbagel.autobahn.carlink.CarLinkPhase
 import dev.quantumbagel.autobahn.core.pane.PaneState
-import dev.quantumbagel.autobahn.core.screen.HostingMode
 import dev.quantumbagel.autobahn.core.screen.PaneContent
 import dev.quantumbagel.autobahn.developer.TestTiles
 import dev.quantumbagel.autobahn.headunit.HeadUnitProfile
@@ -64,7 +63,7 @@ class S16_ProbeReceiverTest {
             assumeTrue(original.fullscreen == null && original.layout.panes.all { it.content is PaneContent.Tile })
             assumeTrue(app.car.state.value.phase == CarLinkPhase.NONE)
             val id = Device.paneOf(PaneContent.Tile(TestTiles.COUNTER))
-            val probe = PaneContent.App(Probe.PACKAGE, HostingMode.EMBEDDED, "Probe")
+            val probe = PaneContent.App(Probe.PACKAGE, "Probe")
 
             val bench = Device.developer.bench
             fun interactive() = Device.home.appPanes[id]?.state == PaneState.INTERACTIVE
@@ -117,7 +116,7 @@ class S16_ProbeReceiverTest {
                 fun park() {
                     runBlocking { sim.sendSensors(parked) }
                     Device.await("verified Park") {
-                        app.deviceMonitor.decision.value is DrivingDecision.VerifiedPark && Device.home.appInteraction
+                        app.deviceMonitor.decision.value is DrivingDecision.VerifiedPark
                     }
                 }
                 park()

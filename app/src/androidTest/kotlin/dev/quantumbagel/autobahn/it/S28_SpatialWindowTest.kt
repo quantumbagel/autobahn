@@ -7,7 +7,6 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import dev.quantumbagel.autobahn.R
 import dev.quantumbagel.autobahn.core.pane.PaneState
 import dev.quantumbagel.autobahn.core.screen.Axis
-import dev.quantumbagel.autobahn.core.screen.HostingMode
 import dev.quantumbagel.autobahn.core.screen.LayoutNode
 import dev.quantumbagel.autobahn.core.screen.Pane
 import dev.quantumbagel.autobahn.core.screen.PaneContent
@@ -43,7 +42,7 @@ class S28_SpatialWindowTest {
             val (id, second) = listOf(PaneId("p1"), PaneId("p2"))
             val layout = ScreenLayout(
                 listOf(
-                    Pane(id, PaneContent.App(Probe.PACKAGE, HostingMode.EMBEDDED, "Probe")),
+                    Pane(id, PaneContent.App(Probe.PACKAGE, "Probe")),
                     Pane(second, PaneContent.Tile(TestTiles.LAST)),
                 ),
                 wide = LayoutNode.Split(Axis.ROW, listOf(LayoutNode.Leaf(id), LayoutNode.Leaf(second))),

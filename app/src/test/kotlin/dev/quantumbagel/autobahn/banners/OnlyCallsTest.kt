@@ -16,7 +16,7 @@ class OnlyCallsTest {
     @Test
     fun messagesAreListedAndDontPopUpWhileAlarmsStillDo() = runTest {
         val slot = BannerSlot(backgroundScope) { testScheduler.currentTime }
-        slot.attach(restricted = false)
+        slot.attach()
         fun post(key: String, category: String) =
             slot.post(key, "com.example.$key", BannerDetail.TEXT, category = category) { "Hello from $key" }
 
@@ -39,7 +39,7 @@ class OnlyCallsTest {
     @Test
     fun aHushedChatIsSilentUntilTheCarIsGoneAndNoLonger() = runTest {
         val slot = BannerSlot(backgroundScope) { testScheduler.currentTime }
-        slot.attach(restricted = false)
+        slot.attach()
         fun chat(text: String) {
             testScheduler.advanceTimeBy(3_600_000)
             slot.post("chat", "com.example.chat", BannerDetail.TEXT, category = Notification.CATEGORY_MESSAGE) { text }

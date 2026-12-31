@@ -224,8 +224,8 @@ class SettingsController(
     private val recognition: () -> RecognitionMode = { RecognitionMode.UNAVAILABLE },
     private val onChanged: (AssistantSettings) -> Unit = {},
     private val checkSearch: (suspend (SearchKind) -> SearchCheck)? = null,
-    private val people: PeopleBook = PeopleBook(),
-    private val ways: WayBook = WayBook(),
+    private val people: PeopleBook,
+    private val ways: WayBook,
     privateData: Set<PrivateData> = emptySet(),
     /** What the host's features need from Android. */
     moreNeeds: List<CarNeed> = emptyList(),

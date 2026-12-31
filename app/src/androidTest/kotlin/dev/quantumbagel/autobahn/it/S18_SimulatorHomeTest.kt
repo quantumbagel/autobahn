@@ -63,12 +63,9 @@ class S18_SimulatorHomeTest {
                         )
                     )
                 }
-                Device.await("Drive, reported by Home") {
-                    app.deviceMonitor.decision.value is DrivingDecision.Driving && Device.home.drive.restricted
+                Device.await("Drive") {
+                    app.deviceMonitor.decision.value is DrivingDecision.Driving
                 }
-                assertFalse(Device.home.drive.homeRestricted)
-                assertTrue(Device.home.appInteraction && app.appInteraction.allowed())
-                Device.observe("S18", "raw restricted, interaction allowed", true)
                 // The dashboard says only that something came, whatever may be shown of it.
                 banner(previews = true)
                 Device.await("the alert is over", 6_000) { Device.onMain { homeBanners.visible.value == null } }
@@ -77,7 +74,7 @@ class S18_SimulatorHomeTest {
 
                 Device.openNotifications()
                 Device.await("synthetic preview while driving", 4_000) { Device.texts().any { message in it } }
-                assertTrue(Device.home.drive.restricted)
+                assertTrue(app.deviceMonitor.decision.value.restricted)
                 Device.onMain { homeBanners.clear() }
                 Device.await("list cleared") { Device.texts().none { message in it } }
 

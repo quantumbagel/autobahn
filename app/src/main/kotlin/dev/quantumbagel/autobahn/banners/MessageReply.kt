@@ -42,8 +42,7 @@ internal class SpokenMessages(
     private suspend fun hear(speaking: () -> Unit): Heard? =
         turn.take<Heard>(Heard.Not(HearingProblem.SOUND_BUSY)) { ear.listen(speaking) }
 
-    fun reply(item: HomeBanner, allowed: () -> Boolean) =
-        MessageReply(item, scope, slot, turn, voice, ::hear, ear::finish, allowed)
+    fun reply(item: HomeBanner) = MessageReply(item, scope, slot, turn, voice, ::hear, ear::finish)
 }
 
 /**
@@ -59,7 +58,6 @@ internal class MessageReply(
     private val voice: MessageVoice,
     private val hear: suspend (speaking: () -> Unit) -> Heard?,
     private val doneSpeaking: () -> Unit,
-    private val allowed: () -> Boolean,
 ) {
     sealed interface Step {
         /** Nothing said yet. [problem]: why the last try gave nothing; [silence]: it was quiet. */
@@ -80,7 +78,7 @@ internal class MessageReply(
     /** The dictation or read-back whose end still counts. */
     private var running: Any? = null
 
-    private fun may() = allowed() && slot.latest(item)?.let { it.canReply && slot.canAct(it) } == true
+    private fun may() = slot.latest(item)?.let { it.canReply && slot.canAct(it) } == true
 
     fun dictate() {
         if (!may()) return
@@ -108,7 +106,7 @@ internal class MessageReply(
     fun readBack() {
         val text = (current.value as? Step.Review)?.text ?: return
         run(Step.Review(text, reading = true), interrupted = Step.Review(text)) {
-            val end = turn.take(Spoken.SOUND_BUSY) { voice.speak(text, still = allowed) }
+            val end = turn.take(Spoken.SOUND_BUSY) { voice.speak(text) }
             Step.Review(text, unread = end?.takeUnless { it == Spoken.DONE || it == Spoken.STOPPED })
         }
     }

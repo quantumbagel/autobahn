@@ -51,7 +51,6 @@ import dev.quantumbagel.autobahn.core.geometry.DisplayProfile
 import dev.quantumbagel.autobahn.core.geometry.RectDp
 import dev.quantumbagel.autobahn.core.screen.AppSet
 import dev.quantumbagel.autobahn.core.screen.DockPosition
-import dev.quantumbagel.autobahn.core.screen.HostingMode
 import dev.quantumbagel.autobahn.core.screen.LayoutNode
 import dev.quantumbagel.autobahn.core.screen.PaneContent
 import dev.quantumbagel.autobahn.core.screen.PaneId
@@ -261,7 +260,7 @@ fun DeskSurface(
                     EdgePlace.PLAY -> edge.playing?.packageName
                     else -> null
                 } ?: return null
-                val app = PaneContent.App(pkg, HostingMode.EMBEDDED, apps.all.firstOrNull { it.key == pkg }?.label)
+                val app = PaneContent.App(pkg, apps.all.firstOrNull { it.key == pkg }?.label)
                 val id = doc.paneIdFor(app)
                 val from = standing
                 val seat = if (from == null) null else rules.seat(from, id)
@@ -542,8 +541,8 @@ fun DeskSurface(
                                 when (place) {
                                     EdgePlace.APPS -> if (edge.open && (!strip.open || strip.bare)) onEdge(place) else see(!strip.open)
                                     EdgePlace.LAST -> if (!edge.back) doc.lastSet?.let { visit(it.id) } else if (strip.open && !strip.bare && !covered) see(false) else onEdge(place)
-                                    EdgePlace.TURN -> edge.turn?.let { open(PaneContent.App(it.packageName, HostingMode.EMBEDDED, it.label)) }
-                                    EdgePlace.PLAY -> edge.playing?.takeIf { it.call }?.let { open(PaneContent.App(it.packageName, HostingMode.EMBEDDED, apps.names[it.packageName])) } ?: onEdge(place)
+                                    EdgePlace.TURN -> edge.turn?.let { open(PaneContent.App(it.packageName, it.label)) }
+                                    EdgePlace.PLAY -> edge.playing?.takeIf { it.call }?.let { open(PaneContent.App(it.packageName, apps.names[it.packageName])) } ?: onEdge(place)
                                     EdgePlace.NOW, EdgePlace.TALK -> {
                                         if (strip.open) see(false)
                                         onEdge(place)

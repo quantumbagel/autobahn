@@ -4,7 +4,7 @@ package dev.quantumbagel.autobahn.assistant.android.ports
 import dev.quantumbagel.autobahn.assistant.port.Picture
 import dev.quantumbagel.autobahn.core.screen.PaneId
 
-/** Whether the host can run other apps inside its panes ([dev.quantumbagel.autobahn.core.screen.HostingMode.EMBEDDED]). */
+/** Whether the host can run other apps inside its panes. */
 sealed interface EmbeddedPanes {
     /** Apps run inside panes now. */
     data object Available : EmbeddedPanes
@@ -41,9 +41,6 @@ data class HostedWindow(val number: Int, val generation: Int, val displayId: Int
  */
 interface AppPaneHosting {
     fun embedded(): EmbeddedPanes
-
-    /** Whether the host offers Android's split screen for app panes. True keeps the earlier behaviour. */
-    fun systemSplit(): Boolean = true
 
     /** Where the app of [pane]'s window runs now. Null while it runs in none of this display's, or was not seen there. Any thread. */
     fun window(pane: PaneId): HostedWindow? = null
@@ -82,7 +79,7 @@ interface AppPaneHosting {
     suspend fun picture(window: HostedWindow): WindowPicture? = null
 
     companion object {
-        /** No App windows mode; split screen as before. What [dev.quantumbagel.autobahn.assistant.android.AssistantDeps] defaults to. */
+        /** No App windows mode. What [dev.quantumbagel.autobahn.assistant.android.AssistantDeps] defaults to. */
         val NONE: AppPaneHosting = object : AppPaneHosting {
             override fun embedded(): EmbeddedPanes = EmbeddedPanes.Absent
         }

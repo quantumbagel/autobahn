@@ -1,6 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package dev.quantumbagel.autobahn.assistant.android.control
 
+import dev.quantumbagel.autobahn.assistant.android.ports.AppPaneHosting
+import dev.quantumbagel.autobahn.assistant.android.ports.EmbeddedPanes
+import dev.quantumbagel.autobahn.assistant.android.ports.HostedWindow
 import dev.quantumbagel.autobahn.assistant.journal.Entry
 import dev.quantumbagel.autobahn.assistant.journal.Journal
 import dev.quantumbagel.autobahn.assistant.journal.Noted
@@ -10,14 +13,13 @@ import dev.quantumbagel.autobahn.assistant.port.UiAction
 import dev.quantumbagel.autobahn.assistant.port.UiActionKind
 import dev.quantumbagel.autobahn.assistant.tool.PermissionView
 import dev.quantumbagel.autobahn.core.Clock
-import dev.quantumbagel.autobahn.core.screen.HostingMode
 import dev.quantumbagel.autobahn.core.screen.PaneContent
 import dev.quantumbagel.autobahn.core.screen.PaneId
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
-/** A run that stopped "because you touched the app" has to say which event that was, or nobody can tell a finger from a fault of Autobahn's. */
+/** Why a click that Android reports was not taken for the person's touch: without that, nobody can tell a finger from a fault of Autobahn's. */
 class TouchNotesTest {
     private class Node(override val text: String?, override val clickable: Boolean = false, private vararg val children: Node) : A11yNode {
         override val className = "android.widget.TextView"
@@ -44,9 +46,13 @@ class TouchNotesTest {
             override val root = Node(null, false, Node("Play", clickable = true))
         })
 
-        override fun displayOf(windowId: Int) = if (windowId == 7) 0 else 3
-        override fun globalBack() = true
+        override fun displayOf(windowId: Int) = if (windowId == 7) 5 else 3
         override fun restrictEventsTo(packages: Set<String>) = Unit
+    }
+
+    private val hosting = object : AppPaneHosting {
+        override fun embedded() = EmbeddedPanes.Available
+        override fun window(pane: PaneId) = HostedWindow(1, 1, displayId = 5)
     }
 
     @Test
@@ -59,7 +65,7 @@ class TouchNotesTest {
                 override fun controlGranted(packageName: String) = true
                 override fun shareGranted(packageName: String) = true
             },
-            { PaneContent.App(APP, HostingMode.SYSTEM_SPLIT, "Tunes") }, Clock { now }, journal = Journal().apply { to { noted += it } },
+            { PaneContent.App(APP, "Tunes") }, Clock { now }, hosting, journal = Journal().apply { to { noted += it } },
         )
         val pane = PaneId("p1")
         val binding = PaneBinding(pane, 0, control.windowToken(pane)!!, APP)
@@ -75,7 +81,7 @@ class TouchNotesTest {
         assertEquals(
             listOf(
                 "CLICKED false autobahn_did_it 300", "SCROLLED false apps_do_that_by_themselves 5000", "CLICKED false another_display 5000",
-                "TEXT_CHANGED false apps_do_that_by_themselves 5000", "LONG_CLICKED true nothing_of_autobahns_explains_it 5000",
+                "TEXT_CHANGED false apps_do_that_by_themselves 5000", "LONG_CLICKED false autobahn_would_have_seen_the_finger 5000",
             ),
             noted.filter { it.what == Noted.TOUCH }.map { e -> listOf("signal", "counts", "why", "since_own_ms").joinToString(" ") { "${e.fields[it]}" } },
         )

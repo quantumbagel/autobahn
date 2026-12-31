@@ -167,7 +167,6 @@ enum class Stage {
     /** The request does not apply to this screen (unknown pane, unknown name, nothing to undo). */
     REQUEST,
     CAPABILITY,
-    DRIVING,
 
     /** Document rules and fit on every target display. */
     FIT,

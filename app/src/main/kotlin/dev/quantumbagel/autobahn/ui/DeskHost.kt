@@ -24,7 +24,6 @@ import dev.quantumbagel.autobahn.banners.homeBanners
 import dev.quantumbagel.autobahn.banners.phoneCalls
 import dev.quantumbagel.autobahn.car.wireless.WirelessProjection
 import dev.quantumbagel.autobahn.core.geometry.DisplayProfile
-import dev.quantumbagel.autobahn.core.screen.HostingMode
 import dev.quantumbagel.autobahn.core.screen.PaneContent
 import dev.quantumbagel.autobahn.core.screen.RailItem
 import dev.quantumbagel.autobahn.core.screen.ScreenDocument
@@ -152,10 +151,10 @@ private fun deskApps(own: String, container: AppContainer, doc: ScreenDocument, 
                 else -> resources.getQuantityString(R.plurals.where_with_more, with.size, with.size)
             }
         }
-        val listed = installed.orEmpty().map { it to PaneContent.App(it.packageName, HostingMode.EMBEDDED, it.label) }
+        val listed = installed.orEmpty().map { it to PaneContent.App(it.packageName, it.label) }
             .map { (app, content) -> DeskApp(content, app.label, app.packageName in open, where(app.packageName)) }
         // Autobahn's own settings are among the apps. They are on the phone or tablet only.
-        val ours = if (!settings || listed.isEmpty()) emptyList() else listOf(DeskApp(PaneContent.App(own, HostingMode.EMBEDDED, ownName), ownName, own = true))
+        val ours = if (!settings || listed.isEmpty()) emptyList() else listOf(DeskApp(PaneContent.App(own, ownName), ownName, own = true))
         val known = (listed + ours).associateBy { it.key }
         // What isn't installed any more.
         val others = doc.openPanes.filter { it.content.key !in known && it.content != PaneContent.Empty }

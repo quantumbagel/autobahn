@@ -8,7 +8,6 @@ import dev.quantumbagel.autobahn.core.geometry.LayoutSolver
 import dev.quantumbagel.autobahn.core.pane.PaneState
 import dev.quantumbagel.autobahn.core.tile.TestTiles
 import dev.quantumbagel.autobahn.core.screen.DockPosition
-import dev.quantumbagel.autobahn.core.screen.HostingMode
 import dev.quantumbagel.autobahn.core.screen.PaneContent
 import dev.quantumbagel.autobahn.core.screen.allSets
 import dev.quantumbagel.autobahn.core.screen.lastSet
@@ -43,8 +42,8 @@ import java.io.IOException
 class TwoDisplaysHomeTest {
     private val p1 = PaneId("p1")
     private val p2 = PaneId("p2")
-    private val music = PaneContent.App("com.example.music", HostingMode.EMBEDDED, "Music")
-    private val maps = PaneContent.App("com.example.maps", HostingMode.EMBEDDED, "Maps")
+    private val music = PaneContent.App("com.example.music", "Music")
+    private val maps = PaneContent.App("com.example.maps", "Maps")
 
     private fun TestScope.home(openStore: (() -> OpenedStore)? = null): HomeFixture {
         val store = { OpenedStore(InMemoryScreenStore(TestTiles.screen(), Clock { 1_000L }), null) }

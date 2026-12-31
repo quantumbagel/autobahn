@@ -9,7 +9,6 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import dev.quantumbagel.autobahn.car.service.SurfacePhase
 import dev.quantumbagel.autobahn.carlink.CarLinkPhase
 import dev.quantumbagel.autobahn.core.pane.PaneState
-import dev.quantumbagel.autobahn.core.screen.HostingMode
 import dev.quantumbagel.autobahn.core.screen.PaneContent
 import dev.quantumbagel.autobahn.core.screen.PaneId
 import dev.quantumbagel.autobahn.headunit.HeadUnitProfile
@@ -38,7 +37,7 @@ import java.util.Collections
 @RunWith(AndroidJUnit4::class)
 class S6_HandoverAndLaunchesTest {
     private val name = "S6"
-    private val clockApp = PaneContent.App(Device.CLOCK_APP, HostingMode.EMBEDDED, "Clock")
+    private val clockApp = PaneContent.App(Device.CLOCK_APP, "Clock")
 
     @After
     fun cleanUp() {

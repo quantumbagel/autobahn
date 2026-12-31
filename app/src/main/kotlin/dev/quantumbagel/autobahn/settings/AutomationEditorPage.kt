@@ -408,7 +408,7 @@ private fun ActionPart(action: ActionSpec, options: EditorOptions, onChange: (Ac
     fun with(vararg set: Pair<String, String>) = onChange(action.copy(parameters = action.parameters + set))
     when (ActionChoice.of(action)) {
         ActionChoice.OPEN_APP -> AppChooser(action.parameters, options.apps) {
-            with("package" to it.packageName, "label" to it.label, "mode" to "embedded")
+            with("package" to it.packageName, "label" to it.label)
         }
 
         ActionChoice.SWITCH_LAYOUT -> {

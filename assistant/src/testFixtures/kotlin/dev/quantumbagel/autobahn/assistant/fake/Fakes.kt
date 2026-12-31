@@ -79,7 +79,6 @@ import dev.quantumbagel.autobahn.core.edit.ScreenEditor
 import dev.quantumbagel.autobahn.core.pane.ContentIdentity
 import dev.quantumbagel.autobahn.core.pane.PaneObservation
 import dev.quantumbagel.autobahn.core.pane.PaneRuntime
-import dev.quantumbagel.autobahn.core.screen.HostingMode
 import dev.quantumbagel.autobahn.core.screen.PaneContent
 import dev.quantumbagel.autobahn.core.screen.PaneId
 import kotlinx.coroutines.CompletableDeferred
@@ -499,7 +498,6 @@ class FakeAppUi(
 
 class FakeAppControl(
     apps: List<FakeAppUi>,
-    private val embedded: (PaneId) -> Boolean = { false },
     private val panePackage: (PaneId) -> String?,
 ) : AppControlPort {
     private val byPackage = apps.associateBy { it.packageName }
@@ -605,12 +603,12 @@ class FakeAppControl(
     var windowsUnseen: String? = null
 
     override fun reach(pane: PaneId, content: PaneContent.App): ControlAvailability =
-        windowsUnseen?.takeIf { content.mode == HostingMode.EMBEDDED }?.let { ControlAvailability.Unavailable(it) }
+        windowsUnseen?.let { ControlAvailability.Unavailable(it) }
             ?: ControlAvailability.Available("accessibility (user-enabled)")
 
     override fun windowToken(pane: PaneId): String? {
         val pkg = panePackage(pane) ?: return null
-        if (byPackage[pkg] == null || (windowsUnseen != null && embedded(pane))) return null
+        if (byPackage[pkg] == null || windowsUnseen != null) return null
         return "win-${pane.value}-${windows[pane] ?: 0}"
     }
 

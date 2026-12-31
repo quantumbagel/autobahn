@@ -9,18 +9,11 @@ enum class NoticeKind(val undoable: Boolean = false) {
     /** "Too small for <subject>": the detail is `:core`'s fit sentence. */
     REJECTED_FIT,
 
-    /** The driving check refused the edit; the detail is the gate's sentence. */
-    REJECTED_DRIVING,
     REJECTED_CAPABILITY,
     REJECTED_REQUEST,
     REJECTED_REVISION,
     SAVE_FAILED,
 
-    /** Edit mode or a picker was refused by the driving policy; the detail is the policy's summary. */
-    EDITING_BLOCKED,
-
-    /** Opening another app was refused by the driving policy; the detail is `:vehicle`'s sentence. */
-    LAUNCH_BLOCKED,
     CHANGED(undoable = true),
     SAVED_AS(undoable = true),
     SWITCHED(undoable = true),
@@ -73,7 +66,6 @@ object RejectionPresenter {
     fun present(id: Long, rejected: EditResult.Rejected): Notice {
         val kind = when (rejected.stage) {
             Stage.FIT -> NoticeKind.REJECTED_FIT
-            Stage.DRIVING -> NoticeKind.REJECTED_DRIVING
             Stage.CAPABILITY -> NoticeKind.REJECTED_CAPABILITY
             Stage.REQUEST -> NoticeKind.REJECTED_REQUEST
             Stage.REVISION -> NoticeKind.REJECTED_REVISION

@@ -8,7 +8,6 @@ import dev.quantumbagel.autobahn.core.geometry.FitValidator
 import dev.quantumbagel.autobahn.core.geometry.LayoutSolver
 import dev.quantumbagel.autobahn.core.pane.PaneObservation
 import dev.quantumbagel.autobahn.core.screen.DefaultScreens
-import dev.quantumbagel.autobahn.core.screen.HostingMode
 import dev.quantumbagel.autobahn.core.screen.PaneContent
 import dev.quantumbagel.autobahn.core.screen.PaneId
 import dev.quantumbagel.autobahn.core.screen.ScreenDocument
@@ -26,13 +25,10 @@ import dev.quantumbagel.autobahn.core.store.StoreRules
 import dev.quantumbagel.autobahn.core.store.StoreState
 import dev.quantumbagel.autobahn.core.store.StoreTransaction
 import dev.quantumbagel.autobahn.core.tile.TileRegistry
-import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.flow.transformWhile
 import kotlinx.coroutines.withTimeoutOrNull
 
 /**
@@ -42,19 +38,18 @@ import kotlinx.coroutines.withTimeoutOrNull
  *    [Stage.REVISION] when the base revision is stale, since the caller was looking at another screen);
  * 2. **capability**: every content the edit introduces must be supported by [capability] (and tiles must exist), except
  *    an app in a layout that is brought back whole ([EditOp.keepsMissingApps]), which keeps its window;
- * 3. **driving**: [driving] decides from the edit's [EditKind] and new apps;
- * 4. **fit**: document rules and fit on every display in [fitProfiles]; only problems the live screen does not already
+ * 3. **fit**: document rules and fit on every display in [fitProfiles]; only problems the live screen does not already
  *    have reject the edit, so a screen that stopped fitting (a smaller car) can still be repaired step by step;
- * 5. **revision**: the request's base revision must be the live revision;
- * 6. **execution**: one store transaction;
- * 7. **observed outcome**: the host reports each affected pane through [report]; [outcome] resolves to all-appeared
+ * 4. **revision**: the request's base revision must be the live revision;
+ * 5. **execution**: one store transaction;
+ * 6. **observed outcome**: the host reports each affected pane through [report]; [outcome] resolves to all-appeared
  *    or pane-failed ([retry]).
  *
  * A request id that has completed returns its recorded result and is not executed again while it is remembered (an id
  * older than both windows below is a new request). **Memory across a restart,
  * precisely:** a *committed* request id is remembered for as long as its revision is in the retained history
  * ([StoreRules.HISTORY_LIMIT]); a request that was *rejected* is not remembered at all. That is safe because it changed nothing: replaying
- * it after a restart is simply judged afresh against the screen and the car as they are then (its base revision may be
+ * it after a restart is simply judged afresh against the screen as it is then (its base revision may be
  * stale, in which case it is rejected as stale). While the editor lives, both kinds are remembered for the last
  * [MEMORY_LIMIT] ids.
  *
@@ -74,7 +69,6 @@ class ScreenEditor(
     private val registry: TileRegistry,
     private val clock: Clock,
     private val activeProfile: () -> DisplayProfile,
-    private val driving: DrivingCheck,
     private val capability: CapabilityCheck = CapabilityCheck.OWN_CONTENT_ONLY,
     private val fitProfiles: () -> List<DisplayProfile> = { listOf(activeProfile()) },
     compat: CompatProfiles = CompatProfiles.builtIn(),
@@ -308,18 +302,6 @@ class ScreenEditor(
         capabilityReason(introduced.filterNot { keeps && it is PaneContent.App })
             ?.let { return reject(request, Stage.CAPABILITY, it) }
 
-        // A window that comes from another set (Undo, a saved screen) is as new to the driver as an added one.
-        val shownBefore = before.layout.panes.map { it.content }
-        val appearing = (introduced + candidate.layout.panes.map { it.content }
-            .filter { it != PaneContent.Empty && it !in shownBefore }).distinct()
-        val query = DrivingQuery(
-            source = request.source,
-            kind = planned.kind,
-            newAppPackages = appearing.filterIsInstance<PaneContent.App>().filter { it.mode != HostingMode.SHORTCUT }
-                .map { it.packageName },
-        )
-        (driving.check(query) as? DrivingVerdict.Restricted)?.let { return reject(request, Stage.DRIVING, it.reason) }
-
         val profiles = fitProfiles()
         // A set that was here already is no news, also where it has too little room: it can be gone to and closed.
         val existing = (listOf(before.layout to before.fullscreen) + before.sets.others.map { it.layout to null })
@@ -341,7 +323,6 @@ class ScreenEditor(
     private sealed interface Planned {
         data class Ready(
             val document: ScreenDocument,
-            val kind: EditKind,
             val origin: Origin,
             val undoTarget: Long?,
             val undoSteps: Int,
@@ -375,7 +356,6 @@ class ScreenEditor(
                     ?: return Planned.Refused("Nothing to undo.")
                 Planned.Ready(
                     target.document.withoutDanglingName().looked(),
-                    EditKind.SIMPLE,
                     Origin.UNDO,
                     target.undoTarget,
                     minOf(head.undoSteps - 1, target.undoSteps)
@@ -387,7 +367,6 @@ class ScreenEditor(
                 ?: return Planned.Refused("That version is too old to restore.")
                 Planned.Ready(
                     doc.withoutDanglingName().looked(),
-                    EditKind.SIMPLE,
                     Origin.RESTORE,
                     head.revision,
                     nextSteps
@@ -401,7 +380,6 @@ class ScreenEditor(
                 is Plan.Refused -> Planned.Refused(p.reason)
                 is Plan.Ready -> Planned.Ready(
                     p.document,
-                    p.kind,
                     Origin.EDIT,
                     // Renaming or deleting a name is not a step Undo walks through: it keeps the head's undo chain.
                     // Nor is going to another set.

@@ -35,65 +35,23 @@ fun formatDp(value: Double): String =
     if (Math.abs(value - Math.rint(value)) < 0.05) Math.rint(value).toLong().toString()
     else String.format(Locale.ROOT, "%.1f", value)
 
-/**
- * How an `app` pane gets the app onto the screen. Each mode states plainly what the user gets, so neither the UI nor
- * the assistant can claim more than happened: only [EMBEDDED] and [SYSTEM_SPLIT] are an independently running app.
- * A [MIRROR] or a [SHORTCUT] is never reported as one ([Presentation.isIndependentApp]).
- */
-@Serializable
-enum class HostingMode(val presentation: Presentation) {
-    /** A cooperating app that opted in to embedding renders into Autobahn's own pane. */
-    @SerialName("embedded")
-    EMBEDDED(Presentation.EMBEDDED_APP),
-
-    /** Launched beside Autobahn in Android's own split screen; Android, not Autobahn, owns that window. */
-    @SerialName("system_split")
-    SYSTEM_SPLIT(Presentation.SYSTEM_WINDOW),
-
-    /** A user-consented mirror of the phone's screen showing the app. Pixels only. */
-    @SerialName("mirror")
-    MIRROR(Presentation.MIRROR),
-
-    /** An icon that opens the app elsewhere. Nothing runs inside the pane. */
-    @SerialName("shortcut")
-    SHORTCUT(Presentation.SHORTCUT),
-}
-
-/** What a pane actually shows, in the words used for the user and the assistant. */
-enum class Presentation(val isIndependentApp: Boolean, val words: String) {
-    OWN_CONTENT(false, "tile"),
-    EMBEDDED_APP(true, "app in a window"),
-    SYSTEM_WINDOW(true, "app in split screen"),
-    MIRROR(false, "phone mirror"),
-    SHORTCUT(false, "shortcut"),
-    EMPTY(false, "empty window"),
-}
-
 /** What a pane holds. Content never carries a position; [Pane] binds it to a [PaneId]. */
 @Serializable
 sealed interface PaneContent {
-    val presentation: Presentation
-
     /** Autobahn's own content, drawn by the tile registered under [tileId]: the note of a safe start. Nobody can open one. */
     @Serializable
     @SerialName("tile")
-    data class Tile(val tileId: String) : PaneContent {
-        override val presentation: Presentation get() = Presentation.OWN_CONTENT
-    }
+    data class Tile(val tileId: String) : PaneContent
 
-    /** A third-party app, hosted the way [mode] says. */
+    /** Another app, running in the pane through App windows. */
     @Serializable
     @SerialName("app")
-    data class App(val packageName: String, val mode: HostingMode, val label: String? = null) : PaneContent {
-        override val presentation: Presentation get() = mode.presentation
-    }
+    data class App(val packageName: String, val label: String? = null) : PaneContent
 
     /** Nothing yet: a target to tap and fill. */
     @Serializable
     @SerialName("empty")
-    data object Empty : PaneContent {
-        override val presentation: Presentation get() = Presentation.EMPTY
-    }
+    data object Empty : PaneContent
 }
 
 /** One pane: a stable [id] bound to its [content]. Arrangements refer to panes by id only. */

@@ -89,7 +89,6 @@ import kotlinx.coroutines.withContext
 @Composable
 internal fun BoxScope.HomeNotificationBanner(
     container: AppContainer,
-    restricted: Boolean,
     workspace: Workspace,
     /** Opens it where its app opens. */
     launch: (HomeBanner) -> Unit,
@@ -102,22 +101,20 @@ internal fun BoxScope.HomeNotificationBanner(
     // A step into a notification and back doesn't lose the place in the list.
     val list = remember(centerOpen) { LazyListState() }
     DisposableEffect(workspace) { onDispose { workspace.bannerDetail = false } }
-    var attached by remember(restricted) { mutableStateOf(false) }
-    DisposableEffect(restricted) {
-        val detach = homeBanners.attach(restricted)
+    var attached by remember { mutableStateOf(false) }
+    DisposableEffect(Unit) {
+        val detach = homeBanners.attach()
         attached = true
         onDispose { detach() }
     }
     if (!attached) return
-    val sharedRestriction by homeBanners.restricted.collectAsState()
-    val blocked = restricted || sharedRestriction
-    val still = blocked || surfaceStill()
+    val still = surfaceStill()
     val current by homeBanners.visible.collectAsState()
     val history by homeBanners.history.collectAsState()
-    var selected by remember(centerOpen, blocked) { mutableStateOf<HomeBanner?>(null) }
-    var replying by remember(centerOpen, blocked) { mutableStateOf(false) }
+    var selected by remember(centerOpen) { mutableStateOf<HomeBanner?>(null) }
+    var replying by remember(centerOpen) { mutableStateOf(false) }
     // Reply was pressed in the options: Back returns to them.
-    var fromOptions by remember(centerOpen, blocked) { mutableStateOf(false) }
+    var fromOptions by remember(centerOpen) { mutableStateOf(false) }
     var told by remember(centerOpen) { mutableStateOf<Told?>(null) }
     // A long press promotes the card to a session item. The five-second timer no longer owns it. One more message in the
     // same conversation must not close an answer that is being said or written.
@@ -147,7 +144,6 @@ internal fun BoxScope.HomeNotificationBanner(
         told = null
     }
     val handed = stringResource(R.string.message_handed)
-    val allowed = container.appInteraction::allowed
     val messages = container.spokenMessages
     val reader = messages.reader
     val reading by reader.state.collectAsState()
@@ -168,18 +164,18 @@ internal fun BoxScope.HomeNotificationBanner(
     }
     val windows by container.windows.mode.collectAsState()
     fun open(item: HomeBanner) {
-        if (blocked || waits(item)) return
+        if (waits(item)) return
         // It would open in a window, and those stop with the lock, also in a car where messages can be answered.
         if (workspace.car && container.phoneLock.hidesApps(onCar = true)) return say(unlockFirst)
-        val claim = homeBanners.consume(item, fromHistory = centerOpen || detail != null, allowed = allowed) ?: return
+        val claim = homeBanners.consume(item, fromHistory = centerOpen || detail != null) ?: return
         closeDetail()
         if (centerOpen) closeCenter()
         launch(claim)
     }
 
     fun options(item: HomeBanner, reply: Boolean = false) {
-        if (!blocked && waits(item)) return
-        if (!blocked && allowed() && homeBanners.canAct(item)) {
+        if (waits(item)) return
+        if (homeBanners.canAct(item)) {
             homeBanners.markRead(item)
             selected = item
             replying = reply
@@ -189,13 +185,12 @@ internal fun BoxScope.HomeNotificationBanner(
         }
     }
 
-    val shownDetail = detail.takeUnless { blocked }
-    val answering = replying && shownDetail?.canReply == true
+    val answering = replying && detail?.canReply == true
     val muted = stringResource(R.string.home_banner_muted)
     val mutedWhere = stringResource(R.string.home_banner_muted_where)
     val actions: @Composable (HomeBanner) -> Unit = { item ->
         BannerActions(
-            item, messages, allowed, replying = answering,
+            item, messages, replying = answering,
             reply = {
                 replying = true
                 fromOptions = true
@@ -212,13 +207,13 @@ internal fun BoxScope.HomeNotificationBanner(
     }
     BackHandler(enabled = answering && fromOptions) { stepBack() }
     EdgePage(
-        slide, centerOpen, if (shownDetail == null) stringResource(R.string.home_banner_center) else detailTitle(shownDetail, answering),
-        still, closeCenter, back = if (shownDetail == null) null else ::stepBack, asks = (centerOpen && answering).takeIf { it }, tag = "page_now",
+        slide, centerOpen, if (detail == null) stringResource(R.string.home_banner_center) else detailTitle(detail, answering),
+        still, closeCenter, back = if (detail == null) null else ::stepBack, asks = (centerOpen && answering).takeIf { it }, tag = "page_now",
     ) {
         told?.let { ToldLine(it) { told = null } }
         // BannerActions scrolls by itself, here as in BannerPanel.
-        if (shownDetail != null) Column(Modifier.weight(1f).padding(horizontal = Dash.space3)) {
-            key(shownDetail.key) { actions(shownDetail) }
+        if (detail != null) Column(Modifier.weight(1f).padding(horizontal = Dash.space3)) {
+            key(detail.key) { actions(detail) }
         } else {
             val context = LocalContext.current
             val access = remember(context, centerOpen) { BannerAccess(context).run { bannerAvailability(enabled, granted) } }
@@ -227,19 +222,19 @@ internal fun BoxScope.HomeNotificationBanner(
             LazyColumn(Modifier.weight(1f).fillMaxWidth(), list, contentPadding = PaddingValues(vertical = Dash.space2)) {
                 item { ConnectionLine(container) }
                 if (groups.isEmpty()) item { NoNotifications(access) }
-                notificationRows(groups, now, reader, allowed, open = { open(it) }, reply = { options(it, reply = true) }, options = { options(it) })
+                notificationRows(groups, now, reader, open = { open(it) }, reply = { options(it, reply = true) }, options = { options(it) })
             }
             ExitButton(container)
         }
     }
     if (centerOpen) return
-    if (shownDetail != null) key(shownDetail.key) {
+    if (detail != null) key(detail.key) {
         BannerPanel(
-            detailTitle(shownDetail, answering), asks = answering,
+            detailTitle(detail, answering), asks = answering,
             back = if (answering && fromOptions) ({ stepBack() }) else null, close = { closeDetail() },
         ) {
             told?.let { ToldLine(it) { told = null } }
-            actions(shownDetail)
+            actions(detail)
         }
     } else current?.takeIf { reading?.key == it.key && reading?.problem == null }?.let { item ->
         // The edge says that something came. Only what is being read aloud is up here too: its Stop is on it.
@@ -247,7 +242,7 @@ internal fun BoxScope.HomeNotificationBanner(
             Box(
                 Modifier.align(Alignment.BottomCenter).padding(horizontal = Dash.space2, vertical = Dash.space3)
                     .widthIn(max = if (LocalDashSurface.current == DashSurface.CAR) 560.dp else 420.dp),
-            ) { BannerRow(item, blocked, reader, allowed, open = { open(item) }, reply = { options(item, reply = true) }, options = { options(item) }) }
+            ) { BannerRow(item, reader, open = { open(item) }, reply = { options(item, reply = true) }, options = { options(item) }) }
         }
     }
 }
@@ -368,7 +363,6 @@ private fun LazyListScope.notificationRows(
     groups: List<List<HomeBanner>>,
     now: Long,
     reader: MessageReader,
-    allowed: () -> Boolean,
     open: (HomeBanner) -> Unit,
     reply: (HomeBanner) -> Unit,
     options: (HomeBanner) -> Unit,
@@ -384,7 +378,7 @@ private fun LazyListScope.notificationRows(
             key(banner) {
                 LaunchedEffect(banner) { homeBanners.markRead(banner) }
                 BannerRow(
-                    banner, false, reader, allowed, age = age(now - banner.receivedAt),
+                    banner, reader, age = age(now - banner.receivedAt),
                     open = { open(banner) }, reply = { reply(banner) }, options = { options(banner) })
             }
         }
@@ -404,16 +398,16 @@ private fun age(elapsed: Long): String {
 
 @Composable
 private fun BannerRow(
-    item: HomeBanner, blocked: Boolean, reader: MessageReader, allowed: () -> Boolean, age: String? = null,
+    item: HomeBanner, reader: MessageReader, age: String? = null,
     open: () -> Unit, reply: () -> Unit, options: () -> Unit,
 ) {
     val palette = LocalPalette.current
     val app = bannerApp(item.packageName)
     val more = stringResource(R.string.home_banner_options)
-    val hear = !blocked && reader.offers(item)
+    val hear = reader.offers(item)
     val problem = reader.problem(item)
     val car = LocalDashSurface.current == DashSurface.CAR
-    val answer = !blocked && item.canReply
+    val answer = item.canReply
     var drag by remember(item) { mutableFloatStateOf(0f) }
     Surface(
         modifier = Modifier.fillMaxWidth().graphicsLayer {
@@ -432,7 +426,6 @@ private fun BannerRow(
         shadowElevation = if (age == null) 6.dp else 0.dp,
     ) {
         val press = Modifier.combinedClickable(
-            enabled = !blocked,
             onClickLabel = when {
                 item.locked -> stringResource(R.string.message_unlock_first)
                 item.open == null -> more
@@ -448,8 +441,8 @@ private fun BannerRow(
             ) { homeBanners.dismiss(item) }
         }
         if (age == null) Row(press, verticalAlignment = Alignment.CenterVertically) {
-            BannerIdentity(item, app, blocked, Modifier.weight(1f), problem = problem)
-            if (hear) HearIcon(item, reader, allowed)
+            BannerIdentity(item, app, Modifier.weight(1f), problem = problem)
+            if (hear) HearIcon(item, reader)
             // On the phone the banner is too narrow for one more target; Reply is in its options and in the list.
             if (answer && car) {
                 IconAction(R.drawable.ic_reply, stringResource(R.string.home_banner_reply_voice), onClick = reply)
@@ -461,13 +454,13 @@ private fun BannerRow(
                 Column(Modifier.weight(1f)) {
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Dash.space2)) {
                         Text(
-                            item.sender.takeUnless { blocked } ?: app.label, Modifier.weight(1f),
+                            item.sender ?: app.label, Modifier.weight(1f),
                             style = MaterialTheme.typography.titleMedium, maxLines = labelLines(), overflow = TextOverflow.Ellipsis,
                         )
                         Text(age, Modifier.padding(end = Dash.space2), style = smallStyle(), color = palette.onSurfaceMuted.toColor(), maxLines = 1)
                     }
                     Text(
-                        bannerText(item, blocked, who = null), Modifier.padding(end = Dash.space2), color = palette.onSurfaceMuted.toColor(),
+                        bannerText(item, who = null), Modifier.padding(end = Dash.space2), color = palette.onSurfaceMuted.toColor(),
                         style = MaterialTheme.typography.bodyMedium, maxLines = 3, overflow = TextOverflow.Ellipsis,
                     )
                 }
@@ -477,7 +470,7 @@ private fun BannerRow(
                 Modifier.padding(end = Dash.space2, bottom = Dash.space2),
                 horizontalArrangement = Arrangement.spacedBy(Dash.space2),
             ) {
-                if (hear) HearButton(item, reader, allowed, Modifier.weight(1f))
+                if (hear) HearButton(item, reader, Modifier.weight(1f))
                 if (answer) ReplyButton(reply, Modifier.weight(1f))
             }
         }
@@ -504,8 +497,8 @@ internal fun bannerApp(pkg: String): BannerApp = key(pkg) {
 
 /** The message or [who] wrote, as far as it may be shown, otherwise only what kind of notification it is. */
 @Composable
-private fun bannerText(item: HomeBanner, blocked: Boolean, who: String? = item.sender): String =
-    (item.preview ?: who).takeUnless { blocked } ?: stringResource(
+private fun bannerText(item: HomeBanner, who: String? = item.sender): String =
+    item.preview ?: who ?: stringResource(
         when (item.category) {
             Notification.CATEGORY_MESSAGE -> R.string.home_banner_message
             Notification.CATEGORY_EMAIL -> R.string.home_banner_email
@@ -528,7 +521,7 @@ private fun AppIcon(app: BannerApp) {
 /** The app and what it says. Not [named] where the title above has the app's name. A [problem] never hides who it is about. */
 @Composable
 internal fun BannerIdentity(
-    item: HomeBanner, app: BannerApp, blocked: Boolean, modifier: Modifier, named: Boolean = true, problem: String? = null,
+    item: HomeBanner, app: BannerApp, modifier: Modifier, named: Boolean = true, problem: String? = null,
 ) {
     val car = LocalDashSurface.current == DashSurface.CAR
     Row(
@@ -543,7 +536,7 @@ internal fun BannerIdentity(
             )
             val style = if (car) MaterialTheme.typography.bodyLarge else MaterialTheme.typography.bodyMedium
             Text(
-                bannerText(item, blocked), color = LocalPalette.current.onSurfaceMuted.toColor(),
+                bannerText(item), color = LocalPalette.current.onSurfaceMuted.toColor(),
                 maxLines = if (problem == null) 1 + labelLines() else 1, overflow = TextOverflow.Ellipsis, style = style,
             )
             if (problem != null) Text(problem, maxLines = labelLines(), overflow = TextOverflow.Ellipsis, style = style)

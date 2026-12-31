@@ -8,7 +8,6 @@ import dev.quantumbagel.autobahn.core.pane.LeaveVerdict
 import dev.quantumbagel.autobahn.core.pane.PaneObservation
 import dev.quantumbagel.autobahn.core.pane.PaneRuntime
 import dev.quantumbagel.autobahn.core.pane.PaneState
-import dev.quantumbagel.autobahn.core.screen.HostingMode
 import dev.quantumbagel.autobahn.core.screen.Pane
 import dev.quantumbagel.autobahn.core.screen.PaneContent
 import dev.quantumbagel.autobahn.core.screen.PaneId
@@ -62,7 +61,7 @@ data class PaneReport(
 )
 
 /**
- * Real app panes ([HostingMode.EMBEDDED]) between `:core` and `:windows`: follows the live layout into `:core`'s
+ * App panes between `:core` and `:windows`: follows the live layout into `:core`'s
  * [PaneRuntime] (a new generation for each new or changed app pane, a close for each one that went away), maps
  * `AppPane` events onto the runtime (attached, frame observed, identity observed, failed, closed, app left), and turns
  * the runtime's observation into reports for the edit that put the pane there, so the edit's outcome resolves to
@@ -156,7 +155,7 @@ class AppPaneTracker(
     fun follow(doc: ScreenDocument?, on: AppDisplay = AppDisplay.PHONE, closing: List<Pane> = emptyList()): Boolean {
         val open = doc?.openPanes.orEmpty()
         layouts[on] = (open + closing.filter { c -> open.none { it.id == c.id || it.content == c.content } }).mapNotNull { p ->
-            (p.content as? PaneContent.App)?.takeIf { it.mode == HostingMode.EMBEDDED }?.let { p.id to it }
+            (p.content as? PaneContent.App)?.let { p.id to it }
         }.toMap()
         val before = slots(on)
         val keysBefore = keys
@@ -179,7 +178,7 @@ class AppPaneTracker(
     /** An id for the app of the car's [pane]. The phone's layout may use the same one for something else. */
     private fun carKey(pane: PaneId): PaneId = carKeys.getOrPut(pane) { PaneId("car_" + (carKeys.size + 1)) }
 
-    private fun same(a: PaneContent.App?, b: PaneContent.App) = a != null && a.packageName == b.packageName && a.mode == b.mode
+    private fun same(a: PaneContent.App?, b: PaneContent.App) = a?.packageName == b.packageName
 
     private fun follow(apps: Map<PaneId, PaneContent.App>, stayed: (from: PaneId, to: PaneId) -> Boolean): Boolean {
         val stays = stillRunning(apps)

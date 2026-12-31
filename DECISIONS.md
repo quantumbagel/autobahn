@@ -27,7 +27,8 @@ what has been tested; that's in [docs/TESTED.md](docs/TESTED.md).
 
 **Required by default, 2026-12-26.** Windows must hold real, independent apps that keep their state and support input, audio
 and voice operation. A shortcut, widget, screenshot, mirror or imitation doesn't count. Ordinary Android apps can't host
-arbitrary apps this way, so the companion is a prerequisite.
+arbitrary apps this way, so the companion is a prerequisite. Since 2026-12-31 there is no other way to show an app, in the
+code and in what is stored either: while App windows is off, one that is asked for is refused with how to turn it on.
 
 - Wait for a live connection before the first question or Home. No skip or shortcut-only dashboard. On loss, Turn off,
   reboot or update, show setup on the phone and directions on the car display. Resume the previous destination on
@@ -127,6 +128,7 @@ Reconsider JNI only if **all** of the following hold:
 
 **Decided 2026-12-23; motion clarified 2026-12-24.** Driving state informs displays and automations. It must not restrict
 anything the user asks for, including settings, app launches, touch, video, typing, editing, assistant output and motion.
+The checks that asked about it and always said yes are gone since 2026-12-31; don't add one.
 We still check permissions, opt-ins, confirmations, device lock, layout fit and allowed targets. Test interactions only in
 simulation or parked.
 
@@ -147,8 +149,8 @@ simulation or parked.
   what is approved say them the same way. A rule can open an app, switch layout, play, pause or navigate, and runs at most once a minute. A state, time or reading nobody knows never lets one run.
 - “Whenever I park” requires positive driving evidence in the same session, then verified Park for the dwell. A sensor
   gap neither fires nor disarms it. Require fresh evidence after the gap and another drive before firing again.
-- `open_app` requires an available window, also for a rule that says shortcut. Don't mutate a stored approval or substitute
-  a shortcut on failure. It goes where a tap on the app would.
+- `open_app` requires an available window. Without one it fails with the reason and changes nothing. It goes where a tap on
+  the app would.
 - Persist enabling changes before applying them. A failed pause, deletion or approval withdrawal still stops the rule
   in memory; warn that it may return on restart and offer Retry. Preserve execution claims across recovery rather than
   replaying an action that might already have happened. See [storage](vehicle/README.md#storage-rule-changes-the-run-ledger-and-their-files).

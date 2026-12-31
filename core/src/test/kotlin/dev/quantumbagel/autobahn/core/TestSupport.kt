@@ -2,7 +2,6 @@
 package dev.quantumbagel.autobahn.core
 
 import dev.quantumbagel.autobahn.core.screen.Axis
-import dev.quantumbagel.autobahn.core.screen.HostingMode
 import dev.quantumbagel.autobahn.core.screen.LayoutNode
 import dev.quantumbagel.autobahn.core.screen.Pane
 import dev.quantumbagel.autobahn.core.screen.PaneContent
@@ -25,8 +24,7 @@ fun id(value: String): PaneId = PaneId(value)
 
 fun tile(tileId: String): PaneContent = PaneContent.Tile(tileId)
 
-fun app(pkg: String, mode: HostingMode = HostingMode.EMBEDDED, label: String? = null): PaneContent =
-    PaneContent.App(pkg, mode, label)
+fun app(pkg: String, label: String? = null): PaneContent = PaneContent.App(pkg, label)
 
 fun pane(paneId: String, content: PaneContent): Pane = Pane(PaneId(paneId), content)
 

@@ -15,15 +15,6 @@ internal fun List<String>.hasLayoutNamed(input: String): Boolean {
     return any { ScreenNames.same(it, name) }
 }
 
-/** The driving decision as Home shows it. [summary] is the policy's own sentence. */
-data class DriveStatus(
-    val restricted: Boolean,
-    val summary: String,
-    val simulated: Boolean,
-    /** Always false: driving state restricts nothing. [restricted] and [summary] still describe the real decision. */
-    val homeRestricted: Boolean = false,
-)
-
 /**
  * Undo on the edge, for a few seconds after something opened, closed or changed place: from revision [at], which is on screen, back to
  * [before]. Sizes and going to another set are not offered, and any other change ends it.
@@ -52,17 +43,10 @@ data class HomeUiState(
     /** What can be taken back on the edge at this moment. */
     val offer: UndoOffer? = null,
     val savedScreens: List<NamedScreen> = emptyList(),
-    val drive: DriveStatus = DriveStatus(restricted = false, summary = "", simulated = false),
     /** Every app pane on the live screen, with its `:windows` id and current attempt. */
     val appPanes: Map<PaneId, dev.quantumbagel.autobahn.panes.AppPaneSlot> = emptyMap(),
     /** The app pane holding keyboard focus, or null. */
     val focusedApp: PaneId? = null,
-    /**
-     * Whether a hosted app may be operated now (`:vehicle`'s gate for arbitrary app interaction), as last published.
-     * False until the first decision arrives. Panes do not rely on it for input: `:windows` asks the live gate at
-     * every event (`AppInteractionGate`); this is for what the screen says.
-     */
-    val appInteraction: Boolean = false,
     /** Whether App windows mode is on (apps can run in panes). */
     val appWindowsOn: Boolean = false,
     /** The car picture is composed ([AppPaneIntent.Host]). */
@@ -83,7 +67,7 @@ data class HomeUiState(
      * first would close the pane, and one that binds later would pull the app back from the car.
      */
     fun appContext(onPhone: Boolean): AppPaneContext = AppPaneContext(
-        appPanes, appWindowsOn, appInteraction,
+        appPanes, appWindowsOn,
         liveHere = true,
         elsewhere = if (onPhone && appsOnCar) appsElsewhere else emptySet(),
         onPhone = onPhone,

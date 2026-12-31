@@ -24,7 +24,6 @@ import dev.quantumbagel.autobahn.core.edit.EditSource
 import dev.quantumbagel.autobahn.core.geometry.DisplayProfile
 import dev.quantumbagel.autobahn.core.geometry.DisplayProfiles
 import dev.quantumbagel.autobahn.core.screen.DockPosition
-import dev.quantumbagel.autobahn.core.screen.HostingMode
 import dev.quantumbagel.autobahn.core.screen.PaneContent
 import dev.quantumbagel.autobahn.core.screen.ScreenDocument
 import dev.quantumbagel.autobahn.core.screen.ThemeMode
@@ -68,8 +67,7 @@ class WindowsAndSetsTest {
     private fun AssistantRig.touch(op: EditOp) =
         assertTrue("$op", editor.submit(EditRequest("t${editor.live.revision}", EditSource.TOUCH, editor.live.revision, op)) is EditResult.Committed)
 
-    // Every app of the corpus can be shown this way, and the rules for windows are the same.
-    private fun AssistantRig.app(name: String) = PaneContent.App("com.example.$name", HostingMode.SHORTCUT, apps.installed().single { it.packageName == "com.example.$name" }.label)
+    private fun AssistantRig.app(name: String) = PaneContent.App("com.example.$name", apps.installed().single { it.packageName == "com.example.$name" }.label)
     private fun AssistantRig.tap(name: String) = touch(dashboard.going(app(name))!!.op)
 
     @Test
@@ -143,7 +141,7 @@ class WindowsAndSetsTest {
         assertEquals("Tunes is open beside Waymark Maps.", r.ask(call("window_place", "app" to "Tunes")).message)
         val byVoice = r.editor.live.layout
         r.touch(EditOp.Undo)
-        r.touch(r.dashboard.going(PaneContent.App("com.example.tunes", byVoice.panes.last().let { (it.content as PaneContent.App).mode }, "Tunes"))!!.op)
+        r.touch(r.dashboard.going(PaneContent.App("com.example.tunes", "Tunes"))!!.op)
         assertEquals("as a tap does it", byVoice, r.editor.live.layout)
 
         for (app in listOf("podcatch", "notes")) r.tap(app)
@@ -156,7 +154,7 @@ class WindowsAndSetsTest {
         val refused = r.ask(call("window_place", "app" to "Tunes", "beside" to "Moonfin"))
         assertEquals("a place that was named isn't taken from another one", "Not changed. A set holds at most 4 windows. Close Moonfin first.", refused.message)
 
-        r.touch(EditOp.NewSet(PaneContent.App("com.example.chatterbox", byVoice.panes.last().let { (it.content as PaneContent.App).mode }, "ChatterBox")))
+        r.touch(EditOp.NewSet(PaneContent.App("com.example.chatterbox", "ChatterBox")))
         val there = r.ask(call("window_place", "app" to "Moonfin"))
         assertEquals("Moonfin was already open in another set. That set is on screen now.", there.message)
         assertEquals(setOf("waymark", "podcatch", "notes", "moonfin"), r.shown)
@@ -197,7 +195,7 @@ class WindowsAndSetsTest {
         assertEquals(setOf("podcatch"), there.shown)
         assertEquals(listOf(setOf("podcatch"), setOf("waymark")), there.sets)
 
-        there.apps.install(InstalledApp("com.example.metube.music", "MT Music", setOf(HostingMode.SHORTCUT), false, null))
+        there.apps.install(InstalledApp("com.example.metube.music", "MT Music", true, false, null))
         assertEquals("its full name is in its package only", "MT Music is open beside PodCatch.", there.ask(beside("MeTube Music", "PodCatch")).message)
     }
 

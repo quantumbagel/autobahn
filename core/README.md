@@ -8,7 +8,7 @@ change may happen. Run its tests with `./gradlew --offline :core:test`. [What ha
 ## Packages
 
 Follow an edit from `edit/` to `geometry/` and `store/` in [the main package](src/main/kotlin/dev/quantumbagel/autobahn/core/).
-[src/testFixtures/](src/testFixtures/) has the permissive gates and `TestTiles`, windows for tests that need no app.
+[src/testFixtures/](src/testFixtures/) has the check that allows every app and `TestTiles`, windows for tests that need no app.
 
 | Package | What it does |
 | --- | --- |
@@ -31,16 +31,14 @@ and the first failure returns `EditResult.Rejected(stage, reason, problems)`.
 1. **REQUEST**: plan the op on the live document. Fails for an unknown window or name, or when there's nothing to undo. If the base revision
    is stale, the failure is **REVISION** instead, since the caller was looking at another screen.
 2. **CAPABILITY**: every window the edit adds must pass `CapabilityCheck`, and tiles must be registered. The default,
-   `OWN_CONTENT_ONLY`, refuses all apps; `:app` passes its own check. Edits that bring back a whole layout (`EditOp.keepsMissingApps`) keep the
+   `OWN_CONTENT_ONLY`, refuses all apps; `:app` passes its own check, and `NoAllowAllGateInMainTest` reads every module's `src/main` and fails
+   if it finds one that allows everything. Edits that bring back a whole layout (`EditOp.keepsMissingApps`) keep the
    windows of apps that can't run here now, and the host shows why.
-3. **DRIVING**: `DrivingCheck` gets the `EditKind` and new app packages. It has no default and no allow-all implementation in `src/main`;
-   `NoAllowAllGateInMainTest` reads every module and fails if it finds one. `:app` passes `:vehicle`'s answer, which allows every edit in every
-   driving state ([driving policy](../DECISIONS.md#driving-state)). `ParkGate` is a stricter one that asks for verified Park.
-4. **FIT**: `ScreenRules` and `FitValidator` on every display in `fitProfiles`. Only problems the live screen doesn't already have
+3. **FIT**: `ScreenRules` and `FitValidator` on every display in `fitProfiles`. Only problems the live screen doesn't already have
    reject the edit, so a screen that stopped fitting a smaller car can be repaired step by step.
-5. **REVISION**: `baseRevision` must equal the live revision. Edits are never merged.
-6. **EXECUTION**: one store transaction.
-7. **Observed outcome**: the windows in `Committed.affectedPanes` must appear. The host calls `report(requestId, pane, observation)`, and
+4. **REVISION**: `baseRevision` must equal the live revision. Edits are never merged.
+5. **EXECUTION**: one store transaction.
+6. **Observed outcome**: the windows in `Committed.affectedPanes` must appear. The host calls `report(requestId, pane, observation)`, and
    `awaitOutcome(requestId)` returns `AllAppeared` or `PaneFailed` with each window and why. One nobody reports fails after 15 s. `retry()` waits
    for a window again. A later edit that replaces or closes one ends the wait for it.
 
@@ -119,7 +117,7 @@ counted. Input needs an `InputPermit.Granted`, issued only while interactive. At
 `FileScreenStore.open(dir, clock, default)` keeps one `screens.json` (format 1) with the history and the saved layouts. A commit writes
 `screens.json.tmp`, forces it to disk, copies the old file to `screens.json.bak` and renames atomically. If the main file can't be read, it's moved to
 `screens.json.corrupt-<millis>`, never deleted, and the backup or the default is used; `loadReport` says so. Unknown fields are ignored, and a file
-from a newer schema is refused. Development builds until 30 December 2026 kept a layout of more than four windows in `whole`; that is still read.
+from a newer schema is refused.
 
 `DefaultScreens.empty()`, one empty window and an automatic rail, is what a new installation and Reset show.
 

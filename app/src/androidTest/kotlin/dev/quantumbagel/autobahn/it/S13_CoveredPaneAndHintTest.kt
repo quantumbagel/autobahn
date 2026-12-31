@@ -9,7 +9,6 @@ import android.view.ViewGroup
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import dev.quantumbagel.autobahn.R
 import dev.quantumbagel.autobahn.core.pane.PaneState
-import dev.quantumbagel.autobahn.core.screen.HostingMode
 import dev.quantumbagel.autobahn.core.screen.PaneContent
 import dev.quantumbagel.autobahn.core.screen.PaneId
 import dev.quantumbagel.autobahn.home.EditIntent
@@ -67,7 +66,7 @@ class S13_CoveredPaneAndHintTest {
         Device.await("Home ready") { Device.home.ready && Device.home.document != null }
         val c = Device.container.controller
         c.onIntent(EditIntent.Reset)
-        c.onIntent(EditIntent.ChooseContent(pane, PaneContent.App(appPackage, HostingMode.EMBEDDED, appLabel)))
+        c.onIntent(EditIntent.ChooseContent(pane, PaneContent.App(appPackage, appLabel)))
         Device.await("Clock interactive", 30_000) { Device.home.appPanes[pane]?.state == PaneState.INTERACTIVE }
         return scenario to activity
     }

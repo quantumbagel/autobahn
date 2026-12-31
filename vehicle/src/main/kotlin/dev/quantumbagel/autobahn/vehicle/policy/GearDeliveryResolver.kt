@@ -4,7 +4,6 @@ package dev.quantumbagel.autobahn.vehicle.policy
 import dev.quantumbagel.autobahn.vehicle.automation.StoreFiles
 import dev.quantumbagel.autobahn.vehicle.automation.keepAside
 import dev.quantumbagel.autobahn.vehicle.automation.replace
-import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import java.io.IOException
@@ -33,11 +32,8 @@ data class CarGearRecord(
     /**
      * The person's limit for this car: a held Park needs a trusted speed or driving-status reading (or a new Park
      * report) received within this many milliseconds. Null: [GearDeliveryResolver.DEFAULT_MOVEMENT_WITHIN_MS]. Set by
-     * the person, never learned. Stored under the field name of the rule it replaces ("hold Park only while the car keeps
-     * sending data", off by default), so older files load; their value is clamped into range, see
-     * [effectiveMovementWithinMs].
+     * the person, never learned. A value out of range is clamped, see [effectiveMovementWithinMs].
      */
-    @SerialName("carDataWithinMs")
     val movementWithinMs: Long? = null,
 ) {
     val isDefault: Boolean
@@ -89,7 +85,7 @@ data class CarGearRecord(
 
 /**
  * Where per-car gear delivery is remembered between sessions, keyed by a caller-supplied car key (see [CarKeys]).
- * Small on purpose; implementations: [InMemoryGearDeliveryStore] and [FileGearDeliveryStore].
+ * Small on purpose; [FileGearDeliveryStore] is the one that keeps it.
  */
 interface GearDeliveryStore {
     /** What is remembered for [carKey]; a default record when nothing is. Never throws. */
@@ -100,22 +96,6 @@ interface GearDeliveryStore {
 
     /** Every car key that has something remembered. */
     fun keys(): Set<String>
-}
-
-class InMemoryGearDeliveryStore : GearDeliveryStore {
-    private val records = LinkedHashMap<String, CarGearRecord>()
-
-    @Synchronized
-    override fun read(carKey: String): CarGearRecord = records[carKey] ?: CarGearRecord()
-
-    @Synchronized
-    override fun write(carKey: String, record: CarGearRecord): Boolean {
-        if (record.isDefault) records.remove(carKey) else records[carKey] = record
-        return true
-    }
-
-    @Synchronized
-    override fun keys(): Set<String> = records.keys.toSet()
 }
 
 /**
@@ -214,7 +194,7 @@ class FileGearDeliveryStore private constructor(
  * the car is identified later.
  */
 class GearDeliveryResolver(
-    private val store: GearDeliveryStore = InMemoryGearDeliveryStore(),
+    private val store: GearDeliveryStore,
     val builtIn: BuiltInCars = BuiltInCars.STANDARD,
 ) {
     /** Everything remembered about [carKey] (a default record when nothing is). */
@@ -319,8 +299,5 @@ class GearDeliveryResolver(
         const val DEFAULT_MOVEMENT_WITHIN_MS: Long = 10_000
         const val MIN_MOVEMENT_WITHIN_MS: Long = 3_000
         const val MAX_MOVEMENT_WITHIN_MS: Long = 600_000
-
-        /** A resolver that remembers nothing between runs, with the standard built-in table. */
-        fun inMemory(): GearDeliveryResolver = GearDeliveryResolver()
     }
 }

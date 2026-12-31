@@ -223,11 +223,11 @@ object StandardTools {
         /** Vehicle signals that have a name, but that no car reports here. */
         unreadable: Set<SignalId> = emptySet(),
         /** What the person calls their contacts, and whom they write to here. */
-        peopleBook: PeopleBook = PeopleBook(),
+        peopleBook: PeopleBook,
         hour24: () -> Boolean = { true },
         /** See [AppActionTool]. */
         cautiousInApps: Boolean = true,
-        ways: WayBook = WayBook(),
+        ways: WayBook,
     ): ToolRegistry {
         val lock = dashboard?.lock ?: PhoneLockPort { null }
         val read = { Units(units(), Locale.ROOT, hour24()) }

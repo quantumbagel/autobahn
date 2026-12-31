@@ -22,7 +22,7 @@ For a dashboard interaction, follow the intent through `home/` to [the editor](.
 | `app/`, `home/`                                   | Startup, service wiring, recovery, Home state and intent handling             |
 | `ui/`, `render/`, `theme/`                        | Screens and panels, the shared dashboard surface and its input, appearance    |
 | `panes/`, `banners/`                              | Hosted apps, notifications, replies and phone calls                           |
-| `carlink/`, `drive/`, `display/`                  | Projection sessions, vehicle signals and policy adapters, display preferences |
+| `carlink/`, `drive/`, `display/`                  | Projection sessions, vehicle signals, display preferences                    |
 | `talk/`, `places/`, `media/`, `clock/`            | Assistant and automation adapters, navigation, media sessions and time        |
 | `day/`                                            | Timers, reminders and lists: Android's alarms, ringing, the panel, the page   |
 | `web/`                                            | Web pages in a browser window on the phone                                    |
@@ -47,7 +47,7 @@ Home and the dashboard stay behind setup until [App windows is on](../DECISIONS.
 more with the address on that window's display, as any app may, since [those displays are public](../windows/README.md). The companion isn't asked: its links are for
 maps only. This works while Autobahn is in front on the phone. In the car it wouldn't, so there is none ([decision](../DECISIONS.md)).
 
-Automations check too: `talk/LiveHostingExecutor.kt` makes sure App windows is available before a rule opens an app.
+Everything that shows an app asks `home/Capabilities.kt` first: it is installed and App windows is on, or the reason is said and nothing changes. A rule that opens an app asks when it runs, and says so before you approve it.
 
 ## The phone's lock (`panes/`)
 

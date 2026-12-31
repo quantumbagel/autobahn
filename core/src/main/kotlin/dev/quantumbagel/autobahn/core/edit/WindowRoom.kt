@@ -8,7 +8,6 @@ import dev.quantumbagel.autobahn.core.geometry.LayoutSolver
 import dev.quantumbagel.autobahn.core.screen.Axis
 import dev.quantumbagel.autobahn.core.screen.DisplayShape
 import dev.quantumbagel.autobahn.core.screen.DpSize
-import dev.quantumbagel.autobahn.core.screen.HostingMode
 import dev.quantumbagel.autobahn.core.screen.LayoutNode
 import dev.quantumbagel.autobahn.core.screen.Pane
 import dev.quantumbagel.autobahn.core.screen.PaneContent
@@ -248,7 +247,7 @@ internal class WindowRoom(private val fit: FitValidator, private val solver: Lay
 
         /** What may be put in an empty window, the most demanding first, down to nothing. */
         val ANY_CONTENT: List<PaneContent> = listOf(
-            PaneContent.App("any.app", HostingMode.EMBEDDED),
+            PaneContent.App("any.app"),
             PaneContent.Empty,
         )
     }

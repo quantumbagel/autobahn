@@ -130,7 +130,7 @@ fun CarDashboard(container: AppContainer) {
                 HomeSheet(ui, send, onCar = true)
                 TalkOverlay(container, TalkSurfaceKind.CAR)
                 Box(Modifier.fillMaxSize().padding(LocalRailEdge.current.room())) {
-                    if (ui.sheetFor(onCar = true) == null && !talking) WorkspaceAlerts(container, frame, ui.drive.homeRestricted)
+                    if (ui.sheetFor(onCar = true) == null && !talking) WorkspaceAlerts(container, frame)
                     val notice = ui.notice?.takeUnless { frame.workspace.center }
                     CarNotice(
                         notice?.let { noticeMessage(it) }, notice?.id, onEnd = { send(ShellIntent.DismissNotice(it)) },

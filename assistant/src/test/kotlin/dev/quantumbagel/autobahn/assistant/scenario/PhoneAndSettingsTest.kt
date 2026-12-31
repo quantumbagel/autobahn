@@ -111,7 +111,7 @@ class PhoneAndSettingsTest {
         r.session.localFirst = true
         suspend fun now() = WhatToSay.now(r.registry.all, 4)
         assertEquals("a new tool says what people say for it", emptyList<String>(), r.registry.all.filter { it.sayings == null }.map { it.name })
-        assertEquals(listOf("Open Autobahn Probe", "Find a gas station near me", "Read my messages", "Set a timer for ten minutes"), now())
+        assertEquals(listOf("Open Tunes", "Find a gas station near me", "Read my messages", "Set a timer for ten minutes"), now())
         r.route.runs(null)
         r.people.messagesOff = "Autobahn may not read your messages yet."
         assertEquals("what goes on comes first, and what isn't set up isn't offered", "How long until we arrive?", now().first())

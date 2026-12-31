@@ -37,7 +37,7 @@ internal fun opensOnPhone(car: Boolean, appsOnCar: Boolean, windowsOn: Boolean):
  */
 @Composable
 internal fun BannerActions(
-    item: HomeBanner, messages: SpokenMessages, allowed: () -> Boolean, replying: Boolean,
+    item: HomeBanner, messages: SpokenMessages, replying: Boolean,
     reply: () -> Unit, open: (() -> Unit)?, handed: (String) -> Unit, muted: (String, () -> Unit) -> Unit,
     close: () -> Unit,
 ) {
@@ -46,9 +46,9 @@ internal fun BannerActions(
     val reader = messages.reader
     Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(Dash.space2)) {
         // The title names the app, or who gets the answer; then the app is said here.
-        BannerIdentity(item, app, false, Modifier.fillMaxWidth(), named = replying)
+        BannerIdentity(item, app, Modifier.fillMaxWidth(), named = replying)
         if (replying) {
-            ReplyPanel(item, messages, allowed) {
+            ReplyPanel(item, messages) {
                 close()
                 handed(app.label)
             }
@@ -57,8 +57,8 @@ internal fun BannerActions(
         val hear = reader.offers(item)
         if (hear || item.canReply) {
             Row(horizontalArrangement = Arrangement.spacedBy(Dash.space2)) {
-                if (hear) HearButton(item, reader, allowed, Modifier.weight(1f))
-                if (item.canReply) ReplyButton({ if (allowed() && homeBanners.canAct(item)) reply() }, Modifier.weight(1f))
+                if (hear) HearButton(item, reader, Modifier.weight(1f))
+                if (item.canReply) ReplyButton({ if (homeBanners.canAct(item)) reply() }, Modifier.weight(1f))
             }
         }
         reader.problem(item)?.let { Body(it, muted = true) }
@@ -69,7 +69,7 @@ internal fun BannerActions(
         }
         // A locked phone changes no settings.
         if (!item.locked) SecondaryButton(stringResource(R.string.home_banner_mute, app.label), {
-            if (allowed() && homeBanners.canAct(item)) {
+            if (homeBanners.canAct(item)) {
                 val preferences = DisplayPreferences.get(context)
                 preferences.mute(item.packageName)
                 homeBanners.mute { preferences.profile(it).muted }
@@ -92,9 +92,9 @@ internal fun ReplyButton(onClick: () -> Unit, modifier: Modifier = Modifier) {
 
 /** Hear it, or stop it: the same reading on both displays, whichever one it was started on. */
 @Composable
-internal fun HearButton(item: HomeBanner, reader: MessageReader, allowed: () -> Boolean, modifier: Modifier = Modifier) {
+internal fun HearButton(item: HomeBanner, reader: MessageReader, modifier: Modifier = Modifier) {
     val reading = reader.reads(item)
-    HearOrStop(reading, { if (reading) reader.stop() else reader.read(item, allowed) }, modifier)
+    HearOrStop(reading, { if (reading) reader.stop() else reader.read(item) }, modifier)
 }
 
 /** Half a car panel holds only "Stop", which is also what ends the car connection: spoken, it says what it stops. */
@@ -110,12 +110,12 @@ internal fun HearOrStop(reading: Boolean, onClick: () -> Unit, modifier: Modifie
 
 /** [HearButton] where a banner has room for an icon only. */
 @Composable
-internal fun HearIcon(item: HomeBanner, reader: MessageReader, allowed: () -> Boolean) {
+internal fun HearIcon(item: HomeBanner, reader: MessageReader) {
     val reading = reader.reads(item)
     IconAction(
         if (reading) R.drawable.ic_stop else R.drawable.ic_hear,
         stringResource(if (reading) R.string.message_stop else R.string.message_hear),
-    ) { if (reading) reader.stop() else reader.read(item, allowed) }
+    ) { if (reading) reader.stop() else reader.read(item) }
 }
 
 /** Whether [item] can be heard, or stopped. */

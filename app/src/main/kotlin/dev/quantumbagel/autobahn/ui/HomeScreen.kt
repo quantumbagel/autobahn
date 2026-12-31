@@ -96,7 +96,7 @@ fun HomeScreen(
                     profile, talking, Modifier.fillMaxSize(), onOpenSettings,
                 )
                 if (ui.sheetFor(onCar = false) == null && !talking) Box(Modifier.fillMaxSize().padding(LocalRailEdge.current.room())) {
-                    WorkspaceAlerts(container, frame, ui.drive.homeRestricted)
+                    WorkspaceAlerts(container, frame)
                 }
                 HomeSheet(ui, onIntent, onCar = false)
                 TalkOverlay(container, TalkSurfaceKind.PHONE, onOpenSettings = onOpenSettings)

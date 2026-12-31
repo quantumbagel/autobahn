@@ -132,7 +132,7 @@ A refused open ends the pane in `Failed` before a display or task is made. The t
 | `exit` | releases everything and ends the process | none |
 
 `WindowHost.tap`, `hold`, `enter` and `addressBar` do for Autobahn itself (assisted control) what a finger and a keyboard do, with
-the same calls. They refuse while the window takes no touches or shows something protected. The app asks its interaction gate first.
+the same calls. They refuse while the window takes no touches or shows something protected.
 
 `openLink` takes only `geo:`, `google.navigation:`, `waze:`, `om:` and `osmand.api:` links, and Google Maps' address for a route with
 stops, of at most 2,000 characters (`RequestRules.checkLink`). `search` takes one line of at most 200 characters, and the companion

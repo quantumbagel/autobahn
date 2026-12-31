@@ -546,7 +546,7 @@ class RecoveryTest {
     fun aSecondQuestionWaitsForTheFirstAndEachYesIsForItsOwn() = runTest {
         val confirmations = ScriptedConfirmations().apply { hold = true }
         val r = rig(confirmations = confirmations)
-        val gate = Gate(CapabilitySwitch.ALL_ON, r.permissions, r.monitor, confirmations, r.metrics)
+        val gate = Gate(CapabilitySwitch.ALL_ON, r.permissions, confirmations, r.metrics)
         suspend fun ask(words: String, task: Long) = gate.confirm("test", Consequence(ConsequenceKind.PLACE_CALL, words), task)
         fun shown() = confirmations.asked.map { it.whatWillHappen }
         val first = async { ask("Call Sam.", 1) }
@@ -830,7 +830,6 @@ class RecoveryTest {
         val out = r.session.submit(UserInput.Typed("search in tunes"))
         val act = out.executions[1].result
         assertEquals(act.message, ResultStatus.OK, act.status)
-        assertEquals(0L, r.metrics.snapshot().cancelled(CancelCause.STARTED_MOVING))
         assertTrue(r.monitor.decision.value.restricted)
     }
 

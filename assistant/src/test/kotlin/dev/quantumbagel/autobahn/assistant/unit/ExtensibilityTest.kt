@@ -25,6 +25,7 @@ import dev.quantumbagel.autobahn.assistant.tool.ToolGroup
 import dev.quantumbagel.autobahn.assistant.tool.ToolRegistry
 import dev.quantumbagel.autobahn.assistant.tool.WhatToSay
 import dev.quantumbagel.autobahn.assistant.voice.AudioEvent
+import dev.quantumbagel.autobahn.vehicle.policy.inMemoryGearDelivery
 import dev.quantumbagel.autobahn.vehicle.signals.SignalDescriptor
 import dev.quantumbagel.autobahn.vehicle.signals.SignalId
 import dev.quantumbagel.autobahn.vehicle.signals.SignalRegistry
@@ -193,6 +194,6 @@ class ExtensibilityTest {
             dev.quantumbagel.autobahn.vehicle.signals.SignalRegistry.standard(),
             clock
         )
-        return dev.quantumbagel.autobahn.vehicle.policy.DrivingMonitor(store, clock)
+        return dev.quantumbagel.autobahn.vehicle.policy.DrivingMonitor(store, clock, gearDelivery = inMemoryGearDelivery())
     }
 }

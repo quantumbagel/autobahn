@@ -52,7 +52,6 @@ import dev.quantumbagel.autobahn.assistant.android.provider.SecretCipher
 import dev.quantumbagel.autobahn.assistant.android.provider.SecretStorage
 import dev.quantumbagel.autobahn.assistant.android.settings.CredentialField
 import dev.quantumbagel.autobahn.assistant.android.settings.EndpointField
-import dev.quantumbagel.autobahn.assistant.android.settings.InMemoryKeyValueStore
 import dev.quantumbagel.autobahn.assistant.android.settings.KeyValueStore
 import dev.quantumbagel.autobahn.assistant.android.settings.SettingsIntent
 import dev.quantumbagel.autobahn.assistant.android.settings.SpecialAccessControls
@@ -406,6 +405,7 @@ class TalkRig(
         override fun settings(): KeyValueStore = kv
         override fun vault(field: CredentialField) = CredentialVault(Secrets(), PlainCipher())
         override fun preferences(): PreferenceStore = InMemoryPreferenceStore()
+        override fun peopleStore(): PreferenceStore = InMemoryPreferenceStore()
         override fun wayStore(): PreferenceStore = ways
         override fun access(): SpecialAccessControls = object : SpecialAccessControls {
             override fun mediaAccess() = false

@@ -28,10 +28,10 @@ internal class MessageReader(
     val state: StateFlow<Reading?> = current.asStateFlow()
     private var job: Job? = null
 
-    fun read(item: HomeBanner, allowed: () -> Boolean = { true }) {
+    fun read(item: HomeBanner) {
         val text = item.spoken ?: return
         val key = item.key ?: return
-        if (!allowed() || !slot.mayHear(key)) return
+        if (!slot.mayHear(key)) return
         stop()
         val before = job
         val mine = Reading(key)
@@ -40,7 +40,7 @@ internal class MessageReader(
         job = scope.launch {
             before?.join()
             val end = try {
-                whileListed(key) { turn.take(Spoken.SOUND_BUSY) { voice.speak(text) { allowed() && slot.mayHear(key) } } }
+                whileListed(key) { turn.take(Spoken.SOUND_BUSY) { voice.speak(text) { slot.mayHear(key) } } }
             } catch (e: CancellationException) {
                 throw e
             } catch (_: RuntimeException) {

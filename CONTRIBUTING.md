@@ -76,8 +76,8 @@ so.
   for security, hostile input, or files a user could lose.
 - Tests use injected clocks, synthetic sessions and fixtures, never real time, accounts, keys or positions.
 - Follow the [driving policy](DECISIONS.md#driving-state) and [App windows requirement](DECISIONS.md#app-windows).
-  Keep capability and layout checks, app permissions, opt-ins and confirmations in place. Don’t add an “allow all for
-  testing” path to a `main` source set. Test-only code lives in `src/test`, `src/debug` or `src/androidTest`.
+  Keep the checks of what can be shown and what fits, app permissions, opt-ins and confirmations in place. Don’t add an
+  “allow all for testing” path to a `main` source set. Test-only code lives in `src/test`, `src/debug` or `src/androidTest`.
 - When you change what a module does, update its README in the same commit.
 
 ## Repository hygiene

@@ -48,18 +48,17 @@ import dev.quantumbagel.autobahn.ui.SecondaryButton
 
 /**
  * Saved layouts: windows that were worth a name. One opens as a set; what is changed in that set later leaves the saved one as it is.
- * Without [textEntry] nothing can be named.
  */
 @Composable
-internal fun LayoutsPage(ui: HomeUiState, container: AppContainer, textEntry: Boolean, typingBlocked: String?, onHome: () -> Unit, onIntent: (HomeIntent) -> Unit) {
+internal fun LayoutsPage(ui: HomeUiState, container: AppContainer, onHome: () -> Unit, onIntent: (HomeIntent) -> Unit) {
     val doc = ui.document
     var naming by remember { mutableStateOf<Naming?>(null) }
     var deleting by remember { mutableStateOf<String?>(null) }
     var open by rememberSaveable { mutableStateOf<String?>(null) }
-    if (textEntry && doc != null && !doc.layout.isBare) {
+    if (doc != null && !doc.layout.isBare) {
         val suggested = automaticName(doc, ui.namedScreens, container)
         SecondaryButton(stringResource(R.string.layouts_save), { naming = Naming(null, suggested) }, Modifier.fillMaxWidth(), icon = R.drawable.ic_add)
-    } else if (!textEntry) typingBlocked?.let { Body(it, muted = true) }
+    }
     if (ui.savedScreens.isEmpty()) Body(stringResource(R.string.screens_none), muted = true)
     for (screen in ui.savedScreens) key(screen.name) {
         Column(verticalArrangement = Arrangement.spacedBy(Dash.space2)) {
@@ -70,7 +69,7 @@ internal fun LayoutsPage(ui: HomeUiState, container: AppContainer, textEntry: Bo
             if (open == screen.name) {
                 PrimaryButton(stringResource(R.string.layouts_open), { onIntent(EditIntent.SwitchTo(screen.name)); onHome() }, Modifier.fillMaxWidth())
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Dash.space2)) {
-                    if (textEntry) SecondaryButton(
+                    SecondaryButton(
                         stringResource(R.string.screens_rename_confirm), { naming = Naming(screen.name, screen.name) }, Modifier.weight(1f), icon = R.drawable.ic_edit,
                     )
                     SecondaryButton(stringResource(R.string.screens_delete_confirm), { deleting = screen.name }, Modifier.weight(1f), icon = R.drawable.ic_trash)
@@ -78,7 +77,7 @@ internal fun LayoutsPage(ui: HomeUiState, container: AppContainer, textEntry: Bo
             }
         }
     }
-    naming?.takeIf { textEntry }?.let { asked ->
+    naming?.let { asked ->
         NameDialog(asked, ui.namedScreens, onDismiss = { naming = null }) { name ->
             naming = null
             onIntent(if (asked.from == null) EditIntent.SaveAs(name) else EditIntent.RenameScreen(asked.from, name))

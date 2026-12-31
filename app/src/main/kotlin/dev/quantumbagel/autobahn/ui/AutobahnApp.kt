@@ -241,7 +241,7 @@ fun AutobahnApp(container: AppContainer, navigator: Navigator) {
     }
 
     val launches = remember(context) {
-        AppLaunchGuard(container.appInteraction, SystemClock::uptimeMillis) { pkg ->
+        AppLaunchGuard(SystemClock::uptimeMillis) { pkg ->
             val intent = context.packageManager.getLaunchIntentForPackage(pkg)
             try {
                 if (intent == null) AppLauncher.Result.MISSING else AppLauncher.Result.STARTED.also {
@@ -271,7 +271,6 @@ fun AutobahnApp(container: AppContainer, navigator: Navigator) {
                     is HomeEffect.LaunchApp -> {
                         val text = when (val o = launches.launch(effect)) {
                             AppLaunchGuard.Outcome.Started, AppLaunchGuard.Outcome.Duplicate -> null
-                            is AppLaunchGuard.Outcome.Blocked -> o.message
                             is AppLaunchGuard.Outcome.Missing -> resources.getString(R.string.launch_missing, o.label)
                             is AppLaunchGuard.Outcome.Refused -> resources.getString(R.string.launch_refused, o.label)
                         }
@@ -316,13 +315,11 @@ private fun noticeText(notice: Notice): String {
             ?: if (notice.subject != null) stringResource(R.string.notice_fit_on, subject)
             else stringResource(R.string.notice_fit)
 
-        NoticeKind.REJECTED_DRIVING -> detail ?: stringResource(R.string.notice_driving)
         NoticeKind.REJECTED_CAPABILITY -> detail ?: stringResource(R.string.notice_capability)
         NoticeKind.REJECTED_REQUEST -> detail ?: stringResource(R.string.notice_request)
         NoticeKind.REJECTED_REVISION -> stringResource(R.string.notice_revision)
         NoticeKind.SAVE_FAILED -> detail ?: stringResource(R.string.notice_save_failed)
-        // `:vehicle`'s own sentence says what to do: "Park to edit your layout."
-        NoticeKind.EDITING_BLOCKED, NoticeKind.LAUNCH_BLOCKED, NoticeKind.MESSAGE -> detail.orEmpty()
+        NoticeKind.MESSAGE -> detail.orEmpty()
         NoticeKind.CHANGED -> stringResource(R.string.notice_changed)
         NoticeKind.SAVED_AS -> stringResource(R.string.notice_saved_as, subject)
         NoticeKind.SWITCHED -> stringResource(R.string.notice_switched, subject)

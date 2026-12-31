@@ -7,7 +7,6 @@ import android.view.View
 import android.view.ViewGroup
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import dev.quantumbagel.autobahn.core.pane.PaneState
-import dev.quantumbagel.autobahn.core.screen.HostingMode
 import dev.quantumbagel.autobahn.core.screen.PaneContent
 import dev.quantumbagel.autobahn.core.screen.PaneId
 import dev.quantumbagel.autobahn.home.EditIntent
@@ -58,7 +57,7 @@ class S12_AppPaneGateTest {
         val c = Device.container.controller
         c.onIntent(EditIntent.Reset)
         val pane = PaneId("p3")
-        c.onIntent(EditIntent.ChooseContent(pane, PaneContent.App(Probe.PACKAGE, HostingMode.EMBEDDED, "probe")))
+        c.onIntent(EditIntent.ChooseContent(pane, PaneContent.App(Probe.PACKAGE, "probe")))
         Device.await("probe interactive", 30_000) { Device.home.appPanes[pane]?.state == PaneState.INTERACTIVE }
         val view = paneView(activity)
         val r = Device.paneRect(activity, pane)

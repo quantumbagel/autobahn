@@ -51,7 +51,7 @@ class S20_WorkspaceTest {
                 val sim = checkNotNull(session.sim)
                 runBlocking { sim.sendSensors(SensorBatch(gear = listOf(SensorBatch.GEAR_PARK), speedE3 = listOf(0))) }
                 Device.await("parked and allowed") {
-                    app.deviceMonitor.decision.value is DrivingDecision.VerifiedPark && Device.home.appInteraction
+                    app.deviceMonitor.decision.value is DrivingDecision.VerifiedPark
                 }
                 val car = checkNotNull(app.car.state.value.profile)
                 app.controller.onIntent(OnDisplay(car, ShellIntent.OpenApp(Probe.PACKAGE, "Probe")))

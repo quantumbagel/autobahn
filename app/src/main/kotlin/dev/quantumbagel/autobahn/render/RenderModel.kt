@@ -8,7 +8,6 @@ import dev.quantumbagel.autobahn.core.geometry.PaneSlot
 import dev.quantumbagel.autobahn.core.geometry.RectDp
 import dev.quantumbagel.autobahn.core.geometry.SolvedLayout
 import dev.quantumbagel.autobahn.core.screen.DockPosition
-import dev.quantumbagel.autobahn.core.screen.HostingMode
 import dev.quantumbagel.autobahn.core.screen.PaneContent
 import dev.quantumbagel.autobahn.core.screen.PaneId
 import dev.quantumbagel.autobahn.core.screen.ScreenDocument
@@ -22,11 +21,8 @@ import dev.quantumbagel.autobahn.panes.AppPaneShow
 sealed interface PaneKind {
     data class Tile(val tileId: String) : PaneKind
 
-    /** An app that runs in the pane through App windows (`HostingMode.EMBEDDED`). */
+    /** An app that runs in the pane through App windows. */
     data class App(val packageName: String, val label: String) : PaneKind
-
-    /** An app hosted some way this build does not have (from an import, say): the pane says so. */
-    data class External(val label: String) : PaneKind
 
     data object Empty : PaneKind
 }
@@ -72,7 +68,7 @@ data class SurfaceModel(
  */
 internal fun AppPaneRender.withoutInput(): AppPaneRender = copy(
     show = if (show == AppPaneShow.LIVE) AppPaneShow.OFF else show,
-    interactionAllowed = false, offerOpenOnPhone = false, covered = null,
+    offerOpenOnPhone = false, covered = null,
 )
 
 /**
@@ -112,13 +108,7 @@ class RenderModelMapper(private val solver: LayoutSolver) {
     companion object {
         fun kindOf(content: PaneContent): PaneKind = when (content) {
             is PaneContent.Tile -> PaneKind.Tile(content.tileId)
-            is PaneContent.App ->
-                if (content.mode == HostingMode.EMBEDDED) PaneKind.App(
-                    content.packageName,
-                    content.label ?: content.packageName
-                )
-                else PaneKind.External(content.label ?: content.packageName)
-
+            is PaneContent.App -> PaneKind.App(content.packageName, content.label ?: content.packageName)
             PaneContent.Empty -> PaneKind.Empty
         }
     }

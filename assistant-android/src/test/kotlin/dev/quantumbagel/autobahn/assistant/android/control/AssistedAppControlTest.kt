@@ -14,7 +14,6 @@ import dev.quantumbagel.autobahn.assistant.port.UiNode
 import dev.quantumbagel.autobahn.assistant.tool.ConsequenceKind
 import dev.quantumbagel.autobahn.assistant.tool.PermissionView
 import dev.quantumbagel.autobahn.core.Clock
-import dev.quantumbagel.autobahn.core.screen.HostingMode
 import dev.quantumbagel.autobahn.core.screen.PaneContent
 import dev.quantumbagel.autobahn.core.screen.PaneId
 import kotlinx.coroutines.test.TestScope
@@ -72,8 +71,7 @@ class AssistedAppControlTest {
                     }
                 }
 
-                override fun displayOf(windowId: Int) = window?.displayId ?: 0
-                override fun globalBack() = true
+                override fun displayOf(windowId: Int) = window.displayId
                 override fun restrictEventsTo(packages: Set<String>) = Unit
             }
         },
@@ -81,17 +79,15 @@ class AssistedAppControlTest {
             override fun controlGranted(packageName: String) = true
             override fun shareGranted(packageName: String) = true
         },
-        paneApp = { PaneContent.App("com.example.app", if (window == null) HostingMode.entries.first { it != HostingMode.EMBEDDED } else HostingMode.EMBEDDED, "App") },
+        paneApp = { PaneContent.App("com.example.app", "App") },
         clock = Clock { 0 }, language = { "en" },
         hosting = object : AppPaneHosting {
             override fun embedded() = EmbeddedPanes.Available
             override fun window(pane: PaneId) = window
             override fun back(window: HostedWindow) = true
         },
-        onTakeover = { takenOver++ },
     )
-    private var window: HostedWindow? = null
-    private var takenOver = 0
+    private val window = HostedWindow(1, 1, displayId = 7)
     private val binding get() = PaneBinding(pane, 0, control.windowToken(pane)!!, "com.example.app")
 
     private fun look(vararg roots: N, find: String? = null, check: suspend TestScope.(AppScreen) -> Unit) = runTest {
@@ -132,18 +128,11 @@ class AssistedAppControlTest {
     }
 
     @Test
-    fun onlyWhatAFingerDoesCountsAsTheirTouchAndInAWindowAutobahnSeesThatItself() {
-        fun page() = group(text("Example"), button("More"))
-        for ((where, counts) in listOf(null to 1, HostedWindow(1, 1, displayId = 7) to 0)) {
-            window = where
-            takenOver = 0
-            look(page()) {
-                // Chrome does this as it starts: it writes the address of the page into its bar.
-                for (own in listOf(TouchSignal.TEXT_CHANGED, TouchSignal.SCROLLED, null)) control.onEvent(A11yEvent("com.example.app", own, 1))
-                assertEquals(0, takenOver)
-                control.onEvent(A11yEvent("com.example.app", TouchSignal.CLICKED, 1))
-                assertEquals(counts, takenOver)
-            }
+    fun noEventOfAnAppEndsTheRunForAutobahnSeesEveryFingerInAWindowItself() {
+        look(group(text("Example"), button("More"))) { screen ->
+            // Chrome does the first as it starts: it writes the address of the page into its bar.
+            for (own in listOf(TouchSignal.TEXT_CHANGED, TouchSignal.SCROLLED, null, TouchSignal.CLICKED)) control.onEvent(A11yEvent("com.example.app", own, 1))
+            assertEquals(ActOutcome.Done, control.act(binding, UiAction(UiActionKind.CLICK, screen.the("More").id)))
         }
     }
 

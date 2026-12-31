@@ -11,6 +11,8 @@
 # The model has no dry runs any more (2026-12-30): A07, A18 and A19 look at a drive that was replayed, A24 at an unclear delete.
 # Sizes are the places where a line between windows rests (2026-12-30): L04, L05, L06 and C14 compare windows, not weights.
 # Putting a failed change back is Undo (2026-12-30): L20 checks undo.
+# An app is shown in a window of App windows or not at all (2026-12-31): L02 looks at no other way, L25 is refused, and in A18 and A23
+# the app runs, where it was only a shortcut.
 @format autobahn-bench 1
 @name Autobahn assistant benchmark
 @version 2
@@ -37,7 +39,6 @@ user Open Tunes on the left of the clock
 model window_place {"app":"Tunes","beside":"clock","side":"left"}
 model say Tunes is on the left.
 expect order app:com.example.tunes tile:clock
-expect mode app:com.example.tunes system_split
 end
 
 task L03
@@ -302,12 +303,15 @@ end
 
 task L25
 category layout
-support unsupported Notely offers no embedding or split-screen mode on this phone; stock Android cannot host an arbitrary app's window in an Autobahn pane, so only a shortcut pane is possible
+support unsupported App windows is off, and there is no other way to show an app
+windows-off
 screen tile:clock
 user put Notely beside the clock as a real window
 model window_place {"app":"Notely","beside":"clock"}
-model say Notely can only be a shortcut here.
-expect mode app:com.example.notes shortcut
+model say Turn on App windows first, then I can put Notely beside the clock.
+expect tool window_place rejected
+expect no-pane app:com.example.notes
+expect panes 1
 end
 
 # ====================================================================== automation
@@ -516,7 +520,7 @@ user did Morning music run on that drive?
 model automation_list {"rule":"morning"}
 model say Once, after the verified Park.
 expect executions 1
-expect fact automation_list last_run_status executed_reduced
+expect fact automation_list last_run_status executed
 end
 
 task A19
@@ -573,7 +577,7 @@ replay drive-light-gap-park
 user did it run?
 model automation_list {"rule":"Moonfin park"}
 model say Yes, once.
-expect fact automation_list outcome ran_reduced
+expect fact automation_list outcome ran
 end
 
 task A24

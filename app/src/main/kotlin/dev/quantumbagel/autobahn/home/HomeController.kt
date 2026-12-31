@@ -20,7 +20,6 @@ import dev.quantumbagel.autobahn.core.headless.TapResult
 import dev.quantumbagel.autobahn.core.pane.PaneObservation
 import dev.quantumbagel.autobahn.core.pane.PaneState
 import dev.quantumbagel.autobahn.core.screen.DefaultScreens
-import dev.quantumbagel.autobahn.core.screen.HostingMode
 import dev.quantumbagel.autobahn.core.screen.LayoutNode
 import dev.quantumbagel.autobahn.core.screen.Pane
 import dev.quantumbagel.autobahn.core.screen.PaneContent
@@ -35,9 +34,6 @@ import dev.quantumbagel.autobahn.core.screen.forDisplay
 import dev.quantumbagel.autobahn.core.screen.openPanes
 import dev.quantumbagel.autobahn.core.store.ScreenStore
 import dev.quantumbagel.autobahn.core.tile.TileRegistry
-import dev.quantumbagel.autobahn.drive.EditGate
-import dev.quantumbagel.autobahn.drive.InteractionPolicy
-import dev.quantumbagel.autobahn.drive.vehicleDrivingCheck
 import dev.quantumbagel.autobahn.panes.AppDisplay
 import dev.quantumbagel.autobahn.panes.AppPaneControl
 import dev.quantumbagel.autobahn.panes.AppPaneTracker
@@ -45,11 +41,7 @@ import dev.quantumbagel.autobahn.panes.PaneReport
 import dev.quantumbagel.autobahn.prefs.AppPrefs
 import dev.quantumbagel.autobahn.render.DeskMemory
 import dev.quantumbagel.autobahn.render.DeskPlans
-import dev.quantumbagel.autobahn.render.RenderModelMapper
 import dev.quantumbagel.autobahn.talk.OutcomeReports
-import dev.quantumbagel.autobahn.vehicle.policy.Capability
-import dev.quantumbagel.autobahn.vehicle.policy.DrivingMonitor
-import dev.quantumbagel.autobahn.vehicle.policy.sentence
 import dev.quantumbagel.autobahn.windows.pane.PaneEvent
 import dev.quantumbagel.autobahn.windows.pane.PaneNotice
 import dev.quantumbagel.autobahn.windows.pane.PaneState as HostState
@@ -70,15 +62,13 @@ import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
 /**
  * Home's state holder: one immutable state per display out ([state] for the phone, [carState] for the car), [HomeIntent]s
  * in. It owns no layout logic: every change becomes an `EditRequest` to the `:core` [ScreenEditor] of the display it is
- * for and the result is rendered; taps on windows go through `:core`'s [HeadlessDashboard]. [interactions] checks human
- * requests against the device's one [monitor] and preference.
+ * for and the result is rendered; taps on windows go through `:core`'s [HeadlessDashboard].
  *
  * **Two displays.** The phone and the connected car have a current layout each ([DisplayScreens]), and a sheet, edit mode
  * and notice each. An intent is about the display it came from ([OnDisplay] for the car's).
@@ -96,7 +86,6 @@ class HomeController(
     private val openStore: () -> OpenedStore,
     private val registry: TileRegistry,
     private val compat: CompatProfiles,
-    private val monitor: DrivingMonitor,
     private val prefs: AppPrefs,
     private val clock: Clock,
     private val capability: CapabilityCheck,
@@ -104,13 +93,10 @@ class HomeController(
     private val defaults: () -> ScreenDocument = { DefaultScreens.empty() },
     private val optionalServices: List<OptionalService> = emptyList(),
     newRequestId: () -> String = { UUID.randomUUID().toString() },
-    /** True while a simulated drive or the debug bench feeds [monitor], so Home can say so. */
-    private val simulated: StateFlow<Boolean> = MutableStateFlow(false),
     /** Real app panes between `:core`'s pane runtime and `:windows`; confined to [worker] like the editor. */
     private val appPanes: AppPaneTracker = AppPaneTracker(clock),
     /** Back and focus into a composed app pane. */
     private val appControl: AppPaneControl = AppPaneControl.NONE,
-    internal val interactions: InteractionPolicy = InteractionPolicy({ monitor }),
     /** Something Home does for as long as it runs failed; it goes on. Null: only the person is told. */
     private val failed: ((Throwable) -> Unit)? = null,
 ) {
@@ -238,7 +224,6 @@ class HomeController(
             sync()
             // Beside the loop below: whatever fails here, input goes on.
             optionalServices.forEach { service -> guarded { service.start(scope) } }
-            launchKept(report) { observeDriving() }
             // Every accepted edit, whoever submitted it (the assistant, an automation), is
             // published by the editor itself; this collector runs on the same worker as the edits.
             launchKept(report) { editor.liveDocument.collectKept { sync() } }
@@ -280,7 +265,6 @@ class HomeController(
         registry = registry,
         clock = clock,
         activeProfile = display,
-        driving = vehicleDrivingCheck(monitor),
         capability = capability,
         fitProfiles = fit,
         compat = compat,
@@ -350,8 +334,8 @@ class HomeController(
 
     /** What a display has when nothing is open on it: only what both share. */
     private fun shared(ui: HomeUiState) = HomeUiState(
-        profile = ui.profile, ready = ui.ready, savedScreens = ui.savedScreens, drive = ui.drive,
-        appInteraction = ui.appInteraction, appWindowsOn = ui.appWindowsOn,
+        profile = ui.profile, ready = ui.ready, savedScreens = ui.savedScreens,
+        appWindowsOn = ui.appWindowsOn,
         appsOnCar = ui.appsOnCar,
     )
 
@@ -379,15 +363,6 @@ class HomeController(
     fun reportProblem(kind: String) {
         val notice = Notice(nextId(), NoticeKind.INTERNAL_PROBLEM, detail = kind)
         everywhere { it.copy(notice = notice) }
-    }
-
-    /** Publishes the driving decision for the status text. It closes nothing and refuses nothing. */
-    private suspend fun observeDriving() {
-        combine(monitor.decision, simulated) { d, sim -> d to sim }.collectKept { (decision, sim) ->
-            everywhere {
-                it.copy(drive = DriveStatus(decision.restricted, decision.sentence, sim), appInteraction = true)
-            }
-        }
     }
 
     /** [editor] is the layout on the display [intent] came from ([shownEditor]). */
@@ -427,10 +402,8 @@ class HomeController(
 
             is SurfaceIntent.AppPaneButton -> when (intent.action) {
                 AppPaneAction.OPEN_ON_PHONE -> phoneSlot(intent.pane)?.let {
-                    ifPermitted(Capability.ARBITRARY_APP_INTERACTION, NoticeKind.LAUNCH_BLOCKED) {
-                        if (appPanes.leftToPhone(intent.pane)) publishApps()
-                        effectFlow.tryEmit(HomeEffect.LaunchApp(it.content.packageName, it.label))
-                    }
+                    if (appPanes.leftToPhone(intent.pane)) publishApps()
+                    effectFlow.tryEmit(HomeEffect.LaunchApp(it.content.packageName, it.label))
                 }
 
                 AppPaneAction.INSTALL -> phoneSlot(intent.pane)?.let {
@@ -439,7 +412,7 @@ class HomeController(
 
                 AppPaneAction.CLOSE -> edit(editor, EditIntent.CloseApp(intent.pane), null)
 
-                // `:windows` asks the interaction gate for this Back too; a refusal comes back as a declined-input hint.
+                // A Back that `:windows` can't give to the app comes back as a declined-input hint.
                 AppPaneAction.BACK -> goBack(editor, intent.pane)
 
                 AppPaneAction.RETRY -> retryApp(editor, intent.pane)
@@ -596,14 +569,14 @@ class HomeController(
      */
     private fun openApp(editor: ScreenEditor, pkg: String, label: String, asked: Boolean = false) {
         when {
-            here.value.appWindowsOn -> ifPermitted(Capability.ARBITRARY_APP_INTERACTION, NoticeKind.LAUNCH_BLOCKED) {
+            here.value.appWindowsOn -> {
                 closeSheets()
-                val app = PaneContent.App(pkg, HostingMode.EMBEDDED, label)
+                val app = PaneContent.App(pkg, label)
                 val open = editor.live.layout.panes.firstOrNull { (it.content as? PaneContent.App)?.packageName == pkg }?.id
                 if (open != null && appPanes.hasFailed(open, displayOf(editor))) return retryApp(editor, open)
                 val memory = deskMemory(displayOf(editor))
                 fun next() = if (asked) plans.asked(editor.live, app, profile, memory) else plans.going(editor.live, app, profile, memory)
-                val first = next() ?: return@ifPermitted
+                val first = next() ?: return
                 edit(editor, first, null)
                 // In the set that has it, it may have too little room for what was asked.
                 if (asked && first is EditIntent.VisitSet) next()?.let { edit(editor, it, null) }
@@ -611,8 +584,7 @@ class HomeController(
 
             fromCar -> declined(APP_WINDOWS_OFF)
 
-            // Opening another app is arbitrary app interaction, checked again at launch.
-            else -> ifPermitted(Capability.ARBITRARY_APP_INTERACTION, NoticeKind.LAUNCH_BLOCKED) {
+            else -> {
                 closeSheets()
                 effectFlow.tryEmit(HomeEffect.LaunchApp(pkg, label))
             }
@@ -659,17 +631,6 @@ class HomeController(
         }
     }
 
-    private inline fun ifPermitted(
-        capability: Capability,
-        blocked: NoticeKind = NoticeKind.EDITING_BLOCKED,
-        then: () -> Unit,
-    ) {
-        when (val gate = interactions.check(capability)) {
-            EditGate.Open -> then()
-            is EditGate.Closed -> notice(Notice(nextId(), blocked, detail = gate.message))
-        }
-    }
-
     /** Submits one request and renders the result: the new layout, or the stage's reason. */
     private fun edit(
         editor: ScreenEditor,
@@ -692,8 +653,8 @@ class HomeController(
             }
 
             is EditResult.Committed -> {
-                // Own windows and shortcut placeholders are drawn by this process in the same frame as the layout; they
-                // cannot fail to attach, and no host would ever report them.
+                // Autobahn's own windows are drawn by this process in the same frame as the layout; they cannot fail to
+                // attach, and no host would ever report them.
                 result.affectedPanes.filter { OutcomeReports.drawnHere(editor.live.layout.content(it)) }
                     .forEach { editor.report(result.requestId, it, PaneObservation.Appeared) }
                 // App panes appear only when `:windows` shows their app: the outcome waits for the pane's reports.
@@ -760,7 +721,7 @@ class HomeController(
      */
     fun awaitAppPanes(editor: ScreenEditor, requestId: String, panes: Collection<PaneId>) {
         val (apps, kept) = panes
-            .filter { (editor.live.layout.content(it) as? PaneContent.App)?.mode == HostingMode.EMBEDDED }
+            .filter { editor.live.layout.content(it) is PaneContent.App }
             .partition { capability.check(editor.live.layout.content(it)!!) == CapabilityVerdict.Supported }
         kept.forEach { editor.report(requestId, it, PaneObservation.Appeared) }
         if (apps.isEmpty()) return

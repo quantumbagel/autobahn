@@ -12,7 +12,7 @@ class WhatAMessageShowsTest {
     @Test
     fun onlyWhatIsChosenIsReadAndTheLockTakesAllButTheApp() = runTest {
         val slot = BannerSlot(backgroundScope) { testScheduler.currentTime }
-        slot.attach(restricted = false)
+        slot.attach()
         fun post(key: String, shows: BannerDetail, text: () -> String = { "Sam: dinner at six" }) = slot.post(
             key, "com.example.$key", shows, open = { true }, readReply = { { _ -> true } }, readSpoken = { "Sam: dinner at six, at the harbor" },
             readSender = { if (shows == BannerDetail.APP) error("not to be read") else "Sam" }, readText = text,

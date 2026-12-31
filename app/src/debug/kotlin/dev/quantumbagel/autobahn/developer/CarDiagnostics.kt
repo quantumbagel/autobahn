@@ -63,7 +63,6 @@ internal class CarDiagnostics(private val container: AppContainer) {
         val streaming = state.link is LinkState.Streaming
         val status by MusicProbeService.status.collectAsState()
         val context = LocalContext.current
-        val parkedOnly = stringResource(R.string.probe_park)
         val cancelled = stringResource(R.string.probe_cancelled)
         var target by rememberSaveable { mutableIntStateOf(-1) }
         fun refused() {
@@ -81,10 +80,6 @@ internal class CarDiagnostics(private val container: AppContainer) {
             if (it) askConsent() else refused()
         }
         fun start(generation: Int) {
-            if (!container.appInteraction.allowed()) {
-                MusicProbeService.status.value = ProbeStatus(false, parkedOnly)
-                return
-            }
             target = generation
             if (context.checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) {
                 askConsent()
@@ -108,10 +103,7 @@ internal class CarDiagnostics(private val container: AppContainer) {
         SectionTitle(stringResource(R.string.scroll_title))
         Body(stringResource(R.string.scroll_detail), muted = true)
         if (timer == null) {
-            SecondaryButton(stringResource(R.string.scroll_start), enabled = streaming, onClick = {
-                if (container.appInteraction.allowed()) startSample(state.generation)
-                else report = parkedOnly
-            })
+            SecondaryButton(stringResource(R.string.scroll_start), enabled = streaming, onClick = { startSample(state.generation) })
         } else {
             Body(stringResource(R.string.scroll_running))
             SecondaryButton(stringResource(R.string.scroll_stop), onClick = { timer?.cancel() })

@@ -2,7 +2,6 @@
 package dev.quantumbagel.autobahn.assistant.port
 
 import dev.quantumbagel.autobahn.assistant.tool.ConsequenceKind
-import dev.quantumbagel.autobahn.core.screen.HostingMode
 import dev.quantumbagel.autobahn.core.screen.PaneContent
 import dev.quantumbagel.autobahn.core.screen.PaneId
 import kotlinx.coroutines.delay
@@ -134,7 +133,7 @@ enum class AppKind {
 /**
  * An installed app and what Autobahn can honestly do with it on this device.
  *
- * @param hostingModes the ways it can appear in a pane here (often only [HostingMode.SHORTCUT] on stock Android).
+ * @param runsInWindow whether it can be opened in a window here now: it has something to open, and App windows is on.
  * @param mediaBrowsable whether its media library accepted Autobahn as a browsing client.
  * @param controlMechanism how its UI could be operated (for example a consented accessibility service), or null.
  * @param kind null where neither the app nor what it can do tells.
@@ -142,7 +141,7 @@ enum class AppKind {
 data class InstalledApp(
     val packageName: String,
     val label: String,
-    val hostingModes: Set<HostingMode>,
+    val runsInWindow: Boolean,
     val mediaBrowsable: Boolean,
     val controlMechanism: String?,
     val kind: AppKind? = null,

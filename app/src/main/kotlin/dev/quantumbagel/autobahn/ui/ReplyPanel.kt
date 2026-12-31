@@ -49,8 +49,8 @@ import dev.quantumbagel.autobahn.theme.toColor
  * above it is now, must not send. [handed] runs once the posting app has it.
  */
 @Composable
-internal fun ReplyPanel(item: HomeBanner, messages: SpokenMessages, allowed: () -> Boolean, handed: () -> Unit) {
-    val reply = remember(item.key) { messages.reply(item, allowed) }
+internal fun ReplyPanel(item: HomeBanner, messages: SpokenMessages, handed: () -> Unit) {
+    val reply = remember(item.key) { messages.reply(item) }
     // Not rememberSaveable: what was written stays in memory and leaves it with the panel.
     val draft = remember(item.key) { TextFieldState() }
     var tried by remember(item.key) { mutableStateOf<String?>(null) }

@@ -17,6 +17,7 @@ import dev.quantumbagel.autobahn.banners.Spoken
 import dev.quantumbagel.autobahn.banners.TalkActivity
 import dev.quantumbagel.autobahn.vehicle.policy.DrivingMonitor
 import dev.quantumbagel.autobahn.vehicle.policy.LinkEvent
+import dev.quantumbagel.autobahn.vehicle.policy.inMemoryGearDelivery
 import dev.quantumbagel.autobahn.vehicle.signals.GearPosition
 import dev.quantumbagel.autobahn.vehicle.signals.SignalRegistry
 import dev.quantumbagel.autobahn.vehicle.signals.SignalSample
@@ -189,7 +190,7 @@ class DayRingerTest {
     fun `a reminder comes when the car parks, or connects, and only if it wasn't so already`() = runTest {
         val r = Rig(this, inCar = true)
         val clock = VehicleClock { currentTime }
-        val monitor = DrivingMonitor(SignalStore(SignalRegistry.standard(), clock), clock)
+        val monitor = DrivingMonitor(SignalStore(SignalRegistry.standard(), clock), clock, gearDelivery = inMemoryGearDelivery())
         fun gear(gear: GearPosition, kmh: Double) {
             monitor.onSample(SignalSample(Signals.GEAR, SignalValue.Gear(gear), SignalSource.headUnit(), currentTime))
             monitor.onSample(SignalSample(Signals.SPEED, SignalValue.Numeric(kmh, SignalUnit.KM_PER_H), SignalSource.headUnit(), currentTime))

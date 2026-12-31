@@ -20,6 +20,7 @@ import dev.quantumbagel.autobahn.link.testing.ThrowawayIdentity
 import dev.quantumbagel.autobahn.link.timeline.LinkTimeline
 import dev.quantumbagel.autobahn.link.transport.MemoryLink
 import dev.quantumbagel.autobahn.vehicle.policy.DrivingMonitor
+import dev.quantumbagel.autobahn.vehicle.policy.inMemoryGearDelivery
 import dev.quantumbagel.autobahn.vehicle.signals.SignalRegistry
 import dev.quantumbagel.autobahn.vehicle.signals.SignalStore
 import dev.quantumbagel.autobahn.vehicle.signals.SignalId
@@ -43,7 +44,7 @@ class SimulatedCarDataTest {
     fun fuelOdometerAndTemperatureReachTheMonitor() = runTest {
         val now = MonotonicClock { testScheduler.currentTime }
         val clock = VehicleClock { testScheduler.currentTime }
-        val monitor = DrivingMonitor(SignalStore(SignalRegistry.standard(), clock), clock)
+        val monitor = DrivingMonitor(SignalStore(SignalRegistry.standard(), clock), clock, gearDelivery = inMemoryGearDelivery())
         val car = CarVehicleLink({ monitor }, "sim", clock, CarSignals.SIMULATED_SOURCE)
         val wire = MemoryLink.pair()
         val profile = HeadUnitProfile.WIDE
