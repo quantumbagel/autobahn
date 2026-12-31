@@ -121,6 +121,14 @@ internal class Strip(private val glides: Glides) {
     /** The next app pressed starts a set. */
     var picking by mutableStateOf(false)
 
+    /** Nothing is open, so there is nothing near to go back to: the apps stay in sight. */
+    var bare by mutableStateOf(false)
+        private set
+
+    /** The first window is on its way out of them. Until it is there they stay where they are. */
+    var leaving by mutableStateOf(false)
+        private set
+
     val away: Boolean by derivedStateOf { zoom.value > 0.0005 || zoom.target > 0 || abs(focus.value - index(current)) > 0.0005 }
 
     /** Seen from afar, or about to be. */
@@ -183,7 +191,10 @@ internal class Strip(private val glides: Glides) {
         for (id in stands.keys.filter { it !in order && stands[it]?.on?.moving == false }) stands.remove(id)
         if (leap != null && !focus.moving) leap = null
         // It opens with all apps, which take longest to make: they are there before that.
-        if (zoom.value == 0.0 && zoom.target == 0.0) listing = false
+        if (zoom.value == 0.0 && zoom.target == 0.0) {
+            listing = false
+            leaving = false
+        }
     }
 
     /** From set [from] to [key] at [speed], in sets a second. */
@@ -208,6 +219,7 @@ internal class Strip(private val glides: Glides) {
 
     fun afar(plan: FarPlan, speed: Double = 0.0) {
         picking = false
+        leaving = false
         begin(plan)
         zoom.to(1.0, speed, Glide.arrival(zoom.value, 1.0, speed))
     }
@@ -221,9 +233,23 @@ internal class Strip(private val glides: Glides) {
         listing = false
     }
 
+    /** Whether the document has nothing open. The first window comes out of the apps, and after the last one they are back. */
+    fun empty(now: Boolean, animate: Boolean) {
+        if (now == bare) return
+        bare = now
+        leaving = !now && animate
+        if (now && zoom.target < 1) {
+            rows.set(0.0)
+            run.set(0.0)
+            listing = false
+        }
+        if (now && !animate) zoom.set(1.0) else near()
+    }
+
     fun near(speed: Double = 0.0) {
         picking = false
-        zoom.to(0.0, speed, Glide.arrival(zoom.value, 0.0, speed))
+        val to = if (bare) 1.0 else 0.0
+        zoom.to(to, speed, Glide.arrival(zoom.value, to, speed))
         if (!focus.moving && going == null) focus.to(index(current).toDouble())
     }
 

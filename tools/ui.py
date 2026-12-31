@@ -384,8 +384,8 @@ def setup(j):
     j.shell(f"am start -W -n {PACKAGE}/.MainActivity")
     j.wait("setup_where_device", seconds=30)
     j.shot("start")
-    j.step("device", "setup_where_device", "Open an app", record=False)
-    j.step("first", "Open an app", SETS, record=False)
+    # Home with nothing open is the apps to open.
+    j.step("device", "setup_where_device", "Clock", record=False)
     for name, pkg in HOSTED.items():
         if name != "Clock":
             j.step("apps", "Apps", SETS, record=False)

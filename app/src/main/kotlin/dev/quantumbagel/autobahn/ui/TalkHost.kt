@@ -21,6 +21,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.testTagsAsResourceId
@@ -38,6 +39,7 @@ import dev.quantumbagel.autobahn.assistant.android.ui.TalkIntent
 import dev.quantumbagel.autobahn.assistant.android.ui.TalkSurface
 import dev.quantumbagel.autobahn.assistant.android.ui.TalkUiState
 import dev.quantumbagel.autobahn.assistant.android.ui.showsExamples
+import dev.quantumbagel.autobahn.assistant.android.ui.talkWidth
 import dev.quantumbagel.autobahn.assistant.session.TurnStatus
 import dev.quantumbagel.autobahn.assistant.voice.MicState
 import dev.quantumbagel.autobahn.prefs.SettingsPage
@@ -85,7 +87,8 @@ fun TalkOverlay(container: AppContainer, surface: TalkSurfaceKind, onOpenSetting
     if (open) SideEffect { last = now }
     val state = if (open) now else last
     if (open && state.write != null) LaunchedEffect(workspace) { workspace.talkOut = true }
-    val out = open && (workspace.talkOut || again && showsExamples(state) || toRead(state))
+    // While it works on what was just said the page stays, if it is out: going in and coming out again with the answer would be two movements for nothing.
+    val out = open && (workspace.talkOut || again && showsExamples(state) || toRead(state) || state.busy && slide.at.targetValue > 0.5f)
     val quiet = open && !out && !state.busy && state.controlling == null &&
             (state.mic == MicState.OFF || state.mic == MicState.MUTED_BY_POLICY)
     // It has done what it was asked, and the edge has said so.
@@ -104,12 +107,12 @@ fun TalkOverlay(container: AppContainer, surface: TalkSurfaceKind, onOpenSetting
     Box(Modifier.fillMaxSize().padding(LocalRailEdge.current.room()).semantics { testTagsAsResourceId = true }) {
         EdgePage(
             slide, out, stringResource(R.string.edge_talk), surfaceStill(), a::closeTalk, asks = state.confirmation?.id, tag = TAG_TALK_PANEL,
+            most = talkWidth(state, LocalDensity.current.fontScale),
         ) {
-            val fill = Modifier.weight(1f)
-            if (car) CompactTalkSurface(state, intent, fill, onClose = a::closeTalk, carMicrophone = carMicrophone)
+            val fill = Modifier.weight(1f, fill = false)
+            if (car) CompactTalkSurface(state, intent, fill)
             else TalkSurface(
                 state, intent, fill,
-                onClose = a::closeTalk,
                 onOpenSettings = onOpenSettings?.let { { a.closeTalk(); container.phonePages.open(SettingsPage.ASSISTANT) } },
                 onAllowMicrophone = { openAppInfo(context) },
                 carMicrophone = carMicrophone,

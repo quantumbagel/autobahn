@@ -1,18 +1,27 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package dev.quantumbagel.autobahn.assistant.android.ui
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
 import dev.quantumbagel.autobahn.assistant.android.R
@@ -22,16 +31,24 @@ fun showsExamples(s: TalkUiState): Boolean =
     s.availability == TalkAvailability.READY && s.examples.isNotEmpty() && s.entries.isEmpty() && s.hearing == null && !s.busy &&
             s.confirmation == null && s.clarification == null && s.recordedSteps == null && s.failure == null
 
-/** On the phone: a few sentences to press, and above them, where it is always in sight, the way to all of them ([onMore]). */
+/** On the phone: a few sentences to press, as many beside each other as fit, and last the way to all of them ([onMore]). */
 @Composable
-internal fun Examples(state: TalkUiState, onIntent: (TalkIntent) -> Unit, modifier: Modifier, onMore: (() -> Unit)?) = Column(
-    modifier.fillMaxWidth().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp),
+internal fun Examples(state: TalkUiState, onIntent: (TalkIntent) -> Unit, modifier: Modifier, onMore: (() -> Unit)?) = FlowRow(
+    modifier.fillMaxWidth().verticalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp),
 ) {
-    Row(verticalAlignment = Alignment.CenterVertically) {
-        Box(Modifier.weight(1f)) { Caption(stringResource(R.string.assistant_examples), car = false) }
-        onMore?.let { TextAction(stringResource(R.string.assistant_sayings_title), car = false, it) }
-    }
-    state.examples.forEach { words -> BigButton(words, null, { onIntent(TalkIntent.Send(words)) }, Modifier.fillMaxWidth()) }
+    state.examples.forEach { words -> Chip(words, MaterialTheme.colorScheme.surfaceVariant) { onIntent(TalkIntent.Send(words)) } }
+    onMore?.let { Chip(stringResource(R.string.assistant_sayings_title), Color.Transparent, it) }
+}
+
+/** Smaller than the finger's target around it, which is what keeps two rows apart. */
+@Composable
+private fun Chip(words: String, ground: Color, onClick: () -> Unit) = Box(
+    Modifier.heightIn(min = PHONE_TARGET).clip(RoundedCornerShape(CONTROL_CORNER)).clickable(role = Role.Button, onClick = onClick), contentAlignment = Alignment.Center,
+) {
+    Text(
+        words, Modifier.padding(vertical = 6.dp).clip(RoundedCornerShape(CONTROL_CORNER)).background(ground).padding(horizontal = 14.dp, vertical = 12.dp),
+        style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurface,
+    )
 }
 
 /** In the car: as many as fit as a whole, because nobody scrolls there while driving. A press is as good as saying it. */

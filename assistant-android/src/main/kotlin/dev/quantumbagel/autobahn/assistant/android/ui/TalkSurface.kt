@@ -6,13 +6,12 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -22,12 +21,12 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -40,12 +39,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.rotate
-import androidx.compose.ui.focus.FocusRequester
-import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalConfiguration
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
@@ -56,7 +53,6 @@ import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextAlign
@@ -71,15 +67,16 @@ import dev.quantumbagel.autobahn.assistant.provider.FailureKind
 import dev.quantumbagel.autobahn.assistant.provider.InputMode
 import dev.quantumbagel.autobahn.assistant.session.TurnFailure
 import dev.quantumbagel.autobahn.assistant.session.TurnStatus
+import dev.quantumbagel.autobahn.assistant.tool.Card
 import dev.quantumbagel.autobahn.assistant.tool.ConsequenceKind
 import dev.quantumbagel.autobahn.assistant.voice.MicState
 
 // The Talk surfaces: state in, intents out, no Activity. TalkSurface for the phone; CompactTalkSurface for the car.
-// Both are the content of a panel the host places beside its rail; neither paints a background of its own.
+// Both are what stands in a card the host lets out of its edge, as big as they are; neither paints a background of its own.
 
 // ------------------------------------------------------------------------------------------- what the controls do
 
-/** What the one round button does now. Stop exists only while there is something to stop. */
+/** What a press on the microphone's button does now. Stop exists only while there is something to stop. */
 enum class TalkButton {
     /** Nothing in progress: start listening. */
     TALK,
@@ -315,12 +312,6 @@ internal fun extraLines(e: ConversationEntry.Reply): List<String> =
 
 // ------------------------------------------------------------------------------------------------------- words
 
-/** The bar without anything to report: how to begin, until there is something to go on with. */
-internal fun idleTitle(s: TalkUiState): Int =
-    if (s.mic == MicState.OFF && s.entries.isEmpty() && s.notice == null && s.micProblem == null && s.failure == null) {
-        R.string.assistant_talk_idle
-    } else R.string.assistant_mic_off
-
 /** The sentence for a microphone problem. Pure, so the mapping is tested on the JVM. */
 fun problemText(p: AudioProblem): Int = when (p) {
     AudioProblem.PERMISSION_DENIED -> R.string.assistant_problem_permission_denied
@@ -407,119 +398,50 @@ fun navigationText(shown: NavigationShown): Int = when (shown) {
 
 // --------------------------------------------------------------------------------------------- the two surfaces
 
-/** A pending decision must be visible even when the conversation was minimized. */
-fun talkDetailsVisible(state: TalkUiState, expanded: Boolean): Boolean =
-    state.availability == TalkAvailability.READY && (expanded || state.confirmation != null)
+/** As wide as a window beside the ground, and as wide as anything is that is to be read. */
+private val NARROW = 384.dp
+private val WIDE = 640.dp
 
-/** Do not keep the previous answer on screen while listening to a new request. */
-internal fun barReply(state: TalkUiState): ConversationEntry.Reply? =
-    if (listening(state.mic) || state.controlling != null || state.failure != null || state.micProblem != null ||
-        state.notice != null
-    ) null else latestExchange(state).reply
+/**
+ * How wide Talk may be at the side of a display: wider for what would be long and thin otherwise, and in large letters. What is in it decides
+ * whether it is ([inSteps]).
+ */
+fun talkWidth(s: TalkUiState, fontScale: Float): Dp {
+    val latest = latestExchange(s)
+    val rows = (latest.card?.card?.shape as? Card.Rows)?.rows.orEmpty()
+    val long = (s.confirmation?.draft?.words?.text?.length ?: 0) > 80 || (latest.reply?.text?.length ?: 0) > 120 || latest.card?.card?.shape is Card.Text ||
+            rows.any { it.title.length > LONG_NAME } || s.clarification?.candidates.orEmpty().any { it.label.length > LONG_NAME }
+    return if (long || labelLines(fontScale) > 1) WIDE else NARROW
+}
 
-@Composable
-private fun TalkBar(
-    state: TalkUiState,
-    onIntent: (TalkIntent) -> Unit,
-    modifier: Modifier,
-    car: Boolean,
-    carMicrophone: Boolean,
-    onClose: (() -> Unit)?,
-    onExpand: () -> Unit,
-    onOpenSettings: (() -> Unit)? = null,
-    onAllowMicrophone: (() -> Unit)? = null,
-) {
-    val target = if (car) CAR_TARGET else PHONE_TARGET
-    val ready = state.availability == TalkAvailability.READY
-    Column(modifier.fillMaxWidth().padding(8.dp)) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            if (ready) {
-                MainButton(state, onIntent, car, Modifier)
-                val word = stateWord(state)?.let { stringResource(it) }
-                val off = stringResource(R.string.assistant_mic_off)
-                Row(
-                    Modifier.weight(1f).heightIn(min = target)
-                        .clickable(
-                            role = Role.Button,
-                            onClickLabel = stringResource(R.string.assistant_expand_talk),
-                            onClick = onExpand
-                        )
-                        .semantics { if (word == null) stateDescription = off }
-                        .padding(start = 12.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Column(Modifier.weight(1f)) {
-                        val reply = barReply(state)
-                        val status = reply?.let { statusText(it.status, it.failure) }
-                        val title = word ?: status ?: reply?.text?.takeIf { it.isNotBlank() }
-                            ?: stringResource(idleTitle(state))
-                        Text(
-                            title,
-                            style = if (car) MaterialTheme.typography.titleLarge else MaterialTheme.typography.titleMedium,
-                            color = MaterialTheme.colorScheme.onSurface,
-                            maxLines = 2,
-                            overflow = TextOverflow.Ellipsis,
-                            // Never said into an open microphone: "Starting" and the opening sound come before it.
-                            modifier = Modifier.semantics {
-                                if (word != null && !capturing(state.mic)) liveRegion = LiveRegionMode.Polite
-                            },
-                        )
-                        when {
-                            state.controlling != null -> ControlRun(state, car)
-                            word != null && status != null -> Caption(status, car)
-                            word != null && !reply?.text.isNullOrBlank() -> Text(
-                                reply.text, style = MaterialTheme.typography.bodyMedium,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                maxLines = labelLines(), overflow = TextOverflow.Ellipsis,
-                            )
-                        }
-                    }
-                    Icon(
-                        painterResource(R.drawable.assistant_ic_chevron), null,
-                        Modifier.rotate(-90f), tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
-            } else {
-                AssistantUnavailable(
-                    state.availability, Modifier.weight(1f).padding(start = 8.dp, top = 8.dp), onOpenSettings, car, state.setUp,
-                )
-            }
-            SecondaryButton(state, onIntent, car)
-            CloseButton(onClose, target)
-        }
-        if (ready) {
-            Problem(state, onIntent, onOpenSettings, onAllowMicrophone, car)
-            RecordingStatus(state, car, onOpen = onExpand)
-            VoiceNotes(state, car, carMicrophone, minimized = true)
-        }
-    }
+private const val LONG_NAME = 30
+
+/** As wide as what is in it, in steps, so that it doesn't follow every word that is heard. */
+private fun Modifier.inSteps(): Modifier = layout { measurable, constraints ->
+    val content = measurable.measure(constraints.copy(minWidth = 0))
+    val step = 96.dp.roundToPx()
+    val width = ((content.width + step - 1) / step * step).coerceIn(constraints.minWidth, maxOf(constraints.minWidth, constraints.maxWidth))
+    layout(width, content.height) { content.placeRelative(0, 0) }
 }
 
 /**
- * The phone's Talk panel, top to bottom: the state and Close; the conversation (it scrolls, and what was asked last is at its top),
- * with result lists and clarification choices, or a waiting confirmation. At the foot, where they stay whatever is above them: one problem
- * sentence, typed input, the round button with Start over, and one line about who hears the microphone ([carMicrophone]: it is the car's).
- * On its side a phone has no room for an answer and the text field: with an answer there, the field is a button beside the round one.
- *
- * [onClose] closes Talk and keeps the conversation (the host's close); null hides Close. [onOpenSettings] opens the
- * assistant's settings; null leaves the button out and the sentence says where to go. [onAllowMicrophone] opens Android's
- * page for this app. [onSayings] opens the page with everything that can be said.
+ * The phone's page, as high as what it says: what can be said, or the last exchange, or a question with its answers right under it, and at the
+ * foot one row ([TalkField]) that is the text field, the microphone and what the microphone does. [onOpenSettings] opens the assistant's settings;
+ * null leaves the button out and the sentence says where to go. [onAllowMicrophone] opens Android's page for this app. [onSayings] opens the page
+ * with everything that can be said. [carMicrophone]: the car's microphone is the one that listens.
  */
 @Composable
 fun TalkSurface(
     state: TalkUiState,
     onIntent: (TalkIntent) -> Unit,
     modifier: Modifier = Modifier,
-    onClose: (() -> Unit)? = null,
     onOpenSettings: (() -> Unit)? = null,
     onAllowMicrophone: (() -> Unit)? = null,
     carMicrophone: Boolean = false,
-    details: Boolean = true,
-    onToggleDetails: (() -> Unit)? = null,
     onSayings: (() -> Unit)? = null,
 ) {
     val ready = state.availability == TalkAvailability.READY
-    // Keep a draft through minimize, but never save it across closing Talk or losing permission to type.
+    // Never saved across closing Talk or losing the permission to type.
     val draft = remember(ready) { mutableStateOf("") }
     if (ready) LaunchedEffect(state.write) {
         state.write?.let {
@@ -527,144 +449,88 @@ fun TalkSurface(
             onIntent(TalkIntent.Written)
         }
     }
-    val answer = state.entries.lastOrNull { it !is ConversationEntry.You }?.id
-    var typing by remember(ready) { mutableStateOf(false) }
-    LaunchedEffect(answer) { if (draft.value.isBlank()) typing = false }
-    val folded = lowPhone() && answer != null && !typing && draft.value.isBlank()
-    if (!details && state.confirmation == null && onToggleDetails != null) {
-        TalkBar(
-            state, onIntent, modifier, false, carMicrophone, onClose, onToggleDetails, onOpenSettings, onAllowMicrophone,
-        )
-        return
-    }
-    Column(
-        modifier.fillMaxWidth().padding(start = 16.dp, end = 8.dp, top = 4.dp, bottom = 16.dp),
-        // Beside the rail the panel is full height: the controls stay at the bottom, the conversation at the top.
-        verticalArrangement = Arrangement.SpaceBetween,
-    ) {
-        Column(Modifier.weight(1f, fill = false), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            Header(state, onClose, car = false, onCollapse = onToggleDetails)
-            if (!ready) {
-                AssistantUnavailable(state.availability, Modifier.padding(end = 8.dp), onOpenSettings, setUp = state.setUp)
-                return@Column
-            }
-            Column(
-                Modifier.padding(end = 8.dp).weight(1f, fill = false),
-                verticalArrangement = Arrangement.spacedBy(12.dp)
-            ) {
-                if (state.confirmation != null) {
-                    Column(
-                        Modifier.verticalScroll(
-                            key(state.confirmation.id) { rememberScrollState() }
-                        ),
-                        verticalArrangement = Arrangement.spacedBy(12.dp),
-                    ) {
-                        key(state.confirmation.id) { Question(state, state.confirmation, onIntent, car = false) }
-                        RecordingStatus(state, car = false)
-                    }
-                } else {
-                    RecordingStatus(state, car = false)
-                    if (showsExamples(state)) Examples(state, onIntent, Modifier.weight(1f, fill = false), onSayings)
-                    else Conversation(state, onIntent, Modifier.weight(1f, fill = false))
-                    ControlRun(state, car = false)
-                }
-            }
+    Column(modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        if (!ready) {
+            AssistantUnavailable(state.availability, onOpenSettings = onOpenSettings, setUp = state.setUp)
+            return@Column
         }
-        if (ready) Column {
-            if (state.confirmation == null) Column(
-                Modifier.padding(top = 12.dp, end = 8.dp), verticalArrangement = Arrangement.spacedBy(12.dp),
-            ) {
-                Problem(state, onIntent, onOpenSettings, onAllowMicrophone, car = false)
-                if (!folded) TypedInput(onIntent, draft, open = typing)
-            }
-            // A keyboard leaves a phone on its side room for the field alone.
-            if (!lowPhone() || WindowInsets.ime.getBottom(LocalDensity.current) == 0) {
-                Footer(state, onIntent, car = false, carMicrophone, onType = { typing = true }.takeIf { folded && state.confirmation == null })
-            }
+        val body = Modifier.weight(1f, fill = false)
+        if (state.confirmation != null) key(state.confirmation.id) {
+            Question(state, state.confirmation, onIntent, car = false, body) { RecordingStatus(state, car = false) }
+        } else {
+            RecordingStatus(state, car = false)
+            if (showsExamples(state)) Examples(state, onIntent, body, onSayings)
+            else if (state.entries.isNotEmpty() || state.clarification != null || recordingSteps(state) != null) Conversation(state, onIntent, body)
+            ControlRun(state, car = false)
+            Problem(state, onIntent, onOpenSettings, onAllowMicrophone, car = false)
         }
+        TalkField(state, onIntent, draft)
+        VoiceNote(state, carMicrophone, car = false)
     }
 }
 
 /**
- * The car's Talk panel. The state and Close; one problem sentence; what you last said and the whole reply to it; a
- * confirmation, or clarification choices, or the last card, all of it (it scrolls); the round button with Start over; and
- * who hears the microphone. The answers to a confirmation take the place of these two, so that they are in sight however long it is.
- * No text field (the car display has no keyboard), no history, no service or setup details.
+ * What the car shows beside the Talk key, as big as that is: the words while they are heard, a short answer in one line, a question with its answers
+ * right under it, or as many rows as there is room for. The key does what a round button would, so there is none, and a touch beside the card or Back
+ * closes it. No text field (the car display has no keyboard) and no history.
  */
 @Composable
-fun CompactTalkSurface(
-    state: TalkUiState,
-    onIntent: (TalkIntent) -> Unit,
-    modifier: Modifier = Modifier,
-    onClose: (() -> Unit)? = null,
-    carMicrophone: Boolean = false,
-    details: Boolean = true,
-    onToggleDetails: (() -> Unit)? = null,
-) {
-    if (!details && state.confirmation == null && onToggleDetails != null) {
-        TalkBar(state, onIntent, modifier, true, carMicrophone, onClose, onToggleDetails)
-        return
-    }
-    val ready = state.availability == TalkAvailability.READY
-    Column(
-        modifier.fillMaxWidth().padding(start = 16.dp, end = 8.dp, top = 4.dp, bottom = 16.dp),
-        verticalArrangement = Arrangement.SpaceBetween,
-    ) {
-        val question = state.confirmation?.takeIf { ready }
-        Column(Modifier.weight(1f, fill = false), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            Header(state, onClose, car = true, onCollapse = onToggleDetails) { if (question != null) SecondaryButton(state, onIntent, car = true) }
-            if (!ready) {
-                AssistantUnavailable(state.availability, Modifier.padding(end = 8.dp), car = true, setUp = state.setUp)
-                return@Column
-            }
-            // Above what scrolls, except under a question, which needs the room.
-            if (state.confirmation == null) RecordingStatus(state, car = true, Modifier.padding(end = 8.dp))
-            if (showsExamples(state)) {
-                Problem(state, onIntent, null, null, car = true)
-                CarExamples(state, onIntent, Modifier.weight(1f, fill = false).padding(end = 8.dp, top = RING_ROOM, bottom = RING_ROOM))
-                return@Column
-            }
-            // Never a text field here: the car's display has no keyboard Autobahn can handle, so typing stays on the
-            // phone even at Park.
-            Column(
-                Modifier.weight(1f, fill = false).verticalScroll(
-                    key(state.confirmation?.id) { rememberScrollState() }
-                ).padding(end = 8.dp, top = RING_ROOM, bottom = RING_ROOM),
-                verticalArrangement = Arrangement.spacedBy(12.dp),
-            ) content@{
-                if (state.confirmation != null) {
-                    key(state.confirmation.id) { Question(state, state.confirmation, onIntent, car = true) }
-                    RecordingStatus(state, car = true)
-                    return@content
-                }
-                RecordingControls(state, onIntent, car = true)
-                // A previous exchange can fill the car panel. Keep what went wrong above it.
-                Problem(state, onIntent, null, null, car = true)
-                val latest = latestExchange(state)
-                val clarification = state.clarification
-                state.hearing?.let { Hearing(it, car = true) }
-                // What was said before gives way to what is being said.
-                latest.you?.takeIf { state.hearing == null }?.let { You(it.text, car = true) }
-                latest.reply?.takeIf { state.hearing == null }?.let { r ->
-                    if (r.text.isNotBlank()) Reading(r.text, MaterialTheme.typography.titleLarge, car = true)
-                    if (carSaysStatus(state, r)) statusText(r.status, r.failure)?.let { Caption(it, car = true) }
-                    // Which part of it, where the reply may claim more.
-                    if (r.status == TurnStatus.PARTIAL || r.status == TurnStatus.NOT_DONE) {
-                        extraLines(r).forEach { Caption(it, car = true) }
-                    }
-                    // Nobody should wait for guidance that was never started.
-                    if (r.navigation == NavigationShown.PLACE_ONLY) {
-                        Caption(stringResource(navigationText(NavigationShown.PLACE_ONLY)), car = true)
-                    }
-                }
-                ControlRun(state, car = true)
-                if (clarification != null) Choices(clarification, onIntent, car = true)
-                else latest.card?.let { CardView(it, onIntent, car = true, next = talkButton(state) == TalkButton.TALK) }
-            }
+fun CompactTalkSurface(state: TalkUiState, onIntent: (TalkIntent) -> Unit, modifier: Modifier = Modifier) {
+    Column(modifier.inSteps().padding(horizontal = 16.dp, vertical = 16.dp - RING_ROOM), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        if (state.availability != TalkAvailability.READY) {
+            AssistantUnavailable(state.availability, Modifier.padding(vertical = RING_ROOM), car = true, setUp = state.setUp)
+            return@Column
         }
-        if (question != null) Column(Modifier.padding(top = 12.dp, end = 8.dp)) { AnswerButtons(state, question, onIntent, car = true) }
-        else if (ready) Footer(state, onIntent, car = true, carMicrophone)
+        val body = Modifier.weight(1f, fill = false)
+        val question = state.confirmation
+        val says = carSays(state)
+        if (showsExamples(state)) {
+            Problem(state, onIntent, null, null, car = true)
+            CarExamples(state, onIntent, body.padding(vertical = RING_ROOM))
+        } else if (says) Column(
+            body.verticalScroll(key(question?.id) { rememberScrollState() }).padding(vertical = RING_ROOM), verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            if (question != null) {
+                key(question.id) { Question(state, question, onIntent, car = true) }
+                RecordingStatus(state, car = true)
+            } else CarExchange(state, onIntent)
+        }
+        // Under what scrolls, so that it is in sight.
+        if (question != null || listening(state.mic) || state.mic == MicState.MUTED_BY_POLICY || !says && !showsExamples(state)) {
+            // While a question waits it stays a button, so that the knob doesn't lose its place when the microphone closes, and can open it again.
+            StateLine(state, car = true, onPress = { onIntent(TalkIntent.Talk) }.takeIf { listening(state.mic) || question != null && state.mic != MicState.MUTED_BY_POLICY })
+        }
+        if (question != null) {
+            Box(Modifier.padding(vertical = RING_ROOM)) { AnswerButtons(state, question, onIntent, car = true) }
+            VoiceNote(state, carMicrophone = false, car = true)
+        }
     }
+}
+
+/** There is something to read or to answer, besides what the microphone hears. */
+private fun carSays(s: TalkUiState): Boolean = s.confirmation != null || s.clarification != null || s.failure != null || s.micProblem != null || s.notice != null ||
+        s.controlling != null || recordingSteps(s) != null || s.entries.isNotEmpty()
+
+/** What went wrong, or what came back. What was said stands there only until then. */
+@Composable
+private fun CarExchange(state: TalkUiState, onIntent: (TalkIntent) -> Unit) {
+    RecordingStatus(state, car = true)
+    RecordingControls(state, onIntent, car = true)
+    // A previous answer can fill the card. Keep what went wrong above it.
+    Problem(state, onIntent, null, null, car = true)
+    val latest = latestExchange(state)
+    if (latest.reply == null && latest.card == null) latest.you?.let { Text(it.text, style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.onSurface) }
+    latest.reply?.let { r ->
+        if (r.text.isNotBlank()) Reading(r.text, MaterialTheme.typography.titleLarge, car = true)
+        if (carSaysStatus(state, r)) statusText(r.status, r.failure)?.let { Caption(it, car = true) }
+        // Which part of it, where the reply may claim more.
+        if (r.status == TurnStatus.PARTIAL || r.status == TurnStatus.NOT_DONE) extraLines(r).forEach { Caption(it, car = true) }
+        // Nobody should wait for guidance that was never started.
+        if (r.navigation == NavigationShown.PLACE_ONLY) Caption(stringResource(navigationText(NavigationShown.PLACE_ONLY)), car = true)
+    }
+    ControlRun(state, car = true)
+    if (state.clarification != null) Choices(state.clarification, onIntent, car = true)
+    else latest.card?.let { CardView(it, onIntent, car = true, next = talkButton(state) == TalkButton.TALK) }
 }
 
 private class Exchange(
@@ -673,7 +539,7 @@ private class Exchange(
     val card: ShownCard?,
 )
 
-/** What the car shows: the last thing said and what came back after it. */
+/** The last thing said and what came back after it. */
 private fun latestExchange(s: TalkUiState): Exchange {
     val at = s.entries.indexOfLast { it is ConversationEntry.You }
     val after = if (at < 0) s.entries else s.entries.drop(at + 1)
@@ -684,83 +550,51 @@ private fun latestExchange(s: TalkUiState): Exchange {
     )
 }
 
-// ------------------------------------------------------------------------------------------------- the header
+// ------------------------------------------------------------------------------------------------- what the microphone does
 
 /**
- * The state in a word with a small microphone, and Close. While the microphone is open the word and the glyph are in
- * the accent with three bars. Idle shows no word; the glyph then says "Microphone off" to a screen reader.
+ * One line: the words so far while somebody speaks, how a waiting question can be answered, or a word for what goes on, with bars while the microphone
+ * is open. The words are slanted for as long as they can still change. [onPress] closes or opens the microphone, for the knob.
  */
 @Composable
-private fun Header(state: TalkUiState, onClose: (() -> Unit)?, car: Boolean, onCollapse: (() -> Unit)?, more: @Composable () -> Unit = {}) {
+private fun StateLine(state: TalkUiState, car: Boolean, modifier: Modifier = Modifier, onPress: (() -> Unit)? = null) {
     val c = MaterialTheme.colorScheme
-    val target = if (car) CAR_TARGET else PHONE_TARGET
-    val word = stateWord(state)?.let { stringResource(it) }
-    val live = state.availability == TalkAvailability.READY && listening(state.mic)
-    val idle = stringResource(R.string.assistant_mic_off)
-    val tint = if (live) c.primary else c.onSurfaceVariant
-    // In the car the microphone's button stands beside the word then. One microphone is enough, and in large letters the question says it.
-    val asks = car && state.confirmation != null && !live
-    val written = word?.takeUnless { asks && labelLines() > 1 }
-    Row(Modifier.fillMaxWidth().heightIn(min = target), verticalAlignment = Alignment.CenterVertically) {
-        Row(
-            Modifier
-                .weight(1f)
-                .semantics(mergeDescendants = true) {
-                    // Never said into an open microphone: "Starting" and the opening sound come before it.
-                    if (!capturing(state.mic)) liveRegion = LiveRegionMode.Polite
-                    if (written == null) contentDescription = word ?: idle
-                },
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            val off = state.availability != TalkAvailability.READY || state.mic == MicState.ERROR ||
-                    state.mic == MicState.MUTED_BY_POLICY
-            if (!asks || off) {
-                Icon(
-                    painterResource(if (off) R.drawable.assistant_ic_mic_off else R.drawable.assistant_ic_mic),
-                    contentDescription = null,
-                    tint = tint,
-                    modifier = Modifier.size(if (car) 32.dp else 24.dp),
-                )
-                if (written != null) Spacer(Modifier.width(8.dp))
-            }
-            if (written != null) {
-                Text(
-                    written,
-                    style = if (car) MaterialTheme.typography.titleLarge else MaterialTheme.typography.titleMedium,
-                    color = if (live) c.primary else c.onSurface,
-                    // In the car the microphone stands beside it while something is asked, which can leave too little for one line.
-                    maxLines = if (car) maxOf(2, labelLines()) else labelLines(),
-                    overflow = TextOverflow.Ellipsis,
-                )
-            }
-            // In large letters the word fills the line, and it says the same.
-            if (live && state.mic != MicState.REQUESTING && labelLines() == 1) {
-                Spacer(Modifier.width(12.dp))
-                LevelBars(state.mic, c.primary, if (car) 24.dp else 18.dp)
-            }
-        }
-        if (onCollapse != null) {
-            IconButtonLabelled(
-                R.drawable.assistant_ic_chevron, stringResource(R.string.assistant_collapse_talk),
-                onCollapse, modifier = Modifier.rotate(90f), size = target,
-            )
-        }
-        more()
-        CloseButton(onClose, target)
+    val type = MaterialTheme.typography
+    val live = listening(state.mic)
+    val words = state.hearing
+    val question = state.confirmation
+    // Something else was pressed or typed meanwhile: why nothing came of it.
+    val hint = when {
+        question == null -> null
+        state.notice == TalkNotice.CONFIRMATION_PENDING -> noticeText(TalkNotice.CONFIRMATION_PENDING)
+        question.goes -> R.string.assistant_goes_hint
+        else -> answerHint(state)
     }
-}
-
-@Composable
-private fun CloseButton(onClose: (() -> Unit)?, target: Dp) {
-    if (onClose == null) return
-    IconButtonLabelled(
-        R.drawable.assistant_ic_close,
-        stringResource(R.string.assistant_close),
-        onClose,
-        size = target,
-        onClickLabel = stringResource(R.string.assistant_close_action),
-        modifier = Modifier.testTag(TAG_CLOSE),
-    )
+    val text = if (words != null) stringResource(R.string.assistant_hearing, words) else stringResource(hint ?: stateWord(state) ?: R.string.assistant_talk_idle)
+    val said = words?.let { stringResource(R.string.assistant_hearing_described, it) }
+    val pressed = stringResource(if (live) stopListeningLabel(state) else R.string.assistant_answer_by_voice)
+    Row(
+        modifier
+            // The ring goes clear of the letters.
+            .then(
+                if (onPress == null) Modifier else Modifier.outset(8.dp, 0.dp).clip(RoundedCornerShape(CONTROL_CORNER))
+                    .clickable(role = Role.Button, onClickLabel = pressed, onClick = onPress).padding(horizontal = 8.dp),
+            )
+            // Never said into an open microphone.
+            .semantics(mergeDescendants = true) { if (!capturing(state.mic)) liveRegion = LiveRegionMode.Polite }
+            .padding(vertical = 4.dp),
+        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        if (live) LevelBars(state.mic, c.primary, if (car) 24.dp else 18.dp)
+        else if (state.mic == MicState.MUTED_BY_POLICY) Icon(painterResource(R.drawable.assistant_ic_mic_off), null, Modifier.size(24.dp), c.onSurfaceVariant)
+        val quiet = hint != null && words == null
+        Text(
+            text, Modifier.semantics { if (said != null) contentDescription = said },
+            style = (if (car && !quiet) type.titleLarge else if (car) type.bodyLarge else if (quiet) type.bodyMedium else type.bodyLarge)
+                .copy(fontStyle = if (words != null && !state.settled) FontStyle.Italic else null),
+            color = if (quiet || words != null && !state.settled) c.onSurfaceVariant else c.onSurface,
+        )
+    }
 }
 
 /**
@@ -784,31 +618,141 @@ private fun LevelBars(mic: MicState, color: Color, height: Dp) {
 private val WAITING = floatArrayOf(0.3f, 0.45f, 0.3f)
 private val HEARING = floatArrayOf(0.6f, 1f, 0.6f)
 
+/**
+ * The one row at the foot of the phone's page: a text field with the microphone in it, which turns into Send once something is typed. While the
+ * microphone is open or a question waits, what [StateLine] says stands in the field. Start over is beside it, while there is something to forget.
+ */
+@Composable
+private fun TalkField(state: TalkUiState, onIntent: (TalkIntent) -> Unit, draft: MutableState<String>) {
+    var text by draft
+    val c = MaterialTheme.colorScheme
+    val type = MaterialTheme.typography
+    val asks = state.confirmation != null
+    val typed = !asks && !listening(state.mic) && state.mic != MicState.MUTED_BY_POLICY
+    val send = {
+        if (text.isNotBlank()) {
+            onIntent(TalkIntent.Send(text))
+            text = ""
+        }
+    }
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+        if (canStartOver(state) && text.isBlank()) IconButtonLabelled(
+            R.drawable.assistant_ic_restart, stringResource(R.string.assistant_start_over), { onIntent(TalkIntent.End) }, Modifier.testTag(TAG_START_OVER),
+            onClickLabel = stringResource(R.string.assistant_start_over_action),
+        )
+        Row(
+            Modifier.weight(1f).heightIn(min = PHONE_TARGET).clip(RoundedCornerShape(CONTROL_CORNER)).background(c.surfaceVariant).padding(start = 16.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            if (!typed) StateLine(state, car = false, Modifier.weight(1f))
+            else {
+                val working = stateWord(state)
+                BasicTextField(
+                    text, { text = it }, Modifier.weight(1f).padding(vertical = 12.dp),
+                    textStyle = type.bodyLarge.copy(color = c.onSurface), cursorBrush = SolidColor(c.primary), maxLines = 4,
+                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Send), keyboardActions = KeyboardActions(onSend = { send() }),
+                ) { field ->
+                    Box {
+                        if (text.isEmpty()) Text(
+                            stringResource(working ?: R.string.assistant_type_hint), Modifier.semantics { if (working != null) liveRegion = LiveRegionMode.Polite },
+                            style = type.bodyLarge, color = c.onSurfaceVariant,
+                        )
+                        field()
+                    }
+                }
+            }
+            if (typed && text.isNotBlank()) IconButtonLabelled(R.drawable.assistant_ic_send, stringResource(R.string.assistant_send), send)
+            else {
+                secondaryButton(state)?.let { button ->
+                    val label = when {
+                        button == TalkButton.STOP_LISTENING -> stopListeningLabel(state)
+                        asks -> R.string.assistant_answer_by_voice
+                        else -> R.string.assistant_interrupt_reply
+                    }
+                    // The same glyph also opens a closed microphone.
+                    IconButtonLabelled(R.drawable.assistant_ic_mic, stringResource(label), { onIntent(button.intent()) }, filled = button == TalkButton.STOP_LISTENING)
+                }
+                // No answers a question, so there is no Stop beside it.
+                if (!asks) MainButton(state, onIntent)
+            }
+        }
+    }
+}
+
+/** A microphone (Talk), the same filled with the accent while it listens, or a stop glyph while something works or speaks. Dim while the microphone is paused. */
+@Composable
+private fun MainButton(state: TalkUiState, onIntent: (TalkIntent) -> Unit) {
+    val b = talkButton(state)
+    val enabled = canPress(state)
+    IconButtonLabelled(
+        when {
+            b == TalkButton.STOP || b == TalkButton.STOP_SPEAKING -> R.drawable.assistant_ic_stop
+            enabled -> R.drawable.assistant_ic_mic
+            else -> R.drawable.assistant_ic_mic_off
+        },
+        stringResource(
+            when (b) {
+                TalkButton.TALK -> R.string.assistant_talk
+                TalkButton.STOP_LISTENING -> stopListeningLabel(state)
+                TalkButton.STOP_SPEAKING -> R.string.assistant_stop_speaking
+                TalkButton.STOP -> stopLabel(state)
+            },
+        ),
+        { onIntent(b.intent()) }, Modifier.testTag(TAG_MAIN_BUTTON), enabled = enabled, filled = b == TalkButton.STOP_LISTENING,
+    )
+}
+
+/**
+ * Whose microphone it is and who hears it, until something was asked for the first time; the Voice page says it at any time. Only an open one is said to
+ * be heard, and starting is not yet open. A paused one always says why.
+ */
+internal fun voiceNote(state: TalkUiState, carMicrophone: Boolean): Int? = when {
+    state.mic == MicState.MUTED_BY_POLICY -> R.string.assistant_mic_waits
+    !state.firstTime -> null
+    capturing(state.mic) -> when (state.recognition) {
+        RecognitionMode.RECOGNIZER_SERVICE ->
+            if (carMicrophone) R.string.assistant_hears_car_service else R.string.assistant_hears_phone_service
+
+        RecognitionMode.ON_DEVICE ->
+            if (carMicrophone) R.string.assistant_hears_car_device else R.string.assistant_hears_phone_device
+
+        RecognitionMode.UNAVAILABLE -> if (carMicrophone) R.string.assistant_hears_car else R.string.assistant_hears_phone
+    }
+
+    state.recognition == RecognitionMode.RECOGNIZER_SERVICE -> R.string.assistant_hears_service_later
+    else -> null
+}
+
+@Composable
+private fun VoiceNote(state: TalkUiState, carMicrophone: Boolean, car: Boolean) {
+    if (!car) voiceNote(state, carMicrophone)?.let { Caption(stringResource(it), car = false) }
+    // No retry while a decision is pending.
+    if (state.confirmation != null && state.micProblem != null && state.mic == MicState.ERROR) Caption(stringResource(shownProblem(state.micProblem, car).first), car)
+}
+
+/** A phone on its side is lower than this, and a tablet isn't. */
+private const val LOW_DP = 480
+
+@Composable
+internal fun lowPhone(): Boolean = LocalConfiguration.current.screenHeightDp < LOW_DP
+
 // ---------------------------------------------------------------------------------------- recording a workflow
 
 /**
  * That a workflow is being recorded, and how many steps it has. It has a mark and a place of its own: no microphone, no
- * red dot and nothing that moves, because no audio is recorded. In the bar a press on it ([onOpen]) leads to Finish and
- * Discard.
+ * red dot and nothing that moves, because no audio is recorded.
  */
 @Composable
-private fun RecordingStatus(state: TalkUiState, car: Boolean, modifier: Modifier = Modifier, onOpen: (() -> Unit)? = null) {
+private fun RecordingStatus(state: TalkUiState, car: Boolean) {
     val steps = recordingSteps(state) ?: return
     val c = MaterialTheme.colorScheme
     // A screen reader would say a new count into the open microphone.
     val announce = !listening(state.mic)
     Row(
-        modifier
+        Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(CONTROL_CORNER))
             .background(c.surfaceVariant)
-            .then(
-                if (onOpen == null) Modifier else Modifier
-                    .heightIn(min = if (car) CAR_TARGET else PHONE_TARGET)
-                    .clickable(
-                        role = Role.Button, onClickLabel = stringResource(R.string.assistant_expand_talk), onClick = onOpen,
-                    ),
-            )
             .semantics(mergeDescendants = true) { if (announce) liveRegion = LiveRegionMode.Polite }
             .testTag(TAG_RECORDING)
             .padding(horizontal = 12.dp, vertical = 8.dp),
@@ -823,7 +767,6 @@ private fun RecordingStatus(state: TalkUiState, car: Boolean, modifier: Modifier
                 style = if (car) MaterialTheme.typography.titleLarge else MaterialTheme.typography.titleMedium,
                 color = c.onSurface,
             )
-            if (onOpen != null) Caption(stringResource(R.string.assistant_recording_expand), car)
         }
     }
 }
@@ -871,187 +814,11 @@ const val TAG_RECORDING: String = "talk_recording"
 const val TAG_FINISH_RECORDING: String = "talk_finish_recording"
 const val TAG_CANCEL_RECORDING: String = "talk_cancel_recording"
 
-/** Stable handles for tests: the round button, Close and Start over. */
+/** Stable handles for tests: the microphone in the field, and Start over. */
 const val TAG_MAIN_BUTTON: String = "talk_main_button"
-const val TAG_CLOSE: String = "talk_close"
 const val TAG_START_OVER: String = "talk_start_over"
 
-// ------------------------------------------------------------------------------------------------- the controls
-
-@Composable
-private fun Footer(
-    state: TalkUiState, onIntent: (TalkIntent) -> Unit, car: Boolean, carMicrophone: Boolean, onType: (() -> Unit)? = null,
-) {
-    Column(
-        Modifier.fillMaxWidth().padding(top = 12.dp, end = 8.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(8.dp),
-    ) {
-        // Equal parts beside the round button keep it in the middle, and large words out from under it.
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            Box(Modifier.weight(1f)) { if (canStartOver(state)) StartOver(onIntent, car, Modifier) }
-            MainButton(state, onIntent, car, Modifier)
-            Row(Modifier.weight(1f), horizontalArrangement = Arrangement.End) {
-                SecondaryButton(state, onIntent, car)
-                onType?.let { IconButtonLabelled(R.drawable.assistant_ic_keyboard, stringResource(R.string.assistant_type_hint), it) }
-            }
-        }
-        VoiceNotes(state, car, carMicrophone, minimized = false)
-    }
-}
-
-/**
- * The one line about the microphone: whose it is and who hears it. Only an open one is said to be heard, and starting is
- * not yet open. Closed, whoever outside this phone would hear it is named before the press; the bar has no room for that
- * unless a press has just been made.
- */
-internal fun voiceNote(state: TalkUiState, carMicrophone: Boolean, minimized: Boolean): Int? = when {
-    state.mic == MicState.MUTED_BY_POLICY -> R.string.assistant_mic_waits
-    capturing(state.mic) -> when (state.recognition) {
-        RecognitionMode.RECOGNIZER_SERVICE ->
-            if (carMicrophone) R.string.assistant_hears_car_service else R.string.assistant_hears_phone_service
-
-        RecognitionMode.ON_DEVICE ->
-            if (carMicrophone) R.string.assistant_hears_car_device else R.string.assistant_hears_phone_device
-
-        RecognitionMode.UNAVAILABLE -> if (carMicrophone) R.string.assistant_hears_car else R.string.assistant_hears_phone
-    }
-
-    state.recognition == RecognitionMode.RECOGNIZER_SERVICE && (!minimized || listening(state.mic)) ->
-        R.string.assistant_hears_service_later
-
-    else -> null
-}
-
-/** What else goes where, one press away from [voiceNote]. Not while something runs, listens or asks. */
-internal fun voiceDetail(state: TalkUiState): Int? = when {
-    state.confirmation != null || listening(state.mic) || state.mic == MicState.MUTED_BY_POLICY -> null
-    state.recognition == RecognitionMode.RECOGNIZER_SERVICE -> R.string.assistant_recognition_service
-    else -> null
-}
-
-/** A phone on its side is lower than this, and a tablet isn't. */
-private const val LOW_DP = 480
-
-@Composable
-private fun lowPhone(): Boolean = LocalConfiguration.current.screenHeightDp < LOW_DP
-
-@Composable
-private fun VoiceNotes(state: TalkUiState, car: Boolean, carMicrophone: Boolean, minimized: Boolean) {
-    // The car display and a phone on its side have no room to say it while nothing listens: there the answers and their buttons come first.
-    val low = car || lowPhone()
-    val line = voiceNote(state, carMicrophone, minimized)?.takeIf { !low || state.mic == MicState.MUTED_BY_POLICY || capturing(state.mic) }?.let { stringResource(it) }
-    val detail = if (car || minimized) null else voiceDetail(state)?.let { stringResource(it) }
-    if (line != null && detail != null) VoiceDetails(line, detail)
-    else line?.let { Caption(it, car, center = !minimized) }
-    if (state.confirmation != null && state.micProblem != null && state.mic == MicState.ERROR) {
-        // No retry action while a decision is pending.
-        Caption(stringResource(shownProblem(state.micProblem, car).first), car, center = !minimized)
-    }
-}
-
-/** [line] with the rest of it in place: opening settings for that would close Talk. */
-@Composable
-private fun VoiceDetails(line: String, detail: String) {
-    var open by remember { mutableStateOf(false) }
-    val label = stringResource(if (open) R.string.assistant_voice_details_hide else R.string.assistant_voice_details)
-    Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
-        Row(
-            Modifier
-                .heightIn(min = PHONE_TARGET)
-                .clip(RoundedCornerShape(CONTROL_CORNER))
-                .clickable(role = Role.Button) { open = !open }
-                .padding(horizontal = 12.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Box(Modifier.weight(1f, fill = false)) { Caption(line, car = false) }
-            Spacer(Modifier.width(8.dp))
-            Text(label, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurface)
-        }
-        if (open) Caption(detail, car = false, center = true)
-    }
-}
-
-@Composable
-private fun SecondaryButton(state: TalkUiState, onIntent: (TalkIntent) -> Unit, car: Boolean) {
-    val button = secondaryButton(state) ?: return
-    val label = when {
-        button == TalkButton.STOP_LISTENING -> stopListeningLabel(state)
-        state.confirmation != null -> R.string.assistant_answer_by_voice
-        else -> R.string.assistant_interrupt_reply
-    }
-    IconButtonLabelled(
-        R.drawable.assistant_ic_mic, stringResource(label), { onIntent(button.intent()) }, size = if (car) CAR_TARGET else PHONE_TARGET,
-        // The same glyph also opens a closed microphone.
-        filled = button == TalkButton.STOP_LISTENING,
-    )
-}
-
-/**
- * The round button: a microphone (Talk), the same filled with the accent while listening, a stop glyph while something
- * works or speaks. Dim while the microphone is paused.
- */
-@Composable
-private fun MainButton(state: TalkUiState, onIntent: (TalkIntent) -> Unit, car: Boolean, modifier: Modifier) {
-    val c = MaterialTheme.colorScheme
-    val b = talkButton(state)
-    val description = stringResource(
-        when (b) {
-            TalkButton.TALK -> R.string.assistant_talk
-            TalkButton.STOP_LISTENING -> stopListeningLabel(state)
-            TalkButton.STOP_SPEAKING -> R.string.assistant_stop_speaking
-            TalkButton.STOP -> stopLabel(state)
-        },
-    )
-    val filled = b == TalkButton.STOP_LISTENING
-    val enabled = canPress(state)
-    Box(
-        modifier
-            .size(if (car) CAR_TARGET else 64.dp)
-            .clip(CircleShape)
-            .background(if (filled) c.primary else c.surfaceVariant)
-            .clickable(enabled = enabled, role = Role.Button) { onIntent(b.intent()) }
-            .semantics { contentDescription = description }
-            .testTag(TAG_MAIN_BUTTON),
-        contentAlignment = Alignment.Center,
-    ) {
-        Icon(
-            painterResource(
-                when {
-                    b == TalkButton.STOP || b == TalkButton.STOP_SPEAKING -> R.drawable.assistant_ic_stop
-                    enabled -> R.drawable.assistant_ic_mic
-                    else -> R.drawable.assistant_ic_mic_off
-                },
-            ),
-            contentDescription = null,
-            tint = if (filled) c.onPrimary else if (enabled) c.onSurface else c.onSurfaceVariant,
-            modifier = Modifier.size(if (car) 36.dp else 28.dp),
-        )
-    }
-}
-
-/** End, said plainly: it forgets this conversation (Close keeps it). */
-@Composable
-private fun StartOver(onIntent: (TalkIntent) -> Unit, car: Boolean, modifier: Modifier) {
-    Box(
-        modifier
-            .heightIn(min = if (car) CAR_TARGET else PHONE_TARGET)
-            .clip(RoundedCornerShape(CONTROL_CORNER))
-            .clickable(role = Role.Button, onClickLabel = stringResource(R.string.assistant_start_over_action)) {
-                onIntent(TalkIntent.End)
-            }
-            .testTag(TAG_START_OVER)
-            .padding(horizontal = 12.dp),
-        contentAlignment = Alignment.Center,
-    ) {
-        Text(
-            stringResource(R.string.assistant_start_over),
-            style = if (car) MaterialTheme.typography.titleMedium else MaterialTheme.typography.labelLarge,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            maxLines = labelLines(),
-        )
-    }
-}
+// ------------------------------------------------------------------------------------------------- words
 
 @Composable
 internal fun Caption(text: String, car: Boolean, center: Boolean = false) = Text(
@@ -1223,60 +990,41 @@ internal fun WarningMark(car: Boolean) = Icon(
 
 // ----------------------------------------------------------------------------------------------- conversation
 
+/** The last exchange, so that the page is as high as that. What was before it is one press away. */
 @Composable
 private fun Conversation(state: TalkUiState, onIntent: (TalkIntent) -> Unit, modifier: Modifier) {
-    val list = rememberLazyListState()
     val clarification = state.clarification
-    val recording = recordingSteps(state) != null
-    val count = state.entries.size + (if (state.hiddenEarlier > 0) 1 else 0) + (if (recording) 1 else 0) +
-            (if (clarification != null) 1 else 0) + (if (state.hearing != null) 1 else 0)
-    // Not the size, which is capped.
-    LaunchedEffect(state.nextId, clarification, recording, state.hearing != null) {
-        // An answer is read from its beginning, however much comes with it.
-        val asked = state.entries.indexOfLast { it is ConversationEntry.You }.takeIf { it >= 0 && !recording && state.hearing == null }
-        if (count > 0) list.animateScrollToItem(if (asked == null) count - 1 else asked + if (state.hiddenEarlier > 0) 1 else 0)
-    }
-    LazyColumn(modifier.fillMaxWidth(), state = list, verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        if (state.hiddenEarlier > 0) {
-            item(key = "earlier") { Caption(stringResource(R.string.assistant_earlier_hidden), car = false) }
-        }
-        items(state.entries, key = { it.id }) { e ->
+    val asked = state.entries.indexOfLast { it is ConversationEntry.You }.coerceAtLeast(0)
+    var all by remember(state.entries.getOrNull(asked)?.id) { mutableStateOf(false) }
+    val list = rememberLazyListState()
+    val hidden = all && state.hiddenEarlier > 0
+    LaunchedEffect(all) { if (all) list.scrollToItem(if (hidden) asked + 1 else asked) }
+    // Earlier is as large as a finger needs, and reaches over the room around the words instead of taking a row of its own.
+    LazyColumn(
+        modifier.fillMaxWidth().outset(0.dp, 16.dp), state = list, contentPadding = PaddingValues(vertical = 16.dp), verticalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        if (hidden) item(key = "earlier") { Caption(stringResource(R.string.assistant_earlier_hidden), car = false) }
+        items(if (all) state.entries else state.entries.drop(asked), key = { it.id }) { e ->
             when (e) {
-                is ConversationEntry.You -> You(e.text, car = false)
+                is ConversationEntry.You -> Row(verticalAlignment = Alignment.CenterVertically) {
+                    You(e.text, Modifier.weight(1f))
+                    if (!all && asked > 0) Box(Modifier.outset(0.dp, 16.dp)) { TextAction(stringResource(R.string.assistant_earlier), car = false) { all = true } }
+                }
+
                 is ConversationEntry.Reply -> Reply(e, sayStatus = !failureShown(state, e))
                 is ConversationEntry.Shown ->
                     CardView(e.shown, onIntent, car = false, next = talkButton(state) == TalkButton.TALK)
             }
         }
-        if (recording) item(key = "recording") { RecordingControls(state, onIntent, car = false) }
+        if (recordingSteps(state) != null) item(key = "recording") { RecordingControls(state, onIntent, car = false) }
         if (clarification != null) item(key = "clarification") { Choices(clarification, onIntent, car = false) }
-        state.hearing?.let { item(key = "hearing") { Hearing(it, car = false) } }
     }
-}
-
-/**
- * What is being said, as far as the recognizer has it: slanted and unfinished, because it can still change. Never read out by
- * itself: the microphone is open.
- */
-@Composable
-private fun Hearing(words: String, car: Boolean) {
-    val described = stringResource(R.string.assistant_hearing_described, words)
-    Text(
-        stringResource(R.string.assistant_hearing, words),
-        Modifier.semantics { contentDescription = described },
-        style = (if (car) MaterialTheme.typography.titleLarge else MaterialTheme.typography.bodyLarge).copy(fontStyle = FontStyle.Italic),
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
-    )
 }
 
 /** What you said: muted, two lines at most. */
 @Composable
-private fun You(text: String, car: Boolean) = Text(
-    text,
-    style = if (car) MaterialTheme.typography.bodyLarge else MaterialTheme.typography.bodyMedium,
-    color = MaterialTheme.colorScheme.onSurfaceVariant,
-    maxLines = 2,
-    overflow = TextOverflow.Ellipsis,
+private fun You(text: String, modifier: Modifier) = Text(
+    text, modifier, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2, overflow = TextOverflow.Ellipsis,
 )
 
 @Composable
@@ -1287,39 +1035,5 @@ private fun Reply(e: ConversationEntry.Reply, sayStatus: Boolean) {
         if (sayStatus) statusText(e.status, e.failure)?.let { BodyText(it, muted = !failed(e.status), warning = failed(e.status)) }
         e.navigation?.let { BodyText(stringResource(navigationText(it)), muted = true) }
         extraLines(e).forEach { BodyText(it, muted = true) }
-    }
-}
-
-/** [open]: a press on its button brought it, so the keyboard comes with it. */
-@Composable
-private fun TypedInput(onIntent: (TalkIntent) -> Unit, draft: MutableState<String>, open: Boolean) {
-    var text by draft
-    val field = remember { FocusRequester() }
-    LaunchedEffect(open) { if (open) field.requestFocus() }
-    val send = {
-        if (text.isNotBlank()) {
-            onIntent(TalkIntent.Send(text))
-            text = ""
-        }
-    }
-    Row(verticalAlignment = Alignment.CenterVertically) {
-        OutlinedTextField(
-            value = text,
-            onValueChange = { text = it },
-            modifier = Modifier.weight(1f).focusRequester(field),
-            placeholder = { Text(stringResource(R.string.assistant_type_hint)) },
-            singleLine = false,
-            maxLines = 4,
-            textStyle = MaterialTheme.typography.bodyLarge,
-            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Send),
-            keyboardActions = KeyboardActions(onSend = { send() }),
-        )
-        Spacer(Modifier.width(4.dp))
-        IconButtonLabelled(
-            R.drawable.assistant_ic_send,
-            stringResource(R.string.assistant_send),
-            send,
-            enabled = text.isNotBlank(),
-        )
     }
 }

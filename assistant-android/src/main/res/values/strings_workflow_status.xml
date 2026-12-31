@@ -7,7 +7,6 @@
         <item quantity="one">Recording workflow: %1$d step so far</item>
         <item quantity="other">Recording workflow: %1$d steps so far</item>
     </plurals>
-    <string name="assistant_recording_expand">Open to finish. Stop or Close discards the steps.</string>
     <string name="assistant_recording_note">Assistant actions only, not audio. Stop or Close discards them.</string>
 
     <!-- The short words on the two buttons, and what a screen reader says for them. -->

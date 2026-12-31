@@ -19,8 +19,6 @@
     <string name="assistant_hears_car_service">Car microphone on. Your phone’s speech service hears it.</string>
     <string name="assistant_hears_service_later">Your phone’s speech service hears you when you talk.</string>
     <string name="assistant_mic_waits">Paused until the car connection is back.</string>
-    <string name="assistant_voice_details">Details</string>
-    <string name="assistant_voice_details_hide">Hide details</string>
 
     <string name="assistant_notice_nothing_heard">Didn’t hear anything.</string>
     <string name="assistant_notice_took_too_long">That took too long.</string>

@@ -7,14 +7,10 @@
     <string name="assistant_stop_listening">Stop listening</string>
     <string name="assistant_stop">Stop</string>
     <!-- Close keeps the conversation; Start over forgets it. The click labels say so to a screen reader. -->
-    <string name="assistant_close">Close</string>
-    <string name="assistant_expand_talk">Expand conversation</string>
-    <string name="assistant_collapse_talk">Minimize conversation</string>
-    <string name="assistant_close_action">close and keep this conversation</string>
     <string name="assistant_start_over">Start over</string>
     <string name="assistant_start_over_action">forget this conversation</string>
     <string name="assistant_send">Send</string>
-    <string name="assistant_type_hint">Type a message</string>
+    <string name="assistant_type_hint">Ask or type</string>
     <string name="assistant_back">Back</string>
     <string name="assistant_save">Save</string>
     <string name="assistant_try_again">Try again</string>
@@ -58,6 +54,8 @@
     <string name="assistant_notice_selection_refused">That item isn\'t available anymore.</string>
     <string name="assistant_notice_confirmation_pending">Answer on the screen first. Stop declines.</string>
     <string name="assistant_control_running">Using %1$s for you. Touch it to take over.</string>
+    <!-- Brings back what was said before. -->
+    <string name="assistant_earlier">Earlier</string>
     <string name="assistant_earlier_hidden">Earlier messages aren\'t shown.</string>
 
     <!-- How a turn ended, when the reply does not say it -->

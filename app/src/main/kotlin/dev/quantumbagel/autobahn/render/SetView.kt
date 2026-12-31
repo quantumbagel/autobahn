@@ -59,6 +59,7 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.isTraversalGroup
 import androidx.compose.ui.semantics.paneTitle
 import androidx.compose.ui.semantics.selected
@@ -76,6 +77,7 @@ import dev.quantumbagel.autobahn.core.screen.DockPosition
 import dev.quantumbagel.autobahn.core.screen.PaneContent
 import dev.quantumbagel.autobahn.core.screen.PaneId
 import dev.quantumbagel.autobahn.theme.LocalPalette
+import dev.quantumbagel.autobahn.theme.labelLines
 import dev.quantumbagel.autobahn.theme.toColor
 import kotlin.math.floor
 import kotlin.math.roundToInt
@@ -115,10 +117,18 @@ internal class SetActions(
 @Immutable
 internal class SetsSeen(
     val plan: FarPlan, val run: AppRun, val apps: DeskApps, val sets: List<AppSet>, val current: Int, val plates: Map<Int, List<PaneContent>>, val carry: Carry?,
+    val way: HomeWay? = null,
 )
+
+/** One line under the apps while nothing is open: something that isn't set up yet, and the way there. */
+@Immutable
+class HomeWay(val words: String, val icon: Int, val go: () -> Unit)
 
 internal const val HEAD_DP = 60.0
 internal const val ROW_DP = 72.0
+
+/** The room for a [HomeWay], and the line itself. */
+internal const val WAY_DP = 72.0
 
 /** What stands beside the sets comes in with them, and nothing crosses. */
 internal fun Strip.farness(): Float = ((zoom.value - 0.4) / 0.45).coerceIn(0.0, 1.0).toFloat()
@@ -210,9 +220,23 @@ internal fun SetView(strip: Strip, shown: SetsSeen, images: DashboardImages, act
     if (strip.open && strip.seen) FocusSurface(here, inside)
     Desktop(modifier.semantics { paneTitle = title; isTraversalGroup = true }.focusRequester(inside).focusGroup()) {
         for (set in sets) key(set.id) { SetMarks(set, set.id == shown.current, shown.plates[set.id].orEmpty(), strip, plan, images, sets.size > 1, actions, target, here) }
-        Head(strip, plan, run, actions, carry?.held == true && carry.aim == Aim(null))
+        Head(strip, plan, run, actions, carry?.held == true && carry.aim == Aim(null), several = !(strip.bare || strip.leaving) || strip.bare && shown.apps.all.any { it.open })
         if (strip.listing) OpenApps(strip, plan, run, shown.apps.all.filter { it.open }, images, carry, actions)
         else Run(strip, plan, run, images, carry, actions)
+        shown.way?.let { way ->
+            val ink = LocalPalette.current.onSurface.toColor()
+            Pressed(
+                RectDp(run.view.x, run.view.bottom + 6, run.view.width, WAY_DP - 6), Modifier.beside(strip, plan, run), way.words, way.go, tag = "home_way",
+            ) {
+                Row(
+                    Modifier.fillMaxSize().padding(horizontal = 8.dp).clip(RoundedCornerShape(14.dp)).background(LocalPalette.current.surface.toColor()).padding(horizontal = 16.dp),
+                    verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp),
+                ) {
+                    Icon(painterResource(way.icon), null, Modifier.size(24.dp), ink)
+                    Text(way.words, style = MaterialTheme.typography.titleMedium, color = ink, maxLines = labelLines(), overflow = TextOverflow.Ellipsis)
+                }
+            }
+        }
     }
 }
 
@@ -299,9 +323,12 @@ internal fun PaneContent.named(names: Map<String, String>): String =
 @Composable
 internal fun nameOf(content: PaneContent): String = content.named(LocalAppNames.current)
 
-/** The line above the apps: back to the sets once they are out of sight, all apps or the open ones, and a new set. */
+/**
+ * The line above the apps: back to the sets once they are out of sight, all apps or the open ones, and a new set. With nothing open ([several] is
+ * false) it only says what they are.
+ */
 @Composable
-private fun Head(strip: Strip, plan: FarPlan, run: AppRun, actions: SetActions, aimed: Boolean) {
+private fun Head(strip: Strip, plan: FarPlan, run: AppRun, actions: SetActions, aimed: Boolean, several: Boolean) {
     val palette = LocalPalette.current
     val y = run.view.y - HEAD_DP
     val c = plan.content
@@ -338,6 +365,9 @@ private fun Head(strip: Strip, plan: FarPlan, run: AppRun, actions: SetActions, 
             overflow = TextOverflow.Ellipsis,
         )
     }
+    else if (!several) Box(Modifier.layoutId(RectDp(start, y, run.view.width, HEAD_DP)).then(Modifier.beside(strip, plan, run)).padding(start = 12.dp), contentAlignment = Alignment.CenterStart) {
+        Text(stringResource(R.string.sets_apps), Modifier.semantics { heading() }, style = large, color = ink, maxLines = 1)
+    }
     else listOf(false to R.string.sets_apps, true to R.string.sets_open).forEach { (open, word) ->
         val on = strip.listing == open
         Pressed(
@@ -345,6 +375,8 @@ private fun Head(strip: Strip, plan: FarPlan, run: AppRun, actions: SetActions, 
             stringResource(word), { actions.list(open) }, tag = if (open) "sets_open" else "sets_apps",
         ) { Text(stringResource(word), style = large, color = if (on) ink else muted, maxLines = 1) }
     }
+    // The first app starts a set anyway.
+    if (strip.bare || strip.leaving) return
     val word = stringResource(if (strip.picking) R.string.action_cancel else R.string.sets_new)
     val fill by animateFloatAsState(if (aimed) 1f else 0f, tween(120), label = "new")
     Pressed(RectDp(ground, y, wide, HEAD_DP), Modifier.beside(strip, plan, run), word, actions.newSet, tag = "new_set") {

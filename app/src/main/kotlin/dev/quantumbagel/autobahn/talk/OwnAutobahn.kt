@@ -190,14 +190,14 @@ internal class OwnAutobahn(
         when (page) {
             OwnPage.PROVIDER_AND_KEY -> AssistantPage.PROVIDER
             OwnPage.WHEN_TO_ASK -> AssistantPage.ASKING
-            OwnPage.PRIVATE_DATA -> AssistantPage.PRIVACY
+            OwnPage.PRIVATE_DATA, OwnPage.RECORDINGS -> AssistantPage.PRIVACY
             OwnPage.APP_PERMISSIONS -> AssistantPage.APPS
             OwnPage.READY_FOR_THE_CAR -> AssistantPage.READY
             OwnPage.SEARCH -> AssistantPage.SEARCH
             OwnPage.WHAT_CAN_I_SAY -> AssistantPage.SAYINGS
             OwnPage.ASSISTANT -> AssistantPage.MAIN
             else -> null
-        }?.let { assistant().runtime.onSettingsIntent(SettingsIntent.Open(it)) }
+        }?.let { assistant().runtime.onSettingsIntent(SettingsIntent.Open(it, recordings = page == OwnPage.RECORDINGS)) }
         val wanted = when (page) {
             OwnPage.SETUP -> SettingsPage.SETUP
             OwnPage.APPEARANCE -> SettingsPage.APPEARANCE
@@ -211,7 +211,7 @@ internal class OwnAutobahn(
             OwnPage.BACKUP -> SettingsPage.BACKUP
             OwnPage.HEALTH -> SettingsPage.HEALTH
             OwnPage.PRIVACY -> SettingsPage.PRIVACY
-            OwnPage.ASSISTANT, OwnPage.PROVIDER_AND_KEY, OwnPage.WHEN_TO_ASK, OwnPage.PRIVATE_DATA, OwnPage.APP_PERMISSIONS,
+            OwnPage.ASSISTANT, OwnPage.PROVIDER_AND_KEY, OwnPage.WHEN_TO_ASK, OwnPage.PRIVATE_DATA, OwnPage.RECORDINGS, OwnPage.APP_PERMISSIONS,
             OwnPage.READY_FOR_THE_CAR, OwnPage.SEARCH, OwnPage.WHAT_CAN_I_SAY -> SettingsPage.ASSISTANT
         }
         pages.open(wanted)

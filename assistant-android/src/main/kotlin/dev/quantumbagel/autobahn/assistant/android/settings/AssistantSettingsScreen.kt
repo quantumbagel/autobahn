@@ -760,22 +760,23 @@ private fun AppsPage(state: AssistantSettingsUiState, onIntent: (SettingsIntent)
     AppList(state) { AppBlock(it, onIntent) }
 }
 
-/** Every installed app as a [row], with a field to find one. */
+/** Every app that can be opened as a [row], with a field to find one. Parts of Android that only play something are no apps to a person. */
 @Composable
 private fun AppList(state: AssistantSettingsUiState, row: @Composable (AppCapabilities) -> Unit) {
-    if (state.apps.isEmpty()) return Note(stringResource(R.string.assistant_apps_none))
+    val apps = state.apps.filter { it.hostingModes.isNotEmpty() || it.controlGranted || it.shareGranted }
+    if (apps.isEmpty()) return Note(stringResource(R.string.assistant_apps_none))
     var query by remember { mutableStateOf("") }
     OutlinedTextField(
         value = query, onValueChange = { query = it }, singleLine = true,
         label = { Text(stringResource(R.string.assistant_ui_apps_find)) }, modifier = Modifier.fillMaxWidth(),
     )
     // Allowed apps come first, but none moves away under the finger that allows or stops it.
-    val packages = state.apps.map { it.packageName }
+    val packages = apps.map { it.packageName }
     val order = remember(packages) {
-        state.apps.sortedByDescending { it.controlGranted || it.shareGranted }.map { it.packageName }
+        apps.sortedByDescending { it.controlGranted || it.shareGranted }.map { it.packageName }
     }
     val wanted = query.trim()
-    val shown = order.mapNotNull { name -> state.apps.firstOrNull { it.packageName == name } }
+    val shown = order.mapNotNull { name -> apps.firstOrNull { it.packageName == name } }
         .filter { it.label.contains(wanted, ignoreCase = true) || it.packageName.contains(wanted, ignoreCase = true) }
     if (shown.isEmpty()) Note(stringResource(R.string.assistant_ui_apps_no_match))
     shown.forEach { app -> key(app.packageName) { row(app) } }

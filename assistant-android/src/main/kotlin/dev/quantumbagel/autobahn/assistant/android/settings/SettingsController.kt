@@ -99,6 +99,8 @@ interface SpecialAccessControls {
 
 data class AssistantSettingsUiState(
     val page: SettingsPage = SettingsPage.MAIN,
+    /** Privacy was opened for its recordings. */
+    val atRecordings: Boolean = false,
     val settings: AssistantSettings = AssistantSettings(),
     val credentials: Map<CredentialField, VaultState> = emptyMap(),
     /** The key of a voice service that is gone could not be verified removed yet. */
@@ -162,7 +164,8 @@ internal class ModelPageAction(val revision: Long, val action: SettingsIntent) :
 data class KnownWays(val app: String, val label: String, val sentences: List<String>)
 
 sealed interface SettingsIntent {
-    data class Open(val page: SettingsPage) : SettingsIntent
+    /** [recordings]: at that part of Privacy, unfolded. */
+    data class Open(val page: SettingsPage, val recordings: Boolean = false) : SettingsIntent
 
     data class SetEnabled(val on: Boolean) : SettingsIntent
 
@@ -357,7 +360,7 @@ class SettingsController(
             is SettingsIntent.Open -> {
                 mutable.update {
                     val opened = it.copy(
-                        page = intent.page, credentialProblem = null, taskAddressBlocked = false,
+                        page = intent.page, atRecordings = intent.recordings, credentialProblem = null, taskAddressBlocked = false,
                         endpointProblems = it.endpointProblems - EndpointField.PROVIDER,
                         memoryProblem = null, workflowProblem = null, forgetAllFailed = false,
                     )

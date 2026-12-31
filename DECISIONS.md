@@ -58,7 +58,8 @@ arbitrary apps this way, so the companion is a prerequisite.
   that keep themselves. It replaces the rail, the Apps grid, Overview, edit mode, window handles and temporary windows. Every gesture has a
   button, a press on a line or a key that does the same. Back closes one level at a time.
 - An app is one app, whichever sets it is in. Closing it closes it everywhere; nothing else closes an app.
-- A new installation opens nothing. No starter layout.
+- A new installation opens nothing. No starter layout. **Home with nothing open is the Apps page,** since 2026-12-30, instead of a button in the middle of an empty display.
+  It is the page itself that stays out, not a second list. There are no sets on it then, because a set ends with its last window.
 - Control Center is gone. The time opens notifications and Exit. Day or night, connection and credentials are in Settings on the phone, and
   the edge only shows a sign when the connection has a problem.
 - **No widgets, 2026-12-29.** Every window is an app. The edge has the time, the next turn, music, calls and notifications, and Talk does
@@ -175,6 +176,9 @@ simulation or parked.
   access, Assisted control and Record what happens are gone. Ask the assistant for one of them, and the page that has it now opens. **When to ask** shows its presets and the single questions only on demand.
 - **The tools say what can be said.** Since 2026-12-30. The page "What can I say?", Talk's examples and the answer to "What can you do?" come from the tools themselves, because a list kept beside them would be wrong
   with the next tool. An example is sent as soon as it's pressed, so none has a made-up name in it or loses anything. Messages aren't looked at to offer one.
+- **Talk is as big as what it says.** Decided 2026-12-30, after the owner saw it: "The screen space usage is horrible." It was a page of one size, a third of a wide car display for
+  four words. Now it is a card beside its key, as CarPlay's assistant is, without a header, a cross or a second microphone. Who hears the microphone is said in Talk until
+  the first request, and on the Voice page at any time.
 - **Talk is on the phone's edge before the assistant is set up.** Since 2026-12-30, because nobody would look in the settings for something they don't know of. It says that nothing is set up and leads there,
   and listens to nothing. Whoever set it up and turned it off doesn't see it, and the car display has it only while the assistant is on.
 - **In the car the phone is away.** Decided 2026-12-30. Everything there works by voice, touch or knob, and no question or permission waits for the phone. What a feature needs from

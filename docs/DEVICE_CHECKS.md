@@ -36,7 +36,7 @@ results in [TESTED.md](TESTED.md). Nobody has done either walk yet, so the minut
 2. **Ready for the car.** What's missing comes first. On the card for music, your route and messages, uncheck messages, allow the rest and come back: only music and the route are on. What is allowed is one line at the end.
 3. **Apps.** Turn on **Use apps for you** while Android doesn't allow it yet: a row leads to Ready for the car. Settings → Setup says that not everything is allowed yet, and leads there too.
 4. **When to ask.** Open **Choose one by one**. Is each label on one line? Turn off **Using a new app**: a second line appears, and nothing jumps under your finger. Turn it on again.
-5. By voice: "open media access", "open private data", "open record what happens". Each opens the page that has it now.
+5. By voice: "open media access", "open private data", "open record what happens". Each opens the page that has it now, the last one at its place on it.
 6. Set the largest letters in Android and look at the setup, these four pages and Talk once more. Is anything cut off?
 
 ### 3. Speaking to it (10 minutes)
@@ -78,7 +78,7 @@ The tablet's own microphone and a person's voice have only been tried in two sho
 Settings → Health → Developer tools → **Simulated head unit**, **Connect compact**, and once **Connect without touch**, which has a knob.
 
 1. Open Talk on the car display. The examples fit whole and nothing scrolls. With the knob, no press lands on something you can't see, and what is lit can be read.
-2. Ask for something that needs a yes. The first line says all of "Needs your answer", and the answers are in sight, also with the largest letters.
+2. Ask for something that needs a yes. The card is only as big as the question, and the answers are in sight, also with the largest letters. Is there still enough of the app behind it to drive by?
 3. Open an app that isn't installed any more, and a message whose app can't show in a window. Each says why, in letters you can read from the driver's seat.
 4. Let a timer ring there. Its panel stands beside Talk and doesn't cover its buttons.
 

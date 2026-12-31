@@ -4,17 +4,10 @@ package dev.quantumbagel.autobahn.render
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectTapGestures
-import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.material3.Icon
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
@@ -32,7 +25,6 @@ import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.MotionDurationScale
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
@@ -42,10 +34,8 @@ import androidx.compose.ui.layout.layoutId
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalResources
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.IntOffset
@@ -75,7 +65,6 @@ import dev.quantumbagel.autobahn.home.EditIntent
 import dev.quantumbagel.autobahn.home.HomeIntent
 import dev.quantumbagel.autobahn.theme.AutobahnTheme
 import dev.quantumbagel.autobahn.theme.Dash
-import dev.quantumbagel.autobahn.theme.LocalPalette
 import dev.quantumbagel.autobahn.theme.TextScaling
 import dev.quantumbagel.autobahn.theme.androidFontScale
 import dev.quantumbagel.autobahn.theme.toColor
@@ -119,6 +108,8 @@ fun DeskSurface(
     /** The set view opened or closed, whoever did it. */
     onFar: (Boolean) -> Unit = {},
     onUndo: () -> Unit = {},
+    /** What stands under the apps while nothing is open. */
+    way: HomeWay? = null,
     memory: DeskMemory = remember { DeskMemory() },
 ) {
     val doc = state.document
@@ -142,7 +133,9 @@ fun DeskSurface(
     val still = !interactive || !state.motionAllowed || !animationsOn()
     val plan = remember(model) { FarPlan(model.content, model.rail.dock) }
     val bare = doc.layout.isBare
-    val run = remember(plan, apps, bare) { AppRun(plan, apps.all, apps.first, sets = !bare, HEAD_DP) }
+    // The strip learns of the first window a moment later than this.
+    val alone = bare || strip.bare || strip.leaving
+    val run = remember(plan, apps, alone, way != null) { AppRun(plan, apps.all, apps.first, sets = !alone, HEAD_DP, foot = if (alone && way != null) WAY_DP else 0.0) }
 
     LaunchedEffect(desk, still) {
         desk.glides.scale = if (still) 0f else coroutineContext[MotionDurationScale]?.scaleFactor ?: 1f
@@ -154,6 +147,8 @@ fun DeskSurface(
     remember(desk, doc.revision, places) {
         val visited = strip.current != current && desk.ready && !strip.atOnce
         strip.follow(sets.map { it.id }, current, !still)
+        // Home with nothing open is the apps to open.
+        strip.empty(bare && interactive, animate = !still && desk.ready)
         // Another set stands as it stood. What moves is the strip.
         desk.settle(places, animate = !still && desk.ready && !visited) { id, r -> pull?.takeIf { it.id == id }?.rect ?: model.rail.beyond(r) }
         pull?.takeIf { !it.held && it.id in places }?.let { pull = null }
@@ -292,7 +287,7 @@ fun DeskSurface(
             }
             LaunchedEffect(ask) { ask?.let { see(it.open) } }
             val far by rememberUpdatedState(onFar)
-            LaunchedEffect(strip) { snapshotFlow { strip.open }.collect { far(it) } }
+            LaunchedEffect(strip) { snapshotFlow { strip.open && !strip.bare }.collect { far(it) } }
             
             var asked by remember(desk) { mutableStateOf<Asked?>(null) }
             asked?.let { if (it.revision != doc.revision || strip.away || edge.open) SideEffect { it.leaving = true } }
@@ -327,7 +322,7 @@ fun DeskSurface(
             val plates = remember(desk) { mutableStateMapOf<Int, Plate>() }
 
             fun take(app: DeskApp, x: Double, y: Double): Carry? {
-                if (app.own) return null
+                if (app.own || strip.bare) return null
                 val pane = app.content
                 scope.launch { pictures.take(views) { places[it]?.width } }
                 val far = strip.run.target > 0 && plan.upright
@@ -355,7 +350,7 @@ fun DeskSurface(
                 send(plans.arrange(doc, next, mapOf(id to app.content), key))
             }
 
-            if (interactive && !car) BackHandler(strip.open) { if (byKnob != null) byKnob = null else see(false) }
+            if (interactive && !car) BackHandler(strip.open && !strip.bare) { if (byKnob != null) byKnob = null else see(false) }
             if (byKnob != null && !strip.open) SideEffect { byKnob = null }
 
             fun drop(hand: Carry, cancelled: Boolean) {
@@ -422,7 +417,6 @@ fun DeskSurface(
                                 )
                             }
                         }
-                        if (bare && interactive && !away) Nothing(model.content) { see(true) }
                         asked?.let { page ->
                             if (!page.leaving) Box(Modifier.layoutId(model.content).pointerInput(page) { detectTapGestures { page.leaving = true } })
                             key(page) {
@@ -483,7 +477,7 @@ fun DeskSurface(
                             if (seen || (calm === version && shown.version !== version)) {
                                 val plates = remember(sets, aim, hand, content) { sets.associate { set -> set.id to seenIn(set, aim, hand, content) } }
                                 shown.version = version
-                                shown.sets = remember(plan, run, apps, bare, sets, current, plates, hand) { SetsSeen(plan, run, apps, if (bare) emptyList() else sets, current, plates, hand) }
+                                shown.sets = remember(plan, run, apps, alone, sets, current, plates, hand, way) { SetsSeen(plan, run, apps, if (alone) emptyList() else sets, current, plates, hand, way.takeIf { alone }) }
                             }
                             val latest by rememberUpdatedState(
                                 SetActions(
@@ -503,7 +497,7 @@ fun DeskSurface(
                                         strip.run.to(if (open) 0.0 else minOf(run.sets, run.end))
                                     },
                                     sets = { strip.run.to(0.0) },
-                                    holdApp = { if (!it.own) byKnob = it },
+                                    holdApp = { if (!it.own && !strip.bare) byKnob = it },
                                     // Held on a set, it goes one place down, and from the last to the first.
                                     holdSet = { key ->
                                         val to = (strip.index(key) + 1) % strip.order.size
@@ -531,11 +525,11 @@ fun DeskSurface(
                         }
                         if (hand != null) HandIcon(hand, environment.images, wordsOf(aim, resources) { if (it == hand.id) named(hand.content) else name(it) }, model.content)
                         DeskEdge(
-                            if (strip.open) edge.copy(open = true) else edge, model.rail.bounds, model.rail.vertical, environment.images, interactive,
+                            if (strip.open && !strip.bare) edge.copy(open = true) else edge, model.rail.bounds, model.rail.vertical, environment.images, interactive,
                             onPress = { place ->
                                 when (place) {
-                                    EdgePlace.APPS -> if (edge.open && !strip.open) onEdge(place) else see(!strip.open)
-                                    EdgePlace.LAST -> if (!edge.back) doc.lastSet?.let { visit(it.id) } else if (strip.open) see(false) else onEdge(place)
+                                    EdgePlace.APPS -> if (edge.open && (!strip.open || strip.bare)) onEdge(place) else see(!strip.open)
+                                    EdgePlace.LAST -> if (!edge.back) doc.lastSet?.let { visit(it.id) } else if (strip.open && !strip.bare) see(false) else onEdge(place)
                                     EdgePlace.TURN -> edge.turn?.let { open(PaneContent.App(it.packageName, HostingMode.EMBEDDED, it.label)) }
                                     EdgePlace.PLAY -> edge.playing?.takeIf { it.call }?.let { open(PaneContent.App(it.packageName, HostingMode.EMBEDDED, apps.names[it.packageName])) } ?: onEdge(place)
                                     EdgePlace.NOW, EdgePlace.TALK -> {
@@ -575,22 +569,6 @@ private suspend fun rollWhile(on: () -> Boolean, step: (Double) -> Unit) {
     while (on()) withFrameNanos { now ->
         step(((now - last) / 1e9).coerceAtMost(0.05))
         last = now
-    }
-}
-
-/** Nothing is open yet. */
-@Composable
-private fun Nothing(at: RectDp, onOpen: () -> Unit) {
-    val palette = LocalPalette.current
-    val words = stringResource(R.string.desk_empty)
-    Box(Modifier.layoutId(RectDp(at.x + at.width / 2 - 140, at.y + at.height / 2 - 38, 280.0, 76.0)), contentAlignment = Alignment.Center) {
-        Row(
-            Modifier.clip(Dash.control).touchPress(remember { MutableInteractionSource() }, onPress = onOpen).keyboardPress(Dash.control, onOpen).padding(horizontal = 24.dp, vertical = 20.dp),
-            horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Icon(painterResource(R.drawable.ic_add), null, Modifier.size(24.dp), palette.onSurface.toColor())
-            Text(words, style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.SemiBold), color = palette.onSurface.toColor())
-        }
     }
 }
 

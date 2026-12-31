@@ -18,7 +18,7 @@
     <string name="assistant_confirm_lasts">Stays allowed until you turn it off in Assistant settings, Apps.</string>
     <string name="assistant_confirm_shared">Your provider gets this with each request.</string>
     <!-- A question about a message: who gets it, and its text, which can be changed before it goes. -->
-    <string name="assistant_draft_to">To %1$s</string>
+    <string name="assistant_draft_send">Send to %1$s?</string>
     <string name="assistant_draft_text">Message</string>
     <string name="assistant_draft_change">Change</string>
     <string name="assistant_draft_change_said">Change by voice</string>

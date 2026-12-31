@@ -568,37 +568,38 @@ mend it: Android then removes the service from its list, and the person's permis
 applies it whenever the service connects, so manual takeover still works if the service is turned on in Android's
 settings after the apps were chosen.
 
-**A run in progress** shows on both Talk surfaces ("Using <app> for you", `TalkUiState.controlling`). The round button
-is Stop while it lasts, and Stop ends the run. App-action steps and handovers are counted in the session's metrics.
+**A run in progress** shows on both Talk surfaces ("Using <app> for you", `TalkUiState.controlling`). On the phone the
+microphone is Stop while it lasts, in the car Back and a press beside the card end the run. App-action steps and handovers are counted in the session's metrics.
 
 ## The Talk panel
 
-`TalkSurface` (phone) and `CompactTalkSurface` (car) are the content of a panel the app places beside its rail. Neither
-paints a background or covers anything. From top to bottom:
+`TalkSurface` (phone) and `CompactTalkSurface` (car) are what stands in the card that the app lets out of its edge (`EdgePage`). Neither paints a background, and both are only as big
+as what they say. `talkWidth` is how wide the card may be, and in the car the width follows what is in it in steps.
 
-1. The state in a word (Listening, Thinking, Speaking, nothing when idle), a small microphone with three level bars
-   while it is open, and Close.
-2. While nothing was said yet: up to four sentences that fit the moment, each to be pressed, and on the phone **What can I say?** (`ui/TalkExamples.kt`). The car shows
-   three, or as many as fit whole, without scrolling, and answers a press aloud. For somebody who has never asked anything (`AssistantSettings.asked`) the panel comes out
+1. While nothing was said yet: up to four sentences that fit the moment, each to be pressed, and on the phone **What can I say?** (`ui/TalkExamples.kt`). The car shows
+   three, or as many as fit whole, without scrolling, and answers a press aloud. For somebody who has never asked anything (`AssistantSettings.asked`) the card comes out
    by itself for this; later only when it is pulled out, or stays out after Start over.
-3. What you last said and the reply. The car shows only the latest exchange, in full, with every result. Both scroll, and the phone begins at what was asked last. Under the reply stands what
-   code saw each action do, but not a look-up that went well: its results or its answer are there (`ui.extraLines`).
-4. A confirmation or clarification. On the car the answers stand at the foot in place of the controls, in sight however long the question is. On the phone they scroll with it.
-5. One problem sentence with at most one action. On the phone it stands at the foot, with what follows.
-6. Typed input, on the phone only. On a phone on its side it is a button beside the round one while there is an answer to read, and with the keyboard open it is alone at the foot.
-7. The controls, and a caption saying which microphone listens.
+2. The last exchange: on the phone what you said and the reply, with **Earlier** for what was before; in the car the reply alone, and what you said only until it comes. Under the
+   reply stands what code saw each action do, but not a look-up that went well: its results or its answer are there (`ui.extraLines`).
+3. A confirmation with its answers under it, in sight however long the question is, or a clarification. While a message is typed, and in large letters on a phone on its side, the
+   answers scroll with it.
+4. One problem sentence with at most one action.
+5. What the microphone does (`StateLine`): the words as they are heard, how a question can be answered, or a word such as Listening, with three level bars while it is open. The phone has it in
+   its one row at the foot, the text field with the microphone in it (`TalkField`).
+6. On the phone, until the first request: whose microphone listens and who hears it (`voiceNote`).
 
 | Control | When | Does |
 | --- | --- | --- |
-| Round button, microphone ("Talk") | nothing in progress | `TalkIntent.Talk` |
-| Round button filled with the accent ("Stop listening") | `REQUESTING`, `LISTENING`, `HEARING_SPEECH` | `TalkIntent.Talk`, as the rail's Talk: closes a capture that heard nothing, finishes an utterance |
-| Round button, stop glyph ("Stop") | thinking, speaking, operating an app, a confirmation waiting | `TalkIntent.Stop` |
-| Separate microphone during a spoken reply | speaking, no pending decision or assisted control | `TalkIntent.Talk` interrupts and requests capture through the normal permission and visibility checks. Stop stays separate. |
-| Start over | a conversation exists and nothing is in progress | `TalkIntent.End` (forgets the conversation) |
-| Close (header) | always | the host's close: `TalkIntent.Close` (keeps the conversation) |
+| Microphone in the phone's field ("Talk") | nothing in progress | `TalkIntent.Talk` |
+| The same, filled with the accent ("Stop listening") | `REQUESTING`, `LISTENING`, `HEARING_SPEECH` | `TalkIntent.Talk`, as the edge's Talk: closes a capture that heard nothing, finishes an utterance |
+| Stop glyph in its place ("Stop") | thinking, speaking, operating an app | `TalkIntent.Stop` |
+| Send in its place | something is typed | `TalkIntent.Send` |
+| Separate microphone during a spoken reply or a question | speaking, or a confirmation waits | `TalkIntent.Talk` through the normal permission and visibility checks |
+| Start over, beside the field | a conversation exists, nothing is in progress and nothing is typed | `TalkIntent.End` (forgets the conversation) |
+| The Talk key at the edge | always | `TalkIntent.Talk`. The car has no other microphone button |
+| A press beside the card, Back | always | the host's close: `TalkIntent.Close` (cancels what runs, keeps the conversation) |
 
-The rules are pure functions (`ui.talkButton`, `ui.canStartOver`, `ui.stateWord`). Test tags: `TAG_MAIN_BUTTON`,
-`TAG_CLOSE`, `TAG_START_OVER`. The level bars show the microphone's state, not its loudness (the state carries no
+The rules are pure functions (`ui.talkButton`, `ui.canStartOver`, `ui.stateWord`). Test tags: `TAG_MAIN_BUTTON`, `TAG_START_OVER`. The level bars show the microphone's state, not its loudness (the state carries no
 level), and stand still when Android's animations are off.
 
 ## The Talk lifecycle

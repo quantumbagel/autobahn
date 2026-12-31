@@ -119,7 +119,8 @@
         <item quantity="one">With %1$d other</item>
         <item quantity="other">With %1$d others</item>
     </plurals>
-    <string name="desk_empty">Open an app</string>
+    <!-- Under the apps while nothing is open, on the phone -->
+    <string name="home_assistant">Set up the assistant</string>
 
     <string name="layouts_save">Save what\'s on screen</string>
     <string name="layouts_open">Open as a set</string>

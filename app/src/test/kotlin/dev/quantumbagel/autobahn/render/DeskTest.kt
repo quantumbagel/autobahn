@@ -145,6 +145,17 @@ class DeskTest {
 
     /** "Music full screen", said to the assistant: the edge has to bring the other one back, as when a hand made it so. */
     @Test
+    fun theAppsStayInSightUntilThereIsAWindow() {
+        val strip = Strip(Desk().glides)
+        strip.follow(listOf(1), 1, animate = false)
+        strip.empty(true, animate = false)
+        strip.near()
+        assertTrue("there is nothing to go back to", strip.open && strip.seen)
+        strip.empty(false, animate = true)
+        assertTrue("the first window takes their place, and they don't move aside for it", !strip.open && strip.leaving)
+    }
+
+    @Test
     fun aWindowAskedForAloneLeavesTheOthersAtTheEdge() {
         val profile = DisplayProfiles.WIDE_CAR
         val panes = listOf(music, maps).map { Pane(it, PaneContent.App("com.example.${it.value}", HostingMode.EMBEDDED)) }

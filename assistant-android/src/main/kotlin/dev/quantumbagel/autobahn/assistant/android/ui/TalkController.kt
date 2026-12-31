@@ -9,6 +9,7 @@ import dev.quantumbagel.autobahn.assistant.select.SelectOutcome
 import dev.quantumbagel.autobahn.assistant.session.AssistantSession
 import dev.quantumbagel.autobahn.assistant.session.Subscription
 import dev.quantumbagel.autobahn.assistant.session.UserInput
+import dev.quantumbagel.autobahn.assistant.tool.Card
 import dev.quantumbagel.autobahn.assistant.tool.WhatToSay
 import dev.quantumbagel.autobahn.assistant.tools.AppActionTool
 import dev.quantumbagel.autobahn.assistant.tools.REMINDERS
@@ -126,7 +127,11 @@ class TalkController(
         val day = day ?: return
         val shown = mutable.value.entries.mapNotNull { (it as? ConversationEntry.Shown)?.shown?.card?.about }
         if (TIMERS in shown) mutable.update { TalkReducer.renewed(it, day.timersCard()) }
-        if (REMINDERS in shown) mutable.update { TalkReducer.renewed(it, day.remindersCard()) }
+        if (REMINDERS in shown) mutable.update { s ->
+            // The one the card is about keeps its place, so that nothing moves under a finger.
+            val card = s.entries.mapNotNull { (it as? ConversationEntry.Shown)?.shown?.card }.last { it.about == REMINDERS }
+            TalkReducer.renewed(s, day.remindersCard((card.shape as? Card.Rows)?.rows?.first()?.id))
+        }
     }
 
     /** Whether the capture that [m] ends was left alone and still heard no words. */

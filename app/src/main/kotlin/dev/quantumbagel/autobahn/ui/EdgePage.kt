@@ -3,8 +3,10 @@ package dev.quantumbagel.autobahn.ui
 
 import android.animation.ValueAnimator
 import androidx.annotation.StringRes
+import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.VisibilityThreshold
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -18,12 +20,18 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.exclude
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.sizeIn
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.shape.AbsoluteRoundedCornerShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -44,8 +52,11 @@ import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.graphics.RectangleShape
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
@@ -57,6 +68,8 @@ import androidx.compose.ui.semantics.paneTitle
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import dev.quantumbagel.autobahn.R
 import dev.quantumbagel.autobahn.app.AppContainer
@@ -97,12 +110,15 @@ internal class PageSlide {
  * A page that comes out of Autobahn's edge over the windows beside it, as high as they are; along the foot of a phone, as wide. The host
  * already pads for the edge, so that stays in reach and in sight. It can be pushed back, and a press anywhere else closes it.
  *
+ * With [most] it is a card instead: only as big as what is in it, at most so wide where the edge is at the side, and beside the end of the edge that has
+ * Talk. It grows and shrinks calmly with its content.
+ *
  * [title] heads only a page that is a step further in ([back]). [asks]: the question inside, which came up by itself, so a key already
  * on its way must not answer it, nor the one after it ([FocusSurface]).
  */
 @Composable
 internal fun EdgePage(
-    slide: PageSlide, shown: Boolean, title: String, still: Boolean, close: () -> Unit, back: (() -> Unit)? = null, asks: Any? = null, tag: String = "page",
+    slide: PageSlide, shown: Boolean, title: String, still: Boolean, close: () -> Unit, back: (() -> Unit)? = null, asks: Any? = null, tag: String = "page", most: Dp? = null,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     LaunchedEffect(slide, shown, still) { if (still) slide.at.snapTo(if (shown) 1f else 0f) else slide.at.animateTo(if (shown) 1f else 0f, SLIDE) }
@@ -118,8 +134,11 @@ internal fun EdgePage(
     val side = dock == DockPosition.START || dock == DockPosition.END || dock == null
     val sign = if (dock == DockPosition.END || dock == DockPosition.BOTTOM) -1 else 1
     BoxWithConstraints(Modifier.fillMaxSize().clipToBounds()) {
-        val long = if (side) minOf(PAGE_WIDTH, maxWidth - 56.dp) else minOf(maxOf(PAGE_HEIGHT, maxHeight * if (labelLines() > 1) UPRIGHT_LARGE else UPRIGHT), maxHeight - 56.dp)
-        val px = with(LocalDensity.current) { (long + 8.dp).toPx() }
+        val card = most != null
+        val long = if (side) minOf(most ?: PAGE_WIDTH, maxWidth - 56.dp) else minOf(maxOf(PAGE_HEIGHT, maxHeight * if (labelLines() > 1) UPRIGHT_LARGE else UPRIGHT), maxHeight - 56.dp)
+        val gap = with(LocalDensity.current) { 8.dp.toPx() }
+        // How far it goes to be out of sight. Read by the hand only.
+        val way = remember { floatArrayOf(1f) }
         if (shown) Box(
             Modifier.fillMaxSize()
                 // Keys have Close and Back; focus on what is outside could not be seen.
@@ -131,35 +150,49 @@ internal fun EdgePage(
             Modifier
                 .align(
                     when (dock) {
-                        DockPosition.END -> AbsoluteAlignment.TopRight
+                        DockPosition.END -> if (card) AbsoluteAlignment.BottomRight else AbsoluteAlignment.TopRight
                         DockPosition.BOTTOM -> Alignment.BottomCenter
+                        DockPosition.START -> if (card) AbsoluteAlignment.BottomLeft else AbsoluteAlignment.TopLeft
                         else -> AbsoluteAlignment.TopLeft
                     },
                 )
-                .then(if (side) Modifier.size(long, maxHeight) else Modifier.size(maxWidth, long))
+                .then(
+                    when {
+                        card && side -> Modifier.sizeIn(maxWidth = long + 8.dp, maxHeight = maxHeight)
+                        card -> Modifier.width(maxWidth).heightIn(max = long + 8.dp)
+                        side -> Modifier.size(long, maxHeight)
+                        else -> Modifier.size(maxWidth, long)
+                    },
+                )
+                .onSizeChanged { way[0] = (if (side) it.width else it.height) + gap }
                 .graphicsLayer {
-                    val by = (slide.at.value - 1) * px * sign
+                    val by = (slide.at.value - 1) * ((if (side) size.width else size.height) + gap) * sign
                     if (side) translationX = by else translationY = by
                 }
                 .draggable(
-                    rememberDraggableState { by -> scope.launch { slide.at.snapTo((slide.at.value + by * sign / px).coerceIn(0f, 1f)) } },
+                    rememberDraggableState { by -> scope.launch { slide.at.snapTo((slide.at.value + by * sign / way[0]).coerceIn(0f, 1f)) } },
                     if (side) Orientation.Horizontal else Orientation.Vertical,
                     onDragStopped = { speed ->
-                        val toward = speed * sign / px
+                        val toward = speed * sign / way[0]
                         if (slide.at.value + toward * 0.5f < 0.5f) close()
                         else scope.launch { slide.at.animateTo(1f, SLIDE, toward) }
                     },
                 )
                 // Windows end at the field between them, and so does this.
-                .background(palette.background.toColor())
-                .padding(end = if (dock == DockPosition.END || !side) 0.dp else 8.dp, start = if (dock == DockPosition.END) 8.dp else 0.dp)
+                .background(palette.background.toColor(), if (card) ring(dock) else RectangleShape)
+                .padding(
+                    start = if (dock == DockPosition.END) 8.dp else 0.dp, end = if (dock == DockPosition.END || !side) 0.dp else 8.dp,
+                    top = if (card && dock != DockPosition.TOP) 8.dp else 0.dp, bottom = if (card && dock == DockPosition.TOP) 8.dp else 0.dp,
+                )
                 .clip(RoundedCornerShape(16.dp))
                 .background(palette.surface.toColor())
                 .pointerInput(Unit) { awaitPointerEventScope { while (true) awaitPointerEvent() } }
                 .semantics { paneTitle = title }
                 .testTag(tag)
                 .focusRequester(focus).focusGroup()
-                .imePadding(),
+                .then(if (card && !still) Modifier.animateContentSize(GROW) else Modifier)
+                // The edge along the foot keeps it clear of the keyboard by as much already.
+                .windowInsetsPadding(WindowInsets.ime.exclude(WindowInsets(bottom = if (dock == DockPosition.BOTTOM) LocalRailEdge.current.thickness else 0.dp))),
         ) {
             if (back != null) Row(verticalAlignment = Alignment.CenterVertically) {
                 IconAction(R.drawable.ic_back, stringResource(R.string.action_back), onClick = back)
@@ -227,6 +260,17 @@ private const val UPRIGHT = 0.7f
 
 /** The same in large letters, which leave less of an answer in sight. */
 private const val UPRIGHT_LARGE = 0.9f
+
+/** The field that parts a card from the windows under it follows its corners. */
+private fun ring(dock: DockPosition?): Shape = when (dock) {
+    DockPosition.END -> AbsoluteRoundedCornerShape(topLeft = 24.dp)
+    DockPosition.BOTTOM -> RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp)
+    DockPosition.TOP -> RoundedCornerShape(bottomStart = 24.dp, bottomEnd = 24.dp)
+    else -> AbsoluteRoundedCornerShape(topRight = 24.dp)
+}
+
+/** What is in it grows with every few words, and with an answer all at once: both as slowly as it comes out. */
+private val GROW = spring(Spring.DampingRatioNoBouncy, stiffness = 305f, visibilityThreshold = IntSize.VisibilityThreshold)
 
 /** Critically damped, 0.36 s: what carries a window ([dev.quantumbagel.autobahn.render.Glide]). */
 private val SLIDE = spring<Float>(Spring.DampingRatioNoBouncy, stiffness = 305f)

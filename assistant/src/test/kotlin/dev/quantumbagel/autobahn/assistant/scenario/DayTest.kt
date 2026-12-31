@@ -87,7 +87,9 @@ class DayTest {
     fun remindersComeAtTheirTimeOrWithTheCarAndTakeAnAnswer() = runTest {
         val r = day()
         assertEquals("I'll remind you at 5:00 PM: Call Sam.", r.hear("Remind me at five to call Sam").reply)
-        assertEquals("I'll remind you when you park: Buy milk. Your car has to be connected for that.", r.hear("remind me to buy milk when I park").reply)
+        val bought = r.hear("remind me to buy milk when I park")
+        assertEquals("I'll remind you when you park: Buy milk. Your car has to be connected for that.", bought.reply)
+        assertEquals("the new one is in sight on its card", listOf("Buy milk", "Call Sam"), (bought.exec("reminder").result.shown!!.shape as Card.Rows).rows.map { it.title })
         assertEquals("I'll remind you every weekday at 8:00 AM: Take my pills.", r.hear("remind me every weekday at eight to take my pills").reply)
         assertEquals("3 reminders. Call Sam, at 5:00 PM. Take my pills, every weekday at 8:00 AM. Buy milk, when you park.", r.hear("What are my reminders?").reply)
 

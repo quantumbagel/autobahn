@@ -53,6 +53,16 @@ class WebTextTest {
         )
         assertEquals(listOf("Tram", "A tram runs on rails in a street.", "It stops.", "Tram", "Speed 70 km/h"), article.paragraphs.map { it.substringBefore(" Really.") })
 
+        // Such an article was begun long ago and is as old as its last change. News keeps the day it came out.
+        fun dates(type: String, changed: String) = HtmlPage.read(
+            "https://wiki.example.test/Tram", """<script type="application/ld+json">{"@type":"$type","datePublished":"2002-04-04T00:00:00Z"$changed}</script><p>A tram.""",
+            nowMs = WebTimes.parse("2026-12-30")!!,
+        ).let { it.publishedAtMs to it.updatedAtMs }
+        val (begun, lately) = WebTimes.parse("2002-04-04") to WebTimes.parse("2026-12-20")
+        assertEquals(null to lately, dates("Article", ""","dateModified":"2026-12-20""""))
+        assertEquals(null to null, dates("Article", ""))
+        assertEquals(begun to lately, dates("NewsArticle", ""","dateModified":"2026-12-20""""))
+
         // Whatever comes, it ends, and soon.
         listOf("<".repeat(300_000), "<div>".repeat(200_000) + "x", "<a ".repeat(100_000), "<script>".repeat(50_000), "&#".repeat(200_000), "<p title='", "")
             .forEach { HtmlPage.read("https://a.example.test", it) }

@@ -26,7 +26,9 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.wrapContentHeight
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
@@ -63,6 +65,7 @@ import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextOverflow
@@ -388,7 +391,7 @@ private fun Modifier.stop(car: Boolean, around: Boolean = true): Modifier {
 }
 
 /** Lets what follows reach over its place by this much on every side. */
-private fun Modifier.outset(x: Dp, y: Dp) = layout { inner, limits ->
+internal fun Modifier.outset(x: Dp, y: Dp) = layout { inner, limits ->
     val (dx, dy) = x.roundToPx() to y.roundToPx()
     val placed = inner.measure(limits.offset(2 * dx, 2 * dy))
     layout(placed.width - 2 * dx, placed.height - 2 * dy) { placed.place(-dx, -dy) }
@@ -403,10 +406,12 @@ internal val RING_ROOM = 6.dp
  * The visible side of `ConfirmationPort`: exactly what will happen, then No and the affirmative answer side by side. A message has
  * who gets it and all of its words above them, and Change between them: on the phone it is typed over, in the car it is said.
  * Only a press on the affirmative or a spoken yes runs it. Stop answers No; closing Talk answers nothing.
- * That a step can cost money is said first: the question itself only names the control. Without [answers] the buttons stand somewhere else.
+ * That a step can cost money is said first: the question itself only names the control. In the car the buttons are not in here, but under it. [more] scrolls with it.
  */
 @Composable
-internal fun Question(state: TalkUiState, c: ConfirmationUi, onIntent: (TalkIntent) -> Unit, car: Boolean) {
+internal fun Question(
+    state: TalkUiState, c: ConfirmationUi, onIntent: (TalkIntent) -> Unit, car: Boolean, modifier: Modifier = Modifier, more: @Composable () -> Unit = {},
+) {
     val type = MaterialTheme.typography
     val draft = c.draft
     var typing by remember(c.id) { mutableStateOf(false) }
@@ -414,48 +419,57 @@ internal fun Question(state: TalkUiState, c: ConfirmationUi, onIntent: (TalkInte
         mutableStateOf(draft?.words?.text.orEmpty().let { TextFieldValue(it, TextRange(it.length)) })
     }
     val text = if (typing) typed.text else draft?.words?.text
-    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        Column(
-            Modifier.fillMaxWidth().semantics { liveRegion = LiveRegionMode.Polite },
-            verticalArrangement = Arrangement.spacedBy(12.dp),
-        ) {
-            if (c.kind == ConsequenceKind.SPEND_MONEY) Row(verticalAlignment = Alignment.CenterVertically) {
-                WarningMark(car)
-                Spacer(Modifier.width(8.dp))
-                Reading(stringResource(R.string.assistant_confirm_cost), if (car) type.titleLarge else type.titleMedium, car)
-            }
-            // Never cut short, any of it: this is the whole of what a yes allows.
-            val title = if (c.goes && draft != null) stringResource(R.string.assistant_goes_message) else if (c.goes) c.whatWillHappen else asked(c.whatWillHappen)
-            Reading(title, if (car) type.titleLarge else type.titleMedium, car, Modifier.fillMaxWidth())
-            if (draft != null) Column(Modifier.fillMaxWidth()) {
-                Reading(stringResource(R.string.assistant_draft_to, draft.name), if (car) type.titleLarge else type.titleMedium, car)
-                Text(draft.how, style = if (car) type.bodyLarge else type.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            }
-            if (draft != null && !typing) Block { Reading(draft.words.text, if (car) type.titleLarge else type.bodyLarge, car) }
-        }
-        if (typing) {
-            val focus = remember { FocusRequester() }
-            LaunchedEffect(focus) { focus.requestFocus() }
-            OutlinedTextField(
-                typed,
-                {
-                    if (it.text != typed.text) onIntent(TalkIntent.Edit(c.id, it.text))
-                    typed = it
-                },
-                Modifier.fillMaxWidth().focusRequester(focus),
-                label = { Text(stringResource(R.string.assistant_draft_text)) }, textStyle = type.bodyLarge,
-            )
-        }
-        confirmNote(c)?.let { Caption(stringResource(it), car) }
-        // The car has them under all this, where they stay in sight.
-        if (!car) AnswerButtons(state, c, onIntent, car = false, text, typing) {
+    val answers: @Composable () -> Unit = {
+        AnswerButtons(state, c, onIntent, car = false, text, typing) {
             onIntent(TalkIntent.Hold(c.id))
             typing = true
         }
-        // Something else was pressed or typed meanwhile: why nothing came of it.
-        val pending = state.notice == TalkNotice.CONFIRMATION_PENDING
-        val hint = if (pending) noticeText(TalkNotice.CONFIRMATION_PENDING) else if (c.goes) R.string.assistant_goes_hint else answerHint(state)
-        Caption(stringResource(hint), car)
+    }
+    // The answers stay in sight under what scrolls, unless a keyboard or large letters on a phone on its side leave no room for both.
+    val apart = !car && !typing && !(lowPhone() && labelLines() > 1)
+    Column(modifier, verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Column(
+            if (car) Modifier else Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            Column(
+                Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                if (c.kind == ConsequenceKind.SPEND_MONEY) Row(verticalAlignment = Alignment.CenterVertically) {
+                    WarningMark(car)
+                    Spacer(Modifier.width(8.dp))
+                    Reading(stringResource(R.string.assistant_confirm_cost), if (car) type.titleLarge else type.titleMedium, car)
+                }
+                // Never cut short, any of it: this is the whole of what a yes allows.
+                val title = when {
+                    draft != null -> stringResource(if (c.goes) R.string.assistant_goes_message else R.string.assistant_draft_send, draft.name)
+                    c.goes -> c.whatWillHappen
+                    else -> asked(c.whatWillHappen)
+                }
+                Reading(title, if (car) type.titleLarge else type.titleMedium, car)
+                // The words matter more than how they go.
+                if (draft != null && !typing) Reading(draft.words.text, if (car) type.titleLarge.copy(fontWeight = FontWeight.Normal) else type.bodyLarge, car)
+                if (draft != null) Text(draft.how, style = if (car) type.bodyLarge else type.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            if (typing) {
+                val focus = remember { FocusRequester() }
+                LaunchedEffect(focus) { focus.requestFocus() }
+                OutlinedTextField(
+                    typed,
+                    {
+                        if (it.text != typed.text) onIntent(TalkIntent.Edit(c.id, it.text))
+                        typed = it
+                    },
+                    Modifier.fillMaxWidth().focusRequester(focus),
+                    label = { Text(stringResource(R.string.assistant_draft_text)) }, textStyle = type.bodyLarge,
+                )
+            }
+            confirmNote(c)?.let { Caption(stringResource(it), car) }
+            // The car has them under all this.
+            if (!car && !apart) answers()
+            more()
+        }
+        if (apart) answers()
     }
 }
 

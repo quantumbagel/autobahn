@@ -32,12 +32,12 @@ val PaneContent.key: String
 /**
  * All apps lie in one run that begins beside the sets and goes on away from them: first the picked ones, then the rest from A to Z, down
  * and then across. The last column in sight is cut in half, so it is plain that there is more. Moving along it takes the sets out of the
- * way; with the edge along the foot they lie below it and stay.
+ * way; with the edge along the foot they lie below it and stay. [foot] is left free under it.
  *
  * [apps] are in the order of their names, [first] the ones to pick from, most wanted first. All of it is in dp of the display.
  */
 @Immutable
-internal class AppRun(plan: FarPlan, apps: List<DeskApp>, first: List<String>, sets: Boolean, head: Double) {
+internal class AppRun(plan: FarPlan, apps: List<DeskApp>, first: List<String>, sets: Boolean, head: Double, foot: Double = 0.0) {
     /** Where the run and the list of open apps go. */
     val view: RectDp
 
@@ -61,7 +61,7 @@ internal class AppRun(plan: FarPlan, apps: List<DeskApp>, first: List<String>, s
         val upright = plan.upright
         val beside = if (!sets) FarPlan.INSET else FarPlan.INSET + plan.small * plan.long + if (upright) ICONS + SHUT + 32 else SHUT + 8
         val box = plan.at(beside, if (upright) 0.0 else 4.0, plan.long - beside - 8, if (upright) plan.cross else plan.cross - 8)
-        view = RectDp(box.x, box.y + head, box.width, (box.height - head - UNDER).coerceAtLeast(1.0))
+        view = RectDp(box.x, box.y + head, box.width, (box.height - head - UNDER - foot).coerceAtLeast(1.0))
         val start = view.x - plan.content.x
         seen = if (plan.dock == DockPosition.END) view.width + 8 else plan.content.width - start
         val rows = floor(view.height / if (upright) 118 else 88).toInt().coerceIn(1, 5)

@@ -1,7 +1,17 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package dev.quantumbagel.autobahn.assistant.android.settings
 
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import dev.quantumbagel.autobahn.assistant.android.R
@@ -73,7 +83,16 @@ internal fun PrivacyPage(state: AssistantSettingsUiState, onIntent: (SettingsInt
     Facts(R.string.assistant_ui_privacy_services, R.string.assistant_privacy_search, R.string.assistant_privacy_media)
 
     Section(stringResource(R.string.assistant_ui_privacy_phone))
-    Disclosure(stringResource(R.string.assistant_recording_title), recordingSummary(state)) { Recordings(state, onIntent) }
+    val place = remember { BringIntoViewRequester() }
+    var open by remember { mutableStateOf(state.atRecordings) }
+    if (state.atRecordings) LaunchedEffect(Unit) {
+        // Once it has its place.
+        withFrameNanos {}
+        place.bringIntoView()
+    }
+    Box(Modifier.bringIntoViewRequester(place)) {
+        Disclosure(stringResource(R.string.assistant_recording_title), recordingSummary(state), open, { open = !open }) { Recordings(state, onIntent) }
+    }
     Facts(R.string.assistant_ui_privacy_kept, R.string.assistant_workflows_local, R.string.assistant_privacy_never)
 }
 

@@ -30,6 +30,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
@@ -40,6 +41,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import dev.quantumbagel.autobahn.R
 import dev.quantumbagel.autobahn.app.AppContainer
+import dev.quantumbagel.autobahn.assistant.android.ui.talkWidth
 import dev.quantumbagel.autobahn.core.screen.DockPosition
 import dev.quantumbagel.autobahn.day.DuePanel
 import dev.quantumbagel.autobahn.banners.IncomingCall
@@ -80,7 +82,7 @@ internal fun RoadOverlay(container: AppContainer) {
     // Beside Talk where there is room, so that both can be read and closed. In the middle it would lie over it.
     val talking = container.assistant.openOn.collectAsState().value == if (onCar) TalkSurfaceKind.CAR else TalkSurfaceKind.PHONE
     BoxWithConstraints(Modifier.fillMaxSize().padding(LocalRailEdge.current.room())) {
-        val left = maxWidth - PAGE_WIDTH
+        val left = if (talking) maxWidth - 8.dp - talkWidth(container.assistant.runtime.talk.collectAsState().value, LocalDensity.current.fontScale) else maxWidth
         val beside = talking && LocalRailEdge.current.dock.let { it != DockPosition.BOTTOM && it != DockPosition.TOP } && left >= LEAST
         val at = Modifier.align(
             when {

@@ -79,8 +79,19 @@ Autobahn as the home app, secure apps in a window, and signing a release with a 
   sounds or how well it hears. What was rebuilt after that was looked at the same way that evening, on another emulator (Android 17, 1080 x 2400): the first minutes of a new user, the setup in three steps with each service chosen, Ready for the car,
   Apps, Privacy, When to ask, the examples and What can I say?, Talk on its side with the keyboard open, and a timer and a reminder that come due on the phone and on the simulated car. Most of what was wrong is fixed and was looked at again. Nine
   requests were made with `claude-sonnet-5-6` set up and a stand-in recognizer: questions, a reminder, a timer, an app and three settings pages. All did what was asked. The phone understood some of them itself, and at least five went to the model.
-  **Not looked at:** an article, a reminder and a ringing timer in the car after their last fixes, Privacy, Apps and Memory in the largest letters, the settings at night, the new pages gone through with the knob, a whole setup with a real key,
+  **Not looked at:** an article and a reminder in the car after their last fixes, Privacy, Apps and Memory in the largest letters, the settings at night, the new pages gone through with the knob, a whole setup with a real key,
   a card with real search results, and all of it on a real device. [Steps](DEVICE_CHECKS.md#an-hour-with-a-tablet).
+- **Talk as big as what it says, and Home with the apps** (2026-12-30) were looked at on the emulator, over a map and a music app that are only stand-ins: a simulated wide and a small car display, the phone upright and on its side, by day and at
+  night, with normal and the largest letters, with the knob, and in slowed films, one of them interrupted. Talk covers this much of the display, before and now:
+
+  | | Before, always | A few words | A question | A long message | Two long names |
+  | --- | --- | --- | --- | --- | --- |
+  | Wide car display | 33 % | 3 % | 13 % | 43 % | 31 % |
+  | Small car display | 47 % | 3 % | 20 % | 64 % | 46 % |
+  | Phone upright | 65 % | 17 % | 21 % | 42 % | 28 % |
+  | Phone on its side | 41 % | 16 % | | 58 % | 50 % |
+
+  A long message covers more than before in the car, because all of it is shown now. The AI service, the recognizer and the voice were stand-ins. **Not looked at:** real apps behind it, an article, a recording of a workflow, TalkBack, a tablet, and any real device.
 - **Private data on the phone.** No live model has been told that a result stays on the phone, and login codes have only been tried with made-up messages.
 - **What people can say** (2026-12-30). Of the 60 sentences on the page What can I say?, 15 are understood by the phone itself, and did what they say when they were run once on a computer with stand-ins. The other 45 need a model. As a list they haven't been
   tried with a live one, though the live benchmark and the voice runs below had many like them.

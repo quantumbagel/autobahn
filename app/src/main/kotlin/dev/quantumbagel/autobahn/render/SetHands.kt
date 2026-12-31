@@ -164,6 +164,8 @@ internal fun Modifier.setHands(hands: Hands, enabled: Boolean): Modifier {
                             !onEdge && inRows && x0 >= hands.run.view.x && !across -> if (strip.listing) Hold.ROWS else null
                             !onEdge && inRows && !plan.upright && strip.listing -> Hold.ROWS
                             !across -> Hold.ROLL
+                            // With nothing open there is nothing to come near to.
+                            strip.bare -> null
                             else -> Hold.ZOOM
                         }
                         startX = x

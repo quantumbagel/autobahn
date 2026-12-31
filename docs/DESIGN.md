@@ -78,10 +78,8 @@ style. Don't use emoji or text glyphs as icons.
 - `PrimaryButton`: one per screen or sheet. `SecondaryButton`: everything else.
 - `IconAction`: icon only, with a content description and a full-size target.
 - Talk's cards (`ui/TalkCards.kt` in `:assistant-android`): rows, facts and texts, for every tool. A new result picks one of them.
-- `EdgePage`: a page that comes out of the edge over the window beside it, as high as the windows are. Along the foot of an upright display it is as wide, and
-  70 % as high: an answer or a list there is longer than a window is high.
-- In the car, the answers to a question of the assistant's stand at the foot of its page and never scroll away, however long the message is. In letters above 130 % they
-  scroll with it.
+- `EdgePage`: what comes out of the edge over the windows beside it. The notifications are a page as high as the windows. Talk is a card, only as big as what it says
+  ([Talk](#talk)).
 - A button on a raised row or panel has the surface's tone (`onCard`). In its own it can't be told from the row.
 - `SheetFrame`: a question over the dashboard, as tall as its content. It never covers the edge.
 - `Page`, `PlainPage`, `SectionTitle`, `Body`, `StatusRow`. An empty list says so in a `Body` line.
@@ -171,6 +169,24 @@ The time opens a page out of the edge, over the window beside it: the notificati
 - Day or night, the connection and everything else are in Settings on the phone.
 - A page can be pushed back into the edge. A press beside it closes it.
 
+## Talk
+
+Talk is **as big as what it says**, and the apps stay in sight around it. It stands beside its key at the edge. An answer of four words is one line high.
+
+- **No parts that say nothing**: no title, no row for an icon, no button that does what the key at the edge does. In the car there is no microphone on the card and no
+  cross: the key is lit while it listens, and a touch beside the card or Back closes it.
+- **On the phone one row is at its foot**: a text field with the microphone in it. "Listening", the words as they are heard and how to answer a question stand in that field.
+- **It gets wider before it scrolls**: 384 dp, and up to 640 for a long text and in large letters. It is never higher than the windows, or than 70 % of an upright phone (90 % in
+  large letters).
+- **The answers to a question are right under it** and never scroll away. The words of a message come before how it is sent.
+- **Rows that don't fit** are cut, so it is plain that there are more.
+- **It grows calmly.** Its width follows the words that are heard in steps, and it doesn't go back into the edge while it works on what was just said.
+
+## Home with nothing open
+
+The Apps page stays out for as long as nothing is open: the same apps, in the same order, with the same gestures, on the phone and in the car. There is nothing to close and no
+**New set**, because the first app starts one. On a phone where the assistant was never set up, one line under the apps leads there. The first window takes its place.
+
 ## App windows first
 
 The [required setup](../DECISIONS.md#app-windows) fills the phone before the first question or Home. Show the live connection
@@ -181,8 +197,8 @@ car display to the phone. See [crash recovery](#when-something-fails).
 
 ## Setup
 
-On first launch, choose where to use Autobahn, and configure the car if you chose one. Then Home opens with nothing in it but **Open an
-app**. The car step's main action is importing a certificate. Skipping it is always possible, and secondary. What a certificate is waits
+On first launch, choose where to use Autobahn, and configure the car if you chose one. Then Home opens with
+[the apps to open](#home-with-nothing-open). The car step's main action is importing a certificate. Skipping it is always possible, and secondary. What a certificate is waits
 behind **What is this?**, but that production cars will probably refuse one made on the phone stands beside the button that makes it.
 
 In Settings, Setup lists items that need attention first, optional features next and completed steps behind a disclosure.

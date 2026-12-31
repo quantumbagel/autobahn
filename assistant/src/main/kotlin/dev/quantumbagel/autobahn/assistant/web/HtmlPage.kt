@@ -38,12 +38,14 @@ object HtmlPage {
     private val UPDATED = listOf("article:modified_time", "og:updated_time", "datemodified", "last-modified")
     private val JSON_PUBLISHED = Regex("\"datePublished\"\\s*:\\s*\"([^\"]{8,40})\"")
     private val JSON_UPDATED = Regex("\"dateModified\"\\s*:\\s*\"([^\"]{8,40})\"")
+    private val JSON_NEWS = Regex("\"@type\"\\s*:\\s*\\[?[^\\]}:]{0,80}(News|Blog)")
+    private const val YEAR = 365 * 24 * 3_600_000L
     private val SPACES = Regex("[\\s\\u00a0]+")
 
     /** Without a width of their own, or not to be seen at all. Some scripts need the two joiners. */
     private val UNSEEN = Regex("(?![\\s\\u200c\\u200d])[\\p{Cc}\\p{Cf}]")
 
-    fun read(url: String, html: String): WebPage = Reader(html).read(url)
+    fun read(url: String, html: String, nowMs: Long = System.currentTimeMillis()): WebPage = Reader(html).read(url, nowMs)
 
     /** A page that is text already. */
     fun plain(url: String, text: String): WebPage =
@@ -64,8 +66,9 @@ object HtmlPage {
         private var published: Long? = null
         private var updated: Long? = null
         private var firstTime: Long? = null
+        private var news = false
 
-        fun read(url: String): WebPage {
+        fun read(url: String, nowMs: Long): WebPage {
             while (at < html.length && kept < MOST_CHARS) {
                 val next = html.indexOf('<', at).let { if (it < 0) html.length else it }
                 if (next > at) words(html.substring(at, next))
@@ -79,13 +82,17 @@ object HtmlPage {
             val read = from.filter { it.links < 0.6 || it.text.length > ENOUGH || it.text.any(Char::isDigit) }
                 .sortedBy { it.beside }.map { it.text }
             fun dated(keys: List<String>) = keys.firstNotNullOfOrNull { WebTimes.parse(meta[it]) }
+            val begun = dated(PUBLISHED) ?: published ?: firstTime
+            val changed = dated(UPDATED) ?: updated
+            // An article of an encyclopedia is as old as its last change. News is as old as the day it came out, whatever was corrected since.
+            val old = !news && "article:published_time" !in meta && begun != null && if (changed != null) changed - begun > YEAR else nowMs - begun > 3 * YEAR
             return WebPage(
                 url = url,
                 title = (meta["og:title"] ?: named ?: headline)?.let(::tidy)?.takeIf { it.isNotEmpty() },
                 about = (meta["og:description"] ?: meta["description"])?.let(::tidy)?.takeIf { it.isNotEmpty() },
                 paragraphs = read.filterIndexed { i, line -> i == 0 || line != read[i - 1] },
-                publishedAtMs = dated(PUBLISHED) ?: published ?: firstTime,
-                updatedAtMs = dated(UPDATED) ?: updated,
+                publishedAtMs = begun.takeUnless { old },
+                updatedAtMs = changed,
             )
         }
 
@@ -172,6 +179,7 @@ object HtmlPage {
                 name == "script" && "ld+json" in type -> {
                     if (published == null) published = JSON_PUBLISHED.find(inside)?.let { WebTimes.parse(it.groupValues[1]) }
                     if (updated == null) updated = JSON_UPDATED.find(inside)?.let { WebTimes.parse(it.groupValues[1]) }
+                    if (JSON_NEWS.containsMatchIn(inside)) news = true
                 }
             }
         }

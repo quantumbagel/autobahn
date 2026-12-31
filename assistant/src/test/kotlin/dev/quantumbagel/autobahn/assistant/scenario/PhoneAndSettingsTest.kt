@@ -98,7 +98,7 @@ class PhoneAndSettingsTest {
         }
         assertEquals("It's open: Settings, Dashboard, Layouts.", r.use("autobahn", "action" to "open_page", "page" to "layouts").second)
         val page = r.registry["autobahn"]!!.params.single { it.name == "page" }.description
-        for ((old, now) in mapOf("record what happens" to "private_data", "media access" to "app_permissions", "assisted control" to "app_permissions")) {
+        for ((old, now) in mapOf("record what happens" to "recordings", "media access" to "app_permissions", "assisted control" to "app_permissions")) {
             assertTrue("$old is found by its old name: $page", Regex("$now is also: [^.]*$old").containsMatchIn(page))
         }
         r.own.onCar = true

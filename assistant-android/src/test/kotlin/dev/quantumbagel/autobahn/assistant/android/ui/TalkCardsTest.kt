@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package dev.quantumbagel.autobahn.assistant.android.ui
 
+import dev.quantumbagel.autobahn.assistant.android.R
+import dev.quantumbagel.autobahn.assistant.android.audio.RecognitionMode
 import dev.quantumbagel.autobahn.assistant.android.settle
 import dev.quantumbagel.autobahn.assistant.day.Deadline
 import dev.quantumbagel.autobahn.assistant.fake.AssistantRig
@@ -21,6 +23,7 @@ import dev.quantumbagel.autobahn.assistant.tool.ResultItem
 import dev.quantumbagel.autobahn.assistant.tool.ResultStatus
 import dev.quantumbagel.autobahn.assistant.tool.Row
 import dev.quantumbagel.autobahn.assistant.tool.ToolResult
+import dev.quantumbagel.autobahn.assistant.voice.MicState
 import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.json.JsonPrimitive
 import org.junit.Assert.assertEquals
@@ -51,6 +54,14 @@ class TalkCardsTest {
             answer = AnswerView(listOf(answer), setOf(found.resultId)),
         )
         assertEquals(listOf("List", "Sources"), TalkReducer.turnFinished(TalkUiState(), turn, null).cards.map { it.card.title })
+    }
+
+    @Test
+    fun whoHearsIsSaidUntilTheFirstRequestAndAPausedMicrophoneAlwaysSaysWhy() {
+        val open = TalkUiState(mic = MicState.LISTENING, recognition = RecognitionMode.RECOGNIZER_SERVICE)
+        assertEquals(R.string.assistant_hears_phone_service, voiceNote(open.copy(firstTime = true), carMicrophone = false))
+        assertNull(voiceNote(open, carMicrophone = false))
+        assertEquals(R.string.assistant_mic_waits, voiceNote(open.copy(mic = MicState.MUTED_BY_POLICY), carMicrophone = false))
     }
 
     @Test

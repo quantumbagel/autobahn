@@ -165,14 +165,12 @@ class S1_FirstLaunchTest {
         assertNull(Device.node(Device.string(R.string.edge_last), within = edge))
         assertNull(Device.node(Device.string(R.string.edge_talk), within = edge))
 
-        // A person's first launch opens with nothing but the way to the apps. This suite's starts with windows to press
+        // A person's first launch opens with the apps to open. This suite's starts with windows to press
         // (`testLayout`), so the empty one is put there first.
         Device.container.controller.onIntent(EditIntent.UseLayout(DefaultScreens.empty().layout, announce = false))
         Device.await("nothing is open") { Device.home.document!!.layout.isBare }
         Device.screenshot("s1-home-first", activity)
-        Device.tapNode(Device.string(R.string.desk_empty))
-        Device.awaitStill(Device.string(R.string.sets_new))
-        Device.closeApps()
+        Device.awaitStill(Device.string(R.string.sets_apps))
 
         // The developer test layout for the rest: each window drawn in its solved pane.
         Device.developer.useTestLayout()

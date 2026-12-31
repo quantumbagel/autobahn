@@ -161,11 +161,11 @@ private fun Day.stateOf(r: Reminder): String = when {
     else -> whenOf(r)
 }
 
-/** All reminders as they are now, for the same reason as [timersCard]. */
-fun Day.remindersCard(): Card = Card(
+/** All reminders as they are now, for the same reason as [timersCard]. [first]: the id of the one it is about, which stands before the others. */
+fun Day.remindersCard(first: String? = null): Card = Card(
     "Reminders",
     Card.Rows(
-        remindersInOrder().map { r ->
+        remindersInOrder().sortedBy { REMINDER_ID + it.id != first }.map { r ->
             val id = REMINDER_ID + r.id
             Row(r.text, stateOf(r).replaceFirstChar { it.uppercase() }, id, action = CardAction("Done", REMINDER, obj("action" to if (r.once) "remove" else "done", "reminder" to id)))
         }.ifEmpty { listOf(Row("No reminders")) },
@@ -345,7 +345,7 @@ class ReminderTool(day: Day) : DayTool(day) {
                 val car = if (r.due is Due.On && !day.device.inCar) " Your car has to be connected for that." else ""
                 ctx.result(
                     this, ResultStatus.OK, withTrouble("I'll remind you ${day.whenOf(r)}: ${ended(r.text)}$car"), items = listOf(item(r)),
-                    facts = did("added"), outsideWords = true, card = day.remindersCard(), textFrom = from(r.said),
+                    facts = did("added"), outsideWords = true, card = day.remindersCard(REMINDER_ID + r.id), textFrom = from(r.said),
                 ).copy(undo = undo)
             }
 
@@ -384,7 +384,7 @@ class ReminderTool(day: Day) : DayTool(day) {
     private fun ended(text: String) = if (text.last() in ".!?") text else "$text."
 
     private fun answered(ctx: ToolContext, words: String, r: Reminder, what: String, undo: String) =
-        ctx.result(this, ResultStatus.OK, words, facts = did(what), outsideWords = true, card = day.remindersCard(), textFrom = from(r.said)).copy(undo = undo)
+        ctx.result(this, ResultStatus.OK, words, facts = did(what), outsideWords = true, card = day.remindersCard(REMINDER_ID + r.id), textFrom = from(r.said)).copy(undo = undo)
 
     private fun sorted(): List<Reminder> = day.remindersInOrder()
 

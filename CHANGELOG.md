@@ -15,6 +15,7 @@ Autobahn puts your own apps side by side, such as a map next to your music: on y
 
 - **Windows.** Drag the line between two apps to resize them, or push one into the edge to put it away. **Undo** is there for a few seconds.
 - **Sets.** Apps that stand together stay together. Go back and forth between sets with one press, and save one under a name.
+- **Home** shows your apps while nothing is open.
 - **The edge** has the time, the next turn, what's playing, the last set, Talk and your apps. Pull a message, the next turn or a song out of it as a window.
 - **Automations,** such as opening your music whenever you park.
 

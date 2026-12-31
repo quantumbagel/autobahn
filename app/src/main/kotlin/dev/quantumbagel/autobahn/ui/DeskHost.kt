@@ -37,6 +37,7 @@ import dev.quantumbagel.autobahn.media.Playback
 import dev.quantumbagel.autobahn.media.Transport
 import dev.quantumbagel.autobahn.panes.AppDisplay
 import dev.quantumbagel.autobahn.places.routeAhead
+import dev.quantumbagel.autobahn.prefs.SettingsPage
 import dev.quantumbagel.autobahn.render.DashboardState
 import dev.quantumbagel.autobahn.render.DeskApp
 import dev.quantumbagel.autobahn.render.DeskApps
@@ -44,6 +45,7 @@ import dev.quantumbagel.autobahn.render.DeskAsk
 import dev.quantumbagel.autobahn.render.DeskSurface
 import dev.quantumbagel.autobahn.render.EdgePlace
 import dev.quantumbagel.autobahn.render.EdgeState
+import dev.quantumbagel.autobahn.render.HomeWay
 import dev.quantumbagel.autobahn.render.RailTalk
 import dev.quantumbagel.autobahn.render.key
 import kotlinx.coroutines.Dispatchers
@@ -142,6 +144,16 @@ private fun deskApps(own: String, container: AppContainer, doc: ScreenDocument, 
     }
 }
 
+/** On a phone where the assistant was never set up, the way there. */
+@Composable
+private fun assistantWay(container: AppContainer, car: Boolean): HomeWay? {
+    val offered by container.assistant.offered.collectAsState()
+    val enabled by container.assistant.enabled.collectAsState()
+    if (car || enabled || !offered) return null
+    val words = stringResource(R.string.home_assistant)
+    return remember(words) { HomeWay(words, R.drawable.ic_mic) { container.phonePages.open(SettingsPage.ASSISTANT) } }
+}
+
 /** The desk of one display, with what its edge does. */
 @Composable
 internal fun DeskHost(
@@ -164,6 +176,7 @@ internal fun DeskHost(
         state, profile, container.environment, send, modifier, edge = edge, apps = deskApps(own, container, state.document, edge.playing?.takeIf { it.on }?.packageName, onOpenSettings != null),
         car = car, memory = container.controller.deskMemory(if (car) AppDisplay.CAR else AppDisplay.PHONE), ask = workspace.ask, onFar = { workspace.far = it }, onOwn = { if (it == own) onOpenSettings?.invoke(); it == own },
         onUndo = { ui.offer?.let { send(EditIntent.TakeBack(it)) } },
+        way = assistantWay(container, car),
         onPage = { place ->
             when (place) {
                 EdgePlace.NOW -> { if (!frame.workspace.center) frame.alerts(); true }

@@ -297,7 +297,7 @@ object TalkReducer {
     fun ended(s: TalkUiState): TalkUiState =
         s.copy(
             entries = emptyList(), clarification = null, confirmation = null, busy = false,
-            notice = null, hiddenEarlier = 0,
+            notice = null, hiddenEarlier = 0, failure = null,
         )
 
     fun stopped(s: TalkUiState): TalkUiState = confirmation(s, null).copy(busy = false)

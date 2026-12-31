@@ -27,7 +27,7 @@
     <string name="assistant_people_text_refused">Android didn’t take it</string>
 
     <!-- Where the person chose not to be asked: what happens next is shown for a few seconds, and can be stopped. -->
-    <string name="assistant_goes_message">Sending in a moment</string>
+    <string name="assistant_goes_message">Sending to %1$s in a moment</string>
     <string name="assistant_goes_cancel">Cancel</string>
     <string name="assistant_goes_hint">Goes by itself in a few seconds. To stop it, tap Cancel, or tap the microphone and say stop.</string>
 
