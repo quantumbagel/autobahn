@@ -249,14 +249,13 @@ class PrivacyBoundaryTest {
     }
 
     @Test
-    fun aLoginCodeInAMessageNeverGoesOutThoughMessagesDo() = runTest {
+    fun aMessageGoesOutAsItIsUnlessMessagesStayOnThePhone() = runTest {
         val inbox = listOf("Examplebank: 482913 is your login code", "Sam: dinner at Harbor Cafe, 1400 Main Street")
         val provider = ScriptedProvider(listOf(step(call("read_messages")), say("Two messages.")))
         val r = rig(provider = provider, extraTools = listOf(ReadOutTool("read_messages", OutsideText.MESSAGE) { inbox }))
         r.session.submit(UserInput.Typed("what's new?"))
         val all = sent(provider)
-        assertFalse(all, "482913" in all)
-        assertTrue(all, "Examplebank: [login code, only on the phone] is your login code" in all && "1400 Main Street" in all)
+        for (message in inbox) assertTrue("$message in $all", message in all)
         r.kept = setOf(PrivateData.MESSAGES)
         r.session.end()
         provider.enqueue(step(call("read_messages", "completes_request" to true)))

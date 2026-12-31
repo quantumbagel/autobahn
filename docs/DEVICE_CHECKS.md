@@ -466,5 +466,5 @@ Nothing here has been tried on a device. Use a test account with two calendars, 
 3. **Cost and time,** with a spending limit, keeping only counts and times: for each task whose effect was verified, the requests, the time from the end of speech to the first useful reply and to the end, rate limits and tokens (a missing
    count is unknown, not zero). Once cold, once warm. Divide all spending, failures too, by the tasks that worked.
 4. **Record what happens** for ten minutes, with an app it operates. Touch that app while it works. Then `python3 tools/assistant_log.py pull` and `show`: every turn is there, a touch says which event it was, and nothing Autobahn did
-   itself counts as one. Say a made-up password and open a page to pay on: neither is in the file. Share a recording with a mail app, delete them, and look with `run-as` that both folders are gone. Kill the app in the
+   itself counts as one. Say a made-up password and open a page to pay on: both are in the file, your provider key isn't. Share a recording with a mail app, delete them, and look with `run-as` that both folders are gone. Kill the app in the
    middle of a turn: the file ends there and can be read.

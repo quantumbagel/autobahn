@@ -76,7 +76,8 @@ Autobahn as the home app, secure apps in a window, opening a saved layout with t
   service, recognizer and voice were stand-ins, except for nine requests with `claude-sonnet-5-6`, which all did what was asked. **Not looked at:** Privacy, Apps and Memory in the largest letters, the settings at night, a card with real search
   results, TalkBack, a tablet held upright, and all of it on a real device. [Steps](DEVICE_CHECKS.md#an-hour-with-a-tablet).
 - **Talk's size.** A few words cover 3 % of a wide car display and 17 % of an upright phone; a question 13 % and 21 %; a long message up to 64 % of a small car display.
-- **Private data on the phone.** No live model has been told that a result stays on the phone, and login codes have only been tried with made-up messages.
+- **Private data on the phone.** No live model has been told that a result stays on the phone.
+- **Passwords and payments in apps.** Fields for them are read and filled in, and what pays asks, in tests with stand-ins only. Nobody has looked yet at what a real app's page tells, nor heard whether Android's recognizer leaves strong words as they are.
 - **What people can say.** Of the 60 sentences on the page What can I say?, 15 are understood by the phone itself and did what they say with stand-ins. The other 45 need a model and haven't been tried as a list.
 - **Games and other apps that draw their own buttons.** Live models were shown pictures of a game that test code draws: `claude-sonnet-5-6` did 9 of 9, `gpt-6-luna` 8 of 9 and `claude-haiku-5-5` 7 of 9. No picture of a real app has been taken or
   sent, and nobody knows yet whether a tap lands where the picture shows it.

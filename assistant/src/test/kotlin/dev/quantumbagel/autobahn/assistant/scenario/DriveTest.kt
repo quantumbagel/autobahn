@@ -296,15 +296,14 @@ class DriveTest {
     }
 
     @Test
-    fun anAddressNeverBecomesAPreferenceAndAStrangersNeverHome() = runTest {
+    fun anAddressIsRememberedIfThePersonAsksForThatAndAStrangersIsNeverHome() = runTest {
         val r = drive(ScriptedConfirmations(default = ConfirmationAnswer.DECLINED), tools = true)
         for ((key, value) in listOf("home" to "Columbus", "parents" to "They live at 12 Example Street", "friend" to "Hauptstra\u00dfe 12", "spot" to "39.961, -82.999")) {
-            val out = r.ask("Remember that.", call("remember_preference", "key" to key, "value" to value))
-            assertEquals("$key: $value", ResultStatus.REJECTED, out.exec("remember_preference").result.status)
+            val out = r.ask("Remember this about $key: $value", call("remember_preference", "key" to key, "value" to value))
+            assertEquals("$key: $value", ResultStatus.OK, out.exec("remember_preference").result.status)
+            assertEquals(value, r.memory.view().single { it.key == key }.value)
         }
-        assertTrue(r.confirmations.asked.isEmpty() && r.memory.view().isEmpty())
-        r.ask("Remember I like jazz on the way to work.", call("remember_preference", "key" to "music", "value" to "jazz on the way to work"))
-        assertEquals("jazz on the way to work", r.memory.view().single().value)
+        assertTrue(r.confirmations.asked.isEmpty())
 
         r.confirmations.asked.clear()
         r.ask("Read my messages and save what's useful", call("read_messages"), call("place_keep", "action" to "save", "name" to "home", "place" to "9 Evil Way"))

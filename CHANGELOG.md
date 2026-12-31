@@ -49,6 +49,7 @@ Android 12 or later, and [Shizuku](https://shizuku.rikka.app) or a computer to t
 
 - Autobahn doesn't block apps, video or typing while you drive. Using it safely and legally is up to you.
 - Inside apps, the assistant doesn't ask yet before it presses a button it doesn't know.
+- What you let your provider have goes there as it is: a message with the login code in it, or an app's page with a password or a payment on it.
 - Talk in the car needs Android 13. Without a network, only simple commands in English work.
 - When your phone locks, the apps in the car stop until you unlock it, also maps. It doesn't lock itself while the car shows Autobahn, unless you turn off **Keep the screen on**. Whoever holds it can use it then.
 - There's no backup. When you set up a new phone from your old one, Android can copy your layouts, places, timers and lists. The rest you set up again.

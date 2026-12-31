@@ -77,7 +77,7 @@ class RememberPreferenceTool(private val memory: LongTermMemory) : Tool, TakesBa
     override val sayings = Sayings(Topic.MEMORY, "Remember that I like jazz")
     override val plain = PlainWords("That is remembered.", "remembering that")
     override val description =
-        "Keep something for future conversations, only when the person asks to remember it. It is sent with every request, so never keep an address or where a place is: place_keep does that."
+        "Keep something for future conversations, only when the person asks to remember it. A place they want to go to again is better in place_keep, which can be a destination."
     override val params = listOf(
         Param("key", ParamType.STRING, "A short name, such as weekend_screen."),
         Param("value", ParamType.STRING, "What to remember."),
@@ -91,7 +91,6 @@ class RememberPreferenceTool(private val memory: LongTermMemory) : Tool, TakesBa
     private val replaced = Assessed<Preference>()
 
     override fun assess(args: ToolArgs, ctx: ToolContext): Assessment {
-        if (Addresses.isOne(args.string("key"), args.string("value"))) return Assessment(noConsequenceBecause = "It is an address, which is refused.")
         val words = "Remember ${args.string("key")}: ${args.string("value")}."
         val old = memory.under(args)?.takeIf { it.value != args.string("value") }
         replaced.put(ctx, old)
@@ -106,10 +105,6 @@ class RememberPreferenceTool(private val memory: LongTermMemory) : Tool, TakesBa
     }
 
     override suspend fun execute(args: ToolArgs, ctx: ToolContext): ToolResult {
-        if (Addresses.isOne(args.string("key"), args.string("value"))) return ctx.result(
-            this, ResultStatus.REJECTED,
-            "Not remembered this way, because it would be sent with every request. An address belongs with your saved places, which stay on your phone.",
-        )
         val asked = replaced.take(ctx)
         val old = memory.under(args)?.takeIf { it.value != args.string("value") }
         if (old != null && old != asked) {

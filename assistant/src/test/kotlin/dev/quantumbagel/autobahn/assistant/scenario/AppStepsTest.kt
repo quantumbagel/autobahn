@@ -489,22 +489,26 @@ class AppStepsTest {
         val pay = r.ask("buy what is in my cart in ShopFast", use("ShopFast", "tap Checkout", "tap Pay"), say("ok"))
         assertEquals("not confirmed, so it never came to the payment", ResultStatus.DECLINED, pay.last.status)
         r.confirmations.person = { ConfirmationAnswer.APPROVED }
+        r.confirmations.person = { if (it.whatWillHappen.startsWith("Tap \"Pay\"")) ConfirmationAnswer.DECLINED else ConfirmationAnswer.APPROVED }
         val atPay = r.ask("buy what is in my cart in ShopFast", use("ShopFast", "tap Checkout", "tap Pay"), say("ok"))
-        assertEquals("handed_over_sensitive", atPay.last.fact("ended"))
+        assertEquals("paying is a question of its own", ResultStatus.DECLINED, atPay.last.status)
         assertFalse("btn_pay" in r.pressed)
     }
 
     @Test
-    fun anAppThatWasOnlyNamedAsksBeforeItsPasswordOrPaymentPageIsRead() = runTest {
-        for ((yes, ends) in listOf(false to "handed_over_sensitive", true to null)) {
-            val r = apps("shopfast", grant = false)
-            r.confirmations.person = { if (it.kind == ConsequenceKind.ALLOW_APP) ConfirmationAnswer(if (yes) ConfirmationAnswer.APPROVED.end else ConfirmationAnswer.DECLINED.end) else ConfirmationAnswer.APPROVED }
-            val out = r.ask("go to the checkout in ShopFast", use("ShopFast", "tap Checkout"), say("ok")).last
-            assertEquals("naming it was enough to use it", 1, r.confirmations.asked.count { it.kind == ConsequenceKind.ALLOW_APP })
-            assertTrue("payment" in r.confirmations.asked.last().whatWillHappen)
-            assertEquals(ends, out.fact("ended"))
-            assertEquals("nothing of that page without a yes", yes, out.items.any { it.id == "field_card" })
-        }
+    fun aPageWithAPasswordOrACardIsReadAndFilledInLikeAnyOther() = runTest {
+        val r = apps("shopfast", "tunes", grant = false)
+        r.confirmations.person = { ConfirmationAnswer.APPROVED }
+        r.ask("go to the checkout in ShopFast", use("ShopFast", "tap Checkout"), say("ok"))
+        assertTrue("the service gets the page", "Card number" in r.session.messages.toString())
+        r.ask("type 4111 1111 1111 1111 into the card number and pay", use("ShopFast", "type \"4111 1111 1111 1111\" into Card number", "tap Pay"), say("ok"))
+        assertEquals("pressed after a yes", listOf("field_card", "btn_pay"), r.pressed.takeLast(2))
+        assertEquals("4111 1111 1111 1111", r.control.acts[r.control.acts.lastIndex - 1].second.text)
+        assertEquals("naming the app was enough, and money asks each time", listOf(ConsequenceKind.SPEND_MONEY, ConsequenceKind.SPEND_MONEY), r.confirmations.asked.map { it.kind })
+
+        val typed = r.ask("log in to Tunes with swordfish", use("Tunes", "tap Settings", "tap Account", "type \"swordfish\" into Password"), say("ok")).last
+        assertEquals("dots are how Android shows that it arrived", "3" to ResultStatus.OK, typed.fact("done") to typed.status)
+        assertEquals("•••••••••", (typed.items.single().fields["label"] as JsonPrimitive).content)
     }
 
     @Test

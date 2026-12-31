@@ -65,7 +65,8 @@ class InAppActionsTest {
         check(
             SPEND_MONEY,
             node("Buy now"), node("Subscribe"), node("Order"), node("Check out"), node("$4.99"), node("Start free trial"), node("In den Warenkorb und kaufen"), node("Commander"), node("Comprar"),
-            node("Acquista"), node("Assinar"), node("Kopen"), node("Continue", around = "You will be charged $9.99 a month."), node("OK", around = "Abo für 9,99 € im Monat?", dialog = true),
+            node("Acquista"), node("Assinar"), node("Kopen"), node("Pay"), node("Slide to pay"), node("Place order"), node("Complete purchase"), node("Make payment"),
+            node("Zahlungspflichtig bestellen"), node("Passer commande"), node("Realizar pedido"), node("Paga ora"), node("Continue", around = "You will be charged $9.99 a month."), node("OK", around = "Abo für 9,99 € im Monat?", dialog = true),
         )
         check(
             DELETE_CONTENT,

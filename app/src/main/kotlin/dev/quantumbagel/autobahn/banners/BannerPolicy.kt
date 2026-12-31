@@ -150,9 +150,7 @@ internal object BannerPolicy {
     fun words(body: CharSequence?, limit: Int): String? =
         line(body?.take(limit * 4)?.replace(LINK) { it.groupValues[1] }?.replace(NEW_LINE, ". "), limit)
 
-    fun allowsAlert(importance: Int, channelVisibility: Int, suppressed: Boolean): Boolean =
-        !suppressed && importance >= NotificationManager.IMPORTANCE_DEFAULT &&
-                channelVisibility != Notification.VISIBILITY_SECRET && channelVisibility != Notification.VISIBILITY_PRIVATE
+    fun allowsAlert(importance: Int, suppressed: Boolean): Boolean = !suppressed && importance >= NotificationManager.IMPORTANCE_DEFAULT
 
     /** Plain, bounded text for both pixels and accessibility. Never carry spans, newlines or bidi overrides. */
     fun line(source: CharSequence?, limit: Int = 96): String? {

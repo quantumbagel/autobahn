@@ -61,7 +61,7 @@ internal class ShadeMessages(
     }
 
     private fun ours(sbn: StatusBarNotification): Boolean =
-        sbn.packageName != context.packageName && sbn.notification.visibility != Notification.VISIBILITY_SECRET &&
+        sbn.packageName != context.packageName &&
                 sbn.notification.flags and (Notification.FLAG_GROUP_SUMMARY or Notification.FLAG_ONGOING_EVENT) == 0 &&
                 !preferences.profile(sbn.packageName).muted
 

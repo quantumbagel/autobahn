@@ -29,13 +29,13 @@ are grouped by benchmark, corpus, provider and timeline.
 | `tools` | `StandardTools` and every built-in tool | One file per topic. [What to keep in mind](#the-tools-and-what-to-keep-in-mind) |
 | `gate` | `Gate`, `Asking`, `AppPermissions`, `Provenance`, `SensitiveApps` | Checks outside the model, and whose words a call is made of |
 | `select` | `SelectionContext`, `ReferenceResolver` | "that one", "the second one", "the set with Maps", taps |
-| `prompt` | `PromptBuilder`, `Disclosure`, `LoginCodes` | The instructions, which name no tool, and what a provider may see |
+| `prompt` | `PromptBuilder`, `Disclosure` | The instructions, which name no tool, and what a provider may see |
 | `provider` | `ModelProvider`, `ScriptedProvider`; `provider.chat`: `ChatCompletionsProvider`, `HttpPort` | Replaceable models |
 | `voice` | `Microphone`, `AudioPort`, `Guesses` | The microphone's state machine, whose `StateFlow` the indicator reads |
 | `dashboard`, `bridge` | `DashboardHost`, `ScreenView`, `ScreenEditorActionExecutor` | The display asked from, and automation actions as edits |
 | `day`, `people`, `memory`, `web` | `DayBook`, `ListBook`, `PeopleDesk`, `LongTermMemory`, `HtmlPage` | Timers and lists, who a name means, what was remembered, pages as text |
 | `ways` | `WayBook`, `WayWords` | [Ways through apps](#ways-that-are-known) that worked, taken again without a model |
-| `metrics`, `journal` | `AssistantMetrics`, `Journal`, `Unkept` | Numbers without text; everything, while the user records it |
+| `metrics`, `journal` | `AssistantMetrics`, `Journal`, `JournalLines` | Numbers without text; everything, while the user records it |
 | `rail` | `RailCommands` | Home, Back and Stop, which never wait on the assistant |
 | `port` | all port interfaces | What the Android app implements. A missing port leaves its tools out |
 | `fake`, `bench` (in `src/testFixtures`) | fakes of every port, `AssistantRig`, `BenchmarkRunner`, `LiveBenchmark` | For tests here and in `:assistant-android`. Never in a release build |
@@ -66,7 +66,7 @@ Rules that go through all of it:
 - **"Without playing"** (`PlayIntent.forbidden`) is watched over by the session (`PlaybackWatch`), whichever tool runs.
 
 **Allowing an app.** Naming an app in a request allows it (`Gate.named`), and so does asking for something only their own player can be meant for (`Assessment.meant`). The question (`ConsequenceKind.ALLOW_APP`) comes for an app nobody named, one about money or passwords (`SensitiveApps`, by its name, so it misses some), one that was turned
-off again, and for whoever wants every question. A yes saves both grants. Password, payment and permission controls are never used.
+off again, and for whoever wants every question. A yes saves both grants. An app about money is then one like others. Android's permission dialog ends a run: only the person answers it.
 
 ## Which tools a request declares
 
@@ -92,7 +92,8 @@ Harmless things happen without a question, dangerous ones ask, and the user can 
 **Sent:** instructions without outside text; the bounded history; the declared tools; a context **data** message (time, language, windows, sets, apps with their labels, result ids, the selection); saved preferences in a block of their own, which can't allow
 an action; and of each result a status, a message written in code, and the fields it declares. `ownFields` go as they are, `outsideFields` only inside `data` envelopes marked as never instructions.
 
-**Withheld:** what isn't declared, login codes (`LoginCodes`), an app's screen without its sharing grant, password and payment nodes, metrics and keys.
+**Withheld:** what isn't declared, what the user [keeps on the phone](#what-stays-on-the-phone), an app's screen without its sharing grant, metrics and keys. **Nothing is held back, masked or refused because of what it says,** here or
+anywhere else ([decision](../DECISIONS.md#assistant)). So a login code in a message and a page with a password go out as they are.
 
 Revoking screen sharing or forgetting a preference clears the history, because earlier replies may quote it. Transcripts aren't stored, unless the user [records](#the-journal).
 
@@ -198,7 +199,6 @@ gate without the model. Set `source` and `asOfMs` for what Autobahn didn't find 
 
 ### Messages, calls and contacts
 
-- **Messages are read and shown as they are,** login codes too. Only what goes to the provider is without them.
 - **Nothing is kept of a message.** An id stands for one conversation in one notification, so a reply can't reach whoever the same notification is about later (`Handed.MOVED`).
 - **"Sent" means what Android tells.** An app was only *handed* a reply. A call counts once one was seen.
 - **Two people are never decided between** (`PeopleDesk`, `Names`). `PeopleBook` has a file of its own, because preferences go to the provider.
@@ -353,7 +353,7 @@ is the recognizer's results callback.
 
 While the user records, the session, `ToolRunner`, `Gate`, `Microphone` and app control tell `Journal` of each step with `note(what, …) { fields }`. Without a sink the fields aren't even made, and a note never throws into a turn.
 
-- **What must never be kept goes in one place:** `Unkept`, which every line passes. `UnkeptTest` has the hostile cases: add yours there.
+- **It keeps everything as it was said and shown.** Only Autobahn's own keys are taken out, by `:assistant-android`, which has them.
 - A new tool needs no hook. Note what only you can see, such as which event ended a run, and note values, not live objects.
 - The files are [`:assistant-android`'s](../assistant-android/README.md#recordings), and [`tools/assistant_log.py`](../tools/README.md#reading-a-recording) reads them.
 

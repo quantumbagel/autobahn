@@ -7,7 +7,6 @@ import dev.quantumbagel.autobahn.assistant.gate.Grant
 import dev.quantumbagel.autobahn.assistant.json.AssistantJson
 import dev.quantumbagel.autobahn.assistant.port.ConfirmationAnswer
 import dev.quantumbagel.autobahn.assistant.port.Picture
-import dev.quantumbagel.autobahn.assistant.port.SensitiveKind
 import dev.quantumbagel.autobahn.assistant.port.UiActionKind
 import dev.quantumbagel.autobahn.assistant.port.UiNode
 import dev.quantumbagel.autobahn.assistant.provider.ModelEvent
@@ -123,16 +122,16 @@ class PictureTest {
     }
 
     @Test
-    fun aPictureIsTakenOnlyWhereNamesAreTooFewAndNothingOnItIsSecret() = runTest {
+    fun aPictureIsTakenWhereNamesAreTooFewWhateverIsOnIt() = runTest {
         val r = game()
         r.control.drawn["com.example.reelhouse"] = DrawnGame()
         assertEquals("it has names", null, r.ask("look at Reelhouse", use(app = "Reelhouse"), say("ok")).picture)
         val screens = r.control.ui(GAME)!!.screens
         val named = (1..3).map { UiNode("n$it", "button", "Name $it", setOf(UiActionKind.CLICK)) }
-        for ((why, more) in mapOf("three names" to named, "a password" to listOf(UiNode("p", "text_field", "Password", emptySet(), SensitiveKind.PASSWORD)))) {
+        for ((why, more) in mapOf("three names" to named, "a password" to listOf(UiNode("p", "password_field", "Password", setOf(UiActionKind.TYPE))))) {
             val before = screens.getValue("stage")
             screens["stage"] = before + more
-            assertEquals(why, null, r.ask("look at Prism Run", use(), say("ok")).picture)
+            assertEquals(why, more === named, r.ask("look at Prism Run", use(), say("ok")).picture == null)
             screens["stage"] = before
         }
         assertTrue(r.ask("look at Prism Run", use(), say("ok")).picture != null)

@@ -164,7 +164,7 @@ internal class StepWalk(private val hands: AppHands, private val clock: Clock) {
             is AppStep.Type -> type(step.text, step.into ?: aimed, step.said).also { aimed = null }
             is AppStep.Enter -> {
                 val screen = look()
-                val field = fields(screen).let { all -> all.firstOrNull { it.label?.trim() == lastText } ?: all.singleOrNull() } ?: halt(Walked.Stop.NO_FIELD)
+                val field = fields(screen).let { all -> all.firstOrNull { it.shows(lastText) } ?: all.singleOrNull() } ?: halt(Walked.Stop.NO_FIELD)
                 use(UiActionKind.SUBMIT, field, null, screen, step.said, anyway = true)
             }
 
@@ -306,7 +306,7 @@ internal class StepWalk(private val hands: AppHands, private val clock: Clock) {
         val began = clock.nowMillis()
         while (true) {
             val now = look()
-            if (fields(now).any { it.label?.trim() == lastText }) {
+            if (fields(now).any { it.shows(lastText) }) {
                 typed = true
                 // Many fields bring results while something is typed, and Enter would lead away from them. So in one that only the way to it
                 // shows to be a search, Enter is for when nothing comes. In any other field Enter could send what was typed.
@@ -695,7 +695,7 @@ internal class StepWalk(private val hands: AppHands, private val clock: Clock) {
     /** Something to press by its name. The search itself shows what was looked up, and is none of its results. */
     private fun pressed(node: UiNode) = UiActionKind.TYPE !in node.actions && !(node.role == InAppActions.SEARCH && lastText != null && node.label?.trim().equals(lastText, ignoreCase = true))
 
-    private fun fields(screen: AppScreen) = screen.nodes.filter { !it.behind && UiActionKind.TYPE in it.actions && it.sensitive == null }
+    private fun fields(screen: AppScreen) = screen.nodes.filter { !it.behind && UiActionKind.TYPE in it.actions }
 
     /** Not the ones beside it: one listens, and asks for the microphone, and one empties the field. */
     private fun opensSearch(node: UiNode) =
@@ -786,7 +786,7 @@ internal class StepWalk(private val hands: AppHands, private val clock: Clock) {
          * of its own. [opener]: what opened the search.
          */
         fun goes(screen: AppScreen, text: String, field: UiNode, opener: String? = null): Pair<UiNode, UiActionKind>? {
-            val here = screen.nodes.filter { !it.behind && it.sensitive == null && it.consequence == null }
+            val here = screen.nodes.filter { !it.behind && it.consequence == null }
             here.firstOrNull { it.role in InAppActions.LOOKS_UP && UiActionKind.SUBMIT in it.actions && it.label?.trim().equals(text.trim(), ignoreCase = true) }
                 ?.let { return it to UiActionKind.SUBMIT }
             val pressed = here.filter { UiActionKind.CLICK in it.actions && it.role !in InAppActions.LOOKS_UP }

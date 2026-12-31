@@ -188,6 +188,16 @@ class CredentialVault(private val storage: SecretStorage, private val cipher: Se
         }
     }
 
+    /**
+     * [text] without this secret, for a recording: a service can say a key back in its answer. The secret is only opened where its last
+     * characters, which are known without that, stand in the text.
+     */
+    fun takenOutOf(text: String): String {
+        val tail = (state.value as? VaultState.Configured)?.masked?.removePrefix(DOTS).orEmpty()
+        if (tail.isEmpty() || tail !in text) return text
+        return use { text.replace(it.reveal(), "[key]") } ?: text
+    }
+
     @PublishedApi
     @Synchronized
     internal fun open(): Secret? {
@@ -249,6 +259,7 @@ class CredentialVault(private val storage: SecretStorage, private val cipher: Se
 
     companion object {
         const val MAX_LENGTH: Int = 512
+        private const val DOTS = "\u2022\u2022\u2022\u2022"
         private const val FORMAT: Byte = 1
 
         /** What a removed vault's file holds if deleting it failed: no key material. */
@@ -277,7 +288,7 @@ class CredentialVault(private val storage: SecretStorage, private val cipher: Se
         /** At most the last four characters, and never more than a quarter of the secret. */
         fun maskOf(secret: String): String {
             val shown = minOf(4, secret.length / 4)
-            return "\u2022\u2022\u2022\u2022" + secret.takeLast(shown)
+            return DOTS + secret.takeLast(shown)
         }
     }
 }

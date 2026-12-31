@@ -340,7 +340,6 @@ class SettingsController(
                 if (intent.on && intent.grant == Grant.CONTROL && !store.grantStore.withdrawn(intent.packageName, Grant.SHARE_SCREEN)) {
                     store.setGrant(intent.packageName, Grant.SHARE_SCREEN, true, permissions())
                 }
-                if (intent.grant == Grant.CONTROL) store.setGrant(intent.packageName, Grant.CONFIRMED, intent.on, permissions())
                 store.setGrant(intent.packageName, intent.grant, intent.on, permissions())
                 refresh()
                 onChanged(store.state.value)

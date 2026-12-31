@@ -289,7 +289,7 @@ interface AssistantPlatform {
     fun http(): HttpPort
 
     /** Where recordings go; null: there are none. [facts] is what each one says first. Makes nothing until something is written. */
-    fun recordings(facts: () -> Map<String, Any?>): JournalFiles? = null
+    fun recordings(facts: () -> Map<String, Any?>, withoutKeys: (String) -> String): JournalFiles? = null
 
     /** The app's version and the phone, for the first line of a recording. */
     fun about(): Map<String, Any?> = emptyMap()
@@ -418,7 +418,7 @@ class AssistantRuntime(private val platform: AssistantPlatform, scope: Coroutine
     val talk: StateFlow<TalkUiState> = talkFlow.asStateFlow()
 
     private val journal = deps.journal
-    private val recordings: JournalFiles? = platform.recordings(::facts)
+    private val recordings: JournalFiles? = platform.recordings(::facts) { line -> vaults.values.fold(line) { text, vault -> vault.takenOutOf(text) } }
 
     val settingsController = SettingsController(
         store = store,

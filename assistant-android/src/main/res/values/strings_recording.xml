@@ -6,7 +6,7 @@
     <string name="assistant_recording_switch">Record</string>
     <string name="assistant_recording_switch_detail">For testing, or to show somebody what went wrong</string>
     <string name="assistant_recording_what">While this is on, Autobahn writes down each step of the assistant on this phone: what you say, what it answers and does, what your AI service gets and sends back, and what the apps it uses show. That includes private things, such as names, messages and addresses, also those you keep from your AI service.</string>
-    <string name="assistant_recording_never">It never keeps sound, your keys, or a page that asks for a password or a payment. Login codes, card numbers and what you say about a password are taken out, if Autobahn recognizes them.</string>
+    <string name="assistant_recording_never">It doesn’t keep sound, pictures or your provider’s key. Everything else stands there as it was, also login codes, card numbers and a password you say.</string>
     <string name="assistant_recording_where">Recordings stay on this phone. While it records, Autobahn deletes those older than %1$d days, and the oldest once they take up more than %2$s.</string>
     <string name="assistant_recording_full">The recording ended, because your phone has hardly any room left. Make some room, then turn it on again.</string>
     <string name="assistant_recording_failed">The recording ended, because it couldn’t be saved. Turn it on again to go on.</string>

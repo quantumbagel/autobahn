@@ -137,7 +137,7 @@ It has no sound path of its own: `MessageVoice` speaks, `VoiceTurn` decides who 
 
 - **One consent.** `BannerAccess` is the only owner of the yes to notifications, for alerts, calls, the next turn, these messages and what plays. Whoever asks for it, as Apps and Setup do, shows `BannerAccess.ASKS` above the button and calls `allow()`. How much of a message the displays show (`shows`) makes no difference to the assistant.
 - **Looked at when asked** (`Shade`). Nothing is kept: each request, and each reply, goes through the notifications as they are then. That is also why messages that came before Autobahn started count.
-- **What counts:** a conversation (`MessagingStyle`) or a notification of the message kind, of this profile, not secret, not from an app that is muted here. Of a conversation, what came since the user's own last message.
+- **What counts:** a conversation (`MessagingStyle`) or a notification of the message kind, of this profile, not from an app that is muted here. Of a conversation, what came since the user's own last message.
 - **Locked.** In a car session the phone's lock makes no difference to the assistant. The page behind the time shows only the apps then, unless the car is allowed (`CarNow.trusted`): there it goes on as before, with Reply by touch. Opening a message on the car display needs the phone unlocked.
 - **Calls** use the buttons of the call's notification if notifications are on, else Android's telecom service. `AssistantCalls` then looks whether it rings or a call goes on, by that notification
   or Android's sound mode, before it says what happened.

@@ -180,7 +180,7 @@ simulation or parked.
 - **The tools say what can be said.** The page "What can I say?", Talk's examples and the answer to "What can you do?" come from the tools themselves, because a list kept beside
   them would be wrong with the next tool. An example is sent as soon as it's pressed, so none has a made-up name in it or loses anything.
 - **What happens can be recorded, by a switch that is off.** A recording holds everything that explains a turn, also what stays from the provider, on this phone only and bounded.
-  Keys, passwords, login codes and pages to pay on are taken out in one place, rather too much than too little. Nothing sends it anywhere.
+  Only Autobahn's own keys are never in it. Nothing sends it anywhere.
 
 **In the car**
 
@@ -207,12 +207,12 @@ simulation or parked.
   The rest happens, is told, and can be taken back where that is possible. A new kind asks until it is sorted into one side. The person chooses among eleven topics, 2026-12-31. A topic can hold both sides, and by default only its dangerous
   part asks. Turning a question off removes the question, not a check, a permission
   or the report.
-- **What always asks:** spending money, and sending or calling when the text or the recipient didn't come from the person's own words. Leave passwords, payments and permission dialogs to the person.
+- **What always asks:** spending money, and sending or calling when the text or the recipient didn't come from the person's own words. Leave Android's permission dialogs to the person.
 - **A stranger's text brings the question back.** Once the model has read a web page or a message, a route, music, an automation, something to remember or closing everything asks, unless the person's own words
   asked for it. A search that repeats private text asks too. Words from public pages never do, because an assistant that asks all the time gets its questions turned off.
 - **A locked phone makes no difference to when it asks,** decided 2026-12-30. In the car it is nearly always locked. Whoever can speak in the car can therefore have done what isn't asked about.
 - **What can't be taken back is announced where it isn't asked about:** for messages and calls, who and what first, then five seconds for "stop" or Cancel.
-- **Naming an app is permission to use it, and to read its screen.** Decided 2026-12-30. Apps about money or passwords, an app nobody named and one the person turned off still ask. The player that code finds for "play
+- **Naming an app is permission to use it, and to read its screen.** Decided 2026-12-30. Apps about money or passwords, an app nobody named and one the person turned off still ask, the first the first time only. The player that code finds for "play
   some jazz" counts as named. The price: what is read there goes to the provider without a word about it at that moment.
 - **An unknown button asks where it could do harm:** in chats, shops, ride and money apps, once per app and request. **Not in the beta** (`cautiousInApps = false`): there it asks only about buttons that say they send, call, buy,
   delete or change an account. The careful mode is built and tested, and comes back for the release. A press is judged for the real control that takes it, again after every yes, and is never repeated where it could order
@@ -224,13 +224,15 @@ simulation or parked.
 
 - **Private data may go there, and the person decides by kind.** Decided 2026-12-30, because the assistant is of little use without messages, places or a calendar. Each kind has a switch, on by default, and the page names
   the service. With a switch off the phone tells the result in code's words, and the service learns only that it did and whether it worked. Turning one off clears the conversation. App screens keep their permission per app.
-- **Login codes never go out,** whatever is chosen: better too much hidden than a code that gets through.
+- **Nothing is hidden, masked or refused because of what it says.** Decided 2026-12-31, in place of holding back login codes, card numbers, pages for passwords and payments, and addresses as memories: the owner wants no censoring in 0.1.0, and may add
+  some later. A message, an app's screen and a recording are what they are, on screen, by voice and at the AI service. A password or payment field is one like others, and Android shows most passwords as dots. What the person's switches keep on the
+  phone stays there, and paying, sending and deleting ask as before. The price: a code or a card number reaches the service when a request needs that message or screen, and is in a recording that somebody shares.
 - **Closed by default.** A tool's result stays on the phone except for the fields it declares, and text counts as outside text unless it is declared Autobahn's own. A consequential call names what it would do or says why
   there is nothing to ask; the gate refuses anything else.
 - **Contacts are matched on the phone.** The service gets the name as it was said and at most five people it can mean. What "Mom" means is kept in a file of its own, never among the preferences that go out.
 - **Saved preferences are the person's wishes,** not outside text. They shape answers. They never allow an action or skip a question.
 - **Names go only to a recognizer on the phone.** An installed recognition service gets none, though it would hear them better.
-- **An app that draws its own buttons is shown to the model as a picture,** under the same switch as its text. It is taken only where names are too few, never with a password or payment field that Android reports, and kept
+- **An app that draws its own buttons is shown to the model as a picture,** under the same switch as its text. It is taken only where names are too few, and kept
   nowhere. The price: nothing on the phone can read what is drawn, so a press is judged by the model's words alone.
 - **Every tool that can be used is declared, while there are at most 50.** Services cache the list, and picking tools by lists of words did no better in live tasks. What is off is told with where to turn it on.
 - **The first request goes out before the words are final.** The recognizer's second of doubt is spent on the request, not cut from the person's pause. The price is a request for nothing now and then, and words the service gets

@@ -45,10 +45,10 @@ class TimelineTest(unittest.TestCase):
     def test_which_touch_it_was_and_what_the_model_could_not_see(self):
         self.assertIn("clicked seen by accessibility", self.turns[3])
         self.assertIn("manual_takeover", self.turns[3])
-        self.assertIn("not kept, a screen with a payment field", self.turns[4])
+        self.assertIn("Card number", self.turns[4])
         self.assertIn("THE MODEL DOESN'T GET THE WORDS ON THE SCREEN", self.turns[6])
         self.assertIn("handled by the phone", self.turns[7])
-        self.assertNotIn("swordfish", RECORDING.read_text())
+        self.assertIn("my password for Tunes is swordfish", self.turns[8])
 
     def test_the_summary_says_what_failed_and_what_was_not_set_up(self):
         for line in ("1 stopped", "1 provider_failed", "script_exhausted", "searching the web: No web search service is set up", "apps: switch"):

@@ -186,8 +186,8 @@ class AndroidAssistantPlatform(
 
     override fun screens(): SystemScreens = Screens(context)
 
-    override fun recordings(facts: () -> Map<String, Any?>): JournalFiles =
-        JournalFiles(File(context.noBackupFilesDir, JournalFiles.FOLDER), File(context.cacheDir, JournalFiles.SHARED), facts, ::share)
+    override fun recordings(facts: () -> Map<String, Any?>, withoutKeys: (String) -> String): JournalFiles =
+        JournalFiles(File(context.noBackupFilesDir, JournalFiles.FOLDER), File(context.cacheDir, JournalFiles.SHARED), facts, ::share, withoutKeys = withoutKeys)
 
     /** Only a page on the phone leads here, and the sheet opens on the phone. The app's file provider lends this one copy. */
     private fun share(copy: File) {

@@ -17,7 +17,6 @@ import dev.quantumbagel.autobahn.assistant.port.OpenInterval
 import dev.quantumbagel.autobahn.assistant.port.PlaceRecord
 import dev.quantumbagel.autobahn.assistant.port.PlaybackState
 import dev.quantumbagel.autobahn.assistant.port.PlaybackStatus
-import dev.quantumbagel.autobahn.assistant.port.SensitiveKind
 import dev.quantumbagel.autobahn.assistant.port.UiActionKind
 import dev.quantumbagel.autobahn.assistant.port.UiNode
 import dev.quantumbagel.autobahn.assistant.port.WebHit
@@ -38,7 +37,7 @@ import java.time.DayOfWeek
  * - apps: `{"apps": [{"package", "label", "media_browsable", "control"?, "kind"?}]}`
  * - media: `{"catalogs": [{"package", "searchable", "reason"?, "playback"?, "items": [{"id", "title", "artist"?, "kind"}]}]}`
  * - app UIs: `{"apps": [{"package", "available", "reason"?, "start", "screens": {"name": [node...]}}]}` where a node
- *   is `{"id", "role", "label"?, "actions": [...], "sensitive"?, "consequence"?, "web"?, "to"?: {"click": "screen"}, "refuse"?: [...]}`.
+ *   is `{"id", "role", "label"?, "actions": [...], "consequence"?, "web"?, "to"?: {"click": "screen"}, "refuse"?: [...]}`.
  */
 object FixtureCorpus {
     private fun root(text: String): JsonObject = AssistantJson.parseToJsonElement(text) as JsonObject
@@ -129,7 +128,6 @@ object FixtureCorpus {
                     id = id, role = no.str("role") ?: "button", label = no.str("label"),
                     actions = no.arrOrEmpty("actions")
                         .map { UiActionKind.valueOf((it as JsonPrimitive).content.uppercase()) }.toSet(),
-                    sensitive = no.str("sensitive")?.let { SensitiveKind.valueOf(it.uppercase()) },
                     consequence = no.str("consequence")?.let { ConsequenceKind.valueOf(it.uppercase()) }, web = no.bool("web") ?: false,
                 )
             }

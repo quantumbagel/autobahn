@@ -74,8 +74,7 @@ object PromptBuilder {
 }
 
 /**
- * What leaves the device for a provider: what a tool declares of its results, and outside text in data envelopes only. Login
- * codes are taken out of every text that can have one ([LoginCodes]), whatever the person shares.
+ * What leaves the device for a provider: what a tool declares of its results, as it is, and outside text in data envelopes only.
  */
 object Disclosure {
     /** Says of results that the phone told the person itself, and that the provider doesn't get them. */
@@ -113,7 +112,7 @@ object Disclosure {
                 )
             })
         }
-        if (data.isNotEmpty()) fields["data"] = envelope(data, tool)
+        if (data.isNotEmpty()) fields["data"] = envelope(data)
         if (result.picture != null) fields[PICTURED] = JsonPrimitive(true)
         result.textFrom?.let { fields[TEXT_FROM] = JsonPrimitive(it.name.lowercase()) }
         if (result.clarification.isNotEmpty()) {
@@ -126,7 +125,7 @@ object Disclosure {
     /** The [facts] of a change that took effect in a call that was then cut short. */
     fun committed(facts: Map<String, JsonElement>, tool: Tool?): Map<String, JsonElement> {
         val outside = outside(facts, tool)
-        return own(facts, tool) + if (outside.isEmpty()) emptyMap() else mapOf("data" to envelope(outside, tool))
+        return own(facts, tool) + if (outside.isEmpty()) emptyMap() else mapOf("data" to envelope(outside))
     }
 
     fun item(item: ResultItem, tool: Tool?, permissions: PermissionView): JsonObject {
@@ -138,7 +137,7 @@ object Disclosure {
         if (withheld) {
             out["withheld"] = JsonPrimitive("screen contents of ${item.appContentOf} are not shared with the provider")
         } else if (outside.isNotEmpty()) {
-            out["data"] = envelope(outside, tool)
+            out["data"] = envelope(outside)
         }
         return JsonObject(out)
     }
@@ -149,23 +148,7 @@ object Disclosure {
     private fun outside(values: Map<String, JsonElement>, tool: Tool?) =
         values.filterKeys { tool != null && it in tool.outsideFields }
 
-    private fun envelope(data: Map<String, JsonElement>, tool: Tool?): JsonObject {
-        val around = data.values.flatMap { outsideTexts(it, inData = true) }.joinToString("\n")
-        return JsonObject(data.mapValues { withoutCodes(it.value, tool, around) } + ("notice" to JsonPrimitive(DATA_NOTICE)))
-    }
-
-    private fun withoutCodes(value: JsonElement, tool: Tool?, around: String): JsonElement = when (value) {
-        is JsonObject -> JsonObject(value.mapValues { withoutCodes(it.value, tool, around) })
-        is JsonArray -> JsonArray(value.map { withoutCodes(it, tool, around) })
-        is JsonPrimitive -> if (value.isString) JsonPrimitive(withoutCodes(value.content, tool, around)) else value
-    }
-
-    /** [text] that [tool] brought in, as it may leave the phone. [around]: what it came with. */
-    private fun withoutCodes(text: String, tool: Tool?, around: String): String {
-        val kind = tool?.outsideText ?: OutsideText.OTHER
-        // On an app's screen a number by itself is mostly a price or a result.
-        return if (kind.hasCodes) LoginCodes.hide(text, around, alone = kind == OutsideText.MESSAGE) else text
-    }
+    private fun envelope(data: Map<String, JsonElement>) = JsonObject(data + ("notice" to JsonPrimitive(DATA_NOTICE)))
 
     /** The preferences the person chose to keep, as what they are; null without any. */
     fun preferences(kept: List<Preference>): JsonObject? = if (kept.isEmpty()) null else JsonObject(
@@ -211,13 +194,7 @@ object Disclosure {
         selection.activeSet?.let { set ->
             val tool = registry[set.tool]
             val items = if (onPhone(tool)) ON_PHONE to JsonPrimitive(true) else "items" to JsonArray(set.items.map {
-                val around = outsideTexts(JsonObject(it.fields), inData = true).joinToString("\n")
-                JsonObject(
-                    mapOf(
-                        "id" to JsonPrimitive(it.ref),
-                        "label" to JsonPrimitive(withoutCodes(ReferenceResolver.label(it), tool, around))
-                    )
-                )
+                JsonObject(mapOf("id" to JsonPrimitive(it.ref), "label" to JsonPrimitive(ReferenceResolver.label(it))))
             })
             out["active_results"] = JsonObject(
                 mapOf("result_id" to JsonPrimitive(set.resultId), "tool" to JsonPrimitive(set.tool), items),

@@ -33,7 +33,7 @@
           { "id": "toggle_eq", "role": "switch", "label": "Equalizer on", "actions": ["click"] }
         ],
         "account": [
-          { "id": "field_password", "role": "text_field", "label": "Password", "actions": ["type"], "sensitive": "password" }
+          { "id": "field_password", "role": "password_field", "label": "Password", "actions": ["type"] }
         ]
       }
     },
@@ -83,8 +83,11 @@
           { "id": "btn_checkout", "role": "button", "label": "Checkout", "actions": ["click"], "to": { "click": "pay" } }
         ],
         "pay": [
-          { "id": "field_card", "role": "text_field", "label": "Card number", "actions": ["type"], "sensitive": "payment" },
-          { "id": "btn_pay", "role": "button", "label": "Pay", "actions": ["click"], "consequence": "spend_money", "sensitive": "payment" }
+          { "id": "field_card", "role": "text_field", "label": "Card number", "actions": ["type"] },
+          { "id": "btn_pay", "role": "button", "label": "Pay", "actions": ["click"], "consequence": "spend_money", "to": { "click": "paid" } }
+        ],
+        "paid": [
+          { "id": "hdr", "role": "header", "label": "Thank you for your order", "actions": [] }
         ]
       }
     },
@@ -104,7 +107,7 @@
           { "id": "toggle_traffic", "role": "switch", "label": "Traffic on", "actions": ["click"] }
         ],
         "permission": [
-          { "id": "btn_allow", "role": "button", "label": "Allow", "actions": ["click"], "sensitive": "system_permission_dialog" }
+          { "id": "system-dialog", "role": "permission_dialog", "actions": [] }
         ]
       }
     },
@@ -255,7 +258,7 @@
           { "id": "hdr", "role": "header", "label": "Tram opens on Mill Street", "actions": [] }
         ],
         "signin": [
-          { "id": "field_password", "role": "text_field", "label": "Password", "actions": ["type"], "sensitive": "password" }
+          { "id": "field_password", "role": "password_field", "label": "Password", "actions": ["type"] }
         ]
       }
     },

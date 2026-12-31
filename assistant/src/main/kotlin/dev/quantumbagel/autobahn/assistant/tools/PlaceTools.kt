@@ -154,7 +154,7 @@ class PlaceKeepTool(private val places: SavedPlacesPort, private val here: HereP
     override val holds = setOf(PrivateData.PLACES_AND_ROUTE, PrivateData.CALENDAR)
     override val description =
         "Keep the person's places, home and work too. save: under a name, also when they only tell you (\"home is 12 Example Street\") or correct one. rename, forget: a saved place. clear_recent: forget where they went lately. " +
-                "Addresses belong here and never in remember_preference. Autobahn asks before anything saved is lost."
+                "Autobahn asks before anything saved is lost."
     override val params = listOf(
         Param("action", ParamType.STRING, "What to do.", allowed = listOf(SAVE, RENAME, FORGET, CLEAR_RECENT)),
         Param("name", ParamType.STRING, "home, work, or what the person calls the place. Not for clear_recent.", required = false),

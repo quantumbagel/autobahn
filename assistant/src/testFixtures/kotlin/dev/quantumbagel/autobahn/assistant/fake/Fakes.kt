@@ -72,6 +72,7 @@ import dev.quantumbagel.autobahn.assistant.port.WebPagePort
 import dev.quantumbagel.autobahn.assistant.port.WebSearchPort
 import dev.quantumbagel.autobahn.assistant.port.WebSearchResponse
 import dev.quantumbagel.autobahn.assistant.tool.ConsequenceKind
+import dev.quantumbagel.autobahn.assistant.tools.InAppActions
 import dev.quantumbagel.autobahn.assistant.voice.AudioPort
 import dev.quantumbagel.autobahn.core.Clock
 import dev.quantumbagel.autobahn.core.edit.EditOutcome
@@ -548,11 +549,11 @@ class FakeAppControl(
     /** Fields that show text of their own by now; the corpus lists each with only its hint. */
     private val filled = HashSet<Pair<String, String>>()
 
-    /** The person has written [text] in a field of the app's present screen. */
+    /** [text] was written in a field of the app's present screen. One for a password shows it as Android does. */
     fun write(packageName: String, node: String, text: String) {
         val ui = byPackage.getValue(packageName)
         val nodes = ui.screens.getValue(ui.screen)
-        (ui.screens as MutableMap)[ui.screen] = nodes.map { if (it.id == node) it.copy(label = text) else it }
+        (ui.screens as MutableMap)[ui.screen] = nodes.map { if (it.id == node) it.copy(label = if (it.role == InAppActions.PASSWORD_FIELD) "\u2022".repeat(text.length) else text) else it }
         filled += packageName to node
     }
 

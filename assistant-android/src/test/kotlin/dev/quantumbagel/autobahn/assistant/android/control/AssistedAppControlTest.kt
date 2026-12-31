@@ -7,7 +7,6 @@ import dev.quantumbagel.autobahn.assistant.android.ports.HostedWindow
 import dev.quantumbagel.autobahn.assistant.port.ActOutcome
 import dev.quantumbagel.autobahn.assistant.port.AppScreen
 import dev.quantumbagel.autobahn.assistant.port.PaneBinding
-import dev.quantumbagel.autobahn.assistant.port.SensitiveKind
 import dev.quantumbagel.autobahn.assistant.port.UiAction
 import dev.quantumbagel.autobahn.assistant.port.UiActionKind
 import dev.quantumbagel.autobahn.assistant.port.UiNode
@@ -154,18 +153,18 @@ class AssistedAppControlTest {
     }
 
     @Test
-    fun stateIsSeenAndWhatIsSecretIsNot() {
+    fun stateIsSeenAndAPasswordOrACardIsAFieldLikeOthers() {
         val shuffle = N("android.widget.Switch", contentDescription = "Shuffle", clickable = true, checkable = true)
-        val password = N("android.widget.EditText", text = "hunter2", hint = "Password", editable = true, isPassword = true)
+        val password = N("android.widget.EditText", text = "•••••••", hint = "Password", editable = true, isPassword = true)
         val card = N("android.widget.EditText", text = "4111 1111 1111 1111", hint = "Card number", editable = true)
-        look(group(shuffle, password, card, button("Pay"), text("Player", heading = true), N("android.widget.ProgressBar", busy = true))) { screen ->
+        look(group(password, card, button("Pay"))) { screen ->
+            assertEquals("as Android tells it", "password_field" to setOf(UiActionKind.TYPE), screen.the("•••••••").let { it.role to it.actions })
+            assertEquals("text_field" to setOf(UiActionKind.TYPE), screen.the("4111 1111 1111 1111").let { it.role to it.actions })
+            assertEquals("asked about before it is pressed", ConsequenceKind.SPEND_MONEY to setOf(UiActionKind.CLICK), screen.the("Pay").let { it.consequence to it.actions })
+        }
+        look(group(shuffle, text("Player", heading = true), N("android.widget.ProgressBar", busy = true))) { screen ->
             assertEquals(false, screen.the("Shuffle").on)
             assertEquals("Player" to true, screen.title to screen.loading)
-            val secret = screen.nodes.filter { it.sensitive != null }
-            assertEquals(listOf("Password", "Card number", "Pay"), secret.map { it.label })
-            assertEquals(listOf(SensitiveKind.PASSWORD, SensitiveKind.PAYMENT, SensitiveKind.PAYMENT), secret.map { it.sensitive })
-            assertTrue("nothing to do with any of them", secret.all { it.actions.isEmpty() })
-            assertFalse(screen.nodes.any { n -> listOfNotNull(n.label, n.name, n.around, n.value).any { "hunter2" in it || "4111" in it } })
             shuffle.checked = true
             assertTrue("so a step that worked can be told from one that didn't", control.inspect(binding)!!.the("Shuffle").on!! && control.inspect(binding) != screen)
         }

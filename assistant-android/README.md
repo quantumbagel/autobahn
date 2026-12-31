@@ -241,15 +241,12 @@ location, and never stores screenshots or account data.
 phone's display or the display its Autobahn window runs on (`getWindowsOnAllDisplays()`, Android 11). App stores restrict this use (Play
 prohibits autonomous actions for non-accessibility tools).
 
-**What it refuses.** These are left to the user. `:assistant`'s loop hands over, and this module refuses them as well:
+**What it refuses:** everything while a permission prompt is on that display. That is the user's to answer, so `:assistant`'s loop ends as well.
 
-- password fields (flag or input type)
-- fields for card or account details (by hint, description or id, in seven languages)
-- buttons whose whole label pays ("Pay $12", "Place order")
-- any permission prompt on that display
+**Fields for passwords and cards** are read and typed into as others are. Android tells a password as dots, and `UiNode.shows` compares them by their number.
 
-"Subscribe" or "Buy now" on a screen stops nothing, but pressing it needs confirmation. So do entries in a menu or dialog over the app, and a
-row in the phone's calling app.
+**What pays asks.** A button that says it pays gets `SPEND_MONEY`, and so does one without a name that only takes touches, on a page that pays or takes a card. Entries in a menu or dialog over the app and a row in the phone's
+calling app are judged by what they do.
 
 **Finding the target.** Each act re-reads its node. If the node only moved, it is used when exactly one node in that window still looks the
 same; otherwise nothing is done and the model gets the new screen. After an act it waits up to 1.2 s for a first change, then for 350 ms without
@@ -265,7 +262,7 @@ An ordinary click that nothing comes of within 1.2 s is tried the same way, but 
 - A text field that takes text only with the focus is tapped first. Ctrl and L go only to a browser. A title to look up goes to the app itself, if
   it [takes one from other apps](../windows/README.md#the-interface-iwindowscompanionaidl-call-by-call).
 - An app that draws its buttons itself is seen as a picture (`AppPaneHosting.picture`), and `touch` presses a place in it. Neither happens while
-  something else is in front on that display, or while Android reports a password or payment field.
+  something else is in front on that display, or while Android asks for a permission.
 - Android keeps a copy of its list of windows in Autobahn's process, which on a tablet went stale after an update. If a window's display isn't in
   it, the service sets its own `serviceInfo` again, which drops the copy.
 - A child that is gone between reading and using a list makes Android throw. It counts as gone, and the walk looks again.
@@ -348,6 +345,7 @@ entry, on a thread of its own.
 - **It stays bounded:** 14 days and 100 MB, oldest files first. After 8 MB a conversation goes on in another file (`….2.jsonl`).
 - **A full phone** (less than 200 MB free) or a failed write ends the recording, turns the switch off and shows why on the page.
 - **Turning it off keeps the files.** **Delete recordings** removes all of them and the copy that was shared last.
+- **Autobahn's own keys aren't in it,** also if a service says one back: `CredentialVault.takenOutOf` goes over each line. Nothing else is taken out.
 - **The first line of a file** says the version, the commit if the build has it, Android, the display, the settings without any key, and what is allowed
   or missing.
 

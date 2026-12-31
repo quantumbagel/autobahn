@@ -10,7 +10,6 @@ import dev.quantumbagel.autobahn.assistant.port.AppScreen
 import dev.quantumbagel.autobahn.assistant.port.ControlAvailability
 import dev.quantumbagel.autobahn.assistant.port.PaneBinding
 import dev.quantumbagel.autobahn.assistant.port.Picture
-import dev.quantumbagel.autobahn.assistant.port.SensitiveKind
 import dev.quantumbagel.autobahn.assistant.port.UiAction
 import dev.quantumbagel.autobahn.assistant.port.UiActionKind
 import dev.quantumbagel.autobahn.assistant.port.UiNode
@@ -161,8 +160,8 @@ class TouchOnlyAppTest {
     }
 
     @Test
-    fun aPlaceInAPictureIsAPlaceOnTheDisplayAndNothingSecretIsPicturedOrPressed() = runTest {
-        val password = N("android.widget.EditText", box = Box(0, 0, 400, 60), editable = true, isPassword = true)
+    fun aPlaceInAPictureIsAPlaceOnTheDisplayAndNothingIsPicturedOrPressedUnderAndroidsQuestion() = runTest {
+        val permission = W(3, button("Allow", Box(0, 0, 80, 80)), asks = true)
         windows = screen(N(box = Box(0, 0, 800, 600)))
         assertTrue("nobody has seen it yet", control.touch(binding, 0.5f, 0.5f) is ActOutcome.Refused)
         val first = control.picture(binding)
@@ -170,7 +169,11 @@ class TouchOnlyAppTest {
         assertEquals(ActOutcome.Done, control.touch(binding, 0.25f, 0.5f))
         assertEquals("the display is bigger than the picture", listOf(400f to 450f), taps)
 
-        whileTaken = { windows = screen(password) }
+        val password = N("android.widget.EditText", box = Box(0, 0, 400, 60), editable = true, isPassword = true)
+        windows = screen(password)
+        assertTrue("a page like others", control.picture(binding) != null)
+
+        whileTaken = { windows += permission }
         assertEquals("it came up meanwhile", null, control.picture(binding))
         assertEquals("and that picture is gone", null, taken!!.jpeg)
         assertTrue(control.touch(binding, 0.25f, 0.5f) is ActOutcome.Refused)
@@ -227,15 +230,16 @@ class TouchOnlyAppTest {
     }
 
     @Test
-    fun suchAButtonIsJudgedLikeAnyOtherAndWithoutANameNotTouchedBesideAPayment() = runTest {
+    fun suchAButtonIsJudgedLikeAnyOtherAndWithoutANameItAsksBesideAPayment() = runTest {
         windows = screen(button("Send", Box(0, 0, 80, 80)), button("Delete", Box(0, 100, 80, 180)), button("Pay now", Box(0, 200, 80, 280)), button(null, Box(0, 300, 80, 380)))
         val seen = look()
         assertEquals(ConsequenceKind.SEND_MESSAGE, seen.the("Send").consequence)
         assertEquals(ConsequenceKind.DELETE_CONTENT, seen.the("Delete").consequence)
-        assertEquals(SensitiveKind.PAYMENT, seen.the("Pay now").sensitive)
-        assertTrue(click(seen.the("Pay now")) is ActOutcome.Refused)
-        assertTrue("nobody knows what it does", click(seen.nodes.single { it.role == "button" && it.label == null }) is ActOutcome.Refused)
-        assertEquals(emptyList<Pair<Float, Float>>(), taps)
+        assertEquals(ConsequenceKind.SPEND_MONEY, seen.the("Pay now").consequence)
+        fun AppScreen.nameless() = nodes.single { it.role == "button" && it.label == null }
+        assertEquals("nobody knows what it does", ConsequenceKind.SPEND_MONEY, seen.nameless().consequence)
+        windows = screen(button("Send", Box(0, 0, 80, 80)), button(null, Box(0, 300, 80, 380)))
+        assertEquals("nothing pays here", null, look().nameless().consequence)
     }
 
     @Test

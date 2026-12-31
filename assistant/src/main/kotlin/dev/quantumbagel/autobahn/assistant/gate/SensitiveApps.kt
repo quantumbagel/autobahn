@@ -3,8 +3,8 @@ package dev.quantumbagel.autobahn.assistant.gate
 
 /**
  * Apps that hold money or keys: banks, cards, brokers, password managers, code generators. Android doesn't say what an app is for, so
- * they are told by their name and package. They ask before the first use, also when the person named them. Some will be missed; what an
- * app shows then decides ([dev.quantumbagel.autobahn.assistant.tools.AppActionTool]: a password or payment field asks again).
+ * they are told by their name and package, and some will be missed. They ask before the first use, also when the person named them. After
+ * that they are used, read and pictured like every other.
  */
 internal object SensitiveApps {
     private fun words(all: String) = Regex("(^|[^a-z0-9])(${all.trim().split(Regex("[|\\s]*\\n\\s*")).joinToString("|")})([^a-z0-9]|$)")

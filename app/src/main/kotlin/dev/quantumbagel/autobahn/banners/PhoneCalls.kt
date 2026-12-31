@@ -116,12 +116,11 @@ internal fun Notification.ongoingCall(context: Context, key: String, pkg: String
     button(context, pkg, NotificationCompat.EXTRA_HANG_UP_INTENT, NotificationCompat.CallStyle.CALL_TYPE_ONGOING) ?: phone?.let { it::end },
 )
 
-/** Who is on the line, or null where the notification keeps it to itself. */
+/** Who is on the line. */
 private fun Notification.caller(): String? {
     @Suppress("DEPRECATION")
     val person = extras.get(NotificationCompat.EXTRA_CALL_PERSON) as? Person
-    return if (visibility == Notification.VISIBILITY_SECRET) null
-    else BannerPolicy.line(person?.name ?: extras.getCharSequence(Notification.EXTRA_TITLE), 48)
+    return BannerPolicy.line(person?.name ?: extras.getCharSequence(Notification.EXTRA_TITLE), 48)
 }
 
 /** Answer, Decline and Hang up are only what Android's call style marks as such, from the app itself: never a guessed label. */

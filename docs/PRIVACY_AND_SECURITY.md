@@ -78,7 +78,7 @@ Settings → Apps and in Setup names all of them. You also have to allow **Autob
 
 - **When Android connects the listener,** Autobahn goes once through the notifications that are there, by the same rules, and lists them without a banner. After that it looks only at new ones.
 - **What gets in.** While the device is awake and unlocked, Autobahn accepts new personal alerts for messages, email, social updates, events, reminders, alarms and missed calls. An alert that does not say what kind it is stays out until you
-  let it in on that app's page. Secret notifications, work profiles, silent channels, suppressed alerts and your own replies are ignored.
+  let it in on that app's page. Notifications that an app marks secret show like the others. Work profiles, silent channels, suppressed alerts and your own replies are ignored.
 - **What is shown.** **How much a message shows** is one choice for the phone and the car display: **Only the app** (the default) with the type of alert, **Who wrote** adds the sender or title, **All of it** a bounded excerpt, also of messages Android marks
   private. Passengers can see it. A login code in it is shown and read like everything else.
 - **What is kept.** Up to 40 current items in memory, until lock (outside a car session), loss of the Android grant, trip end, Clear all or process exit. To tell a new message from a repeat, Autobahn also keeps, for up to 200 notifications, the time
@@ -219,8 +219,8 @@ Your AI service answers better when it has what a request is about, so results m
 - **If one is off,** the phone answers by itself, in Autobahn's own words. The service learns which tool ran, that the phone answered, and whether it worked. It doesn't get names, a count, or that nothing was found.
 - **Your own words still go there,** also if they name a place, a person or a song. So does what the service itself asks a tool for.
 - **Turning one off** ends the conversation, because its earlier messages could repeat that data. It doesn't take back what the service has.
-- **Login codes and one-time passwords** never go out, whatever the switches say. Before a text from a message or an app's screen is sent, Autobahn looks for words about codes and passwords in more than 30 languages. If it finds one, it takes out the numbers,
-  codes and links of that text. It can miss a code in a message that has no such word, or has it in another language. It can't read a picture of an app, so a code that an app draws there would go out.
+- **It goes as it is.** Autobahn hides and leaves out nothing because of what it says. So a message you ask about goes there with the login code in it, and an app's screen with what stands on a page for a password or a payment. Android itself shows most
+  passwords as dots, and then the service gets dots.
 - **An app's screen** has its own switch for each app, and doesn't depend on these.
 - **Google's free tier.** Google [says](https://aistudio.google.com/docs/pricing) that it uses what you send on the free tier of the Gemini API to improve its products, and doesn't on the paid tier (read 2026-12-30). Autobahn can't see which tier a key has. With a
   Google address the setup and this page say so.
@@ -247,12 +247,12 @@ Answers are kept in memory for a while (a forecast for 20 minutes, warnings for 
 
 **Two switches per app** in Settings → Assistant → **Apps**: **May use this app** and **Share its screen with your provider**. Turning on the first turns on both, as a yes to the assistant's question does; the second can be turned off by itself. **Naming an app in a
 request allows it**, without a question, and "play some jazz" allows the app you listen with: both switches turn on and stay on, so what the assistant reads on that app's screen goes to your AI service, now and in later requests. For an app you didn't name, and for apps
-about money or passwords, it asks first and says what leaves the phone. Those are recognized by their names, so it can miss one. That's why it also asks when an app you only named shows a page with a password or payment field, before anything from that page goes out. An
+about money or passwords, it asks first and says what leaves the phone. Those are recognized by their names, so it can miss one. After that first yes they are used, read and pictured like every other app. An
 app you turned off is asked about again. To be asked about every app, choose **Ask about everything** under **When to ask**. If you turn off the question for new apps, the assistant may use any app your request needs, and shares its screen.
 
 **Pictures of an app's window.** Some apps, such as games, draw their buttons themselves. Of such an app **a picture of its window goes to your AI provider**, with everything on it, when the assistant is asked to use the app and finds fewer than three buttons with a name.
-**Share its screen with your provider** covers this too: off, no picture is taken. None is taken of an app about money or passwords, of a page on which Android reports a password or payment field, of an app that forbids pictures of its screen, or while Android asks for a
-permission. Autobahn can't see what an app draws itself, so it can't tell if a game draws a password or a price there. The picture is up to 1,024 pixels long, stays in memory, and is gone when the next one is taken or the answer is given. A press at a place in it is judged
+**Share its screen with your provider** covers this too: off, no picture is taken. None can be taken of an app that forbids pictures of its screen, and none is while Android asks for a permission. The
+picture is up to 1,024 pixels long, stays in memory, and is gone when the next one is taken or the answer is given. A press at a place in it is judged
 by what the AI model says is written there, so a wrong word there can lead to a wrong press without a question.
 
 #### When the assistant asks
@@ -261,7 +261,7 @@ By default it asks before it sends, calls, deletes, forgets or replaces somethin
 **When to ask** you can have it ask about everything or about nothing, or choose for each of eleven topics. Some hold more than their name says, and the page tells you what: **Sending a message** also covers searches with private words. That leaves out the question and nothing else: the assistant still checks the result.
 
 - **Anyone who can speak in the car can have it done.** The assistant doesn't recognize voices. What it doesn't ask about, a passenger can have done as well as you, also while your phone is locked.
-- **Always up to you:** steps that can cost money are always asked about. Passwords, payments and Android's permission questions are never operated.
+- **It always asks before it pays,** whatever you chose, by the words on a button and around it. It can type into fields for passwords and cards, as into others. Android's permission questions are left to you.
 - **Words you didn't say:** if a message has a word you didn't say, or goes to somebody you didn't name just now, it asks before it sends or calls, also inside an app. This way a message or web page it has read can't have something sent in your name. Inside an app it also asks
   if you didn't name the chat that is open, or if it can't see whose it is.
 - **Things you didn't ask for:** once it has read a web page, a message or an app's screen, it asks before it starts a route, plays something, sets up an automation, remembers something or closes everything, unless your own words asked for that. The steps inside an app are left
@@ -273,10 +273,10 @@ By default it asks before it sends, calls, deletes, forgets or replaces somethin
 
 #### Messages, calls and contacts with the assistant
 
-- **What is read.** Only when you ask, and only what waits in your notifications then: conversations in your own profile that Android doesn't mark secret, from apps you haven't muted in Autobahn. No old messages, no message store, no call log. Notifications that Android 15
-  and later hide because they hold a one-time code stay hidden.
+- **What is read.** Only when you ask, and only what waits in your notifications then: conversations in your own profile, from apps you haven't muted in Autobahn. No old messages, no message store, no call log. Android 15 and later
+  can keep the text of a notification with a one-time code from every app that isn't part of the system. Then Autobahn doesn't have it either.
 - **Who hears and sees it.** Autobahn reads messages aloud and lists them in Talk, on the display you asked from. **Everyone in the car hears and sees them.** That includes login codes.
-- **Where it goes.** With **Messages** on, what you asked for goes to your AI service, without login codes that Autobahn recognizes. With it off, the phone reads them to you itself. The same goes for **Calls and contacts**. Your own words go there in any case, also a message you
+- **Where it goes.** With **Messages** on, what you asked for goes to your AI service as it was written, with login codes too. With it off, the phone reads them to you itself. The same goes for **Calls and contacts**. Your own words go there in any case, also a message you
   dictate.
 - **What is kept.** Nothing of a message, a call or a contact is written to disk. Until the conversation with the assistant ends, what was read stays in memory. On disk is only what you call somebody ("Mom") with that contact's name and Android's key for it, and how often you
   wrote to or called up to 100 contacts through Autobahn. **Forget everything** in Memory deletes both.
@@ -287,11 +287,11 @@ By default it asks before it sends, calls, deletes, forgets or replaces somethin
 
 #### What requests contain
 
-- The provider gets only the fields each tool declares. Outside text (titles, snippets, names, addresses, app labels, URLs) is passed as marked data, never as instructions. Password and payment fields are never operated or sent.
+- The provider gets only the fields each tool declares. Outside text (titles, snippets, names, addresses, app labels, URLs) is passed as marked data, never as instructions.
 - Web searches never contain the device's location. A places search does [only if you ask for something near you](#weather-and-places-near-you).
 - Autobahn does not store transcripts, conversations, recordings, screenshots, account data or, except for the parking spot, location, and keeps them out of diagnostics. (The one exception is [a recording](#recordings-of-the-assistant) you turned on.)
 - **Your saved places** go to the provider only if you ask to hear them or change one. If several match, it sees only numbered references, and you choose.
-- **An address is never a memory.** What you ask the assistant to remember goes out with every request. So it refuses to remember an address that way and saves it with your places. It recognizes addresses by their usual forms in seven languages and can miss one.
+- **What you ask it to remember** goes out with every request, also an address. One you save as a place stays on the phone until a request needs it.
 - **What runs locally** (exact English commands for playback, windows, sets, timers, your route, your places) sends no request. Those words can still be in the history sent with the next one.
 
 #### Web pages
@@ -328,7 +328,7 @@ everything** also removes the assistant's own damaged preference files set aside
 ### Words sent early
 
 To answer sooner, Autobahn sends your request once you seem to be done, about a second before the recognizer is sure. If you then go on or correct yourself, your AI service has already had the first words, which it wouldn't have got otherwise. That happens at most twice for one
-request. The answer to those words is thrown away: nothing of it is shown, said, kept or done. An early request holds what the real one would, with the same things left out. Commands the phone carries out itself and answers to a question aren't sent early, but the first part of such a command can be if you pause in it.
+request. The answer to those words is thrown away: nothing of it is shown, said, kept or done. An early request holds what the real one would, without what you keep on the phone. Commands the phone carries out itself and answers to a question aren't sent early, but the first part of such a command can be if you pause in it.
 
 ### Recordings of the assistant
 
@@ -336,8 +336,8 @@ request. The answer to those words is thrown away: nothing of it is shown, said,
 
 - **What is written while it is on:** what the assistant heard and said, what was sent to your AI service and what came back, each tool call with its result (also what you keep from your AI service under **Privacy**), the questions and your answers, the words on the screens of apps
   it uses (also of apps whose screen you don't share), your windows, and announcements, timers and automations. Also the app and Android version, the assistant's settings without keys, and what is allowed.
-- **What never is:** sound, pictures of apps, your keys and tokens, and any app screen with a password, payment or permission control. Autobahn also takes out login codes, card and account numbers, and all words of a turn that is about a password, and of the next one if the assistant
-  mentioned a password. It recognizes these by their form and by the words around them, so it can miss one. **Look through a recording before you share it.**
+- **It is all there, as it was said and shown:** also login codes, card numbers, a password you say or have typed, and pages for passwords and payments. **So look through a recording before you share it.**
+- **What isn't:** sound, pictures of apps, and Autobahn's own keys and tokens, also if a service repeats one in its answer.
 - **Where and how long:** private files that stay on this phone, not encrypted beyond Android's own storage encryption. While it records, Autobahn deletes what is older than 14 days and the oldest above 100 MB. Turning it off keeps the files until you tap **Delete recordings**.
 - **Who gets it:** nobody, unless you tap a recording and choose an app in Android's share sheet. In a debug build, a computer that you allowed USB debugging can also read them.
 

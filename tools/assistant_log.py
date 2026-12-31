@@ -253,9 +253,6 @@ class Timeline:
 
     def on_screen(self, e):
         s = e.get("screen", {})
-        if s.get("not_kept"):
-            self.screen = {}
-            return f"  👁 {s.get('package')}: not kept, {s['not_kept']}"
         now, before = words_on(s), words_on(self.screen) if self.screen.get("package") == s.get("package") else None
         nodes = s.get("nodes", [])
         unnamed = len(nodes) - len(now)

@@ -52,6 +52,12 @@ object InAppActions {
     /** For writing to somebody. */
     const val MESSAGE_FIELD: String = "message_field"
 
+    /** Android tells what stands in it as dots. */
+    const val PASSWORD_FIELD: String = "password_field"
+
+    /** Android's own question for a permission, over the app. Only the person answers it. */
+    const val PERMISSION_DIALOG: String = "permission_dialog"
+
     /** A control that opens the app's search. */
     const val SEARCH: String = "search"
     const val TAB: String = "tab"
@@ -134,6 +140,9 @@ object InAppActions {
      * or a message all the same, and it would go twice. For the port too.
      */
     fun mayRepeat(node: UiNode): Boolean = node.role in STAYS && consequenceOf(node) == null && !InAppWords.addsUp(node.label)
+
+    /** [text] is all that a button says which pays when it is pressed. For the port too. */
+    fun pays(text: String?): Boolean = InAppWords.pays(text)
 
     /** Pressing [label] a second time would do something a second time. For the port too. */
     fun addsUp(label: String?): Boolean = InAppWords.addsUp(label)

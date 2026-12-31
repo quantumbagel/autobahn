@@ -40,9 +40,6 @@ enum class Grant {
 
     /** Send the app's screen contents to the model provider. */
     SHARE_SCREEN,
-
-    /** They said so themselves, in a question or in settings, and didn't just name the app in a request. Without it a password or payment page asks. */
-    CONFIRMED,
 }
 
 /**
@@ -96,10 +93,7 @@ class AppPermissions(private val store: GrantStore) : PermissionView {
     }
 
     fun revoke(packageName: String, grant: Grant) {
-        val changed = synchronized(lock) {
-            if (grant == Grant.CONTROL) grants[packageName]?.remove(Grant.CONFIRMED)
-            grants[packageName]?.remove(grant) == true
-        }
+        val changed = synchronized(lock) { grants[packageName]?.remove(grant) == true }
         if (!changed) return
         val saveFailure = try {
             synchronized(lock) { store.save(packageName, grants[packageName].orEmpty().toSet()) }
@@ -299,24 +293,10 @@ class Gate(
         return try {
             permissions.grant(app, Grant.CONTROL)
             if (readsScreen || !unread) permissions.grant(app, Grant.SHARE_SCREEN)
-            if (!byName) permissions.grant(app, Grant.CONFIRMED)
             null
         } catch (e: Exception) {
             refusal("That permission couldn't be saved. Nothing was done.")
         }
-    }
-
-    /**
-     * [app] shows a page with a password or a payment. Whoever only named it hasn't been told that it is read, and any word can be an app's
-     * name, so it asks once. The fields themselves are never read or used, whatever the answer.
-     */
-    suspend fun stays(toolName: String, app: String, task: Long): Boolean {
-        if (permissions.granted(app, Grant.CONFIRMED)) return true
-        val name = appName(app)
-        val words = "$name shows a page with a password or a payment. Let the assistant go on there? What it reads on that page goes to your AI provider. It never uses those fields."
-        if (ask(toolName, Consequence(ConsequenceKind.ALLOW_APP, words, always = true), task).end != End.APPROVED) return false
-        runCatching { permissions.grant(app, Grant.CONFIRMED) }
-        return true
     }
 
     /**

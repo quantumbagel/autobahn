@@ -18,7 +18,6 @@ import dev.quantumbagel.autobahn.assistant.port.PaneBinding
 import dev.quantumbagel.autobahn.assistant.port.Picture
 import dev.quantumbagel.autobahn.assistant.port.PlaybackState
 import dev.quantumbagel.autobahn.assistant.port.PlaybackStatus
-import dev.quantumbagel.autobahn.assistant.port.SensitiveKind
 import dev.quantumbagel.autobahn.assistant.port.UiAction
 import dev.quantumbagel.autobahn.assistant.port.UiActionKind
 import dev.quantumbagel.autobahn.assistant.port.UiNode
@@ -88,7 +87,9 @@ enum class RunEnd {
     DISCONNECTED,
     STOPPED,
     PANE_REPLACED,
-    HANDED_OVER_SENSITIVE,
+
+    /** Android's own question lies over the app. */
+    ASKS_PERMISSION,
     STEP_LIMIT,
     TIME_LIMIT,
     COST_LIMIT,
@@ -109,9 +110,8 @@ enum class RunEnd {
  * at the start; all three and the control grant are re-checked before every step. The token stands for
  * the app in that place, so a new activity or a dialog of the same app is followed. After each action the port waits,
  * bounded, for the screen to stop changing before it is read. Manual touch in
- * the pane, a lost permission, disconnect, Stop, or the pane being replaced end the run. Password and payment fields are never operated and
- * never read: touching one ends the run and hands over to the person, that one is on the screen stops nothing. A permission
- * dialog of Android's ends it at once, because it lies over everything.
+ * the pane, a lost permission, disconnect, Stop, or the pane being replaced end the run. So does a permission dialog of
+ * Android's, which lies over everything and is the person's to answer.
  *
  * What a step would do is judged by [InAppActions]: harmless ones aren't asked about. [AppTrail] knows the way so far: the model is
  * told when it is back on a screen and what it tried there, a step that would go round in a circle isn't taken, and the second one,
@@ -172,8 +172,8 @@ class AppActionTool(
     override val sensitivity = Sensitivity.CHANGE
     override val ownFields = setOf(
         "role", "actions", "needs_confirmation", "behind", "run_id", "pane", "pane_generation", "app", "steps",
-        "observed_successes", "cost_used", "cost_budget", "screen_shared", "ended", "detail", "unsupported_reason",
-        "on", "chosen", "open", "off_limits", "not_listed", "app_message", "sent", "done", "of", "step_ms", "stopped", "candidates", "then_holds",
+        "observed_successes", "cost_used", "cost_budget", "screen_shared", "ended", "unsupported_reason",
+        "on", "chosen", "open", "not_listed", "app_message", "sent", "done", "of", "step_ms", "stopped", "candidates", "then_holds",
     )
     override val outsideFields = setOf("label", "name", "value", "title", "tried", "playing", "not_done", "so_far", "picked")
     override val ownMessages = true
@@ -214,7 +214,7 @@ class AppActionTool(
                 else -> "I used $app.$shows"
             }
             RunEnd.MANUAL_TAKEOVER.name.lowercase() -> "You touched $app, so I stopped."
-            RunEnd.HANDED_OVER_SENSITIVE.name.lowercase() -> "$app asks for something I never touch, so over to you."
+            RunEnd.ASKS_PERMISSION.name.lowercase() -> "Android asks for a permission in $app now. That one is yours to answer."
             else -> if (end in NO_FURTHER) "I didn't get any further in $app.$shows" else "I stopped in $app.$shows"
         }
     }
@@ -413,7 +413,6 @@ class AppActionTool(
             ?: return ctx.result(this, ResultStatus.REJECTED, "Which action?")
         val nodeId = args.string("node")
         val node = nodeId?.let { id -> screen.nodes.firstOrNull { it.id == id } }
-        if (node?.sensitive != null) return end(current, ctx, RunEnd.HANDED_OVER_SENSITIVE, node.sensitive.name.lowercase())
         // Each app result supersedes the previous controls in model history. Keep them available to replan
         // when we reject a step locally, before anything has been sent to the app.
         if (kind != UiActionKind.BACK && node == null || node != null && kind !in node.actions) {
@@ -673,7 +672,6 @@ class AppActionTool(
             fun over(result: ToolResult) = AppHands.Used.OVER.also { end = result }
             if (kind == UiActionKind.SEARCH && !doors.worthTrying(r.binding.packageName)) return AppHands.Used.REFUSED
             precheck(r, ctx, bounds.actCost)?.let { return over(it) }
-            if (node?.sensitive != null) return over(end(r, ctx, RunEnd.HANDED_OVER_SENSITIVE, node.sensitive.name.lowercase()))
             val step = "${kind.name} ${node?.role} ${node?.label ?: node?.name ?: node?.id} ${text.orEmpty()}"
             if ((kind == UiActionKind.CLICK || kind == UiActionKind.BACK) && trail.circling(screen, step)) {
                 return if (trail.circles > 1) over(end(r, ctx, RunEnd.CIRCLE)) else AppHands.Used.CIRCLE
@@ -781,7 +779,7 @@ class AppActionTool(
      */
     private fun arrived(field: UiNode?, text: String?, before: AppScreen, empty: Set<String>, after: AppScreen): Boolean {
         if (field == null || text == null) return false
-        fun AppScreen.showing() = nodes.filter { UiActionKind.TYPE in it.actions && it.label?.trim() == text }
+        fun AppScreen.showing() = nodes.filter { UiActionKind.TYPE in it.actions && it.shows(text) }
         val showing = after.showing()
         val had = before.showing().filter { it.id !in empty }
         if (had.any { it.id == field.id } || showing.size <= had.size) return false
@@ -816,8 +814,8 @@ class AppActionTool(
         r: Run, kind: UiActionKind, node: UiNode?, text: String?, screen: AppScreen, empty: Set<String>, ctx: ToolContext,
     ): Consequence? {
         val app = r.binding.packageName
-        val draft = node?.takeIf { kind == UiActionKind.TYPE && it.role !in InAppActions.LOOKS_UP && it.id !in empty }
-            ?.label?.trim()?.takeIf { it.isNotEmpty() && it != text && it != r.typed }
+        val draft = node?.takeIf { kind == UiActionKind.TYPE && it.role !in InAppActions.LOOKS_UP && it.id !in empty && !it.shows(text) && !it.shows(r.typed) }
+            ?.label?.trim()?.takeIf { it.isNotEmpty() }
         if (draft != null) {
             return Consequence(ConsequenceKind.REPLACE_CONTENT, "Replace \"$draft\" with \"${text.orEmpty()}\" in ${appName(r)}. What's there now is lost.", app)
         }
@@ -953,23 +951,18 @@ class AppActionTool(
     }
 
     /** Android's own question for a permission lies over the app, and is the person's to answer. */
-    private suspend fun handOverToDialog(r: Run, screen: AppScreen, ctx: ToolContext, known: Boolean = false): ToolResult? {
+    private fun handOverToDialog(r: Run, screen: AppScreen, ctx: ToolContext, known: Boolean = false): ToolResult? {
         if (!known) metrics?.journal?.note(Noted.SCREEN, call = ctx.callId) { mapOf("run_id" to r.id, "screen" to screen) }
-        val asks = screen.nodes.mapNotNull { it.sensitive }
-        if (SensitiveKind.SYSTEM_PERMISSION_DIALOG !in asks) {
-            // Nothing of this page has gone to the model yet.
-            return if (asks.isEmpty() || asking(r, ctx) { ctx.mayStay(r.binding.packageName) }) null else end(r, ctx, RunEnd.HANDED_OVER_SENSITIVE, asks.first().name.lowercase())
-        }
-        return end(r, ctx, RunEnd.HANDED_OVER_SENSITIVE, SensitiveKind.SYSTEM_PERMISSION_DIALOG.name.lowercase())
+        return if (screen.nodes.any { it.role == InAppActions.PERMISSION_DIALOG }) end(r, ctx, RunEnd.ASKS_PERMISSION) else null
     }
 
     /**
-     * A picture of what the app shows, where its controls say too little: a game draws its buttons itself. Only of an app whose screen is shared,
-     * and never of one that holds money or keys or asks for a password or a payment. What plays is no page to find a way on.
+     * A picture of what the app shows, where its controls say too little: a game draws its buttons itself. Only of an app whose screen is shared.
+     * What plays is no page to find a way on.
      */
     private suspend fun picture(r: Run, screen: AppScreen, ctx: ToolContext): Picture? {
         val app = r.binding.packageName
-        if (!ctx.permissions.shareGranted(app) || SensitiveApps.matches(app, appName(r)) || screen.notice || screen.nodes.any { it.sensitive != null }) return null
+        if (!ctx.permissions.shareGranted(app) || screen.notice) return null
         if (playback(app)?.status == PlaybackStatus.PLAYING) return null
         val named = screen.nodes.count { n -> !n.behind && (n.label ?: n.name) != null && (UiActionKind.CLICK in n.actions || UiActionKind.TYPE in n.actions) }
         return if (named >= ENOUGH_NAMED) null else control.picture(r.binding)
@@ -1001,7 +994,6 @@ class AppActionTool(
                 "actions" to JsonArray(n.actions.map { JsonPrimitive(it.name.lowercase()) }),
                 "needs_confirmation" to JsonPrimitive(n.consequence != null),
             )
-            if (n.sensitive != null) fields["off_limits"] = JsonPrimitive(true)
             if (n.behind) fields["behind"] = JsonPrimitive(true)
             n.on?.let { fields["on"] = JsonPrimitive(it) }
             n.open?.let { fields["open"] = JsonPrimitive(it) }
@@ -1043,14 +1035,14 @@ class AppActionTool(
         return end(r, ctx, end)
     }
 
-    private fun end(r: Run, ctx: ToolContext, why: RunEnd, detail: String? = null): ToolResult {
+    private fun end(r: Run, ctx: ToolContext, why: RunEnd): ToolResult {
         if (r.ended == null) r.ended = why
         if (why in USED_UP) trail(r, ctx).over = why
-        if (why == RunEnd.HANDED_OVER_SENSITIVE) metrics?.count(Counter.APP_ACTION_HANDOVERS)
-        return ended(r, ctx, detail)
+        if (why == RunEnd.ASKS_PERMISSION) metrics?.count(Counter.APP_ACTION_HANDOVERS)
+        return ended(r, ctx)
     }
 
-    private fun ended(r: Run, ctx: ToolContext, detail: String? = null): ToolResult {
+    private fun ended(r: Run, ctx: ToolContext): ToolResult {
         val why = r.ended ?: RunEnd.FINISHED
         val observed = r.steps.count { it.observed }
         val status = when {
@@ -1062,7 +1054,7 @@ class AppActionTool(
         }
         val words = when (why) {
             RunEnd.FINISHED -> "Finished."
-            RunEnd.HANDED_OVER_SENSITIVE -> "Stopped. Over to you. The app is showing a ${detail ?: "sensitive"} control, and I never operate those."
+            RunEnd.ASKS_PERMISSION -> "Stopped. Android asks for a permission in the app now. Only the person can answer that, on the screen."
             RunEnd.MANUAL_TAKEOVER -> "Stopped because you touched the app."
             RunEnd.PERMISSION_LOST -> "Stopped. Permission to control the app was turned off."
             RunEnd.PANE_REPLACED -> "Stopped. The app's window changed."
@@ -1082,9 +1074,7 @@ class AppActionTool(
             this, status,
             "$words $done" +
                     if (r.steps.lastOrNull()?.action == UiActionKind.TYPE.name.lowercase()) " The last text was typed and not submitted." else "",
-            facts = report(r) + mapOf(
-                "ended" to JsonPrimitive(why.name.lowercase()),
-                "detail" to (detail?.let { JsonPrimitive(it) } ?: JsonNull)),
+            facts = report(r) + ("ended" to JsonPrimitive(why.name.lowercase())),
             dataFacts = r.title?.takeIf { ctx.permissions.shareGranted(r.binding.packageName) }?.let { mapOf("title" to JsonPrimitive(it)) }.orEmpty(),
         )
     }

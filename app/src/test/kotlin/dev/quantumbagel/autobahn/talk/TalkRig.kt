@@ -448,7 +448,7 @@ class TalkRig(
 
         override fun activeSessions(): ActiveSessions = phone.sessions
         override fun offline() = this@TalkRig.offline
-        override fun recordings(facts: () -> Map<String, Any?>) = phone.recordings?.invoke(facts)
+        override fun recordings(facts: () -> Map<String, Any?>, withoutKeys: (String) -> String) = phone.recordings?.invoke(facts)
         override fun contacts() = people.ports.contacts
         override fun texting() = people.ports.texting
 

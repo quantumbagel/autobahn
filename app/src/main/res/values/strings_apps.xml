@@ -18,7 +18,7 @@
     <string name="notifications_amount_sender">Who wrote</string>
     <string name="notifications_amount_sender_detail">On your phone and the car display. Passengers can see it.</string>
     <string name="notifications_amount_all">All of it</string>
-    <string name="notifications_amount_all_detail">Passengers can read it. You can hear it, and answer by touch or voice. Voice may use the internet. Login codes are hidden if Autobahn recognizes them.</string>
+    <string name="notifications_amount_all_detail">Passengers can read it. You can hear it, and answer by touch or voice. Voice may use the internet.</string>
     <string name="notifications_amount_locked">While your phone is locked, only a car you allowed for that shows this. Other cars show only the app.</string>
 
     <string name="apps_find">Find an app</string>
@@ -58,7 +58,7 @@
     <string name="app_assistant_share_detail">What it reads there, or a picture of the window if the buttons have no names, as in games.</string>
     <string name="app_assistant_waiting">Android doesn’t let it use apps yet</string>
     <string name="app_assistant_waiting_detail">Setup shows where to allow it.</string>
-    <string name="app_assistant_how">It stops when you touch the app. Passwords, payments and permission prompts are always left to you.</string>
+    <string name="app_assistant_how">It stops when you touch the app, and always asks before it pays. Android’s permission prompts are left to you.</string>
     <string name="app_assistant_asks">Name this app in a request, and it’s allowed. Otherwise the assistant asks the first time. If you turn it off, it asks again.</string>
     <string name="app_assistant_every">You chose not to be asked about new apps, so this one is allowed when it’s first used. If you turn it off, the assistant asks about it again.</string>
 </resources>

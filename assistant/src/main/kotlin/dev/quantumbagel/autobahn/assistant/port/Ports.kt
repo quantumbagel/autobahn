@@ -2,6 +2,7 @@
 package dev.quantumbagel.autobahn.assistant.port
 
 import dev.quantumbagel.autobahn.assistant.tool.ConsequenceKind
+import dev.quantumbagel.autobahn.assistant.tools.InAppActions
 import dev.quantumbagel.autobahn.core.screen.PaneContent
 import dev.quantumbagel.autobahn.core.screen.PaneId
 import kotlinx.coroutines.delay
@@ -376,9 +377,6 @@ fun interface PhoneLockPort {
 
 // ---------------------------------------------------------------- app control
 
-/** Nodes an operator must never touch; the loop stops and hands over when it sees one. */
-enum class SensitiveKind { PASSWORD, PAYMENT, SYSTEM_PERMISSION_DIALOG }
-
 enum class UiActionKind {
     CLICK, TYPE,
 
@@ -403,15 +401,14 @@ enum class UiActionKind {
 }
 
 /**
- * One element of an app's current screen. [label] is the app's own text (untrusted). [sensitive] and [consequence]
- * are set by the port from platform facts (input type, window type, known commit buttons), never by a model.
+ * One element of an app's current screen. [label] is the app's own text (untrusted). [consequence] is set by the port from
+ * platform facts and known commit buttons, never by a model.
  */
 data class UiNode(
     val id: String,
     val role: String,
     val label: String?,
     val actions: Set<UiActionKind>,
-    val sensitive: SensitiveKind? = null,
     val consequence: ConsequenceKind? = null,
     /** In one of the app's windows behind its front one (a page under a dialog, or under a list of suggestions). */
     val behind: Boolean = false,
@@ -435,7 +432,14 @@ data class UiNode(
     val byKey: Boolean = false,
     /** How it stands, in the app's words or as a number: "3 of 5", "40 %". */
     val value: String? = null,
-)
+) {
+    /** A field in which [text] stands now. Of a password Android tells a dot for each character. */
+    fun shows(text: String?): Boolean {
+        val there = label?.trim() ?: return false
+        return there == text || text != null && role == InAppActions.PASSWORD_FIELD && there.length == text.length &&
+                there.indices.all { there[it] == text[it] || !there[it].isLetterOrDigit() }
+    }
+}
 
 /**
  * What an app shows.
@@ -538,8 +542,8 @@ interface AppControlPort {
     suspend fun act(binding: PaneBinding, action: UiAction): ActOutcome
 
     /**
-     * What the app shows now, once it stands still or a moment has passed. Null where no picture may be taken: the app protects its screen, asks for a
-     * password or a payment, isn't in front there or isn't in a window of Autobahn's.
+     * What the app shows now, once it stands still or a moment has passed. Null where none can be taken: the app protects its screen, Android asks for a
+     * permission, or it isn't in front in a window of Autobahn's.
      */
     suspend fun picture(binding: PaneBinding): Picture? = null
 

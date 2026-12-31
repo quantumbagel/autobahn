@@ -208,8 +208,7 @@ class BannerListenerService : NotificationListenerService() {
         if (!RouteNotices.known(pkg)) return
         val notification = sbn.notification
         val shown = access.reach() != BannerReach.NONE && sbn.user == Process.myUserHandle() && !muted(pkg) &&
-                personalProfile() && notification.flags and Notification.FLAG_ONGOING_EVENT != 0 &&
-                notification.visibility != Notification.VISIBILITY_SECRET
+                personalProfile() && notification.flags and Notification.FLAG_ONGOING_EVENT != 0
         if (!shown) return routeAhead.end(sbn.key)
         fun words(name: String) = notification.extras.getCharSequence(name)?.toString()?.replace('\n', '|')
             .let { BannerPolicy.line(it, 160) }
@@ -307,9 +306,8 @@ class BannerListenerService : NotificationListenerService() {
     private fun RankingMap.allows(key: String): Boolean {
         val rank = Ranking()
         if (!getRanking(key, rank)) return false
-        val channel = rank.channel ?: return false
         return BannerPolicy.allowsAlert(
-            rank.importance, channel.lockscreenVisibility,
+            rank.importance,
             suppressed = rank.isSuspended || rank.isAmbient || !rank.matchesInterruptionFilter() ||
                     rank.suppressedVisualEffects and NotificationManager.Policy.SUPPRESSED_EFFECT_PEEK != 0,
         )

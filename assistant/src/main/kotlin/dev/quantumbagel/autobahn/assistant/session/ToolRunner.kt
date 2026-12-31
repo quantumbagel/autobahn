@@ -509,8 +509,6 @@ internal class ToolRunner(
             return confirm(question).also { if (it) errand.agreed += Provenance.telling(words) }
         }
 
-        override suspend fun mayStay(app: String): Boolean = errand.answering { gate.stays(request.name, app, errand.id) }
-
         override val chosenIn: Long? get() = if (by == Asker.TURN) errand.id else null
         override val read: Set<OutsideText> get() = given?.strangers.orEmpty()
         override val selection: SelectionView get() = errand.selection

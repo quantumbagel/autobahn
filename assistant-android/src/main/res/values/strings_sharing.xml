@@ -5,7 +5,7 @@
     <string name="assistant_sharing_goes">What a request needs goes to %1$s, the provider you chose.</string>
     <string name="assistant_sharing_goes_later">What a request needs goes to the provider you choose.</string>
     <string name="assistant_sharing_off">Turn one off, and your phone tells you the answer itself. Your provider learns only that it did, and whether it worked. That starts a new conversation, and doesn’t take back what your provider already got.</string>
-    <string name="assistant_sharing_always">Your own words always go there, also when they name a person or a place. Login codes in messages and on app screens are taken out first, if Autobahn recognizes them.</string>
+    <string name="assistant_sharing_always">Your own words always go there, also when they name a person or a place. Messages and app screens go as they are, also with login codes, passwords as Android shows them (mostly as dots), or payments.</string>
     <string name="assistant_sharing_may">May go to your provider</string>
 
     <!-- One switch per kind under this heading. The line under it says what goes out. -->

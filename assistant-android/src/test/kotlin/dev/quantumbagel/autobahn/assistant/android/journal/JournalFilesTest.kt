@@ -34,8 +34,8 @@ class JournalFilesTest {
     private var at = 1_767_100_000_000
     private var free = Long.MAX_VALUE
 
-    private fun files(limits: JournalLimits = JournalLimits()) =
-        JournalFiles(folder, shared, { mapOf("version" to "test") }, { sent += it }, limits, now = { at }, free = { free })
+    private fun files(limits: JournalLimits = JournalLimits(), withoutKeys: (String) -> String = { it }) =
+        JournalFiles(folder, shared, { mapOf("version" to "test") }, { sent += it }, limits, now = { at }, free = { free }, withoutKeys)
 
     private fun journal(files: JournalFiles) = Journal(wall = { at }).apply {
         conversation = "a-c1"
@@ -137,7 +137,7 @@ class JournalFilesTest {
             { testScheduler.currentTime }, backgroundScope,
             provider = VaultChatProvider(http, { ProviderTarget("https://llm.example.test/v1/chat", "model-x") }, vault),
         )
-        val files = files()
+        val files = files(withoutKeys = vault::takenOutOf)
         rig.metrics.journal.to(files)
         rig.session.submit(UserInput.Typed("hello"))
         files.flush(5_000)

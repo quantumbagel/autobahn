@@ -84,8 +84,7 @@ fun interface JournalSink {
  * What happens in the assistant, step by step, for whoever tests it: the one place that the session, its tools, the gate, the
  * microphone and app control tell. It is off until somebody gives it a sink ([to]), and costs one look at a field then.
  *
- * It carries private words, so nothing may be written of it that did not go through [JournalLines], which takes out what must
- * never be kept. Any thread.
+ * It carries private words, as they were said and shown. [JournalLines] writes them down. Any thread.
  */
 class Journal(
     private val wall: () -> Long = System::currentTimeMillis,

@@ -313,7 +313,7 @@ class AssistantRig(
 
     /** As the switches in settings do it. */
     fun grant(packageName: String, vararg grants: Grant) =
-        (grants.toList() + listOf(Grant.CONFIRMED).filter { Grant.CONTROL in grants }).forEach { permissions.grant(packageName, it) }
+        grants.forEach { permissions.grant(packageName, it) }
 
     private fun sample(id: SignalId, value: SignalValue) =
         monitor.onSample(SignalSample(id, value, SignalSource.headUnit(), now()))

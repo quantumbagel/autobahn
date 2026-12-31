@@ -6,7 +6,6 @@
     <string name="message_stop">Stop reading</string>
     <!-- Spoken after a message that is too long to read in full. -->
     <string name="message_rest_on_phone">The rest is on your phone.</string>
-    <!-- In a message in place of a login code, seen and heard. -->
     <string name="message_no_voice">Your phone has no offline voice.</string>
     <string name="message_sound_busy">Another app is using audio.</string>
     <string name="message_car_refused">Couldn’t play it through your car.</string>

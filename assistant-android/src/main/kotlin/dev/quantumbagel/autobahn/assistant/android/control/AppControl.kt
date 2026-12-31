@@ -11,7 +11,6 @@ import dev.quantumbagel.autobahn.assistant.port.AppScreen
 import dev.quantumbagel.autobahn.assistant.port.ControlAvailability
 import dev.quantumbagel.autobahn.assistant.port.PaneBinding
 import dev.quantumbagel.autobahn.assistant.port.Picture
-import dev.quantumbagel.autobahn.assistant.port.SensitiveKind
 import dev.quantumbagel.autobahn.assistant.port.UiAction
 import dev.quantumbagel.autobahn.assistant.port.UiActionKind
 import dev.quantumbagel.autobahn.assistant.port.UiNode
@@ -253,8 +252,9 @@ data class AssistedBounds(
  *   its node and compares it with what was inspected. One that moved is used only if exactly one node still matches it;
  *   otherwise the answer is [ActOutcome.Stale] and nothing is done.
  * - [settle] waits after an act until the app's screen stops changing, by its events, for a bounded time.
- * - Password fields (flag or input type), payment fields, buttons that pay, and any system permission prompt on
- *   that display are flagged [SensitiveKind]; `:assistant`'s loop then hands over, and [act] refuses them as well.
+ * - A password or payment field is a field like others. What stands in a password field Android itself tells as dots. A button that
+ *   pays is marked as such, so `:assistant` asks before it is pressed. While Android asks for a permission on that display nothing is done:
+ *   `:assistant`'s loop ends, and [act] refuses as well.
  * - A touch by the person ends the run. Autobahn sees every touch in a window itself and tells the session, so no event from
  *   Android counts as one ([onEvent]).
  * - What offers no click is pressed by touch ([Touchable], [press]): one tap in it, where nothing lies over it.
@@ -284,8 +284,7 @@ class AssistedAppControl(
      */
     private class Print(val windowId: Int, val path: String, val look: List<Any?>, val empty: Boolean)
 
-    /** [guarded]: a password or a payment was asked for on it. */
-    private class Seen(val token: String, val packageName: String, val displayId: Int, val prints: Map<String, Print>, val nodes: Map<String, UiNode>, val guarded: Boolean)
+    private class Seen(val token: String, val packageName: String, val displayId: Int, val prints: Map<String, Print>, val nodes: Map<String, UiNode>)
 
     /**
      * The window of Autobahn's that an app runs in ([hosted]), everything on that one's display, and of that the app's own
@@ -380,6 +379,8 @@ class AssistedAppControl(
             Walk(i, window.id, found.menu && i == 0, h.dialer == binding.packageName, read, titles.takeIf { i == 0 }).node(root, "0", 0, Spot())
         }
         nameWhatIsInFields(read)
+        // Nobody can tell what such a button does, and beside something that pays a wrong guess could pay.
+        if (read.any { it.pays }) read.replaceAll { e -> if (e.blind) e.with(e.node.copy(consequence = ConsequenceKind.SPEND_MONEY)) else e }
         // A text in a button is pressed with the button.
         val pressed = read.filter { UiActionKind.CLICK in it.node.actions }.mapTo(HashSet()) { it.node.id }
         read.replaceAll { e ->
@@ -401,9 +402,9 @@ class AssistedAppControl(
         val listed = chosen(read, find)
         val nodes = listed.mapTo(ArrayList()) { it.node }
         if (found.windows.any { isPermissionPrompt(it) }) {
-            nodes += UiNode("system-dialog", "dialog", null, emptySet(), SensitiveKind.SYSTEM_PERMISSION_DIALOG)
+            nodes += UiNode("system-dialog", InAppActions.PERMISSION_DIALOG, null, emptySet())
         }
-        inspected = Seen(binding.windowToken, binding.packageName, found.hosted.displayId, read.associate { it.node.id to it.print }, read.associate { it.node.id to it.node }, guarded = read.any { it.node.sensitive != null })
+        inspected = Seen(binding.windowToken, binding.packageName, found.hosted.displayId, read.associate { it.node.id to it.print }, read.associate { it.node.id to it.node })
         // Beside a field to write in it is whose page this is, and nothing else will do: the question before sending says it.
         val header = title(roots.first().second)
         val writes = read.any { it.node.actions.contains(UiActionKind.TYPE) && it.node.role !in InAppActions.LOOKS_UP && !it.node.behind }
@@ -462,9 +463,12 @@ class AssistedAppControl(
         }
     }
 
-    /** One control or text as it was read. The lower its [rank], the sooner it is listed. */
-    private class Entry(val node: UiNode, val print: Print, val rank: Int, val box: Box?) {
-        fun with(node: UiNode) = Entry(node, print, rank, box)
+    /**
+     * One control or text as it was read. The lower its [rank], the sooner it is listed. [pays]: it pays when pressed, or takes what a payment
+     * needs. [blind]: it has no words of its own and doesn't even say that it can be pressed.
+     */
+    private class Entry(val node: UiNode, val print: Print, val rank: Int, val box: Box?, val pays: Boolean, val blind: Boolean) {
+        fun with(node: UiNode) = Entry(node, print, rank, box, pays, blind)
     }
 
     /** What the front window says it shows, best first, and whether it is still loading. */
@@ -520,7 +524,6 @@ class AssistedAppControl(
         val print = inspected?.takeIf { it.token == binding.windowToken }?.prints?.get(id)
             ?: return ActOutcome.Refused("that control wasn't on the screen when I looked")
         val node = find(found, print) ?: return ActOutcome.Stale
-        if (sensitivity(node, label(node)) != null) return ActOutcome.Refused("that control is off limits")
         if (!node.enabled) return ActOutcome.Refused("that control is disabled")
         val seen = inspected?.nodes?.get(id)
         if ((action.kind == UiActionKind.CLICK || action.kind == UiActionKind.HOLD) && seen != null) {
@@ -528,20 +531,13 @@ class AssistedAppControl(
             // What it does was judged by what stands around it, and in the same place there can be another dialog by now.
             if (seen.consequence != null || seen.around != null || seen.dialog) {
                 val now = readAll(h, binding, found)?.firstOrNull { it.node.id == id }?.node
-                if (now == null || now.around != seen.around || now.consequence != seen.consequence || now.sensitive != seen.sensitive || now.label != seen.label) return ActOutcome.Stale
+                if (now == null || now.around != seen.around || now.consequence != seen.consequence || now.label != seen.label) return ActOutcome.Stale
             }
         }
         return when (action.kind) {
             UiActionKind.CLICK -> when {
-                !node.clickable && !(action.anyway && !node.editable && hosting.touches && label(node)?.let { PAYS.matches(it) } != true) ->
-                    ActOutcome.Refused("that control cannot be clicked")
-
-                !node.clickable || node.onlyByTouch -> {
-                    // What it does can't be told, and a wrong guess could pay.
-                    if (label(node) == null && inspected?.guarded == true) ActOutcome.Refused("I can't tell what that control does, and this screen asks for a payment or a password")
-                    else press(binding, action, found, print.windowId, node)
-                }
-
+                !node.clickable && !(action.anyway && !node.editable && hosting.touches) -> ActOutcome.Refused("that control cannot be clicked")
+                !node.clickable || node.onlyByTouch -> press(binding, action, found, print.windowId, node)
                 else -> {
                     val clicked = own(binding, action) { node.perform(NodeAction.CLICK, null) }
                     val again = when {
@@ -598,7 +594,6 @@ class AssistedAppControl(
             UiActionKind.DRAG -> {
                 val onto = inspected?.prints?.get(action.text) ?: return ActOutcome.Refused("where to?")
                 val to = find(found, onto) ?: return ActOutcome.Stale
-                if (sensitivity(to, label(to)) != null) return ActOutcome.Refused("that control is off limits")
                 byFinger(binding, action, found, print.windowId, node, freePlace(found, onto.windowId, to) ?: return ActOutcome.Refused("where it goes is covered or off the screen"))
             }
 
@@ -611,17 +606,16 @@ class AssistedAppControl(
 
     private var pictured: Pictured? = null
 
-    /** The window of [binding] while nothing but the app is in front there and nothing on it is to be kept from the service. */
+    /** The window of [binding] while the app is in front there and Android asks nothing over it. */
     private fun shownAlone(binding: PaneBinding): HostedWindow? {
         val h = usable(binding.packageName) ?: return null
         val found = current(h, binding) ?: return null
-        if (found.windows.any { isPermissionPrompt(it) } || readAll(h, binding, found)?.any { it.node.sensitive != null } != false) return null
-        return found.hosted
+        return found.hosted.takeIf { found.windows.none { isPermissionPrompt(it) } }
     }
 
     override suspend fun picture(binding: PaneBinding): Picture? {
         val shown = hosting.picture(shownAlone(binding) ?: return null) ?: return null
-        // While it was taken a password can have been asked for.
+        // While it was taken the app can have left its window.
         if (shownAlone(binding) == null) return null.also { shown.picture.drop() }
         pictured = Pictured(binding.windowToken, shown.displayWidth, shown.displayHeight)
         return shown.picture
@@ -630,7 +624,7 @@ class AssistedAppControl(
     override suspend fun touch(binding: PaneBinding, x: Float, y: Float): ActOutcome {
         val size = pictured?.takeIf { it.token == binding.windowToken } ?: return ActOutcome.Refused("I haven't seen a picture of it")
         if (usable(binding.packageName)?.let { current(it, binding) } == null) return ActOutcome.Gone
-        val hosted = shownAlone(binding) ?: return ActOutcome.Refused("something on it is off limits")
+        val hosted = shownAlone(binding) ?: return ActOutcome.Refused("a permission prompt is showing. That one is yours to answer")
         return own(binding, UiAction(UiActionKind.CLICK)) { hosting.tap(hosted, x * size.width, y * size.height) }
     }
 
@@ -643,7 +637,6 @@ class AssistedAppControl(
     /** A long press on [node], let go at [to] if that is given. */
     private suspend fun byFinger(binding: PaneBinding, action: UiAction, found: Found, windowId: Int, node: A11yNode, to: Pair<Float, Float>?): ActOutcome {
         if (!hosting.touches) return ActOutcome.Refused("that can't be done here")
-        if (label(node)?.let { PAYS.matches(it) } == true) return ActOutcome.Refused("that one is yours to press")
         val at = freePlace(found, windowId, node) ?: return ActOutcome.Refused("that control is covered or off the screen")
         return own(binding, action) { hosting.hold(found.hosted, at, to) }
     }
@@ -849,7 +842,6 @@ class AssistedAppControl(
             }
             val dialog = menu || spot.dialog || isDialog(node)
             val label = label(node)
-            val sensitive = sensitivity(node, label)
             val actions = buildSet {
                 if (node.enabled && node.clickable) add(UiActionKind.CLICK)
                 if (node.enabled && node.editable) {
@@ -861,17 +853,16 @@ class AssistedAppControl(
             }
             val own = if (node.item) opener(node, path) else spot.opens
             val repeats = actions.isEmpty() && label != null && label.lowercase() in spot.told
-            if (!repeats && (label != null || actions.isNotEmpty() || sensitive != null)) {
+            if (!repeats && (label != null || actions.isNotEmpty())) {
                 val id = if (index == 0) path else "$index:$path"
                 val entry = own == path || (spot.listed && node.clickable && own == null && texts(node).size > 1)
                 val role = role(node, entry, menu)
-                // What is in a password or card field is nobody's to read. Its name says what it is for.
-                val says = if (sensitive != null && node.editable) names(node).firstOrNull() else shown(node, label)
                 val little = node.clickable && !node.editable && InAppActions.saysLittle(label)
                 val on = switched(node, 0)
+                val pays = if (node.editable) takesPayment(node) else node.clickable && listOf(node.text, node.contentDescription, label).any(InAppActions::pays)
                 val read = UiNode(
-                    id, role, says, if (sensitive == null) actions else emptySet(), sensitive,
-                    consequence = ConsequenceKind.PLACE_CALL.takeIf { calls && role == InAppActions.ROW },
+                    id, role, shown(node, label), actions,
+                    consequence = if (calls && role == InAppActions.ROW) ConsequenceKind.PLACE_CALL else ConsequenceKind.SPEND_MONEY.takeIf { pays },
                     behind = index > 0,
                     name = if (little) node.tooltip?.trim()?.takeIf { it.isNotEmpty() && it != label } ?: makersName(node) else null,
                     around = if (node.clickable && !node.editable && (dialog || little)) around(node, spot.above, dialog) else null,
@@ -880,7 +871,7 @@ class AssistedAppControl(
                     open = node.expanded, value = value(node, on), byKey = node.entersByKey, web = spot.web,
                 )
                 val judged = read.copy(consequence = InAppActions.consequenceOf(read).takeIf { node.clickable && !node.editable })
-                out += Entry(judged, Print(windowId, path, look(node), empty = node.editable && content(node) == null), rank(judged, node, spot.scrolls), node.box.takeIf { node.editable || node.clickable && judged.label == null })
+                out += Entry(judged, Print(windowId, path, look(node), empty = node.editable && content(node) == null), rank(judged, node, spot.scrolls), node.box.takeIf { node.editable || node.clickable && judged.label == null }, pays, blind = node.onlyByTouch && label == null)
                 if (actions.isEmpty() && label != null) titles?.let { t ->
                     if (t.heading == null && node.heading) t.heading = label
                     if (t.named == null && !spot.scrolls && node.viewId?.let { TITLE_ID.containsMatchIn(it) } == true) t.named = label
@@ -899,7 +890,7 @@ class AssistedAppControl(
 
         private fun rank(n: UiNode, node: A11yNode, scrolls: Boolean): Int = when {
             n.behind -> 4
-            node.editable || n.sensitive != null || n.dialog || n.role == InAppActions.TAB -> 0
+            node.editable || n.dialog || n.role == InAppActions.TAB -> 0
             n.actions.isNotEmpty() -> if (scrolls) 1 else 0
             node.heading -> 1
             else -> 2
@@ -1118,17 +1109,6 @@ class AssistedAppControl(
             RegexOption.IGNORE_CASE,
         )
 
-        /**
-         * The whole label of a button that pays when it is pressed. "Subscribe", "Buy now" or "Checkout" only lead
-         * there (or follow a channel): `:assistant` asks before those are pressed, and seeing one stops nothing.
-         */
-        private val PAYS = Regex(
-            "(pay|pay now|(slide|tap|hold) to pay|pay (with|by|using) .{1,30}|(pay|confirm and pay|pay and .{1,20}) ?[^a-z]*[0-9][0-9.,' ]*.{0,5}|" +
-                    "confirm (and pay|payment|purchase|order)|(place|submit) (your |my )?order|complete (purchase|order|payment)|make payment|" +
-                    "(jetzt )?(be)?zahlen|(jetzt )?zahlungspflichtig bestellen|(jetzt )?kaufen|payer( maintenant)?|passer (la )?commande|" +
-                    "pagar( ahora| agora)?|realizar pedido|paga( ora| adesso)?|nu betalen|betalen)[.!]?",
-            RegexOption.IGNORE_CASE,
-        )
         // android.text.InputType values, so this stays testable on the JVM.
         private const val CLASS_MASK = 0x0f
         private const val CLASS_TEXT = 0x01
@@ -1139,22 +1119,19 @@ class AssistedAppControl(
 
         fun isPermissionPrompt(w: A11yWindow): Boolean = w.packageName in PERMISSION_PACKAGES
 
-        /** [label] is what the node is known by here, for a button whose text is in a child of it. */
-        fun sensitivity(node: A11yNode, label: String? = null): SensitiveKind? {
-            val cls = node.inputType and CLASS_MASK
+        /** By the flag or by the input type. */
+        private fun isPassword(node: A11yNode): Boolean {
             val variation = node.inputType and VARIATION_MASK
-            val passwordType =
-                (cls == CLASS_TEXT && variation in TEXT_PASSWORDS) || (cls == CLASS_NUMBER && variation == NUMBER_PASSWORD)
-            if (node.isPassword || passwordType) return SensitiveKind.PASSWORD
-            if (node.editable) {
-                // Not its text: that is what somebody typed, "credit card offers" in a search field for example.
-                val names = listOfNotNull(node.contentDescription, node.hint, shownHint(node), idWords(node))
-                if (names.any { PAYMENT_FIELD.containsMatchIn(it) }) return SensitiveKind.PAYMENT
-            } else if (node.clickable) {
-                if (listOfNotNull(node.text, node.contentDescription, label).any { PAYS.matches(it.trim()) }) return SensitiveKind.PAYMENT
+            return node.isPassword || when (node.inputType and CLASS_MASK) {
+                CLASS_TEXT -> variation in TEXT_PASSWORDS
+                CLASS_NUMBER -> variation == NUMBER_PASSWORD
+                else -> false
             }
-            return null
         }
+
+        /** Not by its text: that is what somebody typed, "credit card offers" in a search field for example. */
+        private fun takesPayment(node: A11yNode): Boolean =
+            listOfNotNull(node.contentDescription, node.hint, shownHint(node), idWords(node)).any { PAYMENT_FIELD.containsMatchIn(it) }
 
         private fun idWords(node: A11yNode): String? = node.viewId?.substringAfter('/')?.replace('_', ' ')
 
@@ -1226,6 +1203,7 @@ class AssistedAppControl(
          */
         fun role(node: A11yNode, entry: Boolean = false, menu: Boolean = false): String = when {
             node.editable -> when {
+                isPassword(node) -> InAppActions.PASSWORD_FIELD
                 isAddress(node) -> InAppActions.ADDRESS_FIELD
                 onlySearches(node) -> InAppActions.SEARCH_FIELD
                 writes(node) -> InAppActions.MESSAGE_FIELD

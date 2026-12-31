@@ -219,6 +219,17 @@ internal object InAppWords {
         RegexOption.IGNORE_CASE,
     )
 
+    /** The whole label of a button that pays at once. */
+    private val PAYS = Regex(
+        "(pay|pay now|(slide|tap|hold) to pay|pay (with|by|using) .{1,30}|(pay|confirm and pay|pay and .{1,20}) ?[^a-z]*[0-9][0-9.,' ]*.{0,5}|" +
+                "confirm (and pay|payment|purchase|order)|(place|submit) (your |my )?order|complete (purchase|order|payment)|make payment|" +
+                "(jetzt )?(be)?zahlen|(jetzt )?zahlungspflichtig bestellen|(jetzt )?kaufen|payer( maintenant)?|passer (la )?commande|" +
+                "pagar( ahora| agora)?|realizar pedido|paga( ora| adesso)?|nu betalen|betalen)[.!]?",
+        RegexOption.IGNORE_CASE,
+    )
+
+    fun pays(label: String?): Boolean = label != null && PAYS.matches(label.trim())
+
     /** An amount of money. */
     private val PRICE = Regex("[$€£¥₹₩]\\s?\\d|\\d+[.,]\\d{2}\\s?(€|£|eur|usd|gbp|chf|kr|zł)(?![\\p{L}])|(?<![\\p{L}])(us|ca|au)\\$\\s?\\d", RegexOption.IGNORE_CASE)
 
@@ -249,6 +260,7 @@ internal object InAppWords {
         val whole = label?.replace('\u2019', '\'')?.trim()?.takeIf { it.isNotEmpty() } ?: return null
         if (SEND_SIGN.matches(whole)) return ConsequenceKind.SEND_MESSAGE
         if (isNegative(whole)) return null
+        if (pays(whole)) return ConsequenceKind.SPEND_MONEY
         val text = AGREES.replace(HARMLESS.replace(whole, " "), "").trim().takeIf { t -> t.any(Char::isLetterOrDigit) } ?: return null
         val parts = parts(text)
         val title = parts.firstOrNull() ?: return null

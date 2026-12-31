@@ -219,9 +219,6 @@ enum class OutsideText(val from: String) {
             OWN_WORDS -> PrivateData.LISTS_AND_REMINDERS
             else -> null
         }
-
-    /** A login code can stand in it. In an event a number is what the person needs to get in: a room, a meeting. */
-    internal val hasCodes: Boolean get() = this == MESSAGE || this == APP_SCREEN || this == OTHER
 }
 
 /** The arguments of a call that go to a service as they are. [doing] begins the question about them: "Search the web for". */
@@ -396,9 +393,6 @@ interface ToolContext {
      * model read, and not from the person.
      */
     suspend fun mayCarry(doing: String, words: String): Boolean = true
-
-    /** Whether the assistant may go on in [app] while it shows a page with a password or a payment. Asks where the person only named the app. */
-    suspend fun mayStay(app: String): Boolean = true
 
     /**
      * The request this call is made for, the same for all its calls, when a model chose the call. Null when code did: a command the phone

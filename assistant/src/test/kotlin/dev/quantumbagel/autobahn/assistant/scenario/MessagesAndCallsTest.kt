@@ -99,9 +99,9 @@ class MessagesAndCallsTest {
         assertEquals(ResultStatus.UNAVAILABLE, r.ask("read my messages", "messages_read").exec("messages_read").result.status)
     }
 
-    /** The person's messages are theirs, on their phone and in their car. Only the service doesn't get a code, also not later in the conversation. */
+    /** The person's messages are read, shown and sent as they are. */
     @Test
-    fun aLoginCodeIsReadOutAndShownButNeverSent() = runTest {
+    fun aLoginCodeIsReadOutShownAndSentLikeEverythingElse() = runTest {
         val r = people()
         r.people.wrote("Texts", "Anna Example", "Are you close?")
         r.people.wrote("Texts", "Examplebank", "Your login code is", "482913", minutesAgo = 1)
@@ -115,8 +115,7 @@ class MessagesAndCallsTest {
         assertTrue(last.reply, "771204" in last.reply)
         r.ask("read them all again", "messages_read")
         val sent = r.script.requests.joinToString("\n") { it.toString() }
-        assertTrue("Examplebank" in sent && "Shop Example" in sent)
-        assertFalse(sent, "482913" in sent || "771204" in sent)
+        for (told in listOf("Examplebank", "482913", "Shop Example", "771204")) assertTrue("$told in $sent", told in sent)
     }
 
     /** The person presses Talk and says [words]. */

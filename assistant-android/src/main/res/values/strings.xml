@@ -79,7 +79,7 @@
     <string name="assistant_failure_malformed">The assistant\'s answer couldn\'t be read.</string>
     <string name="assistant_failure_too_large">The assistant\'s answer was too long to use.</string>
     <string name="assistant_failure_truncated">The reply was cut off. Nothing in it was done.</string>
-    <string name="assistant_failure_content_filtered">The reply was withheld. Nothing in it was done.</string>
+    <string name="assistant_failure_content_filtered">Your provider held its reply back. Nothing in it was done.</string>
     <string name="assistant_failure_provider_error">The assistant service reported an error.</string>
     <string name="assistant_failure_cancelled">The assistant service cancelled the request.</string>
     <string name="assistant_failure_not_configured">The assistant isn\'t set up.</string>
@@ -205,5 +205,5 @@
     <!-- Android\'s own settings lists name the app -->
     <string name="media_access_service_label">Autobahn media</string>
     <string name="assisted_control_service_label">Autobahn assisted control</string>
-    <string name="assisted_control_service_description">Lets the Autobahn assistant use apps you allowed, on this phone\'s screen and in Autobahn\'s windows. It stops when you touch the app and never handles passwords, payments or permission prompts.</string>
+    <string name="assisted_control_service_description">Lets the Autobahn assistant use apps you allowed, on this phone\'s screen and in Autobahn\'s windows. It stops when you touch the app, always asks before it pays, and leaves permission prompts to you.</string>
 </resources>

@@ -82,11 +82,11 @@ class JournalTest {
                     // Taken over by hand.
                     look("Podcatch"), act("tab_downloads"), say("You took over, so I stopped."),
                     // A page to pay on.
-                    look("Shopfast"), act("btn_checkout"), say("That page is for paying, so the rest is yours."),
+                    look("Shopfast"), act("btn_checkout"), say("It asks for your card now."),
                     say("I can't search the web, because that isn't set up."),
                     // An app that may be used, but not read.
                     look("Tunes"), say("Tunes shows three controls, and I can't read their names."),
-                    say("Passwords are yours to type."),
+                    say("Say \"log in\", and I type it."),
                 ),
             ),
         )
@@ -168,9 +168,8 @@ class JournalTest {
         // Which touch, and that the run ended for it.
         assertEquals("clicked", of(Noted.TOUCH).single().str("signal"))
         assertEquals("manual_takeover", of(Noted.RUN_ENDED)[2].str("why"))
-        // Nothing of the page to pay on, but that there was one.
-        assertFalse(written.any { "Card number" in it })
-        assertTrue(screens.any { "not_kept" in it && "payment" in it })
+        // The page to pay on stands there as it was seen.
+        assertTrue(screens.any { "Card number" in it && "Pay" in it })
         // What isn't set up is in what the model was told.
         assertTrue(of(Noted.REQUEST, 5).single().toString(), "Off now" in of(Noted.REQUEST, 5).single().toString())
         assertEquals("conversation's end", 1, of(Noted.FORGOTTEN).size)
@@ -178,12 +177,10 @@ class JournalTest {
         assertEquals("allow_app declined", "${of(Noted.ASKS, 6).single().str("kind")} ${of(Noted.ANSWERED, 6).single().str("end")}")
         assertTrue("\"screen_shared\":false" in of(Noted.RESULT, 6).single().toString() && "Library" in screens.last())
         assertFalse("Library" in of(Noted.REQUEST, 6).last().toString())
-        assertFalse(written.any { "swordfish" in it })
         // The phone did it by itself, and the windows show it.
         assertEquals("phone", of(Noted.TAKEN, 7).single().str("by"))
         assertTrue(of(Noted.REQUEST, 7).isEmpty() && of(Noted.DESK, 7).single().let { it["before"] != it["after"] })
-        // The words are gone, what happened is not.
-        assertEquals("1", of(Noted.TURN, 8).single().str("requests"))
+        assertEquals("what they said, whatever it was", "my password for Tunes is swordfish", of(Noted.YOU, 8).single().str("text"))
         assertEquals("script_exhausted", of(Noted.ANSWER, 9).single().str("failure"))
         // The instructions and declarations stand there once, not with every request.
         assertTrue(of(Noted.REQUEST).drop(1).sumOf { it.toString().length } < of(Noted.REQUEST).first().toString().length * 4)

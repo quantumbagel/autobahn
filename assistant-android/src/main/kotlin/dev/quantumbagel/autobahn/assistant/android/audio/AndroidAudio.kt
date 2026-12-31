@@ -105,6 +105,8 @@ internal fun recognizeIntent(context: Context, wanted: SpeechPreferences, mode: 
         putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true)
         putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, GUESSES)
         putExtra(RecognizerIntent.EXTRA_PREFER_OFFLINE, true)
+        // A recognizer puts stars in place of words it finds offensive, unless it is told not to.
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) putExtra(RecognizerIntent.EXTRA_MASK_OFFENSIVE_WORDS, false)
         putExtra(RecognizerIntent.EXTRA_CALLING_PACKAGE, context.packageName)
         val names = wanted.namesFor(mode)
         if (names.isNotEmpty() && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {

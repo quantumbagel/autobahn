@@ -69,6 +69,7 @@ data class JournalLimits(
  *
  * @param shared where the copy lies that another app may read.
  * @param send shows the share sheet for that copy.
+ * @param withoutKeys a line without Autobahn's own keys. Everything else stands in a recording as it was said and shown.
  */
 class JournalFiles(
     private val folder: File,
@@ -78,6 +79,7 @@ class JournalFiles(
     private val limits: JournalLimits = JournalLimits(),
     private val now: () -> Long = System::currentTimeMillis,
     private val free: (File) -> Long = File::getUsableSpace,
+    private val withoutKeys: (String) -> String = { it },
 ) : JournalSink, Recordings {
     private val queue = LinkedBlockingQueue<Runnable>()
     private val writer = ThreadPoolExecutor(1, 1, 10, TimeUnit.SECONDS, queue) { work ->
@@ -124,7 +126,7 @@ class JournalFiles(
             val line = try {
                 lines.line(entry)
             } catch (e: Exception) {
-                // What can't be cleaned can't be kept.
+                // The recording goes on without it, and says so.
                 """{"at":${entry.atMs},"up":${entry.upMs},"what":"error","where":"journal","left_out":"${entry.what.name.lowercase()}","stack":"${e.javaClass.simpleName}"}"""
             }
             append(line)
@@ -140,7 +142,7 @@ class JournalFiles(
     }
 
     private fun append(line: String) {
-        val bytes = (line + "\n").toByteArray()
+        val bytes = (withoutKeys(line) + "\n").toByteArray()
         checkNotNull(out).write(bytes)
         written += bytes.size
     }
