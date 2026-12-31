@@ -122,7 +122,7 @@ enum class Effect(val grave: Boolean = false) {
             PAGE to setOf("opened"),
             SEND to setOf("replied", "texted"),
             CALL to setOf("called"),
-            RULE to setOf("rules", "rule-state", "rule-does", "rule-at", "rule-once"),
+            RULE to setOf("rules", "rule-state", "rule-does", "rule-at", "rule-once", "rule-only", "rule-crosses"),
             MEMORY to setOf("memory", "remembers"),
             TIME to setOf("timers", "reminder", "alarm"),
             LIST to setOf("listed", "open-on"),

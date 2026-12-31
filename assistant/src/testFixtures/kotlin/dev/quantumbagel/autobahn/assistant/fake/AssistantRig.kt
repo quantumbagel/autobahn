@@ -128,10 +128,7 @@ object Screens {
 
 /** The app's own automation actions beside those of the layout: here they are carried out and do nothing. */
 private class AppActions(private val layout: ActionExecutor) : ActionExecutor by layout {
-    private val own = mapOf("play_music" to "play music", "pause_music" to "pause the music", "navigate" to "go to", "show_notice" to "show")
-
-    override suspend fun execute(action: ActionSpec, context: ActionContext): ActionResult =
-        if (action.command in own) ActionResult.Done() else layout.execute(action, context)
+    private val own = mapOf("play_music" to "play music", "pause_music" to "pause the music", "navigate" to "go to")
 
     override suspend fun execute(action: ActionSpec, context: ActionContext, position: ActionPosition): ActionResult =
         if (action.command in own) ActionResult.Done() else layout.execute(action, context, position)
@@ -139,7 +136,7 @@ private class AppActions(private val layout: ActionExecutor) : ActionExecutor by
     override fun check(action: ActionSpec): ActionCheck = if (action.command in own) ActionCheck.Fine else layout.check(action)
 
     override fun describe(action: ActionSpec): String =
-        own[action.command]?.let { listOfNotNull(it, action.parameters["place"] ?: action.parameters["text"]).joinToString(" ") } ?: layout.describe(action)
+        own[action.command]?.let { listOfNotNull(it, action.parameters["place"]).joinToString(" ") } ?: layout.describe(action)
 }
 
 /**
@@ -163,9 +160,6 @@ class AssistantRig(
     limits: SessionLimits = SessionLimits(),
     appActionBounds: AppActionBounds = AppActionBounds(),
     val units: Units = Units(UnitSystem.METRIC, Locale.ROOT),
-    /** The automation editor on the screen the person talks from; null: there is none. */
-    /** What a rule's action says about the display it was asked for on. */
-    actionPlace: Map<String, String> = emptyMap(),
     savedPlaces: List<SavedPlace> = emptyList(),
     /** The windows Autobahn draws itself. The app has none; tests have some that need no app. */
     val tiles: TileRegistry = TestTiles.registry(),
@@ -308,9 +302,7 @@ class AssistantRig(
     val ledger = InMemoryRunLedger()
     val executor: ActionExecutor = AppActions(ScreenEditorActionExecutor { dashboard })
     var engine: AutomationEngine = AutomationEngine(signals, monitor, ledger, executor, vehicleClock)
-    val automation = SimpleAutomationHost(
-        { engine }, signals, executor, place = { actionPlace },
-    ) { units }
+    val automation = SimpleAutomationHost({ engine }, signals) { units }
     val metrics = AssistantMetrics(Journal(now, now))
     val permissions = AppPermissions()
     val memory = LongTermMemory(preferences, clock)

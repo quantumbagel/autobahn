@@ -17,7 +17,7 @@ enum class Outcome {
 
     /**
      * The last firing carried out its actions but at least one in a reduced form ([ActionResult.Partial]); the last
-     * run's detail says how. Cooldown and once-per-trip count it as having run.
+     * run's detail says how. The cooldown counts it as having run.
      */
     RAN_REDUCED,
 
@@ -76,33 +76,29 @@ sealed interface Reason {
         override val text: String get() = detail
     }
 
-    /** The rule has actions that run only in verified Park, and the car is not in verified Park right now. */
-    data class PolicyRestricted(val decision: DrivingDecision) : Reason {
+    /** The rule runs only while the car is [needs], and by the driving policy it isn't right now. */
+    data class PolicyRestricted(val decision: DrivingDecision, val needs: CarState = CarState.PARKED) : Reason {
         override val text: String
-            get() = when (decision) {
-                is DrivingDecision.Driving -> "Needs Park to run. You're driving."
-                is DrivingDecision.Unknown -> "Needs Park to run. Can't confirm Park."
+            get() = when {
+                needs == CarState.DRIVING -> "It runs only while you're driving."
+                decision is DrivingDecision.Driving -> "Needs Park to run. You're driving."
+                decision is DrivingDecision.Unknown -> "Needs Park to run. Can't confirm Park."
                 else -> "Needs Park to run."
             }
     }
 
-    /** [condition] is the expression; [words] is how a person reads it ("the fuel level is above 20 %"). */
-    data class ConditionFalse(val condition: String, val detail: String, val words: String = condition) : Reason {
-        override val text: String
-            get() = "Waiting. It only runs if $words" + (if (detail.isEmpty()) "." else " ($detail).")
+    /** [condition] in words ("only if the fuel level is below 20 %"), and what is [seen] instead, or empty. */
+    data class ConditionFalse(val condition: String, val seen: String) : Reason {
+        override val text: String get() = "Waiting. It runs $condition" + (if (seen.isEmpty()) "." else " ($seen).")
     }
 
-    /** A condition's reading is unknown, so the condition is not satisfied. */
-    data class ConditionUnknown(val condition: String, val why: String, val words: String = condition) : Reason {
-        override val text: String get() = "Can't check if $words" + (if (why.isEmpty()) "." else " ($why).")
+    /** Whether [condition] holds isn't known, so it doesn't. */
+    data class ConditionUnknown(val condition: String, val why: String) : Reason {
+        override val text: String get() = "It runs $condition. That can't be checked now ($why)."
     }
 
     data class CooldownActive(val untilMs: Long) : Reason {
         override val text: String get() = "Ran recently. Waiting before it can run again."
-    }
-
-    data class AlreadyRanThisTrip(val runKey: RunKey) : Reason {
-        override val text: String get() = "Already ran this trip."
     }
 }
 
@@ -163,13 +159,12 @@ val RunRecord.sentence: String
             RunStatus.PARTIAL -> "Stopped part way.$after"
             RunStatus.FAILED -> "Didn't finish.$after"
             RunStatus.HELD_BACK -> when (holdReason) {
-                HoldReason.ONCE_PER_TRIP -> "Skipped. It already ran this trip."
                 HoldReason.COOLDOWN -> "Skipped. It ran too recently."
                 HoldReason.INTERRUPTED -> "Stopped when the app restarted. This run won't repeat."
                 HoldReason.RULE_CHANGED -> "Skipped. The rule changed before it ran."
                 HoldReason.SESSION_ENDED -> "Skipped. The car disconnected first."
-                HoldReason.POLICY_RESTRICTED -> "Skipped. The car wasn't in Park."
-                HoldReason.CONDITION_FALSE, HoldReason.CONDITION_UNKNOWN, HoldReason.MISSED, null -> "Skipped.$after"
+                HoldReason.POLICY_RESTRICTED, HoldReason.CONDITION_FALSE, HoldReason.CONDITION_UNKNOWN, HoldReason.MISSED, null ->
+                    "Skipped.$after"
             }
         }
     }

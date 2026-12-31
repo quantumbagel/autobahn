@@ -8,9 +8,9 @@
     <string name="automations_file_problem_left">Couldn\'t read your saved automations. Changes here last only until the app restarts.</string>
     <string name="automations_file_problem_left_more">The file couldn\'t be set aside. It was left unchanged and won\'t be overwritten. %1$s</string>
     <string name="automations_history_kept">Couldn\'t read past runs, so a new record was started. Nothing will run twice.</string>
-    <string name="automations_history_kept_more">The old record was kept as %1$s. Each automation waits one cooldown before running again. %2$s</string>
+    <string name="automations_history_kept_more">The old record was kept as %1$s. Each automation waits a minute before running again. %2$s</string>
     <string name="automations_history_left">Couldn\'t read past runs. New runs are remembered only until the app restarts.</string>
-    <string name="automations_history_left_more">The record was left unchanged. Each automation waits one cooldown after every app start, so nothing runs twice. %1$s</string>
+    <string name="automations_history_left_more">The record was left unchanged. Each automation waits a minute after every app start, so nothing runs twice. %1$s</string>
     <string name="automations_not_saved">“%1$s” wasn\'t changed because %2$s.</string>
     <string name="automations_not_saved_in_effect">“%1$s” changed but wasn\'t saved because %2$s. Retry, or it reverts when the app restarts.</string>
     <string name="automations_unsaved">A pause or delete isn\'t saved yet. Retry, or it\'s undone when the app restarts.</string>
@@ -27,10 +27,7 @@
     <string name="automations_action_on">%1$s: %2$s</string>
     <string name="automations_run">Run this automation</string>
     <string name="automations_paused_detail">Paused. It stays approved.</string>
-    <string name="automations_activity">Activity</string>
     <string name="automations_never_ran">Hasn\'t run yet.</string>
-    <string name="automations_more">More</string>
-    <string name="automations_try_lacks">Test drives have no data for this: %1$s.</string>
     <string name="automations_unapproved">Waiting for approval</string>
     <string name="automations_approved">On</string>
     <string name="automations_paused">Paused</string>
@@ -38,9 +35,7 @@
     <string name="automations_resume">Resume</string>
     <string name="automations_delete">Delete</string>
     <string name="automations_delete_title">Delete “%1$s”?</string>
-    <string name="automations_delete_body">Its run history is kept so nothing runs twice.</string>
-    <string name="automations_try_on">Try it on %1$s</string>
-    <string name="automations_try_detail">A simulated drive. Nothing really runs.</string>
+    <string name="automations_delete_body">This can\'t be undone.</string>
     <string name="automation_open_app_hosting">open %1$s in a new window if App windows is on</string>
     <string name="automation_needs_app_windows">Turn on App windows to open %1$s.</string>
 </resources>

@@ -47,7 +47,7 @@ import kotlinx.coroutines.launch
 class DeveloperToolsImpl(private val container: AppContainer, context: Context, val testTiles: TestTiles) : DeveloperTools {
     private val forced = MutableStateFlow<DisplayProfile?>(null)
 
-    /** Off by default: simulated drives dry-run automations and carry out nothing. */
+    /** Off by default: simulated drives run no automation. */
     private val realAutomations = MutableStateFlow(false)
 
     override val realAutomationsWhileSimulated: Boolean get() = realAutomations.value
@@ -156,10 +156,7 @@ class DeveloperToolsImpl(private val container: AppContainer, context: Context, 
         }
         if (driveRefused) Body(stringResource(R.string.dev_drive_refused), muted = true)
         Buttons {
-            SecondaryButton(stringResource(R.string.dev_drive_start), onClick = {
-                driveRefused = !drive.start()
-                if (!driveRefused && !realAutomations.value) container.assistant.dryRunForSimulation(drive.timeline)
-            })
+            SecondaryButton(stringResource(R.string.dev_drive_start), onClick = { driveRefused = !drive.start() })
             SecondaryButton(
                 stringResource(R.string.dev_drive_stop),
                 onClick = { drive.stop() },
@@ -170,14 +167,9 @@ class DeveloperToolsImpl(private val container: AppContainer, context: Context, 
         val real by realAutomations.collectAsState()
         DeveloperSwitch(stringResource(R.string.dev_drive_automations_toggle), real, ::setRealAutomationsWhileSimulated)
         Body(
-            stringResource(if (real) R.string.dev_drive_automations_real else R.string.dev_drive_automations_dry),
+            stringResource(if (real) R.string.dev_drive_automations_real else R.string.dev_drive_automations_off),
             muted = true,
         )
-        if (!real && status != SimulatedDrive.Status.Idle) {
-            val dry by container.assistant.simulationDryRun.collectAsState()
-            if (dry.isEmpty()) Body(stringResource(R.string.dev_drive_automations_none), muted = true)
-            dry.forEach { Body(it, muted = true) }
-        }
     }
 
     @Composable

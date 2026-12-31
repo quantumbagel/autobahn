@@ -2,8 +2,6 @@
 package dev.quantumbagel.autobahn.vehicle.signals
 
 import dev.quantumbagel.autobahn.vehicle.automation.RulePreview
-import dev.quantumbagel.autobahn.vehicle.expr.ExprNames
-import dev.quantumbagel.autobahn.vehicle.expr.ExprUnit
 import java.math.RoundingMode
 import java.text.NumberFormat
 import java.time.LocalTime
@@ -11,19 +9,43 @@ import java.time.format.DateTimeFormatter
 import java.util.Locale
 import kotlin.math.abs
 
+/** Kilometres in a mile, exactly (the international mile). */
+private const val KM_PER_MI: Double = 1.609344
+
+/**
+ * A unit a person reads or says, for what signals measure in [of]: an amount in [of] is the amount in this unit plus
+ * [zeroShift] (this unit's zero as an amount of its own: -32 for °F), times [perUnit].
+ */
+enum class PersonUnit(val symbol: String, val of: SignalUnit, private val perUnit: Double = 1.0, private val zeroShift: Double = 0.0) {
+    KMH("km/h", SignalUnit.KM_PER_H),
+    MPH("mph", SignalUnit.KM_PER_H, KM_PER_MI),
+    KM("km", SignalUnit.KM),
+    MI("mi", SignalUnit.KM, KM_PER_MI),
+    CELSIUS("°C", SignalUnit.CELSIUS),
+    FAHRENHEIT("°F", SignalUnit.CELSIUS, 5.0 / 9.0, zeroShift = -32.0),
+    PERCENT("%", SignalUnit.PERCENT),
+    ;
+
+    /** [amount] of this unit in the signal's own. */
+    fun toSignal(amount: Double): Double = (amount + zeroShift) * perUnit
+
+    /** What [amount], in the signal's own unit, is in this one. */
+    fun fromSignal(amount: Double): Double = amount / perUnit - zeroShift
+}
+
 /** The units a person reads speed, distance and temperature in. */
-enum class UnitSystem(private val speed: ExprUnit, private val distance: ExprUnit, private val temperature: ExprUnit) {
-    METRIC(ExprUnit.KMH, ExprUnit.KM, ExprUnit.CELSIUS),
-    US(ExprUnit.MPH, ExprUnit.MI, ExprUnit.FAHRENHEIT),
-    UK(ExprUnit.MPH, ExprUnit.MI, ExprUnit.CELSIUS),
+enum class UnitSystem(private val speed: PersonUnit, private val distance: PersonUnit, private val temperature: PersonUnit) {
+    METRIC(PersonUnit.KMH, PersonUnit.KM, PersonUnit.CELSIUS),
+    US(PersonUnit.MPH, PersonUnit.MI, PersonUnit.FAHRENHEIT),
+    UK(PersonUnit.MPH, PersonUnit.MI, PersonUnit.CELSIUS),
     ;
 
     /** What something measured in [unit] is read in. */
-    fun reads(unit: SignalUnit): ExprUnit = when (unit) {
+    fun reads(unit: SignalUnit): PersonUnit = when (unit) {
         SignalUnit.KM_PER_H -> speed
         SignalUnit.KM -> distance
         SignalUnit.CELSIUS -> temperature
-        SignalUnit.PERCENT -> ExprUnit.PERCENT
+        SignalUnit.PERCENT -> PersonUnit.PERCENT
     }
 
     companion object {
@@ -44,7 +66,7 @@ enum class UnitSystem(private val speed: ExprUnit, private val distance: ExprUni
 
 /**
  * Vehicle values as a person reads them: in [system]'s units, with [locale]'s numbers. For showing and saying only.
- * Signals, the expressions and rules over them, and everything stored keep the units they are measured in.
+ * Signals, the rules over them and everything stored keep the units they are measured in.
  */
 data class Units(
     val system: UnitSystem,
@@ -57,18 +79,10 @@ data class Units(
         LocalTime.of(minuteOfDay / 60, minuteOfDay % 60).format(DateTimeFormatter.ofPattern(if (hour24) "HH:mm" else "h:mm a", locale))
 
     /** [amount] of [unit] in this system, unrounded. */
-    fun convert(amount: Double, unit: SignalUnit): Double {
-        val own = ExprNames.exprUnitOf(unit)
-        val shown = system.reads(unit)
-        return if (shown == own) amount else shown.fromBase(own.toBase(amount))
-    }
+    fun convert(amount: Double, unit: SignalUnit): Double = system.reads(unit).fromSignal(amount)
 
     /** The other way: what [shown], a number a person wrote in this system, is in the signal's own [unit]. */
-    fun toSignal(shown: Double, unit: SignalUnit): Double {
-        val own = ExprNames.exprUnitOf(unit)
-        val written = system.reads(unit)
-        return if (written == own) shown else own.fromBase(written.toBase(shown))
-    }
+    fun toSignal(shown: Double, unit: SignalUnit): Double = system.reads(unit).toSignal(shown)
 
     /** [convert], to a tenth when that changed the number: for a reader that wants a number and not words. */
     fun rounded(amount: Double, unit: SignalUnit): Double =
@@ -84,20 +98,19 @@ data class Units(
     }
 
     /**
-     * A sentence of the automation engine, or the text of a condition, with the measures in it in this system: "When
-     * speed rises above 50 mph". Only a number compared with or said to be something is one, so a name with a number in it
-     * ("Couch to 5 km") stays as it is.
+     * A sentence of the automation engine with the measures and times in it in this system: "When the speed rises above
+     * 50 mph". Only a number compared with or said to be something is one, so a name with a number in it ("Couch to 5 km")
+     * stays as it is.
      */
     fun say(text: String): String = if (hour24) measures(text) else CLOCK.replace(measures(text)) { m ->
         "${m.groupValues[1]} ${time(m.groupValues[2].toInt() * 60 + m.groupValues[3].toInt())}"
     }
 
     private fun measures(text: String): String = MEASURE.replace(text) { m ->
-        val unit = checkNotNull(ExprUnit.parse(m.groupValues[2]))
-        val shown = system.reads(SignalUnit.entries.first { ExprNames.exprUnitOf(it).dimension == unit.dimension })
+        val unit = PersonUnit.entries.first { it.symbol == m.groupValues[2] }
+        val shown = system.reads(unit.of)
         if (shown == unit) return@replace m.value
-        val amount = shown.fromBase(unit.toBase(m.groupValues[1].toDouble()))
-        "${format(amount, 1, locale)} ${shown.symbol}"
+        "${format(shown.fromSignal(unit.toSignal(m.groupValues[1].toDouble())), 1, locale)} ${shown.symbol}"
     }
 
     /** [preview] with its trigger and conditions in this system. What is approved is still the rule's fingerprint. */
@@ -111,14 +124,14 @@ data class Units(
             roundingMode = RoundingMode.HALF_UP
         }.format(if (abs(amount - Math.rint(amount)) < 0.05) Math.rint(amount) + 0.0 else amount)
 
-        private fun decimals(amount: Double, unit: ExprUnit): Int = when (unit) {
-            ExprUnit.KMH, ExprUnit.MPH, ExprUnit.FAHRENHEIT -> 0
+        private fun decimals(amount: Double, unit: PersonUnit): Int = when (unit) {
+            PersonUnit.KMH, PersonUnit.MPH, PersonUnit.FAHRENHEIT -> 0
             else -> if (abs(amount) >= 1000) 0 else 1
         }
 
-        /** A time of day as the engine writes it: "At 20:05 on weekdays". */
-        private val CLOCK = Regex("""\b([Aa]t) ([01]\d|2[0-3]):([0-5]\d)\b""")
+        /** A time of day as the engine writes it: "At 20:05 on weekdays", "between 18:00 and 20:00". */
+        private val CLOCK = Regex("""\b([Aa]t|between|and|before) ([01]\d|2[0-3]):([0-5]\d)\b""")
 
-        private val MEASURE = Regex("""(?<=\b(?:is|above|below) |[<>=] |[<>=])(-?\d+(?:\.\d+)?)\s*(km/h|mph|km|mi|°C|°F)(?![A-Za-z/])""")
+        private val MEASURE = Regex("""(?<=\b(?:is|above|below) )(-?\d+(?:\.\d+)?)\s*(km/h|mph|km|mi|°C|°F)(?![A-Za-z/])""")
     }
 }

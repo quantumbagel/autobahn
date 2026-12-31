@@ -5,7 +5,6 @@ import java.util.Locale
 import dev.quantumbagel.autobahn.vehicle.signals.Units
 import dev.quantumbagel.autobahn.vehicle.signals.UnitSystem
 import dev.quantumbagel.autobahn.vehicle.automation.ActionExecutor
-import dev.quantumbagel.autobahn.vehicle.automation.Allowance
 import dev.quantumbagel.autobahn.vehicle.automation.ApprovalState
 import dev.quantumbagel.autobahn.vehicle.automation.AutomationEngine
 import dev.quantumbagel.autobahn.vehicle.automation.AutomationRule
@@ -14,14 +13,10 @@ import dev.quantumbagel.autobahn.vehicle.automation.Decoded
 import dev.quantumbagel.autobahn.vehicle.automation.NotArmedCause
 import dev.quantumbagel.autobahn.vehicle.automation.Outcome
 import dev.quantumbagel.autobahn.vehicle.automation.Reason
-import dev.quantumbagel.autobahn.vehicle.automation.RecordingActionExecutor
-import dev.quantumbagel.autobahn.vehicle.automation.RunStatus
 import dev.quantumbagel.autobahn.vehicle.automation.RuleBookJson
 import dev.quantumbagel.autobahn.vehicle.automation.RuleChange
 import dev.quantumbagel.autobahn.vehicle.automation.RuleExplanation
 import dev.quantumbagel.autobahn.vehicle.automation.RulePreview
-import dev.quantumbagel.autobahn.vehicle.automation.RuleReadings
-import dev.quantumbagel.autobahn.vehicle.automation.RuleWords
 import dev.quantumbagel.autobahn.vehicle.automation.StoreFailure
 import dev.quantumbagel.autobahn.vehicle.automation.StoreFiles
 import dev.quantumbagel.autobahn.vehicle.automation.Trigger
@@ -29,9 +24,6 @@ import dev.quantumbagel.autobahn.vehicle.automation.UnreadableStoreException
 import dev.quantumbagel.autobahn.vehicle.automation.keepAside
 import dev.quantumbagel.autobahn.vehicle.automation.replace
 import dev.quantumbagel.autobahn.vehicle.automation.sentence
-import dev.quantumbagel.autobahn.vehicle.replay.DryRun
-import dev.quantumbagel.autobahn.vehicle.replay.Timeline
-import dev.quantumbagel.autobahn.vehicle.replay.TimelineEvent
 import dev.quantumbagel.autobahn.vehicle.signals.SignalRegistry
 import java.io.IOException
 import java.nio.file.Path
@@ -90,8 +82,8 @@ class RuleFile(private val path: Path, private val files: StoreFiles = StoreFile
     }
 }
 
-/** One past firing: when (wall clock; null where the ledger has none), what came of it, and whether it ran. */
-data class PastRun(val atMs: Long?, val text: String, val ran: Boolean)
+/** The last firing: when (wall clock; null where the ledger has none), and what came of it. */
+data class PastRun(val atMs: Long?, val text: String)
 
 /** One rule as the Automations page lists it. */
 data class RuleRow(
@@ -99,23 +91,12 @@ data class RuleRow(
     val name: String,
     val state: ApprovalState,
     val preview: RulePreview,
-    /** What it waits for now, a sentence each. Not its state, which is [state], nor its last run, which is in [history]. */
+    /** What it waits for now, a sentence each. Not its state, which is [state], nor its [lastRun]. */
     val now: List<String>,
-    /** What the last firing came to (`:vehicle`'s stable outcome). */
-    val outcome: Outcome = Outcome.NEVER_FIRED,
-    /**
-     * When the last run was carried out in a reduced form ([Outcome.RAN_REDUCED]): what was and was not done, in the
-     * executor's words (for example "Music was placed as a shortcut because App windows is off"); else null.
-     */
-    val reducedDetail: String? = null,
-    /** The last firings, newest first. */
-    val history: List<PastRun> = emptyList(),
+    /** Null: it has never fired. */
+    val lastRun: PastRun? = null,
     /** What keeps it from working, for the closed row: a problem with it, or how its last run failed. */
     val trouble: String? = null,
-    /** The test drives that say something about it: they have every reading it asks for. */
-    val drives: List<String> = emptyList(),
-    /** The readings it asks for that no test drive has. */
-    val drivesLack: List<String> = emptyList(),
 )
 
 /**
@@ -130,14 +111,11 @@ data class SaveProblem(
     val retry: AutomationIntent,
 )
 
-/** The Automations page's state. [dryRun] is the last dry run's report text, for [dryRunRule]. */
+/** The Automations page's state. */
 data class AutomationsUi(
     /** True until the automation stores were read for the first time: no rules are shown yet, and none is missing. */
     val loading: Boolean = true,
     val rules: List<RuleRow> = emptyList(),
-    val timelines: List<String> = emptyList(),
-    val dryRunRule: String? = null,
-    val dryRun: String? = null,
     val message: String? = null,
     /** The rule [message] and [saveProblem] are about, or null for one that is not stored. */
     val about: String? = null,
@@ -167,8 +145,7 @@ sealed interface PageChange {
 
 /**
  * What the Automations page does, over `:vehicle`'s [AutomationEngine]: list rules with their preview, approval
- * state and explanation; approve exactly the reviewed preview, pause, resume, delete; and a dry run against a
- * bundled synthetic drive (its own store and ledger, nothing executes). Call from the engine's thread.
+ * state and explanation, and approve exactly the reviewed preview, pause, resume and delete. Call from the engine's thread.
  *
  * [editingBlocked] is asked at the moment of each approve, pause, resume and delete (the page's
  * buttons were only disabled when it was drawn): `:vehicle`'s sentence while automation editing is restricted, else
@@ -177,20 +154,13 @@ sealed interface PageChange {
 class AutomationsModel(
     private val engine: AutomationEngine,
     private val registry: SignalRegistry,
-    private val timelines: Map<String, Timeline>,
+    /** The app's own, for what an action does and whether it can run here. */
+    executor: ActionExecutor,
     /** How the person reads speeds, distances and temperatures. The rules keep the units they were made in. */
     private val units: () -> Units = { Units(UnitSystem.METRIC, Locale.getDefault()) },
-    /** The app's own, for what an action does and whether it can run here. */
-    executor: ActionExecutor = RecordingActionExecutor(),
-    /** A copy's name, from the original's. */
-    private val copyName: (String) -> String = { "$it 2" },
     private val editingBlocked: () -> String? = { null },
 ) {
     private val editor = AutomationEditor(engine, registry, executor, units)
-    private val words = RuleWords(registry)
-
-    /** The readings each test drive has. */
-    private val driven = timelines.mapValues { (_, t) -> t.events.filterIsInstance<TimelineEvent.Sample>().mapTo(HashSet()) { it.id } }
 
     /** For another draft: what was said about the last one, and the Retry that would save it, go with it. */
     private fun AutomationsUi.withoutResult() =
@@ -207,38 +177,26 @@ class AutomationsModel(
             val units = units()
             val preview = units.say(checkNotNull(engine.preview(rule.id)) { "rule ${rule.id} has no preview" })
             val explanation = engine.explain(rule.id)
-            val outcome = explanation?.outcome ?: Outcome.NEVER_FIRED
-            val asked = RuleReadings.of(rule, registry)
-            val drivable = rule.trigger !is Trigger.TimeOfDay && rule.trigger !is Trigger.LightChanged
-            val drives = if (drivable) timelines.filterKeys { name -> driven.getValue(name).containsAll(asked) }.keys.sorted() else emptyList()
+            val last = explanation?.lastRun
             RuleRow(
                 id = rule.id,
                 name = preview.name,
                 state = preview.state,
                 preview = preview,
                 now = explanation?.let { waitingFor(rule, it) }.orEmpty().map(units::say),
-                outcome = outcome,
-                reducedDetail = explanation?.lastRun
-                    ?.takeIf { outcome == Outcome.RAN_REDUCED && it.status == RunStatus.EXECUTED_REDUCED }
-                    ?.let { run -> run.detail.ifBlank { run.actionResults.joinToString("; ") } },
-                history = engine.history(rule.id).take(HISTORY)
-                    .map { PastRun(it.wallMs, units.say(it.sentence), it.status.carriedOut) },
-                trouble = preview.problems.firstOrNull() ?: explanation?.lastRun?.takeIf {
-                    outcome == Outcome.FAILED && rule.isActive && it.ruleRevision == rule.revision
+                lastRun = last?.let { PastRun(it.wallMs, units.say(it.sentence)) },
+                trouble = preview.problems.firstOrNull() ?: last?.takeIf {
+                    explanation.outcome == Outcome.FAILED && rule.isActive && it.ruleRevision == rule.revision
                 }?.let { units.say(it.sentence) },
-                drives = drives,
-                drivesLack = if (!drivable || drives.isNotEmpty() || driven.isEmpty()) emptyList()
-                else driven.values.map { asked - it }.minBy { it.size }.map { words.signal(it.value) },
             )
         },
-        timelines = timelines.keys.sorted(),
     )
 
     /**
      * One intent from the page, applied to [previous]: the new page state, with the refusal sentence or the save
      * problem of this change (and none from an earlier one).
      */
-    suspend fun onIntent(intent: AutomationIntent, previous: AutomationsUi): AutomationsUi {
+    fun onIntent(intent: AutomationIntent, previous: AutomationsUi): AutomationsUi {
         return when (intent) {
             is AutomationIntent.Approve -> changed(previous, approve(intent.id, intent.fingerprint), intent.id)
             is AutomationIntent.Pause -> changed(previous, pause(intent.id), intent.id)
@@ -248,7 +206,6 @@ class AutomationsModel(
             is AutomationIntent.SaveAgain -> changed(previous, saveAgain(previous.saveProblem?.ruleName), previous.about)
             is AutomationIntent.New -> snapshot(previous.withoutResult().copy(editor = editor.start(intent.template)))
             is AutomationIntent.Edit -> open(previous, editor.edit(intent.id))
-            is AutomationIntent.Duplicate -> open(previous, editor.duplicate(intent.id, copyName))
             is AutomationIntent.ChangeDraft ->
                 previous.copy(editor = previous.editor?.let { editor.change(it, intent.draft) })
 
@@ -257,15 +214,10 @@ class AutomationsModel(
                 val saved = editor.save(open, intent.fingerprint, intent.turnOn)
                 val next = saved.editor?.let { previous.copy(editor = it) }
                     ?: previous.copy(editor = null).copy(editorDone = previous.editorDone + 1)
-                // What a test drive said was about the rule as it was.
-                changed(next.copy(dryRunRule = null, dryRun = null), saved.change, about = (saved.editor ?: open).draft.ruleId)
+                changed(next, saved.change, about = (saved.editor ?: open).draft.ruleId)
             }
 
             AutomationIntent.DiscardDraft -> snapshot(previous.copy(editor = null).withoutResult())
-            is AutomationIntent.DryRun -> {
-                val report = dryRun(intent.id, intent.timeline)
-                snapshot(previous.copy(dryRunRule = intent.id, dryRun = report))
-            }
         }
     }
 
@@ -300,24 +252,13 @@ class AutomationsModel(
     private inline fun gated(change: () -> PageChange): PageChange =
         editingBlocked()?.let { PageChange.Refused(it) } ?: change()
 
-    suspend fun dryRun(id: String, timeline: String): String {
-        val rule = engine.rule(id) ?: return GONE
-        val t = timelines[timeline] ?: return "The test drive \u201c$timeline\u201d isn't available."
-        return units().say(DryRun.run(rule, t, registry).text())
-    }
-
     /**
      * What [explanation] says about now, without what the row says already. Whether Park is confirmed is only of interest to
      * a rule about it. A trigger that has to be reset first need not have run: it was skipped, or it was so from the start.
      */
     private fun waitingFor(rule: AutomationRule, explanation: RuleExplanation): List<String> {
         val aboutPark = rule.trigger is Trigger.BecameParked || rule.trigger is Trigger.StartedDriving ||
-                rule.actions.any { it.allowance == Allowance.VERIFIED_PARK_ONLY } ||
-                rule.conditions.any { c ->
-                    when (c) {
-                        is Condition.Expr -> RuleWords.PARKED in c.text
-                    }
-                }
+                rule.conditions.any { it is Condition.While }
         return explanation.reasons.mapNotNull { reason ->
             when {
                 reason is Reason.Unapproved || reason is Reason.Paused -> null
@@ -331,7 +272,6 @@ class AutomationsModel(
     private fun resetBy(trigger: Trigger): String = when (trigger) {
         is Trigger.BecameParked -> "Waiting for your next drive."
         is Trigger.StartedDriving -> "Waiting for you to park first."
-        is Trigger.LightChanged -> if (trigger.dark) "Waiting for it to get light first." else "Waiting for it to get dark first."
         Trigger.CarConnected -> "Waiting for the next time your car connects."
         is Trigger.SignalCrossed, is Trigger.SignalSwitched -> "Waiting for the reading to change back first."
         Trigger.CarDisconnected, is Trigger.TimeOfDay -> "Waiting."
@@ -339,9 +279,6 @@ class AutomationsModel(
 
     companion object {
         private const val GONE = "This automation no longer exists."
-
-        /** What the ledger keeps of a rule however busy the others are. */
-        private const val HISTORY = 5
 
         internal fun stateOf(rule: AutomationRule): ApprovalState = when {
             !rule.isApproved -> ApprovalState.UNAPPROVED

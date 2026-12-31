@@ -20,7 +20,7 @@ class PlayerRuntime(val monitor: DrivingMonitor, val engine: AutomationEngine? =
  *
  * Timeline offsets are relative to the clock's reading when the player was created ([originMs]). Two ways to drive it:
  *
- * - **Clock under your control** (a [ManualClock], in tests, dry runs and the assistant): [advanceTo], [advanceBy],
+ * - **Clock under your control** (a [ManualClock], in tests): [advanceTo], [advanceBy],
  *   [runTo] and [runToEnd] move the clock themselves. Each event is applied at its exact time, stamped with that
  *   time, and the engine is stepped after each event and every [tickMs] between events (with no engine the monitor
  *   is refreshed so staleness is noticed). Calling them with any other clock throws [IllegalStateException].

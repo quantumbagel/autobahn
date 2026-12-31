@@ -5,7 +5,6 @@ import dev.quantumbagel.autobahn.vehicle.policy.DrivingDecision
 import dev.quantumbagel.autobahn.vehicle.policy.DrivingReason
 import dev.quantumbagel.autobahn.vehicle.signals.SignalId
 import dev.quantumbagel.autobahn.vehicle.signals.SignalSnapshot
-import dev.quantumbagel.autobahn.vehicle.signals.Signals
 import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.temporal.ChronoUnit
@@ -20,7 +19,8 @@ internal data class Observation(
     val movedBeforeRule: Boolean = false,
     /** This session had already begun when the rule was turned on. */
     val connectedBeforeRule: Boolean = false,
-    val surroundings: Surroundings = Surroundings.UNKNOWN,
+    /** The local date and time, or null where there is none: then no time of day ever comes. */
+    val localTime: LocalDateTime? = null,
 )
 
 internal sealed interface Edge {
@@ -84,7 +84,6 @@ internal interface EdgeDetector {
             Trigger.CarConnected -> CarConnectedDetector()
             Trigger.CarDisconnected -> CarDisconnectedDetector()
             is Trigger.TimeOfDay -> TimeOfDayDetector(trigger)
-            is Trigger.LightChanged -> LightChangedDetector(trigger.dark)
         }
     }
 }
@@ -140,7 +139,7 @@ internal class TimeOfDayDetector(private val trigger: Trigger.TimeOfDay) : EdgeD
     }
 
     override fun observe(o: Observation): Edge {
-        val now = o.surroundings.now ?: return Edge.None
+        val now = o.localTime ?: return Edge.None
         val before = last
         last = now
         if (before == null || !now.isAfter(before)) return Edge.None
@@ -163,26 +162,6 @@ internal class TimeOfDayDetector(private val trigger: Trigger.TimeOfDay) : EdgeD
     private companion object {
         const val LOOK_BACK_DAYS = 8
     }
-}
-
-/** See [Trigger.LightChanged]. */
-internal class LightChangedDetector(private val dark: Boolean) : EdgeDetector {
-    private var was: Boolean? = null
-
-    override fun reset() {
-        was = null
-    }
-
-    override fun observe(o: Observation): Edge {
-        val now = o.signals.reading(Signals.NIGHT).flag ?: o.surroundings.dark ?: return Edge.None
-        val before = was
-        was = now
-        if (before == null || before == now || now != dark) return Edge.None
-        return Edge.Fired(if (dark) "when it got dark" else "when it got light")
-    }
-
-    override fun status(nowMs: Long): TriggerStatus =
-        if (was == dark) TriggerStatus.NotArmed(NotArmedCause.ALREADY_FIRED) else TriggerStatus.Armed
 }
 
 /** See [Trigger.SignalSwitched]. */
@@ -382,7 +361,7 @@ internal class SignalCrossedDetector(
         val unit = reading.unit?.let { " ${it.symbol}" } ?: ""
         val word = if (direction == Trigger.Direction.ABOVE) "rose above" else "fell below"
         val name = RuleWords(o.signals.registry).signal(signal.value)
-        return Edge.Fired("when $name $word ${RuleWords.number(threshold)}$unit")
+        return Edge.Fired("when the $name $word ${RuleWords.number(threshold)}$unit")
     }
 
     override fun status(nowMs: Long): TriggerStatus = when {

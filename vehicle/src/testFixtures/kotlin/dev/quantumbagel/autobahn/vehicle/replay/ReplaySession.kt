@@ -6,7 +6,6 @@ import dev.quantumbagel.autobahn.vehicle.automation.AutomationEngine
 import dev.quantumbagel.autobahn.vehicle.automation.AutomationRule
 import dev.quantumbagel.autobahn.vehicle.automation.InMemoryRunLedger
 import dev.quantumbagel.autobahn.vehicle.automation.PendingRun
-import dev.quantumbagel.autobahn.vehicle.automation.RecordingActionExecutor
 import dev.quantumbagel.autobahn.vehicle.automation.RunLedger
 import dev.quantumbagel.autobahn.vehicle.automation.RunOutcome
 import dev.quantumbagel.autobahn.vehicle.automation.StepReport
@@ -15,6 +14,7 @@ import dev.quantumbagel.autobahn.vehicle.signals.SignalRegistry
 import dev.quantumbagel.autobahn.vehicle.signals.SignalSample
 import dev.quantumbagel.autobahn.vehicle.signals.SignalStore
 import dev.quantumbagel.autobahn.vehicle.time.ManualClock
+import java.time.LocalDateTime
 
 /**
  * Plays a [Timeline] into a fresh store, monitor and [AutomationEngine] on a fake clock. Nothing sleeps.
@@ -25,6 +25,8 @@ import dev.quantumbagel.autobahn.vehicle.time.ManualClock
  *
  * @param autoExecute when false, firings are left in [pending] for the caller to [executePending], so a test can
  *   change the world between "the edge fired" and "the actions run".
+ * @param cooldownMs the least time between two runs of a rule, for a timeline shorter than the engine's minute.
+ * @param startsAt the local time at offset 0, or null: then no time of day ever comes.
  */
 class ReplaySession(
     val timeline: Timeline,
@@ -34,6 +36,8 @@ class ReplaySession(
     val executor: ActionExecutor = RecordingActionExecutor(),
     private val tickMs: Long = 250,
     private val autoExecute: Boolean = true,
+    private val cooldownMs: Long = AutomationEngine.COOLDOWN_MS,
+    private val startsAt: LocalDateTime? = null,
 ) {
     init {
         require(tickMs > 0) { "tickMs must be positive" }
@@ -71,7 +75,10 @@ class ReplaySession(
     private fun build() {
         store = SignalStore(registry, clock)
         monitor = DrivingMonitor(store, clock)
-        engine = AutomationEngine(registry, monitor, ledger, executor, clock, currentRules) { currentRules = it }
+        engine = AutomationEngine(
+            registry, monitor, ledger, executor, clock, currentRules,
+            localTime = { startsAt?.plusNanos(clock.nowMs() * 1_000_000) }, cooldownMs = cooldownMs,
+        ) { currentRules = it }
     }
 
     /** Applies everything up to and including the mark named [mark], and leaves the clock there. */

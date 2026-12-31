@@ -52,8 +52,8 @@ enum class RunStatus {
     val carriedOut: Boolean get() = this == EXECUTED || this == EXECUTED_REDUCED
 
     /**
-     * True when the rule may have done something, so cooldown and once-per-trip count it. A reduced run counts: its
-     * actions were carried out, in part, and are not repeated.
+     * True when the rule may have done something, so the cooldown counts it. A reduced run counts: its actions were
+     * carried out, in part, and are not repeated.
      */
     val counts: Boolean get() = this != HELD_BACK
 }
@@ -63,9 +63,8 @@ enum class HoldReason {
     CONDITION_FALSE,
     CONDITION_UNKNOWN,
     COOLDOWN,
-    ONCE_PER_TRIP,
 
-    /** Immediately before acting, the driving policy no longer permitted the action. */
+    /** The car wasn't parked, or driving, as the rule asks: when it fired or immediately before an action. */
     POLICY_RESTRICTED,
     SESSION_ENDED,
 
@@ -187,41 +186,33 @@ interface RunLedger {
  *
  * Sessions are sequential and unique per attach/process. Edges within a rule/session increase; the highest
  * edge retires all lower numbers, even after compaction. No new claims belong to a closed session.
- * Keep the latest record (explanation), latest finished counted run (cooldown), first finished counted run
- * this trip (once-per-trip witness), and this trip's high water mark per rule. Unfinished runs can still
- * change state, so keep them separately. Bound: [recentRuns] + 4 per rule id + unfinished, even on long trips.
+ * Keep the latest record (explanation), latest finished counted run (cooldown), and this trip's high water mark per
+ * rule. Unfinished runs can still change state, so keep them separately. Bound: [recentRuns] + 3 per rule id +
+ * unfinished, even on long trips.
  */
-class RunRetention(val recentRuns: Int, val perRule: Int = 1) {
+class RunRetention(val recentRuns: Int) {
     init {
         require(recentRuns >= 0) { "recentRuns must not be negative" }
-        require(perRule >= 1) { "the latest record of a rule is always kept" }
     }
 
     fun retain(records: List<RunRecord>): List<RunRecord> {
         if (records.size <= recentRuns) return records
         val currentSession = records.last().key.sessionId
         // A rule that fires at every light must not push out what a person wants to know about the others.
-        val latest = HashMap<String, ArrayDeque<Int>>()
+        val latest = HashMap<String, Int>()
         val latestCounted = HashMap<String, Int>()
-        val firstThisTrip = HashMap<String, Int>()
         val highest = HashMap<String, Int>()
         records.forEachIndexed { i, r ->
             val rule = r.key.ruleId
-            latest.getOrPut(rule) { ArrayDeque() }.apply {
-                addLast(i)
-                if (size > perRule) removeFirst()
-            }
-            val counted = r.status.counts && r.status.isFinished
-            if (counted) latestCounted[rule] = i
+            latest[rule] = i
+            if (r.status.counts && r.status.isFinished) latestCounted[rule] = i
             if (r.key.sessionId == currentSession) {
-                if (counted) firstThisTrip.putIfAbsent(rule, i)
                 val previous = highest[rule]
                 if (previous == null || records[previous].key.edge < r.key.edge) highest[rule] = i
             }
         }
-        val keep = latest.values.flatMapTo(HashSet()) { it }
+        val keep = latest.values.toHashSet()
         keep.addAll(latestCounted.values)
-        keep.addAll(firstThisTrip.values)
         keep.addAll(highest.values)
         val recentFrom = records.size - recentRuns
         return records.filterIndexed { i, r ->
@@ -230,10 +221,7 @@ class RunRetention(val recentRuns: Int, val perRule: Int = 1) {
     }
 
     companion object {
-        val DEFAULT: RunRetention = RunRetention(recentRuns = 50, perRule = 5)
-
-        /** Keeps everything (the behaviour before retention; for comparisons in tests). */
-        val KEEP_ALL: RunRetention = RunRetention(Int.MAX_VALUE)
+        val DEFAULT: RunRetention = RunRetention(recentRuns = 50)
     }
 }
 
@@ -272,7 +260,7 @@ abstract class BaseRunLedger(
         )
         val next = retention.retain(all + claimed)
         // Never evict decision state to admit another rule or an unbounded backlog of pending actions.
-        if (retention !== RunRetention.KEEP_ALL && next.size > MAX_RETAINED) {
+        if (next.size > MAX_RETAINED) {
             return ClaimResult.Unavailable("run ledger capacity reached")
         }
         try {
@@ -354,7 +342,7 @@ abstract class BaseRunLedger(
         }
 }
 
-/** A ledger that lives and dies with the process. For tests, replays and dry runs. */
+/** A ledger that lives and dies with the process. For tests, and where the file can't be used. */
 class InMemoryRunLedger private constructor(
     initial: List<RunRecord>,
     historyLost: HistoryLoss?,

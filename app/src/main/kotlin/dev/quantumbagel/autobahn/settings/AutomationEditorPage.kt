@@ -3,6 +3,7 @@ package dev.quantumbagel.autobahn.settings
 
 import android.text.format.DateFormat
 import androidx.annotation.DrawableRes
+import androidx.annotation.StringRes
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -44,17 +45,13 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.unit.dp
 import dev.quantumbagel.autobahn.R
 import dev.quantumbagel.autobahn.app.AppContainer
 import dev.quantumbagel.autobahn.display.DisplayPreferences
 import dev.quantumbagel.autobahn.home.LaunchableApp
-import dev.quantumbagel.autobahn.prefs.StartChoice
 import dev.quantumbagel.autobahn.talk.AutomationIntent
-import dev.quantumbagel.autobahn.talk.DisplayActionExecutor
 import dev.quantumbagel.autobahn.talk.EditorAction
 import dev.quantumbagel.autobahn.talk.EditorUi
-import dev.quantumbagel.autobahn.talk.TalkSurfaceKind
 import dev.quantumbagel.autobahn.theme.Dash
 import dev.quantumbagel.autobahn.theme.LocalPalette
 import dev.quantumbagel.autobahn.theme.toColor
@@ -65,14 +62,12 @@ import dev.quantumbagel.autobahn.ui.PrimaryButton
 import dev.quantumbagel.autobahn.ui.SecondaryButton
 import dev.quantumbagel.autobahn.ui.SectionTitle
 import dev.quantumbagel.autobahn.vehicle.automation.ActionSpec
-import dev.quantumbagel.autobahn.vehicle.automation.Allowance
-import dev.quantumbagel.autobahn.vehicle.automation.DraftCondition
+import dev.quantumbagel.autobahn.vehicle.automation.Condition
 import dev.quantumbagel.autobahn.vehicle.automation.RuleDraft
 import dev.quantumbagel.autobahn.vehicle.automation.RulePreview
 import dev.quantumbagel.autobahn.vehicle.automation.RuleValidator
 import dev.quantumbagel.autobahn.vehicle.automation.RuleWords
 import dev.quantumbagel.autobahn.vehicle.automation.Trigger
-import dev.quantumbagel.autobahn.vehicle.expr.ExprUnit
 import dev.quantumbagel.autobahn.vehicle.signals.SignalRegistry
 import dev.quantumbagel.autobahn.vehicle.signals.Units
 import kotlinx.coroutines.Dispatchers
@@ -89,16 +84,14 @@ internal class EditorOptions(
     val layouts: List<String>,
     /** The places kept in Autobahn. */
     val places: List<String>? = emptyList(),
-    /** The person uses a car display besides the phone, so an action can be for either. */
-    val usesCar: Boolean = false,
 ) {
     val words = RuleWords(signals)
 }
 
 /**
- * One automation as When, Only if and Do, with what it will do below in the same sentences the engine approves. What few
- * change (how often, formulas) is folded. The buttons are for the state the stored rule is in ([EditorUi.actions]). The
- * assistant's proposals open here too. The draft lives in the host: leaving the page keeps it for the list to offer again.
+ * One automation as When, Only if and Do, with what it will do below in the same sentences the engine approves. The
+ * buttons are for the state the stored rule is in ([EditorUi.actions]). The draft lives in the host: leaving the page
+ * keeps it for the list to offer again.
  */
 @Composable
 fun AutomationEditorPage(container: AppContainer, layouts: List<String>, onDone: () -> Unit) {
@@ -127,12 +120,10 @@ fun AutomationEditorPage(container: AppContainer, layouts: List<String>, onDone:
         withContext(Dispatchers.IO) { container.apps.list() }
     }
     val hour24 = DateFormat.is24HourFormat(context)
-    val onCar by container.controller.carState.collectAsState()
-    val usesCar = onCar.document != null || container.prefs.startChoice == StartChoice.CAR_SCREEN
-    val options = remember(choice, locale, apps, layouts, places, hour24, usesCar) {
+    val options = remember(choice, locale, apps, layouts, places, hour24) {
         EditorOptions(
             container.signalRegistry, choice.units(locale).copy(hour24 = hour24), apps, layouts,
-            places?.places?.map { it.label }, usesCar,
+            places?.places?.map { it.label },
         )
     }
     val here = ui.about == editor.draft.ruleId
@@ -173,9 +164,10 @@ internal fun EditorContent(
             ?.let { stringResource(R.string.automation_name_suggested, it) },
         max = RuleValidator.MAX_NAME,
     ) { onChange(draft.copy(name = it)) }
-    key(editor.opened) {
-        LimitsPart(draft, onChange)
-        Formulas(editor, options, onChange)
+    SettingsGroup {
+        SwitchRow(stringResource(R.string.automation_once), draft.once, detail = stringResource(R.string.automation_once_detail)) {
+            onChange(draft.copy(once = it))
+        }
     }
 
     SectionTitle(stringResource(R.string.automation_preview))
@@ -213,28 +205,20 @@ private fun WhenPart(editor: EditorUi, options: EditorOptions, onChange: (RuleDr
         startOpen = current == null,
     ) { i ->
         val picked = TriggerChoice.entries[i]
-        if (picked != current) onChange(draft.copy(trigger = picked.start()))
+        if (picked != current) onChange(ConditionChoice.triggered(draft, picked.start()))
     }
     when (val t = draft.trigger) {
         is Trigger.SignalCrossed -> LevelPart(
-            signal = t.signal, above = t.direction == Trigger.Direction.ABOVE, amount = t.threshold,
-            unit = options.signals.byExprName(t.signal)?.unit?.let(AutomationChoices::own), options = options,
-            opened = editor.opened, crossed = true,
-        ) { signal, above, amount ->
-            // A trigger is kept in the signal's own unit, whatever it was typed in.
-            val own = options.signals.byExprName(signal)?.unit
-            val level = if (own == null || !amount.isFinite()) amount else options.units.toSignal(amount, own)
-            val direction = if (above) Trigger.Direction.ABOVE else Trigger.Direction.BELOW
-            onChange(draft.copy(trigger = Trigger.SignalCrossed(signal, direction, level)))
-        }
+            t.signal, t.direction, t.threshold, options, editor.opened, R.string.automation_above, R.string.automation_below,
+        ) { signal, direction, level -> onChange(draft.copy(trigger = Trigger.SignalCrossed(signal, direction, level))) }
 
         is Trigger.SignalSwitched -> {
             val readings = AutomationChoices.switches(options.signals)
             Chooser(
-                title = readings.firstOrNull { it.exprName == t.signal }?.let { signalLabel(it.id, it.label) }
+                title = readings.firstOrNull { it.id.value == t.signal }?.let { signalLabel(it.id, it.label) }
                     ?: options.words.signal(t.signal),
-                choices = readings.map { Choice(signalLabel(it.id, it.label), selected = it.exprName == t.signal) },
-            ) { onChange(draft.copy(trigger = t.copy(signal = readings[it].exprName))) }
+                choices = readings.map { Choice(signalLabel(it.id, it.label), selected = it.id.value == t.signal) },
+            ) { onChange(draft.copy(trigger = t.copy(signal = readings[it].id.value))) }
             StepRow(
                 listOf(true, false).map { on -> options.words.switchedTo(t.signal, on).replaceFirstChar { it.uppercase() } },
                 if (t.on) 0 else 1,
@@ -247,30 +231,40 @@ private fun WhenPart(editor: EditorUi, options: EditorOptions, onChange: (RuleDr
 }
 
 /** The time of day on the person's own clock, and the days; none chosen means every day. */
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun TimePart(t: Trigger.TimeOfDay, options: EditorOptions, opened: Any, onChange: (Trigger.TimeOfDay) -> Unit) {
-    val latest by rememberUpdatedState(t)
+    ClockField(t.minuteOfDay, options, opened) { onChange(t.copy(minuteOfDay = it)) }
+    DaysPart(t.days, options) { onChange(t.copy(days = it)) }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun ClockField(minuteOfDay: Int, options: EditorOptions, opened: Any, onChange: (Int) -> Unit) {
+    val latest by rememberUpdatedState(minuteOfDay)
+    val change by rememberUpdatedState(onChange)
     key(opened) {
-        val state = rememberTimePickerState(t.minuteOfDay / 60, t.minuteOfDay % 60, options.units.hour24)
+        val state = rememberTimePickerState(minuteOfDay / 60, minuteOfDay % 60, options.units.hour24)
         TimeInput(state)
         LaunchedEffect(state.hour, state.minute) {
             val minute = state.hour * 60 + state.minute
-            if (minute != latest.minuteOfDay) onChange(latest.copy(minuteOfDay = minute))
+            if (minute != latest) change(minute)
         }
     }
+}
+
+@Composable
+private fun DaysPart(days: List<Int>, options: EditorOptions, onChange: (List<Int>) -> Unit) {
     FlowRow(
         horizontalArrangement = Arrangement.spacedBy(Dash.space2), verticalArrangement = Arrangement.spacedBy(Dash.space2),
     ) {
         DayOfWeek.entries.forEach { day ->
             val name = day.getDisplayName(TextStyle.FULL_STANDALONE, options.units.locale)
-            DayToggle(day.getDisplayName(TextStyle.SHORT_STANDALONE, options.units.locale), name, day.value in t.days) { on ->
-                val days = if (on) t.days + day.value else t.days - day.value
-                onChange(t.copy(days = days.sorted()))
+            DayToggle(day.getDisplayName(TextStyle.SHORT_STANDALONE, options.units.locale), name, day.value in days) { on ->
+                onChange((if (on) days + day.value else days - day.value).sorted())
             }
         }
     }
-    if (t.days.isEmpty()) Body(stringResource(R.string.automation_days_detail), muted = true)
+    if (days.isEmpty()) Body(stringResource(R.string.automation_days_detail), muted = true)
 }
 
 @Composable
@@ -293,39 +287,35 @@ private fun DayToggle(short: String, name: String, on: Boolean, onChange: (Boole
     }
 }
 
-/**
- * A reading, above or below, and the level in the person's unit. [onChange] gets the level as typed, or NaN. [crossed]: it
- * is about the moment the reading gets there, not about where it is.
- */
+/** A reading, above or below, and the level, typed in the person's unit and kept in the signal's own; NaN until it is a number. */
 @Composable
 private fun LevelPart(
     signal: String,
-    above: Boolean,
-    amount: Double,
-    unit: ExprUnit?,
+    direction: Trigger.Direction,
+    level: Double,
     options: EditorOptions,
     opened: Any,
-    crossed: Boolean,
-    onChange: (signal: String, above: Boolean, typed: Double) -> Unit,
+    @StringRes above: Int,
+    @StringRes below: Int,
+    onChange: (signal: String, direction: Trigger.Direction, level: Double) -> Unit,
 ) {
     val readings = AutomationChoices.levels(options.signals)
-    val current = readings.firstOrNull { it.exprName == signal }
-    val shownIn = current?.unit?.let(options.units.system::reads)
-    val typed = AutomationChoices.number(AutomationChoices.shown(amount, unit, shownIn)) ?: Double.NaN
+    val current = readings.firstOrNull { it.id.value == signal }
+    val unit = current?.unit
     Chooser(
         title = current?.let { signalLabel(it.id, it.label) } ?: options.words.signal(signal),
-        choices = readings.map { Choice(signalLabel(it.id, it.label), selected = it.exprName == signal) },
-    ) { i -> if (readings[i].exprName != signal) onChange(readings[i].exprName, above, Double.NaN) }
-    StepRow(
-        if (crossed) listOf(stringResource(R.string.automation_above), stringResource(R.string.automation_below))
-        else listOf(stringResource(R.string.automation_is_above), stringResource(R.string.automation_is_below)),
-        if (above) 0 else 1,
-    ) { onChange(signal, it == 0, typed) }
+        choices = readings.map { Choice(signalLabel(it.id, it.label), selected = it.id.value == signal) },
+    ) { i -> if (readings[i].id.value != signal) onChange(readings[i].id.value, direction, Double.NaN) }
+    val directions = listOf(Trigger.Direction.ABOVE, Trigger.Direction.BELOW)
+    StepRow(listOf(stringResource(above), stringResource(below)), directions.indexOf(direction)) { onChange(signal, directions[it], level) }
     TypedField(
-        key = opened to signal, initial = AutomationChoices.shown(amount, unit, shownIn),
-        label = stringResource(R.string.automation_level), suffix = shownIn?.symbol, keyboard = KeyboardType.Decimal,
+        key = opened to signal, initial = AutomationChoices.shown(if (unit == null) level else options.units.convert(level, unit)),
+        label = stringResource(R.string.automation_level), suffix = unit?.let(options.units::symbol), keyboard = KeyboardType.Decimal,
         error = { if (AutomationChoices.number(it) == null) R.string.automation_level_missing else null }, max = 12,
-    ) { onChange(signal, above, AutomationChoices.number(it) ?: Double.NaN) }
+    ) { typed ->
+        val amount = AutomationChoices.number(typed) ?: Double.NaN
+        onChange(signal, direction, if (unit == null) amount else options.units.toSignal(amount, unit))
+    }
 }
 
 // ------------------------------------------------------------------------------------------------ only if
@@ -333,98 +323,54 @@ private fun LevelPart(
 @Composable
 private fun OnlyIfPart(editor: EditorUi, options: EditorOptions, onChange: (RuleDraft) -> Unit) {
     val draft = editor.draft
-    fun replace(i: Int, with: DraftCondition?) = onChange(
+    fun replace(i: Int, with: Condition?) = onChange(
         draft.copy(conditions = draft.conditions.toMutableList().apply { if (with == null) removeAt(i) else set(i, with) }),
     )
-    // Rules made before driving stopped restricting anything carry this on their actions.
-    val parkOnly = AutomationChoices.parkOnly(draft.actions)
-    val some = !parkOnly && AutomationChoices.anyParkOnly(draft.actions)
-    if (parkOnly || some || AutomationChoices.anyParkOnly(editor.opened.actions)) {
-        SettingsGroup {
-            SwitchRow(
-                stringResource(R.string.automation_only_in_park), parkOnly, enabled = draft.actions.isNotEmpty(),
-                detail = if (some) stringResource(R.string.automation_some_in_park) else null, warning = some,
-            ) { on ->
-                val allowance = if (on) Allowance.VERIFIED_PARK_ONLY else Allowance.ANY_STATE
-                onChange(draft.copy(actions = draft.actions.map { it.copy(allowance = allowance) }))
-            }
-        }
-    }
     draft.conditions.forEachIndexed { i, condition ->
         key(editor.opened, i, draft.conditions.size) {
-            val said = options.units.say(options.words.condition(condition.text)).replaceFirstChar { it.uppercase() }
+            val choice = ConditionChoice.of(condition)
+            val said = options.units.say(options.words.condition(condition)).replaceFirstChar { it.uppercase() }
             Removable(
-                said.takeIf { condition !is DraftCondition.Level || condition.amount.isFinite() }
-                    ?.ifBlank { stringResource(R.string.automation_formula, i + 1) }
-                    ?: options.words.signal((condition as DraftCondition.Level).signal).replaceFirstChar { it.uppercase() },
+                if (condition is Condition.Level && !condition.level.isFinite()) stringResource(choice.title) else said, choice.icon,
             ) { replace(i, null) }
             when (condition) {
-                is DraftCondition.Level -> LevelPart(
-                    condition.signal, condition.above, condition.amount, condition.unit, options, editor.opened to i,
-                    crossed = false,
-                ) { signal, above, typed ->
-                    val unit = options.signals.byExprName(signal)?.unit?.let(options.units.system::reads)
-                    replace(i, DraftCondition.Level(signal, above, typed, unit))
-                }
-
-                is DraftCondition.Switched -> StepRow(
-                    listOf(true, false).map { on ->
-                        options.words.switched(condition.signal, on).replaceFirstChar { it.uppercase() }
-                    },
-                    if (condition.on) 0 else 1,
-                ) { replace(i, DraftCondition.Switched(condition.signal, it == 0)) }
-
-                is DraftCondition.Formula -> TypedField(
-                    key = Triple(editor.opened, i, draft.conditions.size), initial = condition.text,
-                    label = stringResource(R.string.automation_formula, i + 1), max = 200,
-                    hint = stringResource(R.string.automation_formula_example).takeIf { condition.text.isBlank() },
-                ) { replace(i, DraftCondition.Formula(it)) }
+                is Condition.While -> Unit
+                is Condition.Between -> SpanPart(condition, options, editor.opened to i) { replace(i, it) }
+                is Condition.Level -> LevelPart(
+                    condition.signal, condition.direction, condition.level, options, editor.opened to i,
+                    R.string.automation_is_above, R.string.automation_is_below,
+                ) { signal, direction, level -> replace(i, Condition.Level(signal, direction, level)) }
             }
         }
     }
-    if (draft.conditions.size < RuleValidator.MAX_CONDITIONS) {
-        val readings = AutomationChoices.switches(options.signals) + AutomationChoices.levels(options.signals)
-        val parked = stringResource(R.string.automation_if_parked)
-        Chooser(
-            title = stringResource(
-                if (draft.conditions.isEmpty()) R.string.automation_always else R.string.automation_another_condition,
-            ),
-            icon = R.drawable.ic_add,
-            choices = listOf(Choice(parked)) + readings.map { Choice(signalLabel(it.id, it.label)) },
-        ) { i ->
-            val added = if (i == 0) AutomationChoices.parked else AutomationChoices.condition(readings[i - 1], options.units)
-            onChange(draft.copy(conditions = draft.conditions + added))
-        }
-    }
+    val offered = ConditionChoice.offered(draft)
+    if (offered.isNotEmpty()) Chooser(
+        title = stringResource(if (draft.conditions.isEmpty()) R.string.automation_add_condition else R.string.automation_another_condition),
+        icon = R.drawable.ic_add,
+        choices = offered.map { Choice(stringResource(it.title), it.icon) },
+    ) { onChange(draft.copy(conditions = draft.conditions + offered[it].start())) }
 }
 
-/** The conditions as the engine reads them, to write what the choices cannot say. Each formula is edited in its place above. */
+/** From when until when, a row each that opens its clock, and the days. One that began with the days only has no times. */
 @Composable
-private fun Formulas(editor: EditorUi, options: EditorOptions, onChange: (RuleDraft) -> Unit) {
-    val draft = editor.draft
-    val names = remember(options.signals) { AutomationChoices.formulaNames(options.signals) }
-    FoldGroup(
-        stringResource(R.string.automation_formulas), detail = stringResource(R.string.automation_formula_detail),
-    ) {
-        draft.conditions.forEachIndexed { i, condition ->
-            val written = condition !is DraftCondition.Level || condition.amount.isFinite()
-            if (condition !is DraftCondition.Formula && written) SettingRow(
-                condition.text, detail = stringResource(R.string.automation_edit_formula), end = {},
-            ) {
-                onChange(
-                    draft.copy(
-                        conditions = draft.conditions.toMutableList().apply { set(i, DraftCondition.Formula(condition.text)) },
-                    ),
-                )
-            }
+private fun SpanPart(span: Condition.Between, options: EditorOptions, opened: Any, onChange: (Condition.Between) -> Unit) {
+    val times = rememberSaveable { !span.allDay }
+    if (times) SettingsGroup {
+        ClockRow(R.string.automation_from, span.fromMinute, options, opened) { onChange(span.copy(fromMinute = it)) }
+        ClockRow(R.string.automation_until, span.untilMinute % Condition.Between.MIDNIGHT, options, opened) {
+            // Until midnight is the end of the day, not its beginning.
+            onChange(span.copy(untilMinute = if (it == 0) Condition.Between.MIDNIGHT else it))
         }
-        if (draft.conditions.size < RuleValidator.MAX_CONDITIONS) {
-            // Empty: nothing is asked that the person did not write, and the preview says it is missing.
-            SettingRow(stringResource(R.string.automation_add_formula), R.drawable.ic_add, end = {}) {
-                onChange(draft.copy(conditions = draft.conditions + DraftCondition.Formula("")))
-            }
-        }
-        GroupRow(stringResource(R.string.automation_formula_names), detail = names.joinToString(", "))
+    }
+    DaysPart(span.days, options) { onChange(span.copy(days = it)) }
+}
+
+@Composable
+private fun ClockRow(@StringRes title: Int, minuteOfDay: Int, options: EditorOptions, opened: Any, onChange: (Int) -> Unit) {
+    var open by rememberSaveable { mutableStateOf(false) }
+    SettingRow(stringResource(title), value = options.units.time(minuteOfDay), end = { ExpandMark(open) }) { open = !open }
+    if (open) Column(Modifier.fillMaxWidth().background(LocalPalette.current.surfaceRaised.toColor()).padding(Dash.space4)) {
+        ClockField(minuteOfDay, options, opened, onChange)
     }
 }
 
@@ -440,7 +386,7 @@ private fun DoPart(editor: EditorUi, options: EditorOptions, onChange: (RuleDraf
         key(editor.opened, i, draft.actions.size) {
             val choice = ActionChoice.of(action)
             Removable(choice?.let { stringResource(it.title) } ?: action.command, choice?.icon) { replace(i, null) }
-            ActionPart(action, options, editor.opened to i) { replace(i, it.copy(allowance = action.allowance)) }
+            ActionPart(action, options) { replace(i, it) }
         }
     }
     if (draft.actions.size < RuleValidator.MAX_ACTIONS) {
@@ -451,16 +397,14 @@ private fun DoPart(editor: EditorUi, options: EditorOptions, onChange: (RuleDraf
             icon = R.drawable.ic_add,
             choices = ActionChoice.entries.map { Choice(stringResource(it.title), it.icon) },
         ) { i ->
-            onChange(
-                draft.copy(actions = AutomationChoices.adding(ActionChoice.entries[i], draft.actions, editor.opened.actions)),
-            )
+            onChange(draft.copy(actions = draft.actions + ActionChoice.entries[i].start()))
         }
     }
 }
 
 /** What one action still has to be told. */
 @Composable
-private fun ActionPart(action: ActionSpec, options: EditorOptions, slot: Any, onChange: (ActionSpec) -> Unit) {
+private fun ActionPart(action: ActionSpec, options: EditorOptions, onChange: (ActionSpec) -> Unit) {
     fun with(vararg set: Pair<String, String>) = onChange(action.copy(parameters = action.parameters + set))
     when (ActionChoice.of(action)) {
         ActionChoice.OPEN_APP -> AppChooser(action.parameters, options.apps) {
@@ -476,15 +420,6 @@ private fun ActionPart(action: ActionSpec, options: EditorOptions, slot: Any, on
             ) { with("name" to options.layouts[it]) }
         }
 
-        ActionChoice.FULL_SCREEN -> AppChooser(action.parameters, options.apps) {
-            with("package" to it.packageName, "label" to it.label)
-        }
-
-        ActionChoice.THEME -> StepGrid(
-            listOf(R.string.theme_day, R.string.theme_night, R.string.theme_auto, R.string.theme_high_contrast).map { stringResource(it) },
-            ActionChoice.THEMES.indexOf(action.parameters["mode"]), 136.dp,
-        ) { with("mode" to ActionChoice.THEMES[it]) }
-
         ActionChoice.NAVIGATE -> {
             val place = action.parameters["place"]
             val places = options.places
@@ -496,36 +431,7 @@ private fun ActionPart(action: ActionSpec, options: EditorOptions, slot: Any, on
             ) { with("place" to places[it]) }
         }
 
-        ActionChoice.NOTICE -> TypedField(
-            key = slot, initial = action.parameters["text"].orEmpty(),
-            label = stringResource(R.string.automation_notice_text), max = 120,
-        ) { with("text" to it) }
-
-        ActionChoice.PREVIOUS_LAYOUT, ActionChoice.LEAVE_FULL_SCREEN, ActionChoice.PLAY, ActionChoice.PAUSE, null -> Unit
-    }
-    if (AutomationChoices.asksDisplay(action, options.usesCar)) DisplayPart(action, onChange)
-}
-
-/** Which display the action is for. */
-@Composable
-private fun DisplayPart(action: ActionSpec, onChange: (ActionSpec) -> Unit) {
-    val display = DisplayActionExecutor.displayOf(action)
-    StepGrid(
-        AutomationChoices.displays.map {
-            stringResource(
-                when (it) {
-                    null -> R.string.automation_display_auto
-                    TalkSurfaceKind.CAR -> R.string.automation_display_car
-                    TalkSurfaceKind.PHONE -> R.string.automation_display_phone
-                },
-            )
-        },
-        AutomationChoices.displays.indexOf(display), 104.dp,
-    ) { onChange(AutomationChoices.on(action, AutomationChoices.displays[it])) }
-    when (display) {
-        null -> Body(stringResource(R.string.automation_display_auto_detail), muted = true)
-        TalkSurfaceKind.CAR -> Body(stringResource(R.string.automation_display_car_detail), muted = true)
-        TalkSurfaceKind.PHONE -> Unit
+        ActionChoice.PLAY, ActionChoice.PAUSE, null -> Unit
     }
 }
 
@@ -562,44 +468,7 @@ private fun AppChooser(chosen: Map<String, String>, apps: List<LaunchableApp>?, 
     if (found.size > MAX_APPS) Body(stringResource(R.string.automation_more_apps), muted = true)
 }
 
-// ------------------------------------------------------------------------------------------------ limits, preview
-
-/** How often it may run, in one row until somebody wants to change it. */
-@Composable
-private fun LimitsPart(draft: RuleDraft, onChange: (RuleDraft) -> Unit) {
-    val limits = draft.limits
-    // A wait from elsewhere (the assistant took "every 5 minutes") keeps its own row.
-    val waits = (AutomationChoices.waits + limits.cooldownMs).distinct().sorted()
-    val trip = stringResource(R.string.automation_once_per_trip)
-    val once = stringResource(R.string.automation_once)
-    FoldGroup(
-        stringResource(R.string.automation_how_often),
-        detail = if (limits.once) once else listOfNotNull(waitLabel(limits.cooldownMs), trip.takeIf { limits.oncePerTrip }).joinToString(" · "),
-    ) {
-        SwitchRow(once, limits.once, detail = stringResource(R.string.automation_once_detail)) {
-            onChange(draft.copy(limits = limits.copy(once = it)))
-        }
-        if (limits.once) return@FoldGroup
-        Column(Modifier.selectableGroup(), verticalArrangement = Arrangement.spacedBy(1.dp)) {
-            waits.forEach { wait ->
-                ChoiceRow(waitLabel(wait), selected = wait == limits.cooldownMs) {
-                    onChange(draft.copy(limits = limits.copy(cooldownMs = wait)))
-                }
-            }
-        }
-        if (AutomationChoices.asksTrip(draft)) SwitchRow(trip, limits.oncePerTrip) {
-            onChange(draft.copy(limits = limits.copy(oncePerTrip = it)))
-        }
-    }
-}
-
-@Composable
-private fun waitLabel(ms: Long): String = when {
-    ms == 0L -> stringResource(R.string.automation_wait_none)
-    ms % 3_600_000 == 0L -> stringResource(R.string.automation_wait_hours, (ms / 3_600_000).toInt())
-    ms % 60_000 == 0L -> stringResource(R.string.automation_wait_minutes, (ms / 60_000).toInt())
-    else -> stringResource(R.string.automation_wait_seconds, (ms / 1_000).toInt())
-}
+// ------------------------------------------------------------------------------------------------ preview
 
 /** The rule in the engine's own sentences, the ones approval is given for, or the first thing it still lacks. */
 @Composable
@@ -640,7 +509,7 @@ internal fun PreviewLines(preview: RulePreview) {
     Body(preview.trigger)
     preview.conditions.forEach { Body(it) }
     preview.actions.forEach { Body(it) }
-    Body(preview.limits, muted = true)
+    if (preview.once) Body(RulePreview.ONCE, muted = true)
     preview.notes.forEach { Body(it, muted = true) }
 }
 

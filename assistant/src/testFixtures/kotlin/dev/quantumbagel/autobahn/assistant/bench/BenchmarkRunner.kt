@@ -75,6 +75,7 @@ import dev.quantumbagel.autobahn.core.tile.TestTiles
 import dev.quantumbagel.autobahn.core.tile.TileRegistry
 import dev.quantumbagel.autobahn.vehicle.automation.ActionSpec
 import dev.quantumbagel.autobahn.vehicle.automation.AutomationRule
+import dev.quantumbagel.autobahn.vehicle.automation.Condition
 import dev.quantumbagel.autobahn.vehicle.automation.RunOutcome
 import dev.quantumbagel.autobahn.vehicle.automation.Trigger
 import dev.quantumbagel.autobahn.vehicle.replay.ReplaySession
@@ -863,7 +864,24 @@ class BenchmarkRunner(
                 if (at.any { it == w[1].toInt() * 60 + w[2].toInt() } && r.engine.rules().all { it.isApproved }) null else fail(at)
             }
 
-            "rule-once" -> r.engine.rules().let { rules -> if (rules.size == 1 && rules.single().let { it.isApproved && it.limits.once }) null else fail(rules.map { it.limits }) }
+            "rule-once" -> r.engine.rules().let { rules -> if (rules.size == 1 && rules.single().let { it.isApproved && it.once }) null else fail(rules) }
+
+            // "rule-only between 1080 1440", "rule-only while DRIVING", "rule-only level speed ABOVE 50": the one condition there is.
+            "rule-only" -> r.engine.rules().map { it.conditions }.let { all ->
+                val said = all.singleOrNull()?.singleOrNull()?.let {
+                    when (it) {
+                        is Condition.Between -> listOf("between", it.fromMinute, it.untilMinute) + it.days
+                        is Condition.While -> listOf("while", it.state)
+                        is Condition.Level -> listOf("level", it.signal, it.direction, it.level.toInt())
+                    }
+                }
+                if (said?.joinToString(" ") == w.drop(1).joinToString(" ")) null else fail(all)
+            }
+
+            "rule-crosses" -> r.engine.rules().map { it.trigger }.let { all ->
+                val said = (all.singleOrNull() as? Trigger.SignalCrossed)?.let { "${it.signal} ${it.direction} ${it.threshold.toInt()}" }
+                if (said == w.drop(1).joinToString(" ")) null else fail(all)
+            }
 
             "verified" -> if (exec(w[1])?.result?.verified?.toString() == w[2]) null else fail(exec(w[1])?.result?.verified)
 

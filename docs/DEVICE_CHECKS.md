@@ -312,6 +312,9 @@ Use rules you can throw away.
    what happened.
 3. Ask for one by voice that does three things, on the phone and in the car. It is on at once and the answer says what it does. Change its time by voice, then say "undo that": the old time is back.
 4. Make one for one time. It runs, then says Paused. End the app while it runs: it must not run again.
+5. In the editor, make one with a condition of each kind: only while driving, only between two times, only if a reading is below a level. What it will do says all of them. Try the clock and the days with the car's knob
+   and with large text. Then say "open Maps when fuel is below 15 percent, but only after six" and compare.
+6. Turn on "Play music when my car connects" and connect a car whose Bluetooth comes later than the picture. The music starts in the car, not on the phone.
 
 ## Assistant and voice
 

@@ -967,8 +967,7 @@ class VehicleReadingTool(
         val wanted = args.string("signal")!!.lowercase()
         val readable = registry.all.filter { it.id !in unreadable }
         val descriptors = if (wanted == "all") readable else {
-            val id = runCatching { SignalId(wanted) }.getOrNull()
-            val d = id?.let { registry[it] } ?: registry.byExprName(wanted)
+            val d = registry[wanted]
             if (d == null) return ctx.result(
                 this,
                 ResultStatus.REJECTED,

@@ -363,7 +363,7 @@ class HomeController(
     }
 
     /**
-     * Day or night on one display alone, for an automation ([DisplayScreens.setMode]); what was refused, or null when it is
+     * Day or night on one display alone, for the assistant ([DisplayScreens.setMode]); what was refused, or null when it is
      * so. Call on [editorDispatcher].
      */
     fun setMode(onCar: Boolean, mode: ThemeMode, requestId: String): EditResult.Rejected? {
@@ -896,11 +896,8 @@ class HomeController(
         Notice(nextId(), NoticeKind.REJECTED_REQUEST, detail = reason), onCar = carUi.value.document != null,
     )
 
-    /** Says [text] on one display, or, as an automation's notice, on every one that shows the dashboard. */
-    fun tell(text: String, onCar: Boolean? = null) {
-        val notice = Notice(nextId(), NoticeKind.MESSAGE, detail = text)
-        if (onCar == null) everywhere { it.copy(notice = notice) } else say(notice, onCar)
-    }
+    /** Says [text] on the display it is about. */
+    fun tell(text: String, onCar: Boolean) = say(Notice(nextId(), NoticeKind.MESSAGE, detail = text), onCar)
 
     /** Nothing was changed, and why. The same reason is not repeated while it is still shown. */
     private fun declined(reason: String) {

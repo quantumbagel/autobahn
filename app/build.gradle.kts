@@ -75,6 +75,8 @@ dependencies {
 
     // The simulated head unit must never ship in a release build.
     debugImplementation(project(":headunit-sim"))
+    // Nor may the simulated drive.
+    debugImplementation(testFixtures(project(":vehicle")))
 
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.activity.compose)
@@ -84,6 +86,7 @@ dependencies {
     implementation(libs.androidx.compose.material3)
 
     testImplementation(testFixtures(project(":core")))
+    testImplementation(testFixtures(project(":vehicle")))
     testImplementation(testFixtures(project(":assistant")))
     testImplementation(libs.junit)
     testImplementation(libs.kotlinx.coroutines.test)

@@ -14,8 +14,7 @@ import dev.quantumbagel.autobahn.vehicle.signals.StandardSignals
 import dev.quantumbagel.autobahn.vehicle.signals.UnknownReason
 
 /**
- * Whether a car reading can arrive here, said before a person turns on a rule that waits for it. An extension's own
- * signal is the extension's to know about.
+ * Whether a car reading can arrive here, said before a person turns on a rule that waits for it.
  */
 class ReadingSupport(
     private val registry: SignalRegistry,

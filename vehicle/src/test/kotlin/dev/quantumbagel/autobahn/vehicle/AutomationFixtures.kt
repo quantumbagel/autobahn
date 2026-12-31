@@ -2,10 +2,9 @@
 package dev.quantumbagel.autobahn.vehicle
 
 import dev.quantumbagel.autobahn.vehicle.automation.ActionSpec
-import dev.quantumbagel.autobahn.vehicle.automation.Allowance
 import dev.quantumbagel.autobahn.vehicle.automation.AutomationRule
+import dev.quantumbagel.autobahn.vehicle.automation.CarState
 import dev.quantumbagel.autobahn.vehicle.automation.Condition
-import dev.quantumbagel.autobahn.vehicle.automation.Limits
 import dev.quantumbagel.autobahn.vehicle.automation.Trigger
 import dev.quantumbagel.autobahn.vehicle.replay.Timeline
 import dev.quantumbagel.autobahn.vehicle.replay.TimelineParse
@@ -31,19 +30,15 @@ private fun parseOrFail(
     is TimelineParse.Failed -> throw AssertionError("timeline does not parse: ${parsed.errors}")
 }
 
-/** The rule most tests use: a general "when parked, run one Park-only command". */
+/** The rule most tests use: a general "when parked, run one command, only while parked". */
 fun parkRule(
     id: String = "on-park",
     dwellMs: Long = Trigger.DEFAULT_DWELL_MS,
-    cooldownMs: Long = 60_000,
-    oncePerTrip: Boolean = false,
-    conditions: List<Condition> = emptyList(),
-    allowance: Allowance = Allowance.VERIFIED_PARK_ONLY,
+    conditions: List<Condition> = listOf(Condition.While(CarState.PARKED)),
 ) = AutomationRule(
     id = id,
     name = "Rule $id",
     trigger = Trigger.BecameParked(dwellMs),
     conditions = conditions,
-    actions = listOf(ActionSpec("open_app", mapOf("app" to "example", "pane" to "right"), allowance)),
-    limits = Limits(cooldownMs, oncePerTrip),
+    actions = listOf(ActionSpec("open_app", mapOf("app" to "example", "pane" to "right"))),
 )

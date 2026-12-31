@@ -35,17 +35,11 @@ class LiveHostingExecutor(
     /** How the preview a person approves describes an `open_app`: in a window, if App windows is on (from strings). */
     private val hostingWords: (String) -> String = { "open $it in a new window if App windows is on" },
 ) : ActionExecutor {
-    override suspend fun execute(action: ActionSpec, context: ActionContext): ActionResult =
-        run(action) { inner.execute(it, context) }
-
-    override suspend fun execute(action: ActionSpec, context: ActionContext, position: ActionPosition): ActionResult =
-        run(action) { inner.execute(it, context, position) }
-
-    private suspend fun run(action: ActionSpec, execute: suspend (ActionSpec) -> ActionResult): ActionResult {
+    override suspend fun execute(action: ActionSpec, context: ActionContext, position: ActionPosition): ActionResult {
         val pkg = action.parameters["package"]
-        if (pkg == null || !runsInPane(action)) return execute(action)
+        if (pkg == null || !runsInPane(action)) return inner.execute(action, context, position)
         unavailable(pkg, action)?.let { return ActionResult.Failed(it) }
-        return execute(resolve(action))
+        return inner.execute(resolve(action), context, position)
     }
 
     /** Why the app can't run in a pane now, a sentence that says what to do; null when it can. */

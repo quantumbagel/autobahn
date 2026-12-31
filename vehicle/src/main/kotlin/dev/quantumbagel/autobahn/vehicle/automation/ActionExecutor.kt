@@ -32,7 +32,7 @@ data class ActionPosition(val runKey: RunKey, val index: Int, val count: Int) {
 /**
  * What an executor reports for one action.
  *
- * [Done] and [Partial] both mean the action was carried out, so both count as a run for cooldown and once-per-trip;
+ * [Done] and [Partial] both mean the action was carried out, so both count as a run for the cooldown;
  * only [Partial] says it was carried out in a reduced form. [Failed] stops the rest of the run.
  */
 sealed interface ActionResult {
@@ -45,7 +45,7 @@ sealed interface ActionResult {
      * observed. [detail] says in plain words what was and was not done; it is shown to the person, so it is required.
      *
      * The engine treats it as having run: the next action still runs, the firing is recorded as
-     * [RunStatus.EXECUTED_REDUCED] (when nothing else went wrong), and cooldown and once-per-trip count it, so the
+     * [RunStatus.EXECUTED_REDUCED] (when nothing else went wrong), and the cooldown counts it, so the
      * action is never repeated to "finish the job". It is not a failure and does not stop the run.
      */
     data class Partial(val detail: String) : ActionResult
@@ -70,60 +70,15 @@ sealed interface ActionCheck {
  */
 interface ActionExecutor {
     /**
-     * Runs [action]. Expected failures are a [ActionResult.Failed], not an exception. Must be safe to cancel.
-     * The engine has already checked the driving policy for this action; an executor must not assume it may skip
-     * its own checks.
+     * Runs [action]. Expected failures are a [ActionResult.Failed], not an exception. Must be safe to cancel. The engine
+     * has already checked the rule's conditions; an executor must not assume it may skip its own checks.
+     * [ActionPosition.requestId] is the same for the same firing, so use it as the id of what is done.
      */
-    suspend fun execute(action: ActionSpec, context: ActionContext): ActionResult
-
-    /**
-     * The same call with the action's [ActionPosition], which is what the engine calls. The default hands over to
-     * [execute] without it, so an executor written before positions existed keeps working unchanged; override this to
-     * use [ActionPosition.requestId] (or extend [PositionedActionExecutor] to implement only this one).
-     */
-    suspend fun execute(action: ActionSpec, context: ActionContext, position: ActionPosition): ActionResult =
-        execute(action, context)
+    suspend fun execute(action: ActionSpec, context: ActionContext, position: ActionPosition): ActionResult
 
     /** Whether [action] can be carried out here as things are now. Asked for the preview and again at approval. */
     fun check(action: ActionSpec): ActionCheck = ActionCheck.Fine
 
-    /** A short sentence for previews and dry runs. The default just prints the command and its parameters. */
+    /** A short sentence for previews. The default just prints the command and its parameters. */
     fun describe(action: ActionSpec): String = ActionDescriber.describe(action)
-}
-
-/**
- * An [ActionExecutor] that implements only the positioned call. The two-argument [execute] (which the engine never
- * uses) assumes a single-action run, so call sites that have no position still work.
- */
-abstract class PositionedActionExecutor : ActionExecutor {
-    final override suspend fun execute(action: ActionSpec, context: ActionContext): ActionResult =
-        execute(action, context, ActionPosition(context.runKey, 0, 1))
-
-    abstract override suspend fun execute(
-        action: ActionSpec,
-        context: ActionContext,
-        position: ActionPosition
-    ): ActionResult
-}
-
-/** One call a [RecordingActionExecutor] saw. [position] is set when the call came through the positioned overload. */
-data class RecordedAction(val action: ActionSpec, val context: ActionContext, val position: ActionPosition? = null)
-
-/** A fake [ActionExecutor] that records every call and answers with [respond]. For tests, replays and dry runs. */
-class RecordingActionExecutor(
-    private val respond: (ActionSpec) -> ActionResult = { ActionResult.Done() },
-) : ActionExecutor {
-    private val recorded = ArrayList<RecordedAction>()
-
-    val calls: List<RecordedAction> get() = synchronized(recorded) { recorded.toList() }
-
-    override suspend fun execute(action: ActionSpec, context: ActionContext): ActionResult {
-        synchronized(recorded) { recorded += RecordedAction(action, context) }
-        return respond(action)
-    }
-
-    override suspend fun execute(action: ActionSpec, context: ActionContext, position: ActionPosition): ActionResult {
-        synchronized(recorded) { recorded += RecordedAction(action, context, position) }
-        return respond(action)
-    }
 }

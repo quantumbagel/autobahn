@@ -49,7 +49,7 @@ enum class NoticeKind(val undoable: Boolean = false) {
      */
     PANE_RETRYING,
 
-    /** An automation's own words, which the person wrote. */
+    /** The detail is all there is to say. */
     MESSAGE,
 
     /** Something failed that nobody caught; Home keeps working. The detail is the failure's class name only. */

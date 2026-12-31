@@ -14,7 +14,6 @@ import dev.quantumbagel.autobahn.core.pane.PaneObservation
 import dev.quantumbagel.autobahn.core.screen.HostingMode
 import dev.quantumbagel.autobahn.core.screen.PaneContent
 import dev.quantumbagel.autobahn.core.screen.ScreenNames
-import dev.quantumbagel.autobahn.core.screen.ThemeMode
 import dev.quantumbagel.autobahn.core.screen.openPanes
 import dev.quantumbagel.autobahn.vehicle.automation.ActionCheck
 import dev.quantumbagel.autobahn.vehicle.automation.ActionContext
@@ -54,10 +53,6 @@ object VehicleBridge {
  * - `open_app` (`package`, optional `label`, `mode`): goes to the app as a tap on it does ([DashboardHost.going]) unless it is already on
  *   screen: to the set that has it, or into a window beside the others, also when the set is full (`mode` is for an app that isn't open).
  * - `switch_screen` (`name`): switches to a saved screen.
- * - `previous_screen`: switches back to the saved screen shown before this one ([previousScreen]).
- * - `full_screen` (`package`, optional `label`): shows that app's window alone; `exit_full_screen` puts it back.
- * - `set_theme` (`mode`: `day`, `night`, `auto` or `high_contrast`): only the mode, the rest of the look stays. With
- *   [setMode] it is that of this display alone.
  *
  * **Never blocks the automation ticker on an outcome wait.** The host's [DashboardHost.outcomes] watcher is started on
  * the caller's dispatcher but detached from the call: what it decides at once (Autobahn's own tiles, failures reported
@@ -71,25 +66,12 @@ object VehicleBridge {
  * saved and nothing is outstanding (a pane that appeared, a screen switch) or the app is already on screen;
  * [ActionResult.Failed] when it was rejected or a pane failed to appear.
  *
- * The request id is the action's [ActionPosition.requestId] (`ruleId/sessionId#edge/index`), which the engine passes to
- * the three-argument [execute]: unique per action of a firing, so a rule that uses the same command twice makes two
- * edits, and a firing that is somehow executed twice still edits once. The two-argument [execute], for a caller that has
- * no position, keeps the older id (run key and command).
+ * The request id is the action's [ActionPosition.requestId] (`ruleId/sessionId#edge/index`): unique per action of a
+ * firing, so a rule that uses the same command twice makes two edits, and a firing that is somehow executed twice still
+ * edits once.
  */
-class ScreenEditorActionExecutor(
-    /** The saved screen shown before the current one, or null when there was none yet. */
-    private val previousScreen: () -> String? = { null },
-    /** Changes day or night where the look is shared by displays: null when it is so now. Null: an edit like the others. */
-    private val setMode: ((mode: ThemeMode, requestId: String) -> EditResult.Rejected?)? = null,
-    private val host: () -> DashboardHost,
-) : ActionExecutor {
-    override suspend fun execute(action: ActionSpec, context: ActionContext): ActionResult =
-        run(action, "auto:${context.runKey}:${action.command}")
-
-    override suspend fun execute(action: ActionSpec, context: ActionContext, position: ActionPosition): ActionResult =
-        run(action, position.requestId)
-
-    private suspend fun run(action: ActionSpec, requestId: String): ActionResult {
+class ScreenEditorActionExecutor(private val host: () -> DashboardHost) : ActionExecutor {
+    override suspend fun execute(action: ActionSpec, context: ActionContext, position: ActionPosition): ActionResult {
         val h = host()
         val editor = h.editor
         // The app the edit puts on screen: in a new window, or in its own in another set.
@@ -114,33 +96,9 @@ class ScreenEditorActionExecutor(
                 action.parameters["name"] ?: return ActionResult.Failed("No layout was named.")
             )
 
-            PREVIOUS_SCREEN -> EditOp.SwitchTo(
-                previousScreen() ?: return ActionResult.Failed("There was no other layout before this one."),
-            )
-
-            FULL_SCREEN -> {
-                val pkg = action.parameters["package"] ?: return ActionResult.Failed("No app was named.")
-                val window = editor.live.layout.panes.firstOrNull { (it.content as? PaneContent.App)?.packageName == pkg }
-                    ?: return ActionResult.Failed("${name(action, pkg)} isn't on your layout.")
-                if (editor.live.fullscreen == window.id) return ActionResult.Done("It was full screen already.")
-                EditOp.Fullscreen(window.id)
-            }
-
-            EXIT_FULL_SCREEN ->
-                if (editor.live.fullscreen == null) return ActionResult.Done("Nothing was full screen.") else EditOp.ExitFullscreen
-
-            SET_THEME -> {
-                val mode = themeMode(action) ?: return ActionResult.Failed("No theme was named.")
-                if (editor.live.theme.mode == mode) return ActionResult.Done("It had that theme already.")
-                if (setMode != null) {
-                    return setMode(mode, requestId)?.let { ActionResult.Failed(sentenceOf(it.reason)) } ?: ActionResult.Done("Theme changed.")
-                }
-                EditOp.SetTheme(editor.live.theme.copy(mode = mode))
-            }
-
             else -> return ActionResult.Failed("That action isn't supported.")
         }
-        return when (val r = editor.submit(EditRequest(requestId, EditSource.AUTOMATION, editor.live.revision, op))) {
+        return when (val r = editor.submit(EditRequest(position.requestId, EditSource.AUTOMATION, editor.live.revision, op))) {
             is EditResult.Committed -> {
                 val shortcut = app != null && app.mode != HostingMode.EMBEDDED
                 if (shortcut) {
@@ -163,7 +121,7 @@ class ScreenEditorActionExecutor(
                             "${shown(app)} was placed as a shortcut because App windows is off or unavailable.",
                         )
                     } else {
-                        ActionResult.Done(if (op is EditOp.SetTheme) "Theme changed." else "Layout changed.")
+                        ActionResult.Done("Layout changed.")
                     }
                 }
             }
@@ -210,40 +168,12 @@ class ScreenEditorActionExecutor(
             }
         }
 
-        FULL_SCREEN -> {
-            val pkg = action.parameters["package"]
-            val layout = runCatching { host().editor.live.layout }.getOrNull()
-            when {
-                pkg.isNullOrBlank() -> ActionCheck.Refused("Choose an app to show full screen.")
-                layout != null && layout.panes.none { (it.content as? PaneContent.App)?.packageName == pkg } ->
-                    ActionCheck.Note("${name(action, pkg)} has to be on your layout by then.")
-
-                else -> ActionCheck.Fine
-            }
-        }
-
-        SET_THEME -> if (themeMode(action) == null) ActionCheck.Refused("Choose a theme.") else ActionCheck.Fine
-        PREVIOUS_SCREEN, EXIT_FULL_SCREEN -> ActionCheck.Fine
         else -> ActionCheck.Refused("That action isn't supported here.")
     }
-
-    private fun themeMode(action: ActionSpec): ThemeMode? =
-        ThemeMode.entries.firstOrNull { it.name.equals(action.parameters["mode"], ignoreCase = true) }
 
     override fun describe(action: ActionSpec): String = when (action.command) {
         OPEN_APP -> "open ${action.parameters["label"] ?: action.parameters["package"] ?: "an app"} in a new window"
         SWITCH_SCREEN -> action.parameters["name"]?.let { "switch to the saved layout \"$it\"" } ?: "switch layout"
-        PREVIOUS_SCREEN -> "go back to the layout before this one"
-        FULL_SCREEN -> "show ${action.parameters["label"] ?: action.parameters["package"] ?: "an app"} full screen"
-        EXIT_FULL_SCREEN -> "leave full screen"
-        SET_THEME -> when (themeMode(action)) {
-            ThemeMode.DAY -> "use the day theme"
-            ThemeMode.NIGHT -> "use the night theme"
-            ThemeMode.AUTO -> "use the theme that follows the light"
-            null -> "change the theme"
-            else -> "use the high contrast theme"
-        }
-
         else -> super.describe(action)
     }
 
@@ -255,16 +185,7 @@ class ScreenEditorActionExecutor(
     private fun withArticle(words: String): String = (if (words.first() in "aeiou") "an " else "a ") + words
 
     companion object {
-        /** What is about the layout or the look of one display, as every command here is. */
-        fun onOneDisplay(command: String): Boolean = command in COMMANDS
-
         const val OPEN_APP: String = "open_app"
         const val SWITCH_SCREEN: String = "switch_screen"
-        const val PREVIOUS_SCREEN: String = "previous_screen"
-        const val FULL_SCREEN: String = "full_screen"
-        const val EXIT_FULL_SCREEN: String = "exit_full_screen"
-        const val SET_THEME: String = "set_theme"
-
-        private val COMMANDS = setOf(OPEN_APP, SWITCH_SCREEN, PREVIOUS_SCREEN, FULL_SCREEN, EXIT_FULL_SCREEN, SET_THEME)
     }
 }

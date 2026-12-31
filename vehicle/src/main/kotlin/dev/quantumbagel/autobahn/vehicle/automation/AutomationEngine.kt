@@ -1,10 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package dev.quantumbagel.autobahn.vehicle.automation
 
-import dev.quantumbagel.autobahn.vehicle.expr.ExprNames
-import dev.quantumbagel.autobahn.vehicle.expr.ExprResult
-import dev.quantumbagel.autobahn.vehicle.expr.ExprValue
-import dev.quantumbagel.autobahn.vehicle.expr.Expression
 import dev.quantumbagel.autobahn.vehicle.policy.DrivingDecision
 import dev.quantumbagel.autobahn.vehicle.policy.DrivingMonitor
 import dev.quantumbagel.autobahn.vehicle.policy.LinkState
@@ -15,6 +11,7 @@ import dev.quantumbagel.autobahn.vehicle.signals.SignalRegistry
 import dev.quantumbagel.autobahn.vehicle.time.VehicleClock
 import kotlinx.coroutines.CancellationException
 import java.io.IOException
+import java.time.LocalDateTime
 
 /** The outcome of changing the rule set. */
 sealed interface RuleChange {
@@ -38,13 +35,13 @@ sealed interface RuleChange {
     data class NotSaved(val rule: AutomationRule, val inEffect: Boolean, val failure: StoreFailure) : RuleChange
 }
 
-/** An edit: any field left null is kept. Changing the trigger, conditions, actions or limits un-approves the rule. */
+/** An edit: any field left null is kept. Changing anything but the name un-approves the rule. */
 data class RuleEdit(
     val name: String? = null,
     val trigger: Trigger? = null,
     val conditions: List<Condition>? = null,
     val actions: List<ActionSpec>? = null,
-    val limits: Limits? = null,
+    val once: Boolean? = null,
 )
 
 /**
@@ -91,10 +88,10 @@ data class TickReport(val step: StepReport, val runs: List<RunOutcome>)
  * The automation engine: holds the rules, watches their triggers against the driving monitor, and runs approved
  * rules' actions through an [ActionExecutor].
  *
- * Flow of one firing: [step] (edge detected, key claimed in the ledger, limits and conditions checked) then
+ * Flow of one firing: [step] (edge detected, key claimed in the ledger, cooldown and conditions checked) then
  * [execute] (rule still approved and unchanged, session still the same, **driving policy re-evaluated immediately
- * before each Park-only action**, actions run, outcome recorded). [tick] does both. They are separate so a caller can
- * run work off the stepping loop, and so a test can move the car between the two.
+ * before each action of a rule that asks for Park or for driving**, actions run, outcome recorded). [tick] does both.
+ * They are separate so a caller can run work off the stepping loop, and so a test can move the car between the two.
  *
  * Not thread-safe: use it from one coroutine or dispatcher. Arming state is deliberately in memory only: a restarted
  * engine starts disarmed, and the ledger makes sure nothing that was already claimed can run again.
@@ -110,14 +107,16 @@ class AutomationEngine(
     private val executor: ActionExecutor,
     private val clock: VehicleClock,
     initialRules: List<AutomationRule> = emptyList(),
-    /** The time of day and the light, for the triggers that need no car. */
-    private val surroundings: () -> Surroundings = { Surroundings.UNKNOWN },
+    /** The local date and time, because `:vehicle` has no wall clock. Null where there is none: no time ever comes then. */
+    private val localTime: () -> LocalDateTime? = { null },
     /** Whether a car reading can arrive here at all, and from the car that is connected; asked before approval. */
     private val reading: (SignalId) -> ActionCheck = { ActionCheck.Fine },
+    /** The least time between two runs of a rule. */
+    private val cooldownMs: Long = COOLDOWN_MS,
     private val onRulesChanged: (List<AutomationRule>) -> Unit = {},
 ) {
-    private val names = ExprNames.of(registry)
     private val words = RuleWords(registry)
+    private val checks = ConditionCheck(registry)
     private val rules = LinkedHashMap<String, AutomationRule>()
     private val detectors = HashMap<String, Pair<String, EdgeDetector>>()
 
@@ -126,6 +125,11 @@ class AutomationEngine(
 
     /** The last look while a car was connected: what a rule about its leaving can still ask. */
     private var lastConnected: VehicleView? = null
+
+    /** Rules whose car just connected and has yet to say what they ask about it ([settled]), by rule id. */
+    private val settling = HashMap<String, Settling>()
+
+    private class Settling(val sessionId: String?, val untilMs: Long, val why: String)
 
     /** Stands in for a car session in the key of a run without one: a new one for every stretch without a car. */
     private var away: String? = null
@@ -160,9 +164,6 @@ class AutomationEngine(
     /** The preview of any rule, stored or not, with what this device and the connected car have to say about it. */
     fun preview(rule: AutomationRule): RulePreview = RulePreviewer.preview(rule, registry, executor, reading)
 
-    /** The rule's last firings, newest first, and what became of each. */
-    fun history(id: String): List<RunRecord> = ledger.recordsFor(id).asReversed()
-
     /**
      * Approves the rule as the person reviewed it. [reviewedFingerprint] is [RulePreview.fingerprint] from the
      * preview they saw; if the rule has changed since, nothing is approved. Neither is a rule with an action that
@@ -172,7 +173,7 @@ class AutomationEngine(
         val rule = rules[id] ?: return RuleChange.NotFound(id)
         val problems = RuleValidator.validate(rule, registry) + rule.actions.mapIndexedNotNull { i, action ->
             (executor.check(action) as? ActionCheck.Refused)?.let { RuleProblem("actions[$i]", it.why) }
-        } + RuleReadings.of(rule, registry).mapNotNull { id ->
+        } + RuleReadings.of(rule).mapNotNull { id ->
             (reading(id) as? ActionCheck.Refused)?.let { RuleProblem("readings", it.why) }
         }
         if (problems.isNotEmpty()) return RuleChange.Invalid(problems)
@@ -188,7 +189,7 @@ class AutomationEngine(
             trigger = edit.trigger ?: old.trigger,
             conditions = edit.conditions ?: old.conditions,
             actions = edit.actions ?: old.actions,
-            limits = edit.limits ?: old.limits,
+            once = edit.once ?: old.once,
         )
         val problems = RuleValidator.validate(edited, registry)
         if (problems.isNotEmpty()) return RuleChange.Invalid(problems)
@@ -238,6 +239,7 @@ class AutomationEngine(
         rules.putAll(next)
         if (resetTrigger) {
             detectors.remove(rule.id)
+            settling.remove(rule.id)
             watchingSince[rule.id] = clock.nowMs()
         }
         hasUnsavedRules = failure != null
@@ -256,30 +258,48 @@ class AutomationEngine(
     /** Re-evaluates the driving policy, advances every active rule's trigger, and claims what fired. Runs nothing. */
     fun step(): StepReport {
         val view = monitor.recheck()
-        val around = surroundings()
+        val now = localTime()
         val edges = ArrayList<EdgeOutcome>()
         if (view.link.sessionId != null) away = null
         for (rule in rules()) {
             val detector = detectorFor(rule)
             if (!rule.isActive) {
                 detector.reset()
+                settling.remove(rule.id)
                 continue
             }
-            when (val edge = detector.observe(observation(rule, view, around))) {
+            when (val edge = detector.observe(observation(rule, view, now))) {
                 Edge.None -> Unit
-                is Edge.Fired -> edges += fire(rule, view, edge.why, edge.sessionId)
-                is Edge.Missed -> edges += fire(rule, view, edge.why, null, HoldReason.MISSED to edge.detail)
+                is Edge.Fired ->
+                    if (rule.trigger == Trigger.CarConnected) settling[rule.id] = Settling(view.link.sessionId, view.atMs + SETTLE_MS, edge.why)
+                    else edges += fire(rule, view, now, edge.why, edge.sessionId)
+
+                is Edge.Missed -> edges += fire(rule, view, now, edge.why, null, HoldReason.MISSED to edge.detail)
+            }
+            settling[rule.id]?.let {
+                if (it.sessionId != view.link.sessionId) settling.remove(rule.id)
+                else if (settled(rule, view) || view.atMs >= it.untilMs) {
+                    settling.remove(rule.id)
+                    edges += fire(rule, view, now, it.why, null)
+                }
             }
         }
         if (view.link is LinkState.Connected) lastConnected = view
         return StepReport(view.atMs, view.decision, edges)
     }
 
-    private fun observation(rule: AutomationRule, view: VehicleView, around: Surroundings) = Observation(
+    /**
+     * Whether the car has said what [rule] asks about it. One that just connected hasn't said anything, and "when my car
+     * connects, if fuel is low" is not about that moment: it gets [SETTLE_MS] to say so. What it hasn't said by then is unknown.
+     */
+    private fun settled(rule: AutomationRule, view: VehicleView): Boolean =
+        rule.conditions.none { it !is Condition.Between && checks.check(it, view, null) is Verdict.Unsure }
+
+    private fun observation(rule: AutomationRule, view: VehicleView, now: LocalDateTime?) = Observation(
         view.atMs, view.link.sessionId, view.decision, view.signals,
         movedBeforeRule = beforeRule(rule, view.movedSinceMs),
         connectedBeforeRule = beforeRule(rule, view.sessionSinceMs),
-        surroundings = around,
+        localTime = now,
     )
 
     /** Whether something that happened at [atMs] was already so when [rule] was turned on in this process. */
@@ -303,6 +323,7 @@ class AutomationEngine(
     private fun fire(
         rule: AutomationRule,
         view: VehicleView,
+        now: LocalDateTime?,
         why: String,
         about: String?,
         held: Pair<HoldReason, String>? = null,
@@ -315,14 +336,12 @@ class AutomationEngine(
             is ClaimResult.Unavailable -> return EdgeOutcome.LedgerUnavailable(claim.message)
             is ClaimResult.Claimed -> Unit
         }
-        // The car is gone and its readings with it: such a rule asks about the car as it was last seen.
-        val asked = lastConnected?.takeIf { about != null && it.link.sessionId == about }?.copy(atMs = view.atMs) ?: view
-        val hold = held ?: holdFor(rule, asked, key)
+        val hold = held ?: holdFor(rule, asked(rule, key, view), now, key)
         if (hold != null) {
             return when (val done = ledger.finish(key, RunStatus.HELD_BACK, view.atMs, hold.first, hold.second)) {
                 is TransitionResult.Done -> {
                     // "At five" was today's five. Tomorrow's would come as a surprise.
-                    if (rule.limits.once && hold.first == HoldReason.MISSED) spend(rule)
+                    if (rule.once && hold.first == HoldReason.MISSED) spend(rule)
                     EdgeOutcome.HeldBack(done.record)
                 }
 
@@ -335,25 +354,39 @@ class AutomationEngine(
     private fun awaySession(): String =
         away ?: ("away-" + (ledger.boot.wallMs() ?: clock.nowMs()).toString(36)).also { away = it }
 
-    private fun holdFor(rule: AutomationRule, view: VehicleView, key: RunKey): Pair<HoldReason, String>? {
-        val others = ledger.recordsFor(rule.id).filter { it.key != key && it.status.counts }
-        if (rule.limits.oncePerTrip) {
-            others.firstOrNull { it.key.sessionId == key.sessionId }?.let {
-                return HoldReason.ONCE_PER_TRIP to "It already ran this trip."
-            }
-        }
-        cooldownUntil(rule, others.lastOrNull(), view.atMs)?.let {
+    /**
+     * What the conditions of a run are asked of: the car now. A rule about the car leaving has only the car as it was last
+     * seen, because its readings went with it.
+     */
+    private fun asked(rule: AutomationRule, key: RunKey, now: VehicleView): VehicleView =
+        lastConnected?.takeIf { rule.trigger == Trigger.CarDisconnected && it.link.sessionId == key.sessionId }?.copy(atMs = now.atMs) ?: now
+
+    private fun holdFor(rule: AutomationRule, view: VehicleView, now: LocalDateTime?, key: RunKey): Pair<HoldReason, String>? {
+        val latest = ledger.recordsFor(rule.id).lastOrNull { it.key != key && it.status.counts }
+        cooldownUntil(latest, view.atMs)?.let {
             return HoldReason.COOLDOWN to "It ran too recently. It can run again in ${durationText(it - view.atMs)}."
         }
-        for (c in evaluateConditions(rule, view)) {
-            when (val t = c.truth) {
-                is Truth.True -> Unit
-                is Truth.False -> return HoldReason.CONDITION_FALSE to "It only runs if ${c.words}" + c.detail.inBrackets() + "."
-                is Truth.Unknown -> return HoldReason.CONDITION_UNKNOWN to "Couldn't check if ${c.words}" + t.why.inBrackets() + "."
+        carNotAsAsked(rule, view, key)?.let { return HoldReason.POLICY_RESTRICTED to it }
+        for (condition in rule.conditions) {
+            val only = "It runs ${words.condition(condition)}"
+            when (val v = checks.check(condition, view, now)) {
+                Verdict.Holds -> Unit
+                is Verdict.Fails -> return HoldReason.CONDITION_FALSE to only + v.why.inBrackets() + "."
+                is Verdict.Unsure -> return HoldReason.CONDITION_UNKNOWN to "$only. That couldn't be checked" + v.why.inBrackets() + "."
             }
         }
         return null
     }
+
+    /** Null if the car is parked, or driving, as [rule] asks, in the run's own session; otherwise why not. */
+    private fun carNotAsAsked(rule: AutomationRule, view: VehicleView, key: RunKey): String? =
+        rule.conditions.filterIsInstance<Condition.While>().firstNotNullOfOrNull { wanted ->
+            when {
+                key.sessionId == away -> "No car was connected."
+                view.link.sessionId != key.sessionId -> "The car disconnected."
+                else -> ConditionCheck.notAs(wanted.state, view.decision)
+            }
+        }
 
     /**
      * Counts from the rule's latest counted run ([latest], in claim order), or, if the ledger has none, from a lost
@@ -361,15 +394,14 @@ class AutomationEngine(
      * matters, which is what lets the ledger drop older ones ([RunRetention]). Across a reboot the ledger's boot and
      * wall clock decide how long ago it was ([Cooldown]).
      */
-    private fun cooldownUntil(rule: AutomationRule, latest: RunRecord?, nowMs: Long): Long? {
-        val cooldown = rule.limits.cooldownMs
-        if (cooldown == 0L) return null
+    private fun cooldownUntil(latest: RunRecord?, nowMs: Long): Long? {
+        if (cooldownMs == 0L) return null
         val lost = ledger.historyLost
         val remaining = when {
             latest != null ->
-                Cooldown.remaining(latest.claimedAtMs, latest.bootId, latest.wallMs, cooldown, nowMs, ledger.boot)
+                Cooldown.remaining(latest.claimedAtMs, latest.bootId, latest.wallMs, cooldownMs, nowMs, ledger.boot)
 
-            lost != null -> Cooldown.remaining(lost.atMs, lost.bootId, lost.wallMs, cooldown, nowMs, ledger.boot)
+            lost != null -> Cooldown.remaining(lost.atMs, lost.bootId, lost.wallMs, cooldownMs, nowMs, ledger.boot)
             else -> return null
         }
         return if (remaining > 0) nowMs + remaining else null
@@ -380,8 +412,8 @@ class AutomationEngine(
     /**
      * Runs a firing that [step] produced. Immediately before acting it checks, in order: the key is still only
      * claimed (a second call never runs again), the rule is unchanged and still active, the car session is the same,
-     * and the driving policy, re-evaluated now, still permits the actions. Park-only actions are checked again before
-     * each one. Nothing is thrown for an expected outcome; the ledger record says what happened.
+     * and the car, by the driving policy re-evaluated now, is parked or driving as the rule asks. That is checked again
+     * before each action. Nothing is thrown for an expected outcome; the ledger record says what happened.
      */
     suspend fun execute(run: PendingRun): RunOutcome {
         val key = run.key
@@ -403,24 +435,21 @@ class AutomationEngine(
         if (run.needsSession && first.link.sessionId != key.sessionId) {
             return hold(key, HoldReason.SESSION_ENDED, "The car disconnected before it ran.")
         }
-        if (rule.actions.any { it.allowance == Allowance.VERIFIED_PARK_ONLY }) {
-            notParkedWhy(first, key)?.let { return hold(key, HoldReason.POLICY_RESTRICTED, it) }
-        }
+        carNotAsAsked(rule, asked(rule, key, first), key)?.let { return hold(key, HoldReason.POLICY_RESTRICTED, it) }
 
         // Before it acts: whatever ends this process then, it doesn't run a second time.
-        if (rule.limits.once) spend(rule)
+        if (rule.once) spend(rule)
         val results = ArrayList<String>()
         var ran = 0
         val reduced = ArrayList<String>()
         var stopped: Pair<RunStatus, String>? = null
         for ((index, action) in rule.actions.withIndex()) {
             val view = monitor.recheck()
-            if (action.allowance == Allowance.VERIFIED_PARK_ONLY) {
-                notParkedWhy(view, key)?.let {
-                    stopped = RunStatus.HELD_BACK to it
-                    results += "${action.command}: not run. $it"
-                    break
-                }
+            val notAsAsked = carNotAsAsked(rule, asked(rule, key, view), key)
+            if (notAsAsked != null) {
+                stopped = RunStatus.HELD_BACK to notAsAsked
+                results += "${action.command}: not run. $notAsAsked"
+                break
             }
             var thrown: String? = null
             val result = try {
@@ -507,15 +536,6 @@ class AutomationEngine(
             else -> RunOutcome.Duplicate(key, ledger.get(key))
         }
 
-    /** Null if the car is in verified Park in the run's own session; otherwise why not. */
-    private fun notParkedWhy(view: VehicleView, key: RunKey): String? = when {
-        key.sessionId == away -> "No car was connected, so Park couldn't be confirmed."
-        view.link.sessionId != key.sessionId -> "The car disconnected."
-        view.decision is DrivingDecision.Unknown -> "Park couldn't be confirmed."
-        view.decision !is DrivingDecision.VerifiedPark -> "The car wasn't in Park."
-        else -> null
-    }
-
     // ------------------------------------------------------------------ explanations
 
     /** Why [id] did or did not run, as of now. Reads the live signals; changes nothing. */
@@ -561,20 +581,14 @@ class AutomationEngine(
                         it.sentence
                     )
                 }
-                if (rule.actions.any { it.allowance == Allowance.VERIFIED_PARK_ONLY } && view.decision !is DrivingDecision.VerifiedPark) {
-                    reasons += Reason.PolicyRestricted(view.decision)
-                }
-                val counted = records.filter { it.status.counts }
-                if (rule.limits.oncePerTrip) {
-                    counted.lastOrNull { it.key.sessionId == view.link.sessionId }
-                        ?.let { reasons += Reason.AlreadyRanThisTrip(it.key) }
-                }
-                cooldownUntil(rule, counted.lastOrNull(), view.atMs)?.let { reasons += Reason.CooldownActive(it) }
-                for (c in evaluateConditions(rule, view)) {
-                    when (val t = c.truth) {
-                        is Truth.True -> Unit
-                        is Truth.False -> reasons += Reason.ConditionFalse(c.text, c.detail, c.words)
-                        is Truth.Unknown -> reasons += Reason.ConditionUnknown(c.text, t.why, c.words)
+                cooldownUntil(records.lastOrNull { it.status.counts }, view.atMs)?.let { reasons += Reason.CooldownActive(it) }
+                val now = localTime()
+                for (condition in rule.conditions) {
+                    val verdict = checks.check(condition, view, now)
+                    if (verdict != Verdict.Holds) reasons += when {
+                        condition is Condition.While -> Reason.PolicyRestricted(view.decision, condition.state)
+                        verdict is Verdict.Fails -> Reason.ConditionFalse(words.condition(condition), verdict.why)
+                        else -> Reason.ConditionUnknown(words.condition(condition), verdict.why)
                     }
                 }
             }
@@ -586,50 +600,15 @@ class AutomationEngine(
         is Trigger.BecameParked -> NotArmedCause.DRIVING_NOT_OBSERVED
         is Trigger.StartedDriving -> NotArmedCause.PARK_NOT_OBSERVED
         is Trigger.SignalCrossed, is Trigger.SignalSwitched -> NotArmedCause.OTHER_SIDE_NOT_OBSERVED
-        Trigger.CarConnected, is Trigger.LightChanged -> NotArmedCause.ALREADY_FIRED
+        Trigger.CarConnected -> NotArmedCause.ALREADY_FIRED
         Trigger.CarDisconnected, is Trigger.TimeOfDay -> NotArmedCause.NO_SESSION
     }
 
-    // ------------------------------------------------------------------ conditions
+    companion object {
+        /** One minute. */
+        const val COOLDOWN_MS: Long = 60_000
 
-    private sealed interface Truth {
-        data object True : Truth
-
-        data object False : Truth
-
-        data class Unknown(val why: String) : Truth
-    }
-
-    private inner class ConditionEval(val text: String, val truth: Truth, val detail: String) {
-        val words: String get() = this@AutomationEngine.words.condition(text)
-    }
-
-    private fun evaluateConditions(rule: AutomationRule, view: VehicleView): List<ConditionEval> =
-        rule.conditions.map { c ->
-            when (c) {
-                is Condition.Expr -> evaluate(c, view)
-            }
-        }
-
-    private fun evaluate(condition: Condition.Expr, view: VehicleView): ConditionEval {
-        val expression = when (val compiled = Expression.compile(condition.text, names)) {
-            is ExprResult.Ok -> compiled.value
-            is ExprResult.Failed -> return ConditionEval(
-                condition.text,
-                Truth.Unknown("it can't be read: ${compiled.problems.first().message}"),
-                ""
-            )
-        }
-        val detail = expression.readings.joinToString(", ") { name ->
-            val descriptor = registry.byExprName(name)
-            if (descriptor == null) words.switched(name, view.decision is DrivingDecision.VerifiedPark)
-            else view.signals.reading(descriptor.id).describe(words.signal(name))
-        }
-        return when (val v = expression.evaluate(VehicleExprInputs(view))) {
-            is ExprValue.Flag -> ConditionEval(condition.text, if (v.on) Truth.True else Truth.False, detail)
-            is ExprValue.Unknown -> ConditionEval(condition.text, Truth.Unknown(words.plain(v.reason)), detail)
-            else -> ConditionEval(condition.text, Truth.Unknown("it isn't a yes-or-no value"), detail)
-        }
+        private const val SETTLE_MS: Long = 10_000
     }
 }
 

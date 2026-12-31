@@ -62,7 +62,7 @@ MAPPING = os.path.join(ROOT, "app/build/outputs/mapping/release/mapping.txt")
 # Packages that are only for development. test_release.py checks that every debug-only package is among them.
 FORBIDDEN = tuple(
     "L" + APPLICATION_ID.replace(".", "/") + "/" + part + "/"
-    for part in ("developer", "car/bench", "headunit", "link/testing", "probe")
+    for part in ("developer", "car/bench", "headunit", "link/testing", "probe", "vehicle/replay")
 )
 KEY_FILES = (".jks", ".keystore", ".p12", ".pfx", ".pem", ".key", ".pk8", ".p8", ".bks", ".der", ".crt", ".cer")
 

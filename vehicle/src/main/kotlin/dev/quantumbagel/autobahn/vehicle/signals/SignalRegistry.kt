@@ -3,8 +3,8 @@ package dev.quantumbagel.autobahn.vehicle.signals
 
 /**
  * Everything the rest of `:vehicle` needs to know about one signal. Adding a signal is adding one descriptor to a
- * [SignalRegistry]: the store validates and ages its samples, expressions can read it by [exprName], and automation
- * triggers can watch it, without any change to the evaluator, the policy or the engine.
+ * [SignalRegistry]: the store validates and ages its samples, and automation triggers and conditions can use it, without
+ * any change to the policy or the engine.
  *
  * @param label human name, for previews and explanations.
  * @param kind the shape of its value.
@@ -13,7 +13,6 @@ package dev.quantumbagel.autobahn.vehicle.signals
  *   [DEFAULT_FRESHNESS_MS] and [SAFETY_FRESHNESS_MS].
  * @param safetyRelevant true for the signals the driving policy decides Park from. Their freshness may not exceed
  *   [MAX_SAFETY_FRESHNESS_MS], so no configuration can let a stale speed or gear keep a car "parked".
- * @param exprName the name an expression uses for it; defaults to the id.
  * @param onChange true for a reading cars send only when it changes. While the car's sensor channel is healthy its last
  *   value from the car counts for the whole session: silence then means "unchanged". [freshnessMs] still applies when
  *   the channel is not healthy, and to any other source. Never for a signal Park is decided from.
@@ -25,7 +24,6 @@ data class SignalDescriptor(
     val unit: SignalUnit? = null,
     val freshnessMs: Long = DEFAULT_FRESHNESS_MS,
     val safetyRelevant: Boolean = false,
-    val exprName: String = id.value,
     val onChange: Boolean = false,
 ) {
     init {
@@ -36,7 +34,6 @@ data class SignalDescriptor(
         }
         require(!safetyRelevant || !onChange) { "$id: a safety-relevant signal always ages" }
         require(kind == ValueKind.NUMBER || unit == null) { "$id: only numeric signals have a unit" }
-        require(EXPR_NAME.matches(exprName)) { "$id: exprName must be lower-case snake case, was '$exprName'" }
     }
 
     /** Null if [value] is acceptable for this signal, else why not. An explicit unknown is always acceptable. */
@@ -60,8 +57,6 @@ data class SignalDescriptor(
 
         /** The most a safety-relevant signal may be configured to: 5 s. */
         const val MAX_SAFETY_FRESHNESS_MS: Long = 5_000
-
-        private val EXPR_NAME = Regex("[a-z][a-z0-9_]{0,39}")
     }
 }
 
@@ -141,12 +136,12 @@ class SignalRegistry private constructor(private val byId: Map<SignalId, SignalD
 
     operator fun get(id: SignalId): SignalDescriptor? = byId[id]
 
-    fun byExprName(name: String): SignalDescriptor? = byId.values.firstOrNull { it.exprName == name }
+    /** By an id that may be no id at all, as a rule or a person wrote it. */
+    operator fun get(id: String): SignalDescriptor? = byId.values.firstOrNull { it.id.value == id }
 
-    /** A registry with [descriptor] added. Ids and expression names are unique; a clash is a programming error. */
+    /** A registry with [descriptor] added. Ids are unique; a clash is a programming error. */
     fun with(descriptor: SignalDescriptor): SignalRegistry {
         require(descriptor.id !in byId) { "signal ${descriptor.id} is already registered" }
-        require(byExprName(descriptor.exprName) == null) { "expression name '${descriptor.exprName}' is already used" }
         return SignalRegistry(byId + (descriptor.id to descriptor))
     }
 

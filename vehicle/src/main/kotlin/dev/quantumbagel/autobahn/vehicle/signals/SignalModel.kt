@@ -5,7 +5,7 @@ import kotlinx.serialization.Serializable
 
 /**
  * A stable, wire-visible signal id: lower-case snake case, at most 40 characters (`speed`, `parking_brake`).
- * Ids are never reused for a different meaning; they appear in expressions, saved automations and timelines.
+ * Ids are never reused for a different meaning; they appear in saved automations and timelines.
  */
 @Serializable
 @JvmInline

@@ -86,7 +86,6 @@ import dev.quantumbagel.autobahn.home.HomeFixture
 import dev.quantumbagel.autobahn.assistant.port.PageOpening
 import dev.quantumbagel.autobahn.assistant.port.PhoneLockPort
 import dev.quantumbagel.autobahn.panes.PhoneLock
-import dev.quantumbagel.autobahn.vehicle.automation.Surroundings
 import dev.quantumbagel.autobahn.vehicle.signals.SignalRegistry
 import dev.quantumbagel.autobahn.windows.ModeState
 import kotlinx.coroutines.CompletableDeferred
@@ -489,7 +488,7 @@ class TalkRig(
         dataDir = { dir },
         create = { s, deps -> phoneLock = deps.phoneLock; AssistantRuntime(platform, s, deps) },
         tickMs = tickMs,
-        surroundings = { Surroundings(localTime) },
+        localTime = { localTime },
         messages = people.ports.messages,
         calls = people.ports.calls,
         freeMicrophone = { freeMicrophone() },

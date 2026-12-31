@@ -10,10 +10,9 @@
     <string name="dev_drive_decision">Driving policy: %1$s</string>
     <string name="dev_drive_start">Start drive</string>
     <string name="dev_drive_stop">Stop</string>
-    <string name="dev_drive_automations_dry">Simulated drives and bench sessions only dry-run automations.</string>
+    <string name="dev_drive_automations_off">Simulated drives and bench sessions run no automations.</string>
     <string name="dev_drive_automations_real">Simulated drives and bench sessions run approved automations for real.</string>
     <string name="dev_drive_automations_toggle">Run approved automations for real</string>
-    <string name="dev_drive_automations_none">No approved automations to try.</string>
     <string name="dev_profile_title">Display size</string>
     <string name="dev_profile_detail">Shows Home at a reference size, letterboxed. Edits use that size too.</string>
     <string name="dev_profile_row">%1$s (%2$s × %3$s dp)</string>

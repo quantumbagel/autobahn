@@ -129,16 +129,17 @@ class ProductTest {
             moving(from = 2_500, to = 6_000)
             stopped(from = 6_500, to = 9_000)
         }
-        assertTrue(app.talk.host.engine.history(rule.id).isEmpty())
+        assertNull(app.talk.host.engine.explain(rule.id)!!.lastRun)
         assertFalse(app.phoneShowsMusic)
 
         app.drive { parked(from = 0, to = 6_000) }
         assertTrue(app.home.localMonitor.recheck().decision is DrivingDecision.VerifiedPark)
-        assertEquals(1, app.talk.host.engine.history(rule.id).size)
-        val run = app.talk.host.engine.history(rule.id).single()
+        val run = app.talk.host.engine.explain(rule.id)!!.lastRun!!
+        assertEquals("once", 1, run.key.edge)
         // The window is there; without Android nothing draws the app in it, and the run says so.
         assertEquals(run.toString(), RunStatus.EXECUTED_REDUCED, run.status)
-        assertTrue("Music opened on the phone, where it was asked for", app.phoneShowsMusic)
+        assertTrue("Music opened in the car", app.home.onCar.document!!.openPanes.any { (it.content as? PaneContent.App)?.packageName == MUSIC })
+        assertFalse(app.phoneShowsMusic)
 
         app.unplug()
         assertEquals(CarLinkPhase.NONE, app.car.state.value.phase)

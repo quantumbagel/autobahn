@@ -36,7 +36,7 @@ class PhonePages {
     }
 }
 
-/** Autobahn on the phone's own screen while it is not in front there: when charging starts, and an automation's notice. */
+/** Autobahn on the phone's own screen while it is not in front there: when charging starts, and to ask about a car. */
 internal class AndroidPhone(private val context: Context, private val homeApp: HomeApp) {
     private val notifications: NotificationManager? = context.getSystemService(NotificationManager::class.java)
 
@@ -69,9 +69,6 @@ internal class AndroidPhone(private val context: Context, private val homeApp: H
         notifications?.cancel(ID_CAR)
     }
 
-    /** An automation's notice while no display shows the dashboard. False: notifications are off. */
-    fun tell(text: String): Boolean = leave(ID_NOTICE, launch(), context.getString(R.string.automation_notice_title), text)
-
     private fun leave(id: Int, intent: Intent?, title: String, text: String, forMs: Long = 0): Boolean {
         val manager = notifications?.takeIf { it.areNotificationsEnabled() } ?: return false
         if (intent == null) return false
@@ -101,7 +98,6 @@ internal class AndroidPhone(private val context: Context, private val homeApp: H
     private companion object {
         const val CHANNEL = "phone-steps"
         const val ID = 4201
-        const val ID_NOTICE = 4203
         const val ID_CAR = 4204
 
         /** That long after charging started nobody waits for Autobahn any more. */

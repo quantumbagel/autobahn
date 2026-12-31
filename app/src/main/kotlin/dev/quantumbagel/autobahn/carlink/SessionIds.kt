@@ -7,11 +7,10 @@ import java.util.concurrent.atomic.AtomicLong
 
 /**
  * Mints the session id the driving monitor and the automation ledger know a car session by. `:link`'s generation
- * starts again at 1 with every attach (a new controller) and every process, so it alone repeats: "once per trip" would
- * then find the first trip's run under the same id on every later trip and hold the rule back with "already ran this
- * trip". An id here is unique across attaches and process restarts: a counter that survives the
- * process (in production) plus a random tag (in case the counter's last write was lost with the process), plus the
- * generation for reading logs.
+ * starts again at 1 with every attach (a new controller) and every process, so it alone repeats, and the runs of a later
+ * trip would be counted with those of an earlier one. An id here is unique across attaches and process restarts: a
+ * counter that survives the process (in production) plus a random tag (in case the counter's last write was lost with the
+ * process), plus the generation for reading logs.
  */
 fun interface SessionIds {
     fun mint(generation: Int, simulated: Boolean): String

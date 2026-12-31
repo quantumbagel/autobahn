@@ -371,12 +371,11 @@ class TwoDisplaysHomeTest {
     }
 
     @Test
-    fun aNoticeIsForBothDisplaysOrForTheOneItIsAbout() = runTest {
+    fun aNoticeIsForTheDisplayItIsAbout() = runTest {
         val f = home()
         f.connectCar()
         runCurrent()
-        f.controller.tell("Bring the charger")
-        assertEquals(listOf("Bring the charger", "Bring the charger"), listOf(f.state, f.onCar).map { it.notice!!.detail })
+        f.controller.tell("Bring the charger", onCar = false)
         f.controller.tell("Only here", onCar = true)
         assertEquals(listOf("Bring the charger", "Only here"), listOf(f.state, f.onCar).map { it.notice!!.detail })
     }

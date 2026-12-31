@@ -46,7 +46,7 @@ enum class ReasonCode(val wire: String) {
     /** The driving policy has no proof either way (sensor gap, stopped, link lost); see [Reason.decisionCode]. */
     SIGNAL_UNKNOWN("signal_unknown"),
 
-    /** The rule has Park-only actions and the car is not in verified Park right now. */
+    /** The rule runs only while the car is parked, or only while it is driving, and by the driving policy it isn't. */
     POLICY_RESTRICTED("policy_restricted"),
 
     /** A condition is false. */
@@ -57,9 +57,6 @@ enum class ReasonCode(val wire: String) {
 
     /** The cooldown after the last run has not elapsed. */
     COOLDOWN_ACTIVE("cooldown_active"),
-
-    /** A once-per-trip rule already ran in this car session. */
-    ALREADY_RAN_THIS_TRIP("already_ran_this_trip"),
 }
 
 /** The stable [ReasonCode] of this reason. */
@@ -83,7 +80,6 @@ val Reason.code: ReasonCode
         is Reason.ConditionFalse -> ReasonCode.CONDITION_FALSE
         is Reason.ConditionUnknown -> ReasonCode.CONDITION_UNKNOWN
         is Reason.CooldownActive -> ReasonCode.COOLDOWN_ACTIVE
-        is Reason.AlreadyRanThisTrip -> ReasonCode.ALREADY_RAN_THIS_TRIP
     }
 
 /**

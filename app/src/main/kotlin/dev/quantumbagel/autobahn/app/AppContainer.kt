@@ -8,7 +8,6 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
-import android.content.res.Configuration
 import android.os.SystemClock
 import android.util.Log
 import android.provider.Settings
@@ -83,6 +82,7 @@ import dev.quantumbagel.autobahn.carlink.SessionIds
 import dev.quantumbagel.autobahn.carlink.SharedPreferencesCarPreferenceStore
 import dev.quantumbagel.autobahn.carlink.SharedPreferencesPictureStore
 import dev.quantumbagel.autobahn.carlink.SharedPreferencesSessionCounter
+import dev.quantumbagel.autobahn.carlink.MediaKeyResult
 import dev.quantumbagel.autobahn.carlink.awaitOpened
 import dev.quantumbagel.autobahn.carlink.carLoad
 import dev.quantumbagel.autobahn.clock.ClockFormat
@@ -131,6 +131,7 @@ import dev.quantumbagel.autobahn.media.MediaFeed
 import dev.quantumbagel.autobahn.media.MusicOnConnect
 import dev.quantumbagel.autobahn.media.MusicPreferences
 import dev.quantumbagel.autobahn.media.MusicResume
+import dev.quantumbagel.autobahn.media.awaitAway
 import dev.quantumbagel.autobahn.media.Transport
 import dev.quantumbagel.autobahn.mounted.HomeApp
 import dev.quantumbagel.autobahn.mounted.OpenOnPower
@@ -196,7 +197,6 @@ import dev.quantumbagel.autobahn.ui.PhonePages
 import dev.quantumbagel.autobahn.ui.Workspace
 import dev.quantumbagel.autobahn.ui.appVersion
 import dev.quantumbagel.autobahn.vehicle.automation.BootClock
-import dev.quantumbagel.autobahn.vehicle.automation.Surroundings
 import dev.quantumbagel.autobahn.vehicle.policy.DrivingMonitor
 import dev.quantumbagel.autobahn.vehicle.policy.FileGearDeliveryStore
 import dev.quantumbagel.autobahn.vehicle.policy.GearDeliveryResolver
@@ -214,6 +214,7 @@ import java.time.ZoneId
 import java.util.Locale
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -1048,11 +1049,7 @@ class AppContainer(
             },
             automationPorts = automationPorts,
             automationText = { id, args -> context.getString(id, *args.toTypedArray()) },
-            surroundings = {
-                val night = context.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK
-                Surroundings(LocalDateTime.now(), dark = night == Configuration.UI_MODE_NIGHT_YES)
-            },
-            copyName = { context.getString(R.string.automation_copy_name, it) },
+            localTime = LocalDateTime::now,
             savedPlaces = KeptPlaces(places, { context.getString(pinName(it)) }, ::projecting),
             route = routes,
             here = here,
@@ -1096,27 +1093,30 @@ class AppContainer(
         AssistantCalls(context, phoneCalls, shadeMessages) { inSight.value && phoneLock.now(onCar = false) == PhoneLock.OPEN }
     }
 
-    /** Music, routes and notices for automations, through the owners a person's own tap goes to. */
+    /** Music and routes for automations, through the owners a person's own tap goes to. */
     private val automationPorts = object : AutomationPorts {
-        override suspend fun music(key: MediaKey) = mediaKeys.perform(key)
+        /** Music that waits for the car's sound; whatever comes after it takes its place. */
+        private var waits: Job? = null
+
+        override suspend fun music(key: MediaKey): MediaKeyResult? {
+            waits?.cancel()
+            if (key != MediaKey.PLAY || car.state.value.phase == CarLinkPhase.NONE || phoneSound.awayFromPhone()) return mediaKeys.perform(key)
+            waits = scope.launchKept {
+                if (!phoneSound.awaitAway()) explainMusic(ConnectMusic.NO_SPEAKER)
+                else if (!phoneSound.busy() && mediaKeys.perform(key) == MediaKeyResult.Silent) explainMusic(ConnectMusic.SILENT)
+            }
+            return null
+        }
 
         override fun musicAllowed() = mediaSessions.read().consent == MediaConsent.GRANTED
 
-        override suspend fun navigate(place: String, display: TalkSurfaceKind?): NavOutcome? {
+        override suspend fun navigate(place: String): NavOutcome? {
             // One that runs as the car connects waits for its layout, whose map window may take the route.
-            if (display != TalkSurfaceKind.PHONE) car.state.awaitOpened()
-            return places.navigate(place, onCar = display != TalkSurfaceKind.PHONE && car.state.value.projecting)
+            car.state.awaitOpened()
+            return places.navigate(place, onCar = car.state.value.projecting)
         }
 
         override fun canNavigate(): Boolean = mapApps().isNotEmpty()
-
-        override suspend fun notice(text: String): Boolean {
-            // A car's display starts afresh when its layout opens; one said before that would never be seen there.
-            car.state.awaitOpened()
-            controller.tell(text)
-            // Without a display to draw it on, the phone's own notifications are the only place left.
-            return micPermission != null || car.state.value.projecting || phone.tell(text)
-        }
     }
 
     /**

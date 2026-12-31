@@ -21,8 +21,8 @@ import java.nio.file.Path
  * An unreadable run ledger. It is kept (never deleted), the loss is recorded and surfaced, and
  * duplicate-execution protection fails closed without blocking anything for more than one cooldown:
  * - cooldown: the loss counts as a run at the moment it was found, for every rule;
- * - once per trip and the claim key: both name the car session, which is unique per attach and process, and a lost
- *   file was written by an earlier process whose sessions are over, so nothing in it can match a session now.
+ * - the claim key names the car session, which is unique per attach and process, and a lost file was written by an
+ *   earlier process whose sessions are over, so nothing in it can match a session now.
  */
 class LedgerRecoveryTest {
     @get:Rule
@@ -59,7 +59,7 @@ class LedgerRecoveryTest {
         // The loss is found at 0 ms; the first park settles at about 10 s.
         val held =
             ReplaySession(fixture("park-drive-park"), ledger = FileRunLedger.open(broken(), ManualClock(0)).ledger)
-        held.install(parkRule(cooldownMs = 60_000))
+        held.install(parkRule())
         held.runTo("first-park-settled")
         assertEquals("a run the lost file held may be seconds old", 0, held.recorder.calls.size)
         held.explain("on-park").assertHas<Reason.CooldownActive>()
@@ -67,11 +67,12 @@ class LedgerRecoveryTest {
         val short = ReplaySession(
             fixture("park-drive-park"),
             ledger = FileRunLedger.open(broken("short.json"), ManualClock(0)).ledger,
+            cooldownMs = 5_000,
         )
-        short.install(parkRule(cooldownMs = 5_000, oncePerTrip = true))
+        short.install(parkRule())
         short.runTo("first-park-settled")
         assertEquals(
-            "one cooldown after the loss, it runs; once per trip is not held by it",
+            "one cooldown after the loss, it runs",
             1,
             short.recorder.calls.size
         )
@@ -88,12 +89,12 @@ class LedgerRecoveryTest {
         assertArrayEquals("left exactly as it was", garbage, Files.readAllBytes(path))
 
         val s = ReplaySession(fixture("park-drive-park"), ledger = opened.ledger)
-        s.install(parkRule(cooldownMs = 60_000))
+        s.install(parkRule())
         s.runTo("first-park-settled")
         assertEquals(0, s.recorder.calls.size)
         assertTrue(s.stepReports.flatMap { it.edges }.single() is EdgeOutcome.LedgerUnavailable)
-        val zero = ReplaySession(fixture("park-drive-park"), ledger = opened.ledger)
-        zero.install(parkRule(cooldownMs = 0))
+        val zero = ReplaySession(fixture("park-drive-park"), ledger = opened.ledger, cooldownMs = 0)
+        zero.install(parkRule())
         zero.runToEnd()
         assertEquals(0, zero.recorder.calls.size)
         assertArrayEquals("runs in memory never touch the file", garbage, Files.readAllBytes(path))
@@ -159,7 +160,7 @@ class LedgerRecoveryTest {
         val reopened = FileRunLedger.open(path, ManualClock()).ledger
         assertEquals(RunStatus.EXECUTING, reopened.get(key)!!.status)
         val s = ReplaySession(fixture("park-drive-park"), ledger = reopened)
-        s.install(parkRule(cooldownMs = 60_000))
+        s.install(parkRule())
         s.runToEnd()
         assertEquals(0, s.recorder.calls.size)
         assertEquals(HoldReason.COOLDOWN, reopened.records().last().holdReason)

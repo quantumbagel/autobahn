@@ -22,8 +22,9 @@ import java.security.MessageDigest
  */
 class ParkEdgeReplayTest {
 
-    private fun session(name: String, rule: AutomationRule = parkRule(), autoExecute: Boolean = true) =
-        ReplaySession(fixture(name), autoExecute = autoExecute).also { it.install(rule) }
+    private fun session(
+        name: String, rule: AutomationRule = parkRule(), autoExecute: Boolean = true, cooldownMs: Long = AutomationEngine.COOLDOWN_MS,
+    ) = ReplaySession(fixture(name), autoExecute = autoExecute, cooldownMs = cooldownMs).also { it.install(rule) }
 
     // ------------------------------------------------------------------ the acceptance replay
 
@@ -171,7 +172,7 @@ class ParkEdgeReplayTest {
 
     @Test
     fun parkDriveParkFiresOncePerParkingAndNotForTheInitialPark() = runTest {
-        val s = session("park-drive-park", parkRule(cooldownMs = 5_000))
+        val s = session("park-drive-park", cooldownMs = 5_000)
         s.runTo("connected-parked")
         assertEquals(0, s.recorder.calls.size)
         s.runTo("drove")
@@ -191,7 +192,7 @@ class ParkEdgeReplayTest {
 
     @Test
     fun aRuleForOneTimeRunsAtTheFirstParkingAndPausesItselfForTheSecond() = runTest {
-        val s = session("park-drive-park", parkRule(cooldownMs = 0).let { it.copy(limits = it.limits.copy(once = true)) })
+        val s = session("park-drive-park", parkRule().copy(once = true), cooldownMs = 0)
         s.runTo("connected-parked")
         assertTrue("waiting for a parking isn't one", s.engine.rule("on-park")!!.isActive)
         s.runTo("first-park")
@@ -204,9 +205,8 @@ class ParkEdgeReplayTest {
     /** What a person approved is known by this text. A field added to it would turn off every automation there is. */
     @Test
     fun rulesApprovedByAnEarlierVersionStayApproved() {
-        val then = """{"trigger":{"type":"became_parked","dwellMs":1000},"conditions":[],"actions":[{"command":"open_app",""" +
-                """"parameters":{"app":"example","pane":"right"},"allowance":"VERIFIED_PARK_ONLY"}],""" +
-                """"limits":{"cooldownMs":60000,"oncePerTrip":false}}"""
+        val then = """{"trigger":{"type":"became_parked","dwellMs":1000},"conditions":[{"type":"while","state":"PARKED"}],""" +
+                """"actions":[{"command":"open_app","parameters":{"app":"example","pane":"right"}}],"once":false}"""
         val digest = MessageDigest.getInstance("SHA-256").digest(then.toByteArray()).joinToString("") { "%02x".format(it) }
         assertEquals(digest, parkRule().fingerprint)
     }
@@ -223,7 +223,7 @@ class ParkEdgeReplayTest {
     @Test
     fun theDwellIsConfigurable() = runTest {
         // No dwell: each of the four brief Parks that follow driving fires.
-        val none = session("park-flapping-within-dwell", parkRule(dwellMs = 0, cooldownMs = 0))
+        val none = session("park-flapping-within-dwell", parkRule(dwellMs = 0), cooldownMs = 0)
         none.runTo("flapped")
         assertEquals(4, none.recorder.calls.size)
 
@@ -243,7 +243,7 @@ class ParkEdgeReplayTest {
 
     @Test
     fun aProcessRestartBetweenTheEdgeAndRepeatedSamplesStillRunsOnce() = runTest {
-        val s = session("restart-after-edge", parkRule(cooldownMs = 5_000))
+        val s = session("restart-after-edge", cooldownMs = 5_000)
         s.runTo("fired")
         assertEquals(1, s.recorder.calls.size)
         val before = s.engine
@@ -362,7 +362,8 @@ class ParkEdgeReplayTest {
                 12000 mark end
                 """,
             ),
-        ).also { it.install(parkRule(cooldownMs = 0)) }
+            cooldownMs = 0,
+        ).also { it.install(parkRule()) }
         s.runToEnd()
         assertEquals(1, s.recorder.calls.size)
     }

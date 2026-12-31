@@ -15,7 +15,7 @@
 # When something under "cannot" becomes possible, move the task and change what it expects.
 @format autobahn-bench 1
 @name Autobahn live tasks
-@version 10
+@version 11
 @categories windows sets music routes places weather web messages calls apps automations calendar phone autobahn car memory day lists locked cannot orders
 
 # ====================================================================== windows and layouts
@@ -1113,7 +1113,7 @@ wants rule
 user When the fuel drops below 15 percent, open Waymark Maps.
 other If the tank gets under 15 percent, show me Waymark Maps.
 misheard When the fool drops below 15 percent open way mark maps.
-model automation_propose {"name":"Low fuel","trigger":"signal_crossed","signal":"fuel_level","direction":"below","threshold":15,"action":"open_app","app":"Waymark Maps"}
+model automation_propose {"name":"Low fuel","trigger":"signal_crossed","signal":"fuel_level","below":"15 %","action":"open_app","app":"Waymark Maps"}
 model say Waymark Maps will open below 15 percent.
 expect rule-does SignalCrossed open_app com.example.waymark
 end
@@ -1170,6 +1170,21 @@ model automation_propose {"name":"PodCatch once","trigger":"became_parked","acti
 model say PodCatch opens the next time you park.
 expect rule-does BecameParked open_app com.example.podcatch
 expect rule-once
+end
+
+task U07
+category automations
+screen app:com.example.tunes
+wants rule
+user Open Waymark Maps when the fuel drops below 15 percent, but only after six in the evening.
+other If the tank gets under 15 percent and it's past 6 pm, I want Waymark Maps on the screen.
+misheard Open way mark maps when the fool drops below 15 percent but only after six in the evening.
+model automation_propose {"name":"Low fuel in the evening","trigger":"signal_crossed","signal":"fuel_level","below":"15 %","action":"open_app","app":"Waymark Maps","only_from":"18:00"}
+model say Waymark Maps will open below 15 percent, after six.
+expect rules 1
+expect rule-does SignalCrossed open_app com.example.waymark
+expect rule-crosses fuel_level BELOW 15
+expect rule-only between 1080 1440
 end
 
 # ====================================================================== the calendar: it is Saturday, 19 December 2026, 10:30

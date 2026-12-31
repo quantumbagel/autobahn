@@ -13,7 +13,7 @@ class BenchmarkTest {
     @Test
     fun theTaskListIsFixedVersionedAndBalanced() {
         val file = BenchmarkFormat.parse(resource(TASK_FILE))
-        assertEquals("1", file.version)
+        assertEquals("2", file.version)
         assertEquals(100, file.tasks.size)
         for (c in BenchmarkFormat.CATEGORIES) assertEquals(c, 25, file.tasks.count { it.category == c })
         assertEquals(file.tasks.size, file.tasks.map { it.id }.toSet().size)

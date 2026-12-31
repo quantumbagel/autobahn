@@ -277,7 +277,7 @@ object StandardTools {
         ports.calendar?.let { tools += listOf(CalendarReadTool(it), CalendarChangeTool(it)) }
         ports.phone?.let { tools += PhoneTool(it) }
         automation?.let { a ->
-            tools += listOf(AutomationProposeTool(a, ports.apps), AutomationListTool(a), AutomationChangeTool(a))
+            tools += listOf(AutomationProposeTool(a, ports.apps, unreadable), AutomationListTool(a), AutomationChangeTool(a))
         }
         memory?.let { tools += listOf(RememberPreferenceTool(it), ForgetPreferenceTool(it)) }
         ports.people?.let { tools += people(it, peopleBook, ports) }

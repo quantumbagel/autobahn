@@ -70,7 +70,7 @@ data class SignalReading(
 }
 
 /**
- * An immutable view of every held sample at [atMs]. Taking one is the only way policy and expressions read signals,
+ * An immutable view of every held sample at [atMs]. Taking one is the only way policy and conditions read signals,
  * so one decision never sees two different moments. [channelHealthy]: the car is connected and its sensor channel is
  * delivering, so an on-change reading it has not repeated is unchanged, not old.
  */

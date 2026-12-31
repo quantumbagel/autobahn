@@ -70,7 +70,7 @@ arbitrary apps this way, so the companion is a prerequisite.
 - **An app asked for by voice, or opened to show something, gets a window it can be used in,** else a set of its own. A tap still puts it beside the others.
 - **Message previews on a locked phone, 2026-12-29.** The car display goes on showing what it may show of a message while the phone is locked. It can be turned off. Nothing can be opened or answered until the phone is unlocked,
   unless the car [is allowed](#4-locked-phones) while it is locked. Pictures of apps are dropped where the apps stop.
-- Talk acts on the display where it was opened. Make automation targets explicit. [Design](docs/DESIGN.md) specifies the controls, sizes and motion.
+- Talk acts on the display where it was opened. An automation runs on the car's display while one is connected, else on the phone's. [Design](docs/DESIGN.md) specifies the controls, sizes and motion.
 
 ## Architecture
 
@@ -135,8 +135,9 @@ simulation or parked.
 ## Automations
 
 - Rules are local, deterministic, previewable and approved before execution. The person approves each rule. Asking the
-  assistant for one is that approval, unless they want to be asked first ([When to ask](#assistant)): it says what the rule does, and "undo that" deletes it. Preserve
-  conditions already approved as `VERIFIED_PARK_ONLY`. A dry run must not perform real actions.
+  assistant for one is that approval, unless they want to be asked first ([When to ask](#assistant)): it says what the rule does, and "undo that" deletes it.
+- **Three simple conditions, no formulas, 2026-12-31.** Only while parked or driving, only at some times or on some days, only if a reading is above or below a level; all of them count. The assistant, the editor, the stored rule and
+  what is approved say them the same way. A rule can open an app, switch layout, play, pause or navigate, and runs at most once a minute. A state, time or reading nobody knows never lets one run.
 - “Whenever I park” requires positive driving evidence in the same session, then verified Park for the dwell. A sensor
   gap neither fires nor disarms it. Require fresh evidence after the gap and another drive before firing again.
 - `open_app` requires an available window, also for a rule that says shortcut. Don't mutate a stored approval or substitute
@@ -351,7 +352,7 @@ emulator measurement. Overlays are untested. See the [trust model](docs/PRIVACY_
 
 ### 7. Debug runs
 
-**Open.** Keep simulated drives and bench sessions dry-run by default? A developer can already opt into real actions.
+**Open.** Keep simulated drives and bench sessions from running automations by default? A developer can already opt into real actions.
 Changing the default risks unexpected actions during tests.
 
 ### 8. Release approval
@@ -380,7 +381,7 @@ affecting triggers. This is separate from the [movement timeout](#1-movement-tim
 
 ### 13. Cooldowns and retention
 
-**Open.** Count wall time after a confirmed reboot, or use uptime only? The current rule credits wall time only across
+**Open.** Count wall time after a confirmed reboot, or use uptime only? The current rule, for the one minute between two runs, credits wall time only across
 distinct known boots; moving the clock forward can end a cooldown early. Also confirm the [history limits](vehicle/README.md#storage-rule-changes-the-run-ledger-and-their-files)
 (50 recent records plus required witnesses, 1,024 retained records and 8 MiB maximum) and whether to expire private
 unreadable copies, currently kept indefinitely.

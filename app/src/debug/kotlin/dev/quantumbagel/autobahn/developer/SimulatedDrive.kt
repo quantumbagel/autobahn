@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package dev.quantumbagel.autobahn.developer
 
-import dev.quantumbagel.autobahn.talk.SyntheticDrives
 import dev.quantumbagel.autobahn.vehicle.policy.DrivingMonitor
 import dev.quantumbagel.autobahn.vehicle.policy.LinkEvent
 import dev.quantumbagel.autobahn.vehicle.policy.sentence
+import dev.quantumbagel.autobahn.vehicle.replay.SyntheticDrives
 import dev.quantumbagel.autobahn.vehicle.replay.Timeline
 import dev.quantumbagel.autobahn.vehicle.replay.TimelineEvent
 import dev.quantumbagel.autobahn.vehicle.replay.TimelinePlayer
@@ -24,7 +24,7 @@ import kotlinx.coroutines.launch
  * and the driving policy exactly as a car's would, and its `link released` ends it. Stopping early releases the
  * simulated session, and only that one. It refuses to start while a car session holds the monitor. Debug builds only.
  * Approved automations are not carried out while it runs unless the developer allows it (`AssistantHost`'s
- * `automationsLive`); the Developer page shows a dry run of them on this timeline instead.
+ * `automationsLive`).
  *
  * @param simulated set while the drive runs, so Home says "simulated".
  */

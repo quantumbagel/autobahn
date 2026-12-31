@@ -34,45 +34,36 @@ import dev.quantumbagel.autobahn.assistant.tool.Topic
 import dev.quantumbagel.autobahn.assistant.tool.result
 import dev.quantumbagel.autobahn.assistant.tool.sentenceOf
 import dev.quantumbagel.autobahn.vehicle.automation.ApprovalState
-import dev.quantumbagel.autobahn.vehicle.automation.ActionExecutor
 import dev.quantumbagel.autobahn.vehicle.automation.ActionSpec
-import dev.quantumbagel.autobahn.vehicle.automation.Allowance
 import dev.quantumbagel.autobahn.vehicle.automation.AutomationEngine
 import dev.quantumbagel.autobahn.vehicle.automation.AutomationRule
+import dev.quantumbagel.autobahn.vehicle.automation.CarState
 import dev.quantumbagel.autobahn.vehicle.automation.Condition
-import dev.quantumbagel.autobahn.vehicle.automation.Limits
 import dev.quantumbagel.autobahn.vehicle.automation.RuleChange
 import dev.quantumbagel.autobahn.vehicle.automation.RuleDraft
 import dev.quantumbagel.autobahn.vehicle.automation.RuleEdit
 import dev.quantumbagel.autobahn.vehicle.automation.RulePreview
-import dev.quantumbagel.autobahn.vehicle.automation.RulePreviewer
-
 import dev.quantumbagel.autobahn.vehicle.automation.StoreFailure
 import dev.quantumbagel.autobahn.vehicle.automation.code
 import dev.quantumbagel.autobahn.vehicle.automation.decisionCode
 import dev.quantumbagel.autobahn.vehicle.automation.Trigger
 import dev.quantumbagel.autobahn.vehicle.policy.Capability
-import dev.quantumbagel.autobahn.vehicle.expr.ExprNames
-import dev.quantumbagel.autobahn.vehicle.expr.ExprUnit
+import dev.quantumbagel.autobahn.vehicle.signals.PersonUnit
 import dev.quantumbagel.autobahn.vehicle.signals.SignalId
 import dev.quantumbagel.autobahn.vehicle.signals.SignalRegistry
 import dev.quantumbagel.autobahn.vehicle.signals.UnitSystem
 import dev.quantumbagel.autobahn.vehicle.signals.Units
-import dev.quantumbagel.autobahn.core.screen.ThemeMode
+import dev.quantumbagel.autobahn.vehicle.signals.ValueKind
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonPrimitive
 import java.time.DayOfWeek
 import java.time.LocalTime
 import java.util.Locale
 
-/** What the automation tools need from `:vehicle`: the live engine, the signal registry, the executor. */
+/** What the automation tools need from `:vehicle`: the live engine and the signal registry. */
 interface AutomationHost {
     val engine: AutomationEngine
     val signals: SignalRegistry
-    val executor: ActionExecutor
-
-    /** What a new rule's layout and theme actions also say: the display they are for. Part of what the person approves. */
-    val actionPlace: Map<String, String> get() = emptyMap()
 
     /** How the person reads speeds, distances and temperatures in a rule. The rule itself keeps the signals' units. */
     val units: Units get() = Units(UnitSystem.METRIC, Locale.ROOT)
@@ -81,12 +72,8 @@ interface AutomationHost {
 class SimpleAutomationHost(
     private val engineRef: () -> AutomationEngine,
     override val signals: SignalRegistry,
-    override val executor: ActionExecutor,
-    private val place: () -> Map<String, String> = { emptyMap() },
     private val unitsNow: () -> Units = { Units(UnitSystem.METRIC, Locale.ROOT) },
 ) : AutomationHost {
-    override val actionPlace: Map<String, String> get() = place()
-
     override val units: Units get() = unitsNow()
 
     override val engine: AutomationEngine get() = engineRef()
@@ -142,59 +129,52 @@ private const val RULE = "The automation's id or name, or 'that one'."
  * person is asked, that preview is the question, and nothing is stored before their yes. "Undo that" deletes a new one again, and puts a
  * changed one back as it was.
  */
-class AutomationProposeTool(private val host: AutomationHost, private val apps: AppCatalogPort?) : Tool, TakesBack {
+class AutomationProposeTool(
+    private val host: AutomationHost,
+    private val apps: AppCatalogPort?,
+    /** Readings that no car sends, so they are not offered. */
+    private val unreadable: Set<SignalId> = emptySet(),
+) : Tool, TakesBack {
     override val name = "automation_propose"
     override val group = ToolGroup.AUTOMATIONS
     override val sayings = Sayings(Topic.AUTOMATIONS, "Open Music whenever I park")
     override val plain = AUTOMATION_WORDS
     override val outsideText = OutsideText.NAMES
     override val description =
-        "Set up an automation, for example to open an app whenever the person parks, or change one they have. Only when they ask for that. Then tell them what it does."
+        "Set up an automation, for example to open an app whenever the person parks, or change one they have. Only when they ask for that. " +
+                "The only_ parameters say what must be so as well; all of them count. Then tell them what it does."
     override val params = listOf(
         Param("rule", ParamType.STRING, "Only to change one: its id or name, or 'that one'. Then give just what is different.", required = false),
         Param("name", ParamType.STRING, "A short name. A new one needs it.", required = false),
         Param("trigger", ParamType.STRING, "When it runs. A new one needs it.", required = false, allowed = TRIGGERS),
+        Param("time", ParamType.STRING, "For time_of_day, such as 07:30.", required = false),
+        Param(
+            "signal", ParamType.STRING,
+            "For signal_crossed: ${readings(ValueKind.NUMBER)}. For signal_on and signal_off: ${readings(ValueKind.FLAG)}.", required = false,
+        ),
+        Param("above", ParamType.STRING, "For signal_crossed upwards: $LEVEL", required = false),
+        Param("below", ParamType.STRING, "For signal_crossed downwards: the level.", required = false),
         Param("action", ParamType.STRING, "What it does. A new one needs it.", required = false, allowed = ACTIONS),
-        Param("app", ParamType.STRING, "For open_app and full_screen.", required = false, ref = RefKind.APP),
+        Param("app", ParamType.STRING, "For open_app.", required = false, ref = RefKind.APP),
         Param("screen", ParamType.STRING, "For switch_screen: the saved layout.", required = false),
-        Param("theme", ParamType.STRING, "For set_theme.", required = false, allowed = ThemeMode.entries.map { it.name.lowercase() }),
         Param("place", ParamType.STRING, "For navigate: a place the person saved, as they call it.", required = false),
-        Param("text", ParamType.STRING, "For show_notice: what it says.", required = false),
         Param(
             "then", ParamType.STRING,
             "More actions after that one, up to four, in order: such as 'navigate: Work; open_app: Maps; pause_music'. To add to an automation, give rule and then without action.",
             required = false,
         ),
-        Param("time", ParamType.STRING, "For time_of_day, such as 07:30.", required = false),
-        Param(
-            "days", ParamType.STRING,
-            "For time_of_day: weekdays, weekends or days such as mon,wed. Default: every day.", required = false,
-        ),
-        Param("signal", ParamType.STRING, "For the signal triggers, such as fuel_level or speed.", required = false),
-        Param(
-            "direction",
-            ParamType.STRING,
-            "For signal_crossed.",
-            required = false,
-            allowed = listOf("above", "below")
-        ),
-        Param(
-            "threshold", ParamType.NUMBER,
-            "For signal_crossed: the number the person said.", required = false,
-        ),
-        Param(
-            "threshold_unit", ParamType.STRING,
-            "Its unit. Default: km/h, km, °C or %.", required = false,
-            allowed = ExprUnit.entries.filter { it != ExprUnit.MIN }.map { it.symbol },
-        ),
-        Param("condition", ParamType.STRING, "What must be so as well, such as 'fuel_level < 20 %'. none takes it away.", required = false),
-        Param("cooldown_s", ParamType.INTEGER, "Least seconds between runs, default 60.", required = false),
-        Param("once_per_trip", ParamType.BOOLEAN, "At most once per drive.", required = false),
+        Param("days", ParamType.STRING, "Only on these days: weekdays, weekends or days such as mon,wed. Default: every_day.", required = false),
+        Param("only_from", ParamType.STRING, "Only from this time of day on, such as 18:00 for 'only after six'. none takes the times away.", required = false),
+        Param("only_until", ParamType.STRING, "Only until this time of day. Default: midnight.", required = false),
+        Param("only_while", ParamType.STRING, "Only while the car is parked, or driving. none takes it away.", required = false, allowed = listOf("parked", "driving", NONE)),
+        Param("only_signal", ParamType.STRING, "Only while this reading is above or below a level: one of those for signal_crossed. none takes it away.", required = false),
+        Param("only_above", ParamType.STRING, "The level for only_signal.", required = false),
+        Param("only_below", ParamType.STRING, "The level for only_signal.", required = false),
         Param("once", ParamType.BOOLEAN, "Only the next time, as in 'when I park next' or 'at five today'. Then it pauses itself.", required = false),
     )
     override val capability = ToolCapability.AUTOMATION
     override val sensitivity = Sensitivity.CONSEQUENTIAL
-    override val ownFields = setOf("rule_id", "state", "fingerprint", "trigger", "limits")
+    override val ownFields = setOf("rule_id", "state", "fingerprint", "trigger", "conditions", "once")
     override val ownMessages = true
 
     /** [old]: the rule as it is, where this changes one. */
@@ -209,22 +189,14 @@ class AutomationProposeTool(private val host: AutomationHost, private val apps: 
         while (drafts.size > 16) drafts.remove(drafts.keys.first())
         val old = args.string("rule")?.let { (findRule(host, it, ctx) as? RuleRef.Found)?.rule ?: return@getOrPut null }
         val name = args.string("name")?.take(48) ?: old?.name ?: return@getOrPut null
-        val condition = args.string("condition")
+        val trigger = trigger(args, old?.trigger) ?: return@getOrPut null
         val rule = AutomationRule(
             id = old?.id ?: uniqueId(name),
             name = name,
-            trigger = trigger(args, old?.trigger) ?: return@getOrPut null,
-            conditions = when (condition?.lowercase()) {
-                null -> old?.conditions.orEmpty()
-                "none" -> emptyList()
-                else -> listOf(Condition.Expr(condition))
-            },
+            trigger = trigger,
+            conditions = conditions(args, trigger, old?.conditions.orEmpty()) ?: return@getOrPut null,
             actions = actions(args, old?.actions) ?: return@getOrPut null,
-            limits = (old?.limits ?: Limits()).let { was ->
-                Limits(
-                    args.long("cooldown_s")?.let { it * 1000 } ?: was.cooldownMs, args.bool("once_per_trip") ?: was.oncePerTrip, args.bool("once") ?: was.once,
-                )
-            },
+            once = args.bool("once") ?: old?.once ?: false,
         )
         Draft(rule, host.units.say(host.engine.preview(rule)), old)
     }
@@ -235,17 +207,17 @@ class AutomationProposeTool(private val host: AutomationHost, private val apps: 
             is Trigger.TimeOfDay -> "time_of_day"
             is Trigger.SignalCrossed -> "signal_crossed"
             is Trigger.SignalSwitched -> if (old.on) "signal_on" else "signal_off"
-            // The others have nothing to say in a call.
-            else -> return old
+            else -> null
         }
+        if (misplaced(args, kind) != null) return null
+        // The others have nothing more to say in a call.
+        kind ?: return old
         val signal = args.string("signal") ?: (old as? Trigger.SignalCrossed)?.signal ?: (old as? Trigger.SignalSwitched)?.signal
         return when (kind) {
             "became_parked" -> Trigger.BecameParked()
             "started_driving" -> Trigger.StartedDriving()
             "car_connected" -> Trigger.CarConnected
             "car_disconnected" -> Trigger.CarDisconnected
-            "gets_dark" -> Trigger.LightChanged(dark = true)
-            "gets_light" -> Trigger.LightChanged(dark = false)
             "signal_on" -> Trigger.SignalSwitched(signal ?: return null, on = true)
             "signal_off" -> Trigger.SignalSwitched(signal ?: return null, on = false)
             "time_of_day" -> (old as? Trigger.TimeOfDay).let { was ->
@@ -255,19 +227,85 @@ class AutomationProposeTool(private val host: AutomationHost, private val apps: 
                 )
             }
 
-            else -> (old as? Trigger.SignalCrossed)?.takeIf { it.signal == signal }.let { was ->
-                Trigger.SignalCrossed(
-                    signal ?: return null,
-                    when (args.string("direction")) {
-                        "below" -> Trigger.Direction.BELOW
-                        "above" -> Trigger.Direction.ABOVE
-                        else -> was?.direction ?: Trigger.Direction.ABOVE
-                    },
-                    args.double("threshold")?.let { inSignalUnit(it, signal, args.string("threshold_unit")) ?: return null } ?: was?.threshold ?: return null,
-                )
-            }
+            else -> levels(args, signal ?: return null, "above", "below")?.singleOrNull()?.let { Trigger.SignalCrossed(it.signal, it.direction, it.level) }
+                // Only the name of the reading, or nothing about the level, is no other level.
+                ?: (old as? Trigger.SignalCrossed)?.takeIf { it.signal == signal && "above" !in args.raw && "below" !in args.raw }
         }
     }
+
+    /** What [args] say about the trigger that one of this [kind] has no use for, as a hint: left out, the rule would do more than was asked. */
+    private fun misplaced(args: ToolArgs, kind: String?): String? = when {
+        kind != "signal_crossed" && listOf("above", "below").any { args.string(it) != null } || kind?.startsWith("signal_") != true && args.string("signal") != null ->
+            "signal, above and below are for the signal triggers. For what must be so as well, use only_signal with only_above or only_below."
+
+        kind != "time_of_day" && args.string("time") != null -> "time is for time_of_day. For what must be so as well, use only_from and only_until."
+        else -> null
+    }
+
+    /** What isn't given is as it was in [old]. Null where something can't be read. */
+    private fun conditions(args: ToolArgs, trigger: Trigger, old: List<Condition>): List<Condition>? {
+        // One that runs at a time of day has its days there, and no other times.
+        val atATime = trigger is Trigger.TimeOfDay
+        val spanGiven = listOf("only_from", "only_until").any { it in args.raw } || !atATime && "days" in args.raw
+        val was = old.filterIsInstance<Condition.Between>().singleOrNull()
+        val span = when {
+            spanGiven -> span(args, was, days = !atATime) ?: return null
+            atATime -> null
+            else -> was
+        }
+        val state = when (args.string("only_while")) {
+            null -> old.filterIsInstance<Condition.While>().firstOrNull()
+            "parked" -> Condition.While(CarState.PARKED)
+            "driving" -> Condition.While(CarState.DRIVING)
+            else -> null
+        }
+        val kept = old.filterIsInstance<Condition.Level>()
+        val signal = args.string("only_signal")
+        val levels = when {
+            signal == NONE -> emptyList()
+            signal == null && "only_above" !in args.raw && "only_below" !in args.raw -> kept
+            else -> {
+                val about = signal ?: kept.map { it.signal }.distinct().singleOrNull() ?: return null
+                kept.filter { it.signal != about } + (levels(args, about, "only_above", "only_below")?.ifEmpty { null } ?: return null)
+            }
+        }
+        val now = listOfNotNull(state, span?.takeUnless { it.allDay && it.days.isEmpty() }) + levels
+        return if (now.toSet() == old.toSet()) old else now
+    }
+
+    private fun span(args: ToolArgs, old: Condition.Between?, days: Boolean): Condition.Between? {
+        val from = args.string("only_from")
+        if (from == NONE) return Condition.Between(days = if (days) given(args, old) ?: return null else emptyList())
+        val until = when (val said = args.string("only_until")) {
+            null -> old?.untilMinute ?: Condition.Between.MIDNIGHT
+            NONE, "midnight", "24:00" -> Condition.Between.MIDNIGHT
+            else -> minuteOfDay(said)?.let { if (it == 0) Condition.Between.MIDNIGHT else it } ?: return null
+        }
+        return Condition.Between(
+            if (from != null) minuteOfDay(from) ?: return null else old?.fromMinute ?: 0, until,
+            if (days) given(args, old) ?: return null else emptyList(),
+        )
+    }
+
+    private fun given(args: ToolArgs, old: Condition.Between?): List<Int>? = if ("days" in args.raw) weekdays(args.string("days")) else old?.days.orEmpty()
+
+    /** The levels given for [signal], in its own unit. Null where one can't be read, or is in a unit of something else. */
+    private fun levels(args: ToolArgs, signal: String, above: String, below: String): List<Condition.Level>? =
+        listOf(above to Trigger.Direction.ABOVE, below to Trigger.Direction.BELOW).mapNotNull { (name, direction) ->
+            args.string(name)?.let { Condition.Level(signal, direction, level(it, signal) ?: return null) }
+        }
+
+    /** "50 mph" in what [signal] is measured in. A bare number is in the person's own units. */
+    private fun level(said: String, signal: String): Double? {
+        val (number, unit) = LEVEL_SAID.matchEntire(said.trim())?.destructured ?: return null
+        val amount = number.replace(',', '.').replace('\u2212', '-').toDoubleOrNull() ?: return null
+        val measured = host.signals[signal]?.unit ?: return amount.takeIf { unit.isEmpty() }
+        val word = unit.lowercase().trim('.', ' ')
+        val given = if (word in setOf("", "\u00b0", "degrees")) host.units.system.reads(measured) else UNIT_WORDS.entries.firstOrNull { word in it.value }?.key
+        return given?.takeIf { it.of == measured }?.toSignal(amount)
+    }
+
+    private fun readings(kind: ValueKind) = host.signals.all.filter { it.kind == kind && it.id !in unreadable }.joinToString(", ") { it.id.value }
 
     private fun actions(args: ToolArgs, old: List<ActionSpec>?): List<ActionSpec>? {
         val command = args.string("action")
@@ -276,9 +314,7 @@ class AutomationProposeTool(private val host: AutomationHost, private val apps: 
                 command, args.app("app"),
                 when (command) {
                     ScreenEditorActionExecutor.SWITCH_SCREEN -> args.string("screen")
-                    ScreenEditorActionExecutor.SET_THEME -> args.string("theme")
                     "navigate" -> args.string("place")
-                    "show_notice" -> args.string("text")
                     else -> null
                 },
             ) ?: return null,
@@ -297,16 +333,12 @@ class AutomationProposeTool(private val host: AutomationHost, private val apps: 
         ScreenEditorActionExecutor.OPEN_APP -> app?.let {
             val installed = apps?.installed()?.firstOrNull { it.packageName == app.packageName }
             val mode = installed?.let { ReferenceResolver.bestMode(it) }?.name?.lowercase() ?: "shortcut"
-            anytime(command, "package" to app.packageName, "label" to app.label, "mode" to mode)
+            ActionSpec(command, mapOf("package" to app.packageName, "label" to app.label, "mode" to mode))
         }
 
-        ScreenEditorActionExecutor.FULL_SCREEN -> app?.let { anytime(command, "package" to it.packageName, "label" to it.label) }
-        ScreenEditorActionExecutor.SWITCH_SCREEN -> value?.let { anytime(command, "name" to it) }
-        ScreenEditorActionExecutor.SET_THEME ->
-            value?.lowercase()?.replace(' ', '_')?.takeIf { v -> ThemeMode.entries.any { it.name.lowercase() == v } }?.let { anytime(command, "mode" to it) }
-        "navigate" -> value?.let { anytime(command, "place" to it) }
-        "show_notice" -> value?.let { anytime(command, "text" to it.take(120)) }
-        else -> anytime(command)
+        ScreenEditorActionExecutor.SWITCH_SCREEN -> value?.let { ActionSpec(command, mapOf("name" to it)) }
+        "navigate" -> value?.let { ActionSpec(command, mapOf("place" to it)) }
+        else -> ActionSpec(command)
     }
 
     /** The one installed app of that whole name, or that package. */
@@ -314,12 +346,6 @@ class AutomationProposeTool(private val host: AutomationHost, private val apps: 
         val wanted = ReferenceResolver.normalize(name)
         return apps?.installed().orEmpty().filter { it.packageName == name || ReferenceResolver.normalize(it.label) == wanted }.singleOrNull()
             ?.let { Resolved.App(it.packageName, it.label) }
-    }
-
-    /** Whatever the car does, and for what is on one display, that display. */
-    private fun anytime(command: String, vararg parameters: Pair<String, String>): ActionSpec {
-        val place = if (ScreenEditorActionExecutor.onOneDisplay(command)) host.actionPlace else emptyMap()
-        return ActionSpec(command, mapOf(*parameters) + place, Allowance.ANY_STATE)
     }
 
     private fun minuteOfDay(time: String?): Int? =
@@ -332,14 +358,6 @@ class AutomationProposeTool(private val host: AutomationHost, private val apps: 
         else -> text.split(',', ' ').filter { it.isNotBlank() }.map { day ->
             DayOfWeek.entries.firstOrNull { day.length >= 3 && it.name.lowercase().startsWith(day) }?.value ?: return null
         }.distinct().sorted()
-    }
-
-    /** [amount] in what [signal] is measured in; null when [unit] does not measure that at all (a speed in miles). */
-    private fun inSignalUnit(amount: Double, signal: String?, unit: String?): Double? {
-        val given = ExprUnit.parse(unit ?: return amount) ?: return null
-        val measured = signal?.let { runCatching { SignalId(it) }.getOrNull() }?.let { host.signals[it] }?.unit ?: return null
-        val own = ExprNames.exprUnitOf(measured)
-        return if (given.dimension == own.dimension) own.fromBase(given.toBase(amount)) else null
     }
 
     private fun uniqueId(name: String): String = RuleDraft.newId(name, host.engine.rules().map { it.id }.toSet())
@@ -369,20 +387,18 @@ class AutomationProposeTool(private val host: AutomationHost, private val apps: 
         if (!RuleIntent.asked(ctx.userText) && (d.old == null || !RuleIntent.asksChange(ctx.userText))) return false
         return (d.rule.actions - d.old?.actions.orEmpty().toSet()).all { action ->
             when (action.command) {
-                ScreenEditorActionExecutor.OPEN_APP, ScreenEditorActionExecutor.FULL_SCREEN -> ctx.said(action.parameters["label"])
+                ScreenEditorActionExecutor.OPEN_APP -> ctx.said(action.parameters["label"])
                 ScreenEditorActionExecutor.SWITCH_SCREEN -> ctx.said(action.parameters["name"])
-                ScreenEditorActionExecutor.SET_THEME -> ctx.said(action.parameters["mode"])
                 "navigate" -> ctx.said(action.parameters["place"])
-                "show_notice" -> ctx.said(action.parameters["text"])
                 "play_music" -> PlayIntent.asked(ctx.userText)
                 else -> false
             }
         }
     }
 
-    /** What it does, for whoever wasn't asked: "When you park: Open Tunes. Only if fuel level is below 20 %." */
+    /** What it does, for whoever wasn't asked: "When you park: Open Tunes. Only if the fuel level is below 20 %." */
     private fun Draft.says(): String =
-        (listOf("${preview.trigger}: ${preview.actions.joinToString(", ")}") + preview.conditions + if (rule.limits.once) listOf(preview.limits) else emptyList())
+        (listOf("${preview.trigger}: ${preview.actions.joinToString(", ")}") + preview.conditions + listOfNotNull(RulePreview.ONCE.takeIf { preview.once }))
             .joinToString(" ") { sentenceOf(it) }
 
     override suspend fun execute(args: ToolArgs, ctx: ToolContext): ToolResult {
@@ -390,8 +406,8 @@ class AutomationProposeTool(private val host: AutomationHost, private val apps: 
         val d = draft(args, ctx) ?: return ctx.result(
             this,
             ResultStatus.REJECTED,
-            "That automation is missing something: a name, or what its trigger or one of its actions needs, such as an app, a saved layout, " +
-                    "a place, a time, or a reading and a level.",
+            args.string("trigger")?.let { misplaced(args, it) } ?: "That automation is missing something: a name, or what its trigger or one of its actions needs, such as an app, a saved layout, " +
+                    "a place, a time, or a reading and a level in a unit of its own.",
         )
         if (d.same) return ctx.result(this, ResultStatus.EMPTY, "The automation is like that already.")
         if (d.preview.problems.isNotEmpty()) return cantBeSaved(ctx, d.preview.problems)
@@ -449,12 +465,13 @@ class AutomationProposeTool(private val host: AutomationHost, private val apps: 
             "state" to JsonPrimitive("approved"),
             "fingerprint" to JsonPrimitive(d.preview.fingerprint),
             "trigger" to JsonPrimitive(d.preview.trigger),
-            "limits" to JsonPrimitive(d.preview.limits),
+            "conditions" to JsonArray(d.preview.conditions.map { JsonPrimitive(it) }),
+            "once" to JsonPrimitive(d.preview.once),
         ),
         outsideWords = true,
     ).copy(undo = undo)
 
-    private fun edit(to: AutomationRule) = host.engine.edit(to.id, RuleEdit(to.name, to.trigger, to.conditions, to.actions, to.limits))
+    private fun edit(to: AutomationRule) = host.engine.edit(to.id, RuleEdit(to.name, to.trigger, to.conditions, to.actions, to.once))
 
     /** By the change that ended it: each rule as it was, and what it became. Changing one is as good as deleting it otherwise. */
     private val replaced = object : LinkedHashMap<String, Pair<AutomationRule, AutomationRule>>() {
@@ -491,15 +508,23 @@ class AutomationProposeTool(private val host: AutomationHost, private val apps: 
 
     private companion object {
         const val CHANGE = "change "
+        const val NONE = "none"
+        const val LEVEL = "the level as they said it, with its unit if they named one, such as '15 %' or '50 mph'."
+        val LEVEL_SAID = Regex("""([-\u2212]?\d+(?:[.,]\d+)?)\s*(\D*)""")
+        val UNIT_WORDS = mapOf(
+            PersonUnit.PERCENT to setOf("%", "percent"),
+            PersonUnit.KMH to setOf("km/h", "kmh", "kph"),
+            PersonUnit.MPH to setOf("mph"),
+            PersonUnit.KM to setOf("km", "kilometers", "kilometres"),
+            PersonUnit.MI to setOf("mi", "mile", "miles"),
+            PersonUnit.CELSIUS to setOf("\u00b0c", "c", "celsius", "degrees celsius"),
+            PersonUnit.FAHRENHEIT to setOf("\u00b0f", "f", "fahrenheit", "degrees fahrenheit"),
+        )
         val TRIGGERS = listOf(
-            "became_parked", "started_driving", "signal_crossed", "signal_on", "signal_off", "car_connected",
-            "car_disconnected", "time_of_day", "gets_dark", "gets_light",
+            "became_parked", "started_driving", "car_connected", "car_disconnected", "time_of_day", "signal_crossed", "signal_on", "signal_off",
         )
         val ACTIONS = listOf(
-            ScreenEditorActionExecutor.OPEN_APP, ScreenEditorActionExecutor.SWITCH_SCREEN,
-            ScreenEditorActionExecutor.PREVIOUS_SCREEN, ScreenEditorActionExecutor.FULL_SCREEN,
-            ScreenEditorActionExecutor.EXIT_FULL_SCREEN, ScreenEditorActionExecutor.SET_THEME,
-            "play_music", "pause_music", "navigate", "show_notice",
+            ScreenEditorActionExecutor.OPEN_APP, ScreenEditorActionExecutor.SWITCH_SCREEN, "play_music", "pause_music", "navigate",
         )
     }
 }
@@ -518,7 +543,7 @@ class AutomationListTool(private val host: AutomationHost) : Tool {
     override val params = listOf(Param("rule", ParamType.STRING, RULE, required = false))
     override val capability = ToolCapability.AUTOMATION
     override val sensitivity = Sensitivity.READ
-    override val ownFields = setOf("state", "trigger", "limits", "rule_id", "outcome", "reasons", "decision_codes", "last_run_status")
+    override val ownFields = setOf("state", "trigger", "conditions", "once", "rule_id", "outcome", "reasons", "decision_codes", "last_run_status")
     override val outsideFields = setOf("name", "actions")
     override val ownMessages = true
 
@@ -526,7 +551,7 @@ class AutomationListTool(private val host: AutomationHost) : Tool {
         if (args.string("rule") != null) return explain(args, ctx)
         val rows = ArrayList<Row>()
         val items = host.engine.rules().map { r ->
-            val p = host.units.say(RulePreviewer.preview(r, host.signals, host.executor))
+            val p = host.units.say(host.engine.preview(r))
             val waits = when (p.state) {
                 ApprovalState.APPROVED -> null
                 ApprovalState.PAUSED -> "Paused"
@@ -539,7 +564,8 @@ class AutomationListTool(private val host: AutomationHost) : Tool {
                     "name" to JsonPrimitive(r.name),
                     "state" to JsonPrimitive(p.state.name.lowercase()),
                     "trigger" to JsonPrimitive(p.trigger),
-                    "limits" to JsonPrimitive(p.limits),
+                    "conditions" to JsonArray(p.conditions.map { JsonPrimitive(it) }),
+                    "once" to JsonPrimitive(p.once),
                     "actions" to JsonArray(p.actions.map { JsonPrimitive(it) }),
                 ),
             )

@@ -1,8 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package dev.quantumbagel.autobahn.vehicle.automation
 
-import kotlinx.serialization.EncodeDefault
-import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
@@ -98,16 +96,6 @@ sealed interface Trigger {
         }
     }
 
-    /**
-     * Fires when it gets [dark], or light: by the car's own night setting while it sends one, else by the phone
-     * ([Surroundings.dark]). What it already was when the rule was turned on does not fire.
-     */
-    @Serializable
-    @SerialName("light_changed")
-    data class LightChanged(val dark: Boolean) : Trigger {
-        override val needsCar: Boolean get() = false
-    }
-
     enum class Direction { ABOVE, BELOW }
 
     companion object {
@@ -116,57 +104,24 @@ sealed interface Trigger {
     }
 }
 
-/** A condition that must hold when the trigger fires. Anything not provably true counts as not satisfied. */
-@Serializable
-sealed interface Condition {
-    /** A yes/no expression in the `expr` language, over signals: `speed < 5 km/h and fuel_level > 20 %`. */
-    @Serializable
-    @SerialName("expr")
-    data class Expr(val text: String) : Condition
-}
-
-/** In which driving decisions an action may run. The default is the conservative one. */
-@Serializable
-enum class Allowance {
-    /** Only while the car is in verified Park, checked again immediately before the action. */
-    VERIFIED_PARK_ONLY,
-
-    /** Any state; for glanceable, non-interactive actions. */
-    ANY_STATE,
-}
-
 /**
  * An opaque, typed command: an id and string parameters. `:vehicle` never interprets it; an [ActionExecutor]
- * implemented elsewhere does (for example `open_app` with `package=...` and `pane=...`).
+ * implemented elsewhere does (for example `open_app` with `package=...`).
  */
 @Serializable
-data class ActionSpec(
-    val command: String,
-    val parameters: Map<String, String> = emptyMap(),
-    val allowance: Allowance = Allowance.VERIFIED_PARK_ONLY,
-)
-
-/** [cooldownMs] is the least time between two runs of the rule; [oncePerTrip] allows one run per car session. */
-@OptIn(ExperimentalSerializationApi::class)
-@Serializable
-data class Limits(
-    val cooldownMs: Long = 60_000,
-    val oncePerTrip: Boolean = false,
-    /**
-     * It pauses itself as it runs for the first time, or once its time of day was missed. Written only when it is so: it is part of
-     * the fingerprint, and rules approved before there was such a limit have to stay approved.
-     */
-    @EncodeDefault(EncodeDefault.Mode.NEVER) val once: Boolean = false,
-)
+data class ActionSpec(val command: String, val parameters: Map<String, String> = emptyMap())
 
 /** Records that a person approved exactly the definition whose [fingerprint] is stored. */
 @Serializable
 data class Approval(val fingerprint: String, val approvedAtMs: Long, val approvedBy: String)
 
 /**
- * One automation. A rule does nothing until it is approved, and approval is bound to its definition (trigger,
- * conditions, actions, limits): changing any of them makes the stored fingerprint stop matching, so an edited rule
- * is unapproved again. Name and pause state are not part of the definition.
+ * One automation: when its [trigger] fires and all [conditions] hold, it carries out its [actions] in order. With [once]
+ * it pauses itself as it runs for the first time, or once its time of day was missed.
+ *
+ * A rule does nothing until it is approved, and approval is bound to its definition (trigger, conditions, actions, once):
+ * changing any of them makes the stored fingerprint stop matching, so an edited rule is unapproved again. Name and pause
+ * state are not part of the definition.
  */
 @Serializable
 data class AutomationRule(
@@ -175,7 +130,7 @@ data class AutomationRule(
     val trigger: Trigger,
     val conditions: List<Condition> = emptyList(),
     val actions: List<ActionSpec>,
-    val limits: Limits = Limits(),
+    val once: Boolean = false,
     val revision: Int = 1,
     val paused: Boolean = false,
     val approval: Approval? = null,
@@ -200,7 +155,7 @@ data class AutomationRule(
             val trigger: Trigger,
             val conditions: List<Condition>,
             val actions: List<ActionSpec>,
-            val limits: Limits
+            val once: Boolean,
         )
 
         fun fingerprintOf(rule: AutomationRule): String {
@@ -208,7 +163,7 @@ data class AutomationRule(
                 rule.trigger,
                 rule.conditions,
                 rule.actions.map { it.copy(parameters = it.parameters.toSortedMap()) },
-                rule.limits,
+                rule.once,
             )
             val bytes = canonical.encodeToString(Definition.serializer(), definition).toByteArray(Charsets.UTF_8)
             return MessageDigest.getInstance("SHA-256").digest(bytes).joinToString("") { "%02x".format(it) }

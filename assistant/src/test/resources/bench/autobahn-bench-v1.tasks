@@ -13,7 +13,7 @@
 # Putting a failed change back is Undo (2026-12-30): L20 checks undo.
 @format autobahn-bench 1
 @name Autobahn assistant benchmark
-@version 1
+@version 2
 
 # ====================================================================== layout
 
@@ -398,7 +398,7 @@ task A08
 category automation
 support supported
 user when fuel drops below 15 percent, open Waymark Maps
-model automation_propose {"name":"Low fuel maps","trigger":"signal_crossed","signal":"fuel_level","direction":"below","threshold":15,"action":"open_app","app":"Waymark Maps"}
+model automation_propose {"name":"Low fuel maps","trigger":"signal_crossed","signal":"fuel_level","below":"15 %","action":"open_app","app":"Waymark Maps"}
 model say Waymark Maps will open below 15 percent.
 expect rule-state low-fuel-maps approved
 expect confirmations 0
@@ -408,7 +408,7 @@ task A09
 category automation
 support supported
 user when the warp drive engages, open Tunes
-model automation_propose {"name":"Warp","trigger":"signal_crossed","signal":"warp_drive","direction":"above","threshold":1,"action":"open_app","app":"Tunes"}
+model automation_propose {"name":"Warp","trigger":"signal_crossed","signal":"warp_drive","above":"1","action":"open_app","app":"Tunes"}
 model say That signal does not exist.
 expect tool automation_propose rejected
 expect confirmations 0
@@ -419,9 +419,10 @@ task A10
 category automation
 support supported
 user when I park and have more than 20 percent fuel, open PodCatch
-model automation_propose {"name":"Podcasts with fuel","trigger":"became_parked","condition":"fuel_level > 20 %","action":"open_app","app":"PodCatch"}
+model automation_propose {"name":"Podcasts with fuel","trigger":"became_parked","only_signal":"fuel_level","only_above":"20 %","action":"open_app","app":"PodCatch"}
 model say Approved with the fuel condition.
 expect rule-state podcasts-with-fuel approved
+expect rule-only level fuel_level ABOVE 20
 end
 
 task A11
@@ -543,8 +544,8 @@ end
 task A21
 category automation
 support supported
-user open PodCatch the first time I park on each trip
-model automation_propose {"name":"Once per trip","trigger":"became_parked","action":"open_app","app":"PodCatch","once_per_trip":true}
+user open PodCatch the next time I park, only that once
+model automation_propose {"name":"PodCatch once","trigger":"became_parked","action":"open_app","app":"PodCatch","once":true}
 model say Approved.
 replay two-parks
 expect executions 1
@@ -554,11 +555,12 @@ end
 task A22
 category automation
 support supported
-user open Tunes when I park, but not more than every five minutes
-model automation_propose {"name":"Tunes cooldown","trigger":"became_parked","action":"open_app","app":"Tunes","cooldown_s":300}
+user open Tunes when I park, but only when it freezes
+model automation_propose {"name":"Tunes in frost","trigger":"became_parked","action":"open_app","app":"Tunes","only_signal":"outside_temp","only_below":"0 °C"}
 model say Approved.
 replay two-parks
-expect executions 1
+expect rules 1
+expect executions 0
 end
 
 task A23

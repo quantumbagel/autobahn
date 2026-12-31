@@ -189,8 +189,7 @@ its own day or night until you choose on the phone again.
 
 - **A car opens as you left it.** A layout chosen for it comes first, once per session. A new car starts with those of the phone's sets that have room on its display.
 - **Answer where you were asked.** A page or notice belongs to the display it was opened on.
-- **The assistant changes the display Talk was opened on**, and no other. An automation keeps the display it was asked for on. If it names none, it runs on the car display. The
-  editor has a display choice on every step about a layout, a window or the theme, once a car has been used.
+- **The assistant changes the display Talk was opened on**, and no other. An automation runs on the car's display while one is connected, else on the phone's.
 - **An app is live on one display at a time**, on the car's while there is one. The phone's window says where it is.
 - **A layout must fit its own display.** If it gets too small for a car that connected before, Home says so once and still makes the change.
 

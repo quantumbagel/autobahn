@@ -5,8 +5,6 @@
     <string name="automation_new">New automation</string>
     <string name="automation_examples">Start from an example</string>
     <string name="automation_edit">Edit</string>
-    <string name="automation_duplicate">Duplicate</string>
-    <string name="automation_copy_name">%1$s, copy</string>
     <string name="automation_unfinished">Unfinished automation</string>
     <string name="automation_keep_editing">Keep editing</string>
     <string name="automation_replace_title">Discard your unfinished automation?</string>
@@ -15,7 +13,7 @@
     <string name="template_drive_layout">Switch layout when I start driving</string>
     <string name="template_low_fuel">Open an app when fuel is low</string>
     <string name="template_weekday_navigate">Start a route on weekday mornings</string>
-    <string name="template_dark_theme">Night theme when it gets dark</string>
+    <string name="template_connect_music">Play music when my car connects</string>
 
     <string name="automation_editor_title">Automation</string>
     <string name="automation_editor_gone">This draft is no longer available.</string>
@@ -25,7 +23,6 @@
     <string name="automation_when">When</string>
     <string name="automation_only_if">Conditions (optional)</string>
     <string name="automation_do">Do</string>
-    <string name="automation_how_often">Minimum time between runs</string>
     <string name="automation_preview">What it will do</string>
     <!-- One of these is for the state the automation is in; "Approve and turn on" is with the list. -->
     <string name="automation_approve_changes">Approve changes</string>
@@ -46,8 +43,6 @@
     <string name="when_connected">When my car connects</string>
     <string name="when_disconnected">When my car disconnects</string>
     <string name="when_time">At a time of day</string>
-    <string name="when_dark">When it gets dark</string>
-    <string name="when_light">When it gets light</string>
     <string name="automation_days_detail">If no days are selected, it runs every day.</string>
     <string name="automation_above">Rises above</string>
     <string name="automation_below">Falls below</string>
@@ -57,50 +52,36 @@
     <string name="automation_level">Level</string>
     <string name="automation_level_missing">Type a number for the level.</string>
 
-    <string name="automation_always">Add a condition</string>
+    <string name="only_parked">Only while I\'m parked</string>
+    <string name="only_driving">Only while I\'m driving</string>
+    <string name="only_between">Only between two times</string>
+    <string name="only_days">Only on some days</string>
+    <string name="only_level">Only if a reading is above or below a level</string>
+    <string name="automation_from">From</string>
+    <string name="automation_until">Until</string>
+    <string name="automation_add_condition">Add a condition</string>
     <string name="automation_another_condition">Add another condition</string>
-    <string name="automation_only_in_park">Only while parked</string>
-    <string name="automation_some_in_park">Only some of its actions wait for Park now.</string>
-    <string name="automation_if_parked">Parked or not</string>
-    <string name="automation_formula">Formula for condition %1$d</string>
-    <string name="automation_formulas">Formulas</string>
-    <string name="automation_formula_detail">For conditions the choices above can\'t express</string>
-    <string name="automation_formula_example">For example: fuel_level &lt; 20 %</string>
-    <string name="automation_edit_formula">Edit as a formula</string>
-    <string name="automation_add_formula">Add a formula</string>
-    <string name="automation_formula_names">Available names</string>
-
     <string name="automation_choose_action">Add an action</string>
     <string name="automation_another_action">Add another action</string>
     <string name="do_open_app">Open an app</string>
     <string name="do_switch_layout">Switch layout</string>
-    <string name="do_previous_layout">Back to the previous layout</string>
-    <string name="do_full_screen">Show an app full screen</string>
-    <string name="do_leave_full_screen">Leave full screen</string>
-    <string name="do_theme">Change the theme</string>
     <string name="do_play">Play music</string>
     <string name="do_pause">Pause music</string>
     <string name="do_navigate">Navigate to a saved place</string>
-    <string name="do_notice">Show a notice</string>
     <string name="automation_choose_place">Choose a place</string>
     <string name="automation_no_places">Save a place first: share it from your map app to Autobahn.</string>
-    <string name="automation_notice_text">Notice text</string>
 
     <!-- What an automation will do, after "it will". -->
     <string name="action_play">play music</string>
     <string name="action_pause">pause music</string>
     <string name="action_navigate">navigate to %1$s</string>
     <string name="action_navigate_unset">navigate to a place</string>
-    <string name="action_notice">show “%1$s”</string>
-    <string name="action_notice_unset">show a notice</string>
     <string name="action_no_place">Choose a place.</string>
-    <string name="action_no_text">Enter the notice text.</string>
-    <string name="action_notice_nowhere">Not shown. No display was on and notifications are off.</string>
     <string name="action_music_access">Turn on Now playing in Settings under Setup.</string>
     <string name="action_music_nothing">No app had music to play.</string>
     <string name="action_music_last_app">Uses the app that played last, opening it if needed.</string>
+    <string name="action_music_waits">Music starts once your car\'s sound is connected.</string>
     <string name="action_route_waits">A route is running, so Autobahn asks before it goes to %1$s.</string>
-    <string name="automation_notice_title">Automation</string>
 
     <!-- %1$s is a reading: "fuel level". -->
     <string name="reading_never">Autobahn can\'t read %1$s from cars yet.</string>
@@ -114,18 +95,6 @@
     <string name="automation_choose_layout">Choose a layout</string>
     <string name="automation_no_layouts">Save a layout first.</string>
 
-    <!-- Which display a layout or theme action is for. The approval names it: "on your car display". -->
-    <string name="automation_display_auto">Automatic</string>
-    <string name="automation_display_car">Car display</string>
-    <string name="automation_display_phone">Phone</string>
-    <string name="automation_display_auto_detail">Uses the car display when connected, otherwise the phone.</string>
-    <string name="automation_display_car_detail">Only works while a car is connected.</string>
-
-    <string name="automation_once_per_trip">Once per trip</string>
     <string name="automation_once">Only once</string>
     <string name="automation_once_detail">Pauses itself after it has run.</string>
-    <string name="automation_wait_none">None</string>
-    <string name="automation_wait_seconds">%1$d s</string>
-    <string name="automation_wait_minutes">%1$d min</string>
-    <string name="automation_wait_hours">%1$d h</string>
 </resources>

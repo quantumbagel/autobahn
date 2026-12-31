@@ -13,9 +13,6 @@ import dev.quantumbagel.autobahn.vehicle.automation.RulePreviewer
 import dev.quantumbagel.autobahn.vehicle.signals.SignalRegistry
 import dev.quantumbagel.autobahn.vehicle.signals.Units
 
-/** Where the rule in the editor came from. */
-enum class DraftOrigin { NEW, EDIT, COPY }
-
 /** What the editor offers to do with the draft, named for what then holds. [turnsOn]: it approves the preview, or resumes it. */
 enum class EditorAction(val turnsOn: Boolean) {
     /** Approve the preview and start watching for its trigger. */
@@ -43,7 +40,6 @@ enum class EditorAction(val turnsOn: Boolean) {
  */
 data class EditorUi(
     val draft: RuleDraft,
-    val origin: DraftOrigin,
     /** The rule exactly as it would be saved and approved, in the person's units; null while a part is missing. */
     val preview: RulePreview? = null,
     /** The name used when none is typed, made of what the rule does. */
@@ -53,7 +49,7 @@ data class EditorUi(
     /** What the stored rule this changes is now, or null for one that is not stored. [preview] has the draft's own state. */
     val stored: ApprovalState? = null,
 ) {
-    val changed: Boolean get() = draft != opened || origin == DraftOrigin.COPY
+    val changed: Boolean get() = draft != opened
 
     /** Complete, and nothing in it is refused here. */
     val ready: Boolean get() = preview?.problems?.isEmpty() == true
@@ -88,15 +84,9 @@ class AutomationEditor(
     private val executor: ActionExecutor,
     private val units: () -> Units,
 ) {
-    fun start(template: RuleDraft): EditorUi = shown(EditorUi(template.copy(ruleId = null), DraftOrigin.NEW))
+    fun start(template: RuleDraft): EditorUi = shown(EditorUi(template.copy(ruleId = null)))
 
-    fun edit(id: String): EditorUi? =
-        engine.rule(id)?.let { shown(EditorUi(RuleDraft.of(it, registry), DraftOrigin.EDIT)) }
-
-    /** A copy to change: [name] is its name, and saving it leaves the original as it is. */
-    fun duplicate(id: String, name: (String) -> String): EditorUi? = engine.rule(id)?.let {
-        shown(EditorUi(RuleDraft.of(it, registry).copy(ruleId = null, name = name(it.name)), DraftOrigin.COPY))
-    }
+    fun edit(id: String): EditorUi? = engine.rule(id)?.let { shown(EditorUi(RuleDraft.of(it))) }
 
     fun change(ui: EditorUi, draft: RuleDraft): EditorUi = shown(ui.copy(draft = draft.copy(ruleId = ui.draft.ruleId)))
 
@@ -122,12 +112,12 @@ class AutomationEditor(
         if (rule.fingerprint != fingerprint) return Saved(shown(ui), PageChange.Refused(STALE))
         if (turnOn && !ui.ready) return Saved(shown(ui), PageChange.Refused(ui.preview?.problems.orEmpty().joinToString(" ")))
         val stored = if (ui.draft.ruleId == null) engine.propose(rule) else engine.edit(
-            rule.id, RuleEdit(rule.name, rule.trigger, rule.conditions, rule.actions, rule.limits),
+            rule.id, RuleEdit(rule.name, rule.trigger, rule.conditions, rule.actions, rule.once),
         )
         // A change that makes the rules stricter may hold without being saved; the page says that and offers Retry.
         val inEffect = stored is RuleChange.Changed || (stored is RuleChange.NotSaved && stored.inEffect)
         if (!inEffect) return Saved(ui, AutomationsModel.outcome(stored, AutomationIntent.SaveDraft(fingerprint, turnOn)))
-        val kept = shown(ui.copy(draft = ui.draft.copy(ruleId = rule.id), opened = ui.draft.copy(ruleId = rule.id), origin = DraftOrigin.EDIT))
+        val kept = shown(ui.copy(draft = ui.draft.copy(ruleId = rule.id), opened = ui.draft.copy(ruleId = rule.id)))
         if (stored !is RuleChange.Changed) {
             return Saved(kept, AutomationsModel.outcome(stored, AutomationIntent.SaveDraft(fingerprint, turnOn)))
         }
@@ -154,10 +144,7 @@ class AutomationEditor(
     /** "Open Music when you park": the first action and the trigger, in their own words. */
     private fun suggestion(draft: RuleDraft): String {
         val trigger = draft.trigger?.let { units().say(RulePreviewer.describeTrigger(it, registry)) } ?: return ""
-        // A name says what it does; where is in the preview.
-        val action = draft.actions.firstOrNull()
-            ?.let { executor.describe(it.copy(parameters = it.parameters - DisplayActionExecutor.DISPLAY)) }
-            ?.substringBefore(" in a new window") ?: return ""
+        val action = draft.actions.firstOrNull()?.let(executor::describe)?.substringBefore(" in a new window") ?: return ""
         return "$action ${trigger.replaceFirstChar { it.lowercase() }}".replaceFirstChar { it.uppercase() }
     }
 

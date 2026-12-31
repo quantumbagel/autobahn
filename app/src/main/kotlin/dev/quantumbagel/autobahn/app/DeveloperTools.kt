@@ -23,7 +23,7 @@ interface DeveloperTools {
 
     /**
      * The developer allows approved automations to be carried out for real while a simulated drive or the bench feeds
-     * the monitor. Off by default: simulated drives then dry-run automations and execute nothing.
+     * the monitor. Off by default: a simulated drive then runs no automation.
      */
     val realAutomationsWhileSimulated: Boolean get() = false
 

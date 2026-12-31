@@ -7,6 +7,7 @@ import dev.quantumbagel.autobahn.app.launchKept
 import dev.quantumbagel.autobahn.assistant.voice.MicState
 import dev.quantumbagel.autobahn.carlink.CarLinkPhase
 import dev.quantumbagel.autobahn.carlink.awaitOpened
+import java.time.LocalDateTime
 import java.util.Locale
 import dev.quantumbagel.autobahn.vehicle.signals.Units
 import dev.quantumbagel.autobahn.vehicle.signals.UnitSystem
@@ -68,14 +69,11 @@ import dev.quantumbagel.autobahn.vehicle.automation.FileRunLedger
 import dev.quantumbagel.autobahn.vehicle.automation.RuleDraft
 import dev.quantumbagel.autobahn.vehicle.automation.RunLedger
 import dev.quantumbagel.autobahn.vehicle.automation.StoreFiles
-import dev.quantumbagel.autobahn.vehicle.automation.Surroundings
 import dev.quantumbagel.autobahn.vehicle.automation.Trigger
 import dev.quantumbagel.autobahn.vehicle.policy.DrivingMonitor
 import dev.quantumbagel.autobahn.drive.EditGate
 import dev.quantumbagel.autobahn.drive.ReadingSupport
 import dev.quantumbagel.autobahn.vehicle.policy.Capability
-import dev.quantumbagel.autobahn.vehicle.replay.DryRun
-import dev.quantumbagel.autobahn.vehicle.replay.Timeline
 import dev.quantumbagel.autobahn.vehicle.signals.SignalRegistry
 import dev.quantumbagel.autobahn.vehicle.time.VehicleClock
 import dev.quantumbagel.autobahn.web.PhonePageOpener
@@ -140,8 +138,8 @@ class AssistantHost(
     },
     /**
      * False while approved automations must not be carried out: in debug builds, while a simulated drive or the bench
-     * feeds the monitor, unless the developer allows it (then the engine does not step at all, and the developer page
-     * shows a dry run instead). Always true in a release build.
+     * feeds the monitor, unless the developer allows it (the engine does not step at all then). Always true in a release
+     * build.
      */
     private val automationsLive: () -> Boolean = { true },
     /** This boot and the wall clock for the run ledger's cooldowns across reboots; the app passes Android's boot count. */
@@ -156,15 +154,13 @@ class AssistantHost(
     private val displayWords: (TalkSurfaceKind) -> String = {
         if (it == TalkSurfaceKind.CAR) "your car display" else "your phone"
     },
-    /** A copied automation's name, from the original's (app strings). */
-    private val copyName: (String) -> String = { "$it 2" },
-    /** Music, navigation and notices for automations. */
+    /** Music and navigation for automations. */
     automationPorts: AutomationPorts = NoAutomationPorts,
     /** A string of the app's by its id, for what automations say. */
     automationText: (Int, List<Any>) -> String = { id, args -> "$id $args" },
-    /** The local time and the phone's light, for the triggers that need no car. */
-    private val surroundings: () -> Surroundings = { Surroundings.UNKNOWN },
-    /** How often those are looked at while no car is connected. */
+    /** The local date and time, for the triggers and conditions about it. */
+    private val localTime: () -> LocalDateTime? = { null },
+    /** How often it is looked at while no car is connected. */
     private val awayTickMs: Long = 15_000,
     /** The person's kept places, gone to as their own tap on one does. */
     private val savedPlaces: SavedPlacesPort? = null,
@@ -250,7 +246,7 @@ class AssistantHost(
     /** The display asked from as it is now: the phone, once the car is gone. */
     private fun askedNow(): TalkSurfaceKind = if (editorOn(asked) == null) TalkSurfaceKind.PHONE else asked
 
-    /** Each display for the automations that are about it. */
+    /** Each display for the automations that run on it. */
     private val displays: Map<TalkSurfaceKind, DashboardHost> = TalkSurfaceKind.entries.associateWith { display ->
         val onCar = display == TalkSurfaceKind.CAR
         DashboardHost(
@@ -306,15 +302,9 @@ class AssistantHost(
 
     // The hosting mode of an open_app action is chosen when it runs, by the edit pipeline's capability check.
     private fun executorOn(display: TalkSurfaceKind) = LiveHostingExecutor(
-        ScreenEditorActionExecutor(
-            previousScreen = { trails.getValue(display).previous },
-            setMode = modeSwitchOn(display),
-        ) { displays.getValue(display) },
+        ScreenEditorActionExecutor { displays.getValue(display) },
         capability, unavailableWords, hostingWords,
     )
-
-    /** The saved layout shown before this one, on each display. */
-    private val trails = TalkSurfaceKind.entries.associateWith { LayoutTrail() }
 
     private val readings = ReadingSupport(signals, monitor::view, automationText)
 
@@ -325,13 +315,13 @@ class AssistantHost(
         watchedAway.value = rules.any { it.isActive && !it.trigger.needsCar && it.trigger != Trigger.CarDisconnected }
     }
 
-    // Music, routes and notices are about neither display, so they are taken out before one is chosen.
+    // Music and routes are about neither display, so they are taken out before one is chosen.
     private val executor = AutomationActions(
         DisplayActionExecutor(
             phone = executorOn(TalkSurfaceKind.PHONE), car = executorOn(TalkSurfaceKind.CAR),
             // A rule about the car leaving runs before its layout is put away, and is about what is left: the phone.
             carConnected = { controller.carEditor != null && car.value.phase != CarLinkPhase.NONE },
-            awaitCar = car::awaitOpened, words = displayWords,
+            awaitCar = car::awaitOpened, carWords = { displayWords(TalkSurfaceKind.CAR) },
         ),
         automationPorts, automationText, journal,
     )
@@ -354,7 +344,7 @@ class AssistantHost(
     val engine: AutomationEngine by lazy {
         val ledger: RunLedger = ledgerOpen.ledger
         watchAway(ruleLoad.rules)
-        AutomationEngine(signals, monitor, ledger, executor, vehicleClock, ruleLoad.rules, surroundings, readings::check) {
+        AutomationEngine(signals, monitor, ledger, executor, vehicleClock, ruleLoad.rules, localTime, readings::check) {
             // A stricter change holds even when it can't be stored; stepping once too often then does nothing.
             rules.save(it)
             watchAway(it)
@@ -362,22 +352,8 @@ class AssistantHost(
     }
 
     private val automationModel by lazy {
-        AutomationsModel(engine, signals, SyntheticDrives.ALL, units, executor, copyName) {
+        AutomationsModel(engine, signals, executor, units) {
             (interactions.check(Capability.AUTOMATION_EDITING) as? EditGate.Closed)?.message
-        }
-    }
-
-    private val simulatedDryRun = MutableStateFlow<List<String>>(emptyList())
-
-    /** What each approved automation would do on the last simulated drive, by a dry run (nothing executes). */
-    val simulationDryRun: StateFlow<List<String>> = simulatedDryRun.asStateFlow()
-
-    /** Dry-runs every approved, unpaused automation against [timeline] (its own store and ledger) for the developer page. */
-    fun dryRunForSimulation(timeline: Timeline) {
-        editorScope.launch {
-            simulatedDryRun.value = engine.rules().filter { it.isActive }.map { rule ->
-                "${rule.name}: ${DryRun.run(rule, timeline, signals).text()}"
-            }
         }
     }
 
@@ -400,10 +376,7 @@ class AssistantHost(
             focus = { controller.stateOn(asked == TalkSurfaceKind.CAR).value.focusedApp },
             // Home's own new attempt, in the layout whose edit is awaited again. The session runs on the editor's worker too.
             showAgain = { pane, _ -> askedEditor()?.let { controller.showAgain(it, pane) } },
-            automation = SimpleAutomationHost(
-                { engine }, signals, executor, place = { DisplayActionExecutor.place(asked) },
-                unitsNow = units,
-            ),
+            automation = SimpleAutomationHost({ engine }, signals, units),
             displayMode = { if (car.value.projecting) DisplayMode.PROJECTED else DisplayMode.LOCAL },
             micPermission = micPermission,
             carAudio = carAudio,
@@ -496,16 +469,6 @@ class AssistantHost(
             monitor.decision.collectKept { runtime.setMicMutedByPolicy(TalkPolicy.micMuted(it)) }
         }
         editorScope.launchKept {
-            // Its editor, not what the phone draws: while it arranges for the car, that is the car's layout.
-            controller.state.first { it.ready }
-            controller.editor?.liveDocument?.map { it.activeScreen }?.distinctUntilChanged()
-                ?.collectKept { trails.getValue(TalkSurfaceKind.PHONE).seen(it) }
-        }
-        editorScope.launchKept {
-            controller.carState.map { it.carKey to it.document?.activeScreen }.distinctUntilChanged()
-                .collectKept { (key, name) -> if (key != null) trails.getValue(TalkSurfaceKind.CAR).seen(name, of = key) }
-        }
-        editorScope.launchKept {
             controller.state.first { it.ready }
             // Automations do not need the assistant to have started.
             kept { runtime.onEditorReady() }
@@ -522,7 +485,7 @@ class AssistantHost(
      * The engine's clock. In a car session it wakes every [tickMs] and steps only while an approved, unpaused rule
      * exists. One step is still taken when the last active rule goes inactive and when the session ends, so every
      * trigger is reset exactly as continuous ticking reset it, and a rule about the car leaving runs. With no session
-     * (`OffTrip`) the engine is stepped every [awayTickMs] while a rule about the time or the light is on; otherwise it
+     * (`OffTrip`) the engine is stepped every [awayTickMs] while a rule about the time of day is on; otherwise it
      * is not stepped at all and this waits, without polling, for a car or such a rule. The first step of a session is at
      * once. Each action still rechecks the driving policy when it runs (`AutomationEngine.execute`); keeping the decision
      * fresh while a link is up is `CarCoordinator`'s 0.5 s refresh, not this.
@@ -679,8 +642,6 @@ sealed interface AutomationIntent {
 
     data class Edit(val id: String) : AutomationIntent
 
-    data class Duplicate(val id: String) : AutomationIntent
-
     data class ChangeDraft(val draft: RuleDraft) : AutomationIntent
 
     /** Stores what the editor shows and, with [turnOn], approves exactly the preview with [fingerprint]. */
@@ -690,6 +651,4 @@ sealed interface AutomationIntent {
 
     /** Retry after a pause or delete that is in effect but was not saved: store the rules as they are now. */
     data object SaveAgain : AutomationIntent
-
-    data class DryRun(val id: String, val timeline: String) : AutomationIntent
 }

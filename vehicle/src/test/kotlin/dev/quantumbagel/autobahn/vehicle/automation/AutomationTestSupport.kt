@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package dev.quantumbagel.autobahn.vehicle.automation
 
+import dev.quantumbagel.autobahn.vehicle.replay.RecordingActionExecutor
 import dev.quantumbagel.autobahn.vehicle.replay.ReplaySession
 import org.junit.Assert.assertTrue
 

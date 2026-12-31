@@ -124,6 +124,18 @@ interface PhoneSound {
     fun awayFromPhone(): Boolean
 }
 
+/**
+ * Waits for a car's sound. It comes over a connection of its own, usually Bluetooth, which can be up later than the
+ * picture. False: not within a minute.
+ */
+suspend fun PhoneSound.awaitAway(): Boolean = withTimeoutOrNull(ROUTE_MS) {
+    while (!awayFromPhone()) delay(ROUTE_POLL_MS)
+    true
+} == true
+
+private const val ROUTE_MS = 60_000L
+private const val ROUTE_POLL_MS = 1_000L
+
 class AndroidPhoneSound(context: Context) : PhoneSound {
     private val audio = context.getSystemService(AudioManager::class.java)
 
@@ -155,8 +167,7 @@ enum class ConnectMusic { NO_SPEAKER, SILENT }
 
 /**
  * Resumes the last player when a car starts to show Autobahn, if the person turned that on: once per connection, only
- * when nothing plays and nobody calls, and never from the phone's own speaker. Music reaches the car over its own
- * connection, usually Bluetooth, which can come up later than the picture; this waits a minute for it.
+ * when nothing plays and nobody calls, and never from the phone's own speaker ([awaitAway]).
  */
 class MusicOnConnect(
     private val enabled: suspend () -> Boolean,
@@ -180,12 +191,9 @@ class MusicOnConnect(
         val same = endedAt?.let { now() - it < SAME_TRIP_MS } == true
         if ((settled && same) || !enabled()) return
         settled = false
-        val routed = withTimeoutOrNull(ROUTE_MS) {
-            while (!sound.awayFromPhone()) delay(ROUTE_POLL_MS)
-            true
-        }
+        val routed = sound.awaitAway()
         settled = true
-        if (routed == null) return tell(ConnectMusic.NO_SPEAKER)
+        if (!routed) return tell(ConnectMusic.NO_SPEAKER)
         if (sound.busy()) return
         val result = resume()
         if (result is ResumeResult.Silent && result.canSee) tell(ConnectMusic.SILENT)
@@ -193,7 +201,5 @@ class MusicOnConnect(
 
     private companion object {
         const val SAME_TRIP_MS = 120_000L
-        const val ROUTE_MS = 60_000L
-        const val ROUTE_POLL_MS = 1_000L
     }
 }

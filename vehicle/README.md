@@ -2,8 +2,8 @@
 
 # :vehicle
 
-Read-only vehicle signals, the driving policy, the condition language and approved local automations. Pure Kotlin/JVM: no
-Android, and the only dependencies are coroutines and kotlinx-serialization-json. Run the tests with
+Read-only vehicle signals, the driving policy and approved local automations. Pure Kotlin/JVM: no Android, and the only
+dependencies are coroutines and kotlinx-serialization-json. Run the tests with
 `./gradlew --offline :vehicle:test`. Everything runs on an injected clock; nothing sleeps.
 
 ## Where to look
@@ -15,17 +15,16 @@ and its [synthetic drive timelines](src/test/resources/timelines/).
 | Package | What it holds |
 | --- | --- |
 | `time` | `VehicleClock` (the only "now"), `ManualClock`, `MonotonicClock` |
-| `signals` | `SignalRegistry`, `SignalStore` (ages samples on read), `SignalReading`. Unknown is `SignalValue.Unknown(reason)`, never a number. `Units` and `UnitSystem` only format: signals, rules and stored data keep their own units |
+| `signals` | `SignalRegistry`, `SignalStore` (ages samples on read), `SignalReading`. Unknown is `SignalValue.Unknown(reason)`, never a number. `Units` and `UnitSystem` say and read values in the person's units: signals, rules and stored data keep their own |
 | `policy` | `DrivingPolicy.decide` (pure), `DrivingMonitor`, `CapabilityPolicy`, and how a car sends its gear (`GearDeliveryResolver`, `GearLearner`, `MovementCoverage`) |
-| `expr` | The condition language: parser, checker, three-valued evaluator |
-| `automation` | `AutomationRule`, `AutomationEngine`, `ActionExecutor`, `RunLedger`, explanations, previews |
-| `replay` | The `Timeline` text format, `ReplaySession` (builds its own store, monitor, engine and clock), `TimelinePlayer` (replays into objects you have), `DryRun` |
+| `automation` | `AutomationRule`, `Condition`, `AutomationEngine`, `ActionExecutor`, `RunLedger`, explanations, previews |
+| `replay`, in `src/testFixtures` | The `Timeline` text format, `ReplaySession` (builds its own store, monitor, engine and clock), `TimelinePlayer` (replays into objects you have). For tests and debug builds: a release never contains it |
 
 ## The Park rule
 
 A decision is `VerifiedPark`, `OffTrip`, `Driving` or `Unknown`, and **`Unknown` never counts as Park**. Displays and
 automations use the decision; it doesn't restrict anything you ask for ([driving policy](../DECISIONS.md#driving-state)).
-`CapabilityPolicy.permits` answers yes in every state, and only automation actions approved as `VERIFIED_PARK_ONLY` wait for
+`CapabilityPolicy.permits` answers yes in every state, and only automations approved as "only while you're parked" wait for
 `VerifiedPark`.
 
 Only fresh readings count: 2 s for speed, gear, parking brake and the head unit's restriction flag. Contrary evidence is
@@ -198,28 +197,37 @@ isn't a start on its own, since a manual car stands in neutral.
 | Trigger | Fires | Needs a car |
 | --- | --- | --- |
 | `SignalCrossed`, `SignalSwitched(signal, on)` | when a reading crosses a value or switches; armed by the opposite in this session | yes |
-| `CarConnected` | once at the start of a session; a dropped link that comes back is the same session | yes |
+| `CarConnected` | once at the start of a session; a dropped link that comes back is the same session. A rule that asks something about the car waits up to 10 s for the car to say it | yes |
 | `CarDisconnected` | when a session ends for good; its conditions ask about the car as it was last seen | no |
 | `TimeOfDay(minuteOfDay, days)` | at that local time, up to 10 min late; later is recorded as `MISSED` and not made up | no |
-| `LightChanged(dark)` | when it gets dark or light, by the car's night setting while it sends one, else by the phone | no |
 
-Without a car, a rule runs under a key of its own for that stretch, so once per trip means once per stretch, and an "only in
-Park" action never runs. The host has to step the engine for these triggers; `:app` does so every 15 s while such a rule is on.
+Without a car, a rule runs under a key of its own for that stretch. The host has to step the engine for a time of day; `:app`
+does so every 15 s while such a rule is on.
 
 `TriggerWatch` waits for a trigger without an automation, as the app's reminders do ("when I park"). It needs no approval and
 keeps no record.
 
 ## Rules and approval
 
+A rule is a trigger, up to four conditions, one to five actions, and whether it is for one time. All conditions must hold when
+the trigger fires; there is no "or" and no formula. The stored rule, the assistant's tool, the editor and the approval text all
+use these three:
+
+| `Condition` | Holds | Else |
+| --- | --- | --- |
+| `While(PARKED)`, `While(DRIVING)` | while the [decision](#the-park-rule) is `VerifiedPark`, or `Driving`. `Unknown` and `OffTrip` are neither. Asked again right before each action | `POLICY_RESTRICTED` |
+| `Between(from, until, days)` | from one local time up to another, on some days. A span that passes midnight belongs to the day it begins on | `CONDITION_FALSE` |
+| `Level(signal, direction, level)` | while a trusted, fresh reading is above or below the level, in the signal's own unit | `CONDITION_FALSE`; `CONDITION_UNKNOWN` if it is missing, too old or untrusted |
+
+`RuleValidator` refuses what could never run (parked when you start driving) or is said twice (other times for `TimeOfDay`).
 `RuleDraft` is a rule with parts still missing; `missing` says which. `RuleWords` puts signals and conditions into words.
 `ActionExecutor.check(action)` says before approval whether an action can run here.
 
-Approval is bound to the definition (trigger, conditions, actions, limits), so any edit un-approves. `approve(id, fingerprint)`
-takes the fingerprint of the preview that was shown. A rule approved with `VERIFIED_PARK_ONLY` keeps that until someone removes
-it in the editor, which un-approves the rule. A rule for one time (`Limits.once`) pauses itself right before its first run.
+Approval is bound to the definition (trigger, conditions, actions, once), so any edit un-approves. `approve(id, fingerprint)`
+takes the fingerprint of the preview that was shown. A rule for one time (`once`) pauses itself right before its first run. At
+least a minute lies between two runs of a rule.
 
-Each firing claims `ruleId/sessionId#edge` in the ledger before anything runs, and the engine rechecks the policy right before
-each Park-only action. An executor gets `ActionPosition.requestId` (`ruleId/sessionId#edge/index`), the same on a replay, as
+Each firing claims `ruleId/sessionId#edge` in the ledger before anything runs. An executor gets `ActionPosition.requestId` (`ruleId/sessionId#edge/index`), the same on a replay, as
 its idempotent request id.
 
 | Actions | `RunStatus` | Next |
@@ -229,8 +237,7 @@ its idempotent request id.
 | some ran, then a `Failed` or a policy stop | `PARTIAL` | the rest is not run |
 | the first failed | `FAILED` | |
 
-`AutomationEngine.history(id)` gives a rule's last firings, newest first. A dry run executes nothing, so it reports every action
-as if it ran in full.
+`AutomationEngine.explain(id)` gives a rule's last firing and what it waits for.
 
 ## Fixture format (`src/test/resources/timelines/*.timeline`)
 
@@ -248,7 +255,7 @@ One event per line, synthetic data only. Offsets are milliseconds from the start
 13000 restart                          # drop in-memory state, keep ledger and rules; re-announce with link up
 ```
 
-`TimelinePlayer` replays into a store, monitor and engine you already have, as the simulated drive does. With a `ManualClock`,
+`TimelinePlayer` replays into a store, monitor and engine you already have, as the debug build's simulated drive does. With a `ManualClock`,
 `advanceTo` and `runTo` move the time; with a clock that runs by itself, call `pump()` from your own ticker.
 
 ## Storage: rule changes, the run ledger and their files
@@ -267,13 +274,12 @@ An unreadable rule file is moved aside to `rules.json.unreadable` (then `-2`, `-
 app starts with no rules. If it can't be moved, every save is refused so nothing overwrites it.
 
 **An unreadable run ledger** is kept the same way and replaced by an empty one that records a `HistoryLoss`. The loss counts as a
-run of every rule at that time, for cooldowns, until the rule has a newer run. Once per trip needs nothing, because session ids are
-never reused. If the file can't be read, is over 8 MiB, or recovery can't be written, the original stays and every claim is refused.
+run of every rule at that time, for the cooldown, until the rule has a newer run. If the file can't be read, is over 8 MiB, or recovery can't be written, the original stays and every claim is refused.
 
 A run interrupted before it acted becomes `HELD_BACK`, and one that may have acted becomes `FAILED`. Neither is retried.
 
-**What is kept** (`RunRetention`): the last 50 records, all unfinished ones, and per rule the latest five plus what cooldown,
-once per trip and claims need. Claims go strictly up per rule and session, so even a removed number can't be used again. Above
+**What is kept** (`RunRetention`): the last 50 records, all unfinished ones, and per rule the latest one plus what the cooldown
+and claims need. Claims go strictly up per rule and session, so even a removed number can't be used again. Above
 1,024 retained records new claims are refused.
 
 **Cooldowns across a reboot** ([question 13](../DECISIONS.md#13-cooldowns-and-retention)). Records are stamped on the monotonic
@@ -296,7 +302,7 @@ of logs and shared evidence. If the file is too large and finishing runs doesn't
 
 ## Adding a signal
 
-Add one descriptor and use that registry. The store, expressions, triggers and the timeline parser pick it up:
+Add one descriptor and use that registry. The store, triggers, conditions and the timeline parser pick it up:
 
 ```kotlin
 val registry = SignalRegistry.standard().with(

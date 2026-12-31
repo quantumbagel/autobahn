@@ -53,7 +53,7 @@ Each feature lives in one module, and the others go through that module's API.
 | Feature | Owner | Others use it through |
 | --- | --- | --- |
 | Screen document, layout solver, fit validation, per-app quirks, pane runtime, stores | `:core` | `ScreenEditor`, `HeadlessDashboard` |
-| Signals and freshness, the Park rule, per-car gear delivery, capabilities, expressions, automations | `:vehicle` | `DrivingMonitor.capabilityAnswer`, `SignalRegistry` |
+| Signals and freshness, the Park rule, per-car gear delivery, capabilities, automations | `:vehicle` | `DrivingMonitor.capabilityAnswer`, `SignalRegistry` |
 | Car-link wire protocol, identity validation, session, diagnosis codes, startup timeline | `:link` | `CarSession`, `LinkController`, `IdentityImporter` |
 | The simulated receiver and the throwaway test identities | `:headunit-sim` | `SimulatedHeadUnit`, the TCP runner |
 | Identity vault, USB accessory, H.264 output, car input and audio, foreground service | `:car` | `CarProjection` |
@@ -123,8 +123,8 @@ app input, typing, assistant tools and opening a car's own layout never wait for
 The decision is used for:
 
 - **Display** (`:app`): the Car display page and Home's status text.
-- **Automations** (`:vehicle`): the "parked" and "started driving" triggers, and stored actions approved as
-  `VERIFIED_PARK_ONLY`, which the engine rechecks right before acting. `automation_propose` no longer creates those.
+- **Automations** (`:vehicle`): the "parked" and "started driving" triggers, and rules that run only while you're parked or
+  driving, which the engine rechecks right before each action.
 - **Gear hold** (`:vehicle`): when an old Park report still counts. See
   [vehicle/README.md](../vehicle/README.md#what-is-held-and-what-is-not).
 
@@ -138,7 +138,7 @@ grants and confirmations in `:assistant`, and the target policy in `:windows`.
   build. That also keeps out the throwaway test identity generator (`ThrowawayIdentity`, `@TestingOnly`). The production
   generator is `:link`'s `SelfMadeIdentity`, which makes the user's own certificate with one fixed subject.
 - `:app` `src/debug` has the debug Application subclass and the Developer tools page: simulated drive, forced display size,
-  the simulated head unit, and a switch that lets simulated sessions run automations for real (they're dry runs by default).
+  the simulated head unit, and a switch that lets simulated sessions run automations (by default they run none).
   Release builds have no implementation of these.
 - `:car` `src/debug` has the in-process bench (`CarBenchActivity`, `CarBench`), with an optional loopback TCP mode. Release
   builds don't contain it.

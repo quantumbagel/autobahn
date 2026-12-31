@@ -24,10 +24,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalLocale
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import dev.quantumbagel.autobahn.R
 import dev.quantumbagel.autobahn.app.AppContainer
@@ -112,7 +110,6 @@ fun AutomationsPage(container: AppContainer, onOpenEditor: () -> Unit) {
             RuleItem(
                 row, open = openRule == row.id,
                 message = ui.message.takeIf { besideRule }, saveProblem = ui.saveProblem.takeIf { besideRule },
-                dryRun = ui.dryRun.takeIf { ui.dryRunRule == row.id },
                 onToggle = {
                     openRule = row.id.takeIf { it != openRule }
                     // In a car nothing else brings what it waits for up to date.
@@ -252,7 +249,6 @@ private fun RuleItem(
     open: Boolean,
     message: String?,
     saveProblem: SaveProblem?,
-    dryRun: String?,
     onToggle: () -> Unit,
     onIntent: (AutomationIntent) -> Unit,
     onEdit: (AutomationIntent) -> Unit,
@@ -263,23 +259,20 @@ private fun RuleItem(
             detail = if (open) null else row.trouble ?: row.preview.trigger, warning = row.trouble != null,
             end = { ExpandMark(open) }, onClick = onToggle,
         )
-        if (open) RuleDetails(row, message, saveProblem, dryRun, onIntent, onEdit)
+        if (open) RuleDetails(row, message, saveProblem, onIntent, onEdit)
     }
 }
 
-/** An open rule: all it does and what stands in its way, then its switch or its approval, its runs, and the rest. */
+/** An open rule: all it does and what stands in its way, its switch or its approval, and how it went the last time. */
 @Composable
 private fun RuleDetails(
     row: RuleRow,
     message: String?,
     saveProblem: SaveProblem?,
-    dryRun: String?,
     onIntent: (AutomationIntent) -> Unit,
     onEdit: (AutomationIntent) -> Unit,
 ) {
     var confirmDelete by remember { mutableStateOf(false) }
-    var activity by rememberSaveable { mutableStateOf(false) }
-    var more by rememberSaveable { mutableStateOf(false) }
     val unapproved = row.state == ApprovalState.UNAPPROVED
     Panel {
         PreviewLines(row.preview)
@@ -307,35 +300,12 @@ private fun RuleDetails(
     }
 
     val locale = LocalLocale.current.platformLocale
-    SettingRow(
-        stringResource(R.string.automations_activity), R.drawable.ic_clock,
-        detail = if (activity) null else row.history.firstOrNull()?.said(locale) ?: stringResource(R.string.automations_never_ran),
-        end = { ExpandMark(activity) },
-    ) { activity = !activity }
-    if (activity) Panel {
+    Panel {
         row.now.forEach { Body(it) }
-        row.history.forEach { Body(it.said(locale), muted = true) }
-        if (row.history.isEmpty()) Body(stringResource(R.string.automations_never_ran), muted = true)
+        Body(row.lastRun?.said(locale) ?: stringResource(R.string.automations_never_ran), muted = true)
     }
-
-    RuleAction(stringResource(R.string.automation_edit), row.name, R.drawable.ic_edit) {
-        onEdit(AutomationIntent.Edit(row.id))
-    }
-    SettingRow(stringResource(R.string.automations_more), R.drawable.ic_more, end = { ExpandMark(more) }) { more = !more }
-    if (more) {
-        RuleAction(stringResource(R.string.automation_duplicate), row.name) { onEdit(AutomationIntent.Duplicate(row.id)) }
-        row.drives.forEach { drive ->
-            RuleAction(
-                stringResource(R.string.automations_try_on, drive), row.name,
-                detail = stringResource(R.string.automations_try_detail),
-            ) { onIntent(AutomationIntent.DryRun(row.id, drive)) }
-        }
-        if (dryRun != null) Panel { Body(dryRun, Modifier.semantics { liveRegion = LiveRegionMode.Polite }) }
-        if (row.drivesLack.isNotEmpty()) Panel {
-            Body(stringResource(R.string.automations_try_lacks, row.drivesLack.joinToString(", ")), muted = true)
-        }
-        RuleAction(stringResource(R.string.automations_delete), row.name, R.drawable.ic_trash) { confirmDelete = true }
-    }
+    RuleAction(stringResource(R.string.automation_edit), row.name, R.drawable.ic_edit) { onEdit(AutomationIntent.Edit(row.id)) }
+    RuleAction(stringResource(R.string.automations_delete), row.name, R.drawable.ic_trash) { confirmDelete = true }
 
     if (confirmDelete) {
         AlertDialog(
@@ -370,16 +340,9 @@ private fun Panel(content: @Composable ColumnScope.() -> Unit) {
 
 /** A row that does something with the rule called [name], which a screen reader hears with it. */
 @Composable
-private fun RuleAction(
-    text: String,
-    name: String,
-    @DrawableRes icon: Int? = null,
-    detail: String? = null,
-    onClick: () -> Unit,
-) {
-    val spoken = listOfNotNull(stringResource(R.string.automations_action_on, text, name), detail).joinToString(". ")
+private fun RuleAction(text: String, name: String, @DrawableRes icon: Int, onClick: () -> Unit) {
+    val spoken = stringResource(R.string.automations_action_on, text, name)
     GroupRow(
-        text, Modifier.clickable(role = Role.Button, onClick = onClick).semantics { contentDescription = spoken },
-        icon, detail = detail,
+        text, Modifier.clickable(role = Role.Button, onClick = onClick).semantics { contentDescription = spoken }, icon,
     )
 }

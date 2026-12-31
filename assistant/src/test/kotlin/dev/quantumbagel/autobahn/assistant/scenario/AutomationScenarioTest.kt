@@ -29,23 +29,24 @@ import dev.quantumbagel.autobahn.assistant.tool.ResultStatus
 import dev.quantumbagel.autobahn.core.Clock
 import dev.quantumbagel.autobahn.core.edit.CapabilityCheck
 import dev.quantumbagel.autobahn.core.edit.CapabilityVerdict
-import dev.quantumbagel.autobahn.core.edit.EditOp
-import dev.quantumbagel.autobahn.core.edit.EditRequest
-import dev.quantumbagel.autobahn.core.edit.EditSource
 import dev.quantumbagel.autobahn.core.edit.ScreenEditor
 import dev.quantumbagel.autobahn.core.geometry.DisplayProfiles
 import dev.quantumbagel.autobahn.core.screen.PaneContent
 import dev.quantumbagel.autobahn.core.store.InMemoryScreenStore
 import dev.quantumbagel.autobahn.vehicle.automation.ActionSpec
-import dev.quantumbagel.autobahn.vehicle.automation.Allowance
 import dev.quantumbagel.autobahn.vehicle.automation.AutomationEngine
 import dev.quantumbagel.autobahn.vehicle.automation.AutomationRule
+import dev.quantumbagel.autobahn.vehicle.automation.CarState
+import dev.quantumbagel.autobahn.vehicle.automation.Condition
 import dev.quantumbagel.autobahn.vehicle.automation.InMemoryRunLedger
 import dev.quantumbagel.autobahn.vehicle.automation.RunOutcome
 import dev.quantumbagel.autobahn.vehicle.automation.RunStatus
 import dev.quantumbagel.autobahn.vehicle.automation.Trigger
 import dev.quantumbagel.autobahn.vehicle.replay.ReplaySession
+import dev.quantumbagel.autobahn.vehicle.signals.UnitSystem
+import dev.quantumbagel.autobahn.vehicle.signals.Units
 import java.io.IOException
+import java.util.Locale
 import kotlinx.coroutines.async
 import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.json.JsonArray
@@ -161,17 +162,16 @@ class AutomationScenarioTest {
         assertEquals("exactly one edit was committed", 1, dash.store.commits)
     }
 
-    /** What the person approved said "only in Park", so the rule keeps to it although new proposals no longer say so. */
+    /** The person approved "only while you're parked", so nothing but verified Park will do. */
     @Test
-    fun aRuleApprovedForParkOnlyIsStillHeldToParkAndTheExplanationCarriesThePolicysCode() = runTest {
+    fun aRuleApprovedForParkOnlyIsHeldToParkAndTheExplanationCarriesThePolicysCode() = runTest {
         val r = rig(provider = ScriptedProvider(explain("on-park") + explain("on-park")))
         val rule = AutomationRule(
-            "on-park", "Moonfin on park", Trigger.BecameParked(),
+            "on-park", "Moonfin on park", Trigger.BecameParked(), conditions = listOf(Condition.While(CarState.PARKED)),
             actions = listOf(
                 ActionSpec(
                     ScreenEditorActionExecutor.OPEN_APP,
                     mapOf("package" to "com.example.moonfin", "label" to "Moonfin", "mode" to "shortcut"),
-                    Allowance.VERIFIED_PARK_ONLY,
                 )
             ),
         ).let { it.approvedAs("user", 0) }
@@ -271,7 +271,6 @@ class AutomationScenarioTest {
         val asked = confirmations.asked.single()
         assertEquals(ConsequenceKind.APPROVE_AUTOMATION, asked.kind)
         assertTrue(asked.whatWillHappen, "\nWhen you park\n" in asked.whatWillHappen && "pen Moonfin in a new window" in asked.whatWillHappen)
-        assertFalse(", only in Park" in asked.whatWillHappen)
         assertTrue(r.engine.rules().isEmpty())
 
         confirmations.answer(ConfirmationAnswer.APPROVED)
@@ -288,7 +287,7 @@ class AutomationScenarioTest {
         val confirmations = ScriptedConfirmations().apply { hold = true }
         val r = rig(provider = ScriptedProvider(delete + delete), confirmations = confirmations)
         fun save(id: String, name: String) =
-            r.engine.propose(AutomationRule(id, name, Trigger.CarConnected, actions = listOf(ActionSpec("previous_screen"))))
+            r.engine.propose(AutomationRule(id, name, Trigger.CarConnected, actions = listOf(ActionSpec("play_music"))))
         save("a", "Morning music")
 
         // While the question is open the rule goes, and another one the same word means is there.
@@ -349,51 +348,23 @@ class AutomationScenarioTest {
     }
 
     /** Proposes with [args], and gives back the rule it wrote, or null and why. */
-    private suspend fun kotlinx.coroutines.test.TestScope.written(
-        vararg args: Pair<String, Any?>, place: Map<String, String> = emptyMap(),
-    ): Pair<AutomationRule?, String> {
+    private suspend fun kotlinx.coroutines.test.TestScope.written(vararg args: Pair<String, Any?>, units: UnitSystem = UnitSystem.METRIC): Pair<AutomationRule?, String> {
         val provider = ScriptedProvider(listOf(step(call("automation_propose", "name" to "R", *args)), say("Done.")))
         val r = AssistantRig(
             { testScheduler.currentTime }, backgroundScope, corpus(), provider = provider,
-            confirmations = ScriptedConfirmations(default = ConfirmationAnswer.APPROVED), actionPlace = place,
+            confirmations = ScriptedConfirmations(default = ConfirmationAnswer.APPROVED), units = Units(units, Locale.ROOT),
         )
-        r.editor.submit(EditRequest("w", EditSource.TOUCH, r.editor.live.revision, EditOp.SaveAs("Weekend")))
         val out = r.session.submit(UserInput.Typed("make it so"))
         return r.engine.rules().singleOrNull() to out.exec("automation_propose").result.message
     }
 
-    /** A layout or a theme belongs to the display the person asked on. Music, a route and a notice belong to none. */
     @Test
-    fun onlyAnActionAboutOneDisplaySaysWhich() = runTest {
-        val car = mapOf("display" to "car")
-        suspend fun parameters(vararg action: Pair<String, Any?>) =
-            written("trigger" to "car_connected", *action, place = car).first!!.actions.single().parameters
-        for (action in listOf(
-            arrayOf<Pair<String, Any?>>("action" to "open_app", "app" to "PodCatch"),
-            arrayOf<Pair<String, Any?>>("action" to "full_screen", "app" to "PodCatch"),
-            arrayOf<Pair<String, Any?>>("action" to "switch_screen", "screen" to "Weekend"),
-            arrayOf<Pair<String, Any?>>("action" to "previous_screen"),
-            arrayOf<Pair<String, Any?>>("action" to "exit_full_screen"),
-            arrayOf<Pair<String, Any?>>("action" to "set_theme", "theme" to "night"),
-        )) assertEquals("${action.first()}", "car", parameters(*action)["display"])
-        for (action in listOf(
-            arrayOf<Pair<String, Any?>>("action" to "play_music"),
-            arrayOf<Pair<String, Any?>>("action" to "pause_music"),
-            arrayOf<Pair<String, Any?>>("action" to "navigate", "place" to "Work"),
-            arrayOf<Pair<String, Any?>>("action" to "show_notice", "text" to "Bring the charger"),
-        )) assertFalse("${action.first()}", "display" in parameters(*action))
-    }
-
-    @Test
-    fun theNewTriggersAndActionsAreWrittenAsTheEditorWouldWriteThem() = runTest {
+    fun theTriggersAndActionsAreWrittenAsTheEditorWouldWriteThem() = runTest {
         val route = written("trigger" to "time_of_day", "time" to "7:30", "days" to "mon, wed", "action" to "navigate", "place" to "Work")
         assertEquals(Trigger.TimeOfDay(450, listOf(1, 3)), route.first!!.trigger)
+        assertEquals("its days are when it runs, and no condition", emptyList<Condition>(), route.first!!.conditions)
         assertEquals("navigate", route.first!!.actions.single().command)
         assertEquals(mapOf("place" to "Work"), route.first!!.actions.single().parameters)
-
-        val theme = written("trigger" to "gets_dark", "action" to "set_theme", "theme" to "night").first!!
-        assertEquals(Trigger.LightChanged(dark = true), theme.trigger)
-        assertEquals("night", theme.actions.single().parameters["mode"])
 
         val brake = written("trigger" to "signal_off", "signal" to "parking_brake", "action" to "pause_music").first!!
         assertEquals(Trigger.SignalSwitched("parking_brake", on = false), brake.trigger)
@@ -402,11 +373,52 @@ class AutomationScenarioTest {
             arrayOf<Pair<String, Any?>>("trigger" to "time_of_day", "time" to "half past seven", "action" to "play_music"),
             arrayOf<Pair<String, Any?>>("trigger" to "time_of_day", "time" to "07:30", "days" to "someday", "action" to "play_music"),
             arrayOf<Pair<String, Any?>>("trigger" to "car_connected", "action" to "navigate"),
+            arrayOf<Pair<String, Any?>>("trigger" to "signal_crossed", "signal" to "fuel_level", "action" to "play_music"),
+            arrayOf<Pair<String, Any?>>("trigger" to "signal_crossed", "signal" to "fuel_level", "below" to "50 mph", "action" to "play_music"),
         )) {
             val (rule, said) = written(*bad)
             assertEquals(null, rule)
             assertTrue(said, said.contains("missing something"))
         }
+    }
+
+    /** "Open Maps when fuel is below 15 percent, but only after six": each "only" becomes a condition, and the answer says all of them. */
+    @Test
+    fun whatIsSaidToBeSoAsWellBecomesConditionsAndIsToldBack() = runTest {
+        val play = "action" to "play_music"
+        val evening = written("trigger" to "signal_crossed", "signal" to "fuel_level", "below" to 15, "only_from" to "18:00", play)
+        assertEquals(Trigger.SignalCrossed("fuel_level", Trigger.Direction.BELOW, 15.0), evening.first!!.trigger)
+        assertEquals(listOf(Condition.Between(18 * 60)), evening.first!!.conditions)
+        assertEquals(
+            "The automation is on. When the fuel level falls below 15 %: Play music. Only between 18:00 and midnight.", evening.second,
+        )
+
+        val all = written(
+            "trigger" to "car_connected", play, "only_while" to "parked", "only_from" to "8:00", "only_until" to "17:00", "days" to "weekdays",
+            "only_signal" to "speed", "only_above" to "10 mph", "only_below" to "20 km/h",
+        )
+        assertEquals(
+            listOf(
+                Condition.While(CarState.PARKED), Condition.Between(480, 1020, listOf(1, 2, 3, 4, 5)),
+                Condition.Level("speed", Trigger.Direction.ABOVE, 16.09344), Condition.Level("speed", Trigger.Direction.BELOW, 20.0),
+            ),
+            all.first!!.conditions,
+        )
+        // A number alone is in the units the person reads, and is told in them.
+        val (fast, told) = written("trigger" to "signal_crossed", "signal" to "speed", "above" to "50", play, units = UnitSystem.US)
+        assertEquals(80.4672, (fast!!.trigger as Trigger.SignalCrossed).threshold, 1e-9)
+        assertTrue(told, "When the speed rises above 50 mph" in told)
+
+        // Said in the wrong place, it is not left out: the rule would do more than they asked.
+        for (args in listOf(arrayOf<Pair<String, Any?>>("signal" to "fuel_level", "below" to "15 %"), arrayOf<Pair<String, Any?>>("time" to "18:00"))) {
+            val (rule, why) = written("trigger" to "became_parked", play, *args)
+            assertEquals(null, rule)
+            assertTrue(why, "only_" in why)
+        }
+
+        val twice = written("trigger" to "time_of_day", "time" to "07:30", "only_from" to "18:00", play)
+        assertEquals("a time of day needs no other times", null, twice.first)
+        assertTrue(twice.second, "can't be saved" in twice.second)
     }
 
     /** Nobody is asked, so it says what the rule does from now on, and "undo that" brings back what it did before. */
@@ -425,20 +437,20 @@ class AutomationScenarioTest {
         fun rule() = r.engine.rules().single()
 
         val told = ask(
-            "Every morning at 7:30 open Moonfin and go dark, but only once.", "name" to "Morning", "trigger" to "time_of_day", "time" to "07:30",
-            "action" to "set_theme", "theme" to "night", "then" to "open_app: Moonfin; previous_screen", "once" to true,
+            "Every morning at 7:30 open Moonfin and play music, but only once.", "name" to "Morning", "trigger" to "time_of_day", "time" to "07:30",
+            "action" to "play_music", "then" to "open_app: Moonfin; navigate: Work", "once" to true,
         ).message
         assertTrue(told, told.startsWith("The automation is on. At 07:30 every day: ") && told.endsWith("Only once. Then it pauses itself."))
         val made = rule()
-        assertEquals(listOf("set_theme", "open_app", "previous_screen"), made.actions.map { it.command })
+        assertEquals(listOf("play_music", "open_app", "navigate"), made.actions.map { it.command })
         assertEquals("com.example.moonfin", made.actions[1].parameters["package"])
-        assertTrue(made.isApproved && made.limits.once)
+        assertTrue(made.isApproved && made.once)
 
         assertTrue(ask("Make it 7:45.", "rule" to "Morning", "time" to "07:45").message.startsWith("The automation is changed. At 07:45 every day: "))
         assertEquals(Trigger.TimeOfDay(465), rule().trigger)
-        assertEquals("everything else as it was", made.actions to made.limits, rule().actions to rule().limits)
+        assertEquals("everything else as it was", made.actions to made.once, rule().actions to rule().once)
         assertTrue(rule().isApproved)
-        ask("And leave full screen too.", "rule" to "Morning", "then" to "exit_full_screen")
+        ask("And pause the music at the end too.", "rule" to "Morning", "then" to "pause_music")
         ask("Call it Early.", "rule" to "Morning", "name" to "Early")
         assertEquals("Early" to 4, rule().name to rule().actions.size)
         assertEquals("an app nobody knows", ResultStatus.REJECTED, ask("Open Nothing too.", "rule" to "Early", "then" to "open_app: Nothing").status)
@@ -449,6 +461,17 @@ class AutomationScenarioTest {
         undo()
         assertEquals("on, and exactly what it was", made.fingerprint to made.name, rule().fingerprint to rule().name)
         assertTrue(rule().isApproved)
+
+        // What must be so as well comes, changes in one part and goes, and the rest of the rule stays.
+        ask("Change it: when I park, but only after six.", "rule" to "Morning", "trigger" to "became_parked", "only_from" to "18:00")
+        ask("Make that until eight, and only on weekends.", "rule" to "Morning", "only_until" to "20:00", "days" to "weekends")
+        assertEquals(listOf(Condition.Between(18 * 60, 20 * 60, listOf(6, 7))), rule().conditions)
+        ask("Call it Evening.", "rule" to "Morning", "name" to "Morning evening")
+        assertEquals(listOf(Condition.Between(18 * 60, 20 * 60, listOf(6, 7))), rule().conditions)
+        ask("Change it to any time and any day.", "rule" to "Morning", "only_from" to "none", "days" to "every_day")
+        assertEquals(emptyList<Condition>() to made.actions, rule().conditions to rule().actions)
+        repeat(4) { undo() }
+        assertEquals(made.fingerprint to made.name, rule().fingerprint to rule().name)
 
         // A page can be behind an app that the person didn't name. And who wants to be asked is.
         provider.enqueue(

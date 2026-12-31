@@ -53,21 +53,20 @@ import dev.quantumbagel.autobahn.core.screen.HostingMode
 import dev.quantumbagel.autobahn.core.screen.PaneContent
 import dev.quantumbagel.autobahn.core.screen.PaneId
 import dev.quantumbagel.autobahn.core.screen.RailItem
-import dev.quantumbagel.autobahn.core.screen.ThemeMode
 import dev.quantumbagel.autobahn.home.EditIntent
 import dev.quantumbagel.autobahn.home.HomeController
 import dev.quantumbagel.autobahn.home.HomeFixture
 import dev.quantumbagel.autobahn.home.SurfaceIntent
 import dev.quantumbagel.autobahn.vehicle.automation.ActionSpec
-import dev.quantumbagel.autobahn.vehicle.automation.Allowance
 import dev.quantumbagel.autobahn.vehicle.automation.AutomationRule
+import dev.quantumbagel.autobahn.vehicle.automation.CarState
+import dev.quantumbagel.autobahn.vehicle.automation.Condition
 import dev.quantumbagel.autobahn.vehicle.automation.HoldReason
-import dev.quantumbagel.autobahn.vehicle.automation.Limits
-import dev.quantumbagel.autobahn.vehicle.automation.RunOutcome
 import dev.quantumbagel.autobahn.vehicle.automation.RunStatus
 import dev.quantumbagel.autobahn.vehicle.automation.Trigger
 import dev.quantumbagel.autobahn.vehicle.policy.DrivingDecision
 import dev.quantumbagel.autobahn.vehicle.policy.LinkEvent
+import dev.quantumbagel.autobahn.vehicle.replay.SyntheticDrives
 import dev.quantumbagel.autobahn.vehicle.replay.TimelinePlayer
 import dev.quantumbagel.autobahn.vehicle.signals.SignalRegistry
 import kotlinx.coroutines.CoroutineScope
@@ -252,7 +251,6 @@ class AssistantWiringTest {
         assertTrue(s.deps.editor() === s.home.controller.carEditor)
         assertEquals("your car display", s.deps.display())
         assertEquals(DisplayProfiles.WIDE_CAR, s.deps.profile())
-        assertEquals(mapOf("display" to "car"), s.deps.automation!!.actionPlace)
 
         // It stays the car's after Talk was closed there, until the phone asks or the car is gone.
         s.host.closeTalk()
@@ -261,7 +259,6 @@ class AssistantWiringTest {
         s.host.onCarGone()
         runCurrent()
         assertTrue(s.deps.editor() === s.home.controller.editor)
-        assertEquals(mapOf("display" to "phone"), s.deps.automation!!.actionPlace)
     }
 
     /** A tunnel, with the phone locked in a pocket: neither the model nor the app's window can be waited for. */
@@ -530,7 +527,8 @@ class AssistantWiringTest {
         runCurrent()
         val engine = s.host.engine
         val rule = AutomationRule(
-            id = "on-drive", name = "Park-only action", trigger = Trigger.StartedDriving(),
+            id = "on-drive", name = "Park-only action", trigger = Trigger.SignalCrossed("speed", Trigger.Direction.ABOVE, 10.0),
+            conditions = listOf(Condition.While(CarState.PARKED)),
             actions = listOf(ActionSpec(ScreenEditorActionExecutor.SWITCH_SCREEN, mapOf("name" to "Weekend"))),
         )
         engine.propose(rule)
@@ -563,7 +561,6 @@ class AssistantWiringTest {
             name = "Weekend screen when I park",
             trigger = Trigger.BecameParked(),
             actions = listOf(ActionSpec(ScreenEditorActionExecutor.SWITCH_SCREEN, mapOf("name" to "Weekend"))),
-            limits = Limits(cooldownMs = 0),
         )
         s.host.engine.propose(rule)
         s.host.refreshAutomations()
@@ -588,62 +585,7 @@ class AssistantWiringTest {
             RunStatus.EXECUTED,
             (runs.single() as dev.quantumbagel.autobahn.vehicle.automation.RunOutcome.Finished).record.status
         )
-
-        // The dry run against a bundled drive executes nothing and reports one would-be run.
-        s.host.onAutomationIntent(AutomationIntent.DryRun("on-park", SyntheticDrives.DRIVE.name))
-        runCurrent()
-        val report = s.host.automations.value.dryRun!!
-        assertTrue(report, report.contains("It would run once"))
         assertEquals(emptyList<String>(), s.platform.created)
-    }
-
-    /** The theme is one for both, and "the layout before" is each display's own: a rule still changes only its display. */
-    @Test
-    fun aRuleChangesThemeAndLayoutOnTheDisplayItIsForOnly() = runTest {
-        val s = Setup(this, temp.root.toPath())
-        s.home.controller.start()
-        s.host.start()
-        runCurrent()
-        val day = s.home.state.document!!.theme.copy(mode = ThemeMode.DAY)
-        s.home.send(EditIntent.SetTheme(day), EditIntent.SaveAs("Work"))
-        runCurrent()
-        s.home.send(EditIntent.SaveAs("Weekend"))
-        runCurrent()
-        s.home.connectCar()
-        s.car.value = CarStatus(CarLinkPhase.CONNECTED, DisplayProfiles.WIDE_CAR, "usb")
-        runCurrent()
-        s.home.sendOnCar(EditIntent.SwitchTo("Work"))
-        runCurrent()
-
-        suspend fun run(id: String, vararg actions: ActionSpec): RunStatus {
-            val rule = AutomationRule(
-                id = id, name = id, trigger = Trigger.StartedDriving(), actions = actions.toList(), limits = Limits(cooldownMs = 0),
-            )
-            s.host.engine.propose(rule)
-            s.host.engine.approve(rule.id, rule.fingerprint)
-            val player = TimelinePlayer(SyntheticDrives.DRIVE, s.home.vehicleClock, s.home.localMonitor, s.host.engine)
-            s.editorScope.launch { player.advanceBy(8_000) }
-            runCurrent()
-            s.host.engine.delete(rule.id)
-            return (player.outcomes.single() as RunOutcome.Finished).record.status
-        }
-        fun action(command: String, on: TalkSurfaceKind, vararg p: Pair<String, String>) =
-            ActionSpec(command, mapOf(*p) + DisplayActionExecutor.place(on), Allowance.ANY_STATE)
-
-        val status = run(
-            "car", action("set_theme", TalkSurfaceKind.CAR, "mode" to "night"), action("previous_screen", TalkSurfaceKind.CAR),
-        )
-        assertEquals(RunStatus.EXECUTED, status)
-        assertEquals(ThemeMode.NIGHT, s.home.onCar.document!!.theme.mode)
-        assertEquals("Weekend", s.home.onCar.document!!.activeScreen)
-        assertEquals(ThemeMode.DAY, s.home.state.document!!.theme.mode)
-        assertEquals("Weekend", s.home.state.document!!.activeScreen)
-
-        run("phone", action("set_theme", TalkSurfaceKind.PHONE, "mode" to "auto"), action("previous_screen", TalkSurfaceKind.PHONE))
-        assertEquals(ThemeMode.AUTO, s.home.state.document!!.theme.mode)
-        assertEquals("Work", s.home.state.document!!.activeScreen)
-        assertEquals(ThemeMode.NIGHT, s.home.onCar.document!!.theme.mode)
-        assertEquals("Weekend", s.home.onCar.document!!.activeScreen)
     }
 
     /** A car's own layout opens a moment after it connects, and is put away a moment after it is gone. */
@@ -657,7 +599,7 @@ class AssistantWiringTest {
         for ((id, trigger, name) in listOf(
             Triple("come", Trigger.CarConnected, "Drive"), Triple("go", Trigger.CarDisconnected, "Desk"),
         )) {
-            val switch = ActionSpec(ScreenEditorActionExecutor.SWITCH_SCREEN, mapOf("name" to name), Allowance.ANY_STATE)
+            val switch = ActionSpec(ScreenEditorActionExecutor.SWITCH_SCREEN, mapOf("name" to name))
             val rule = AutomationRule(id = id, name = id, trigger = trigger, actions = listOf(switch))
             s.host.engine.propose(rule)
             s.host.engine.approve(rule.id, rule.fingerprint)
@@ -689,12 +631,12 @@ class AssistantWiringTest {
     }
 
     /**
-     * A simulated drive in a debug build (design question D6): approved automations are dry-run, not carried out,
+     * A simulated drive in a debug build (design question D6): approved automations are not carried out,
      * unless the developer allows it. The drive is played into the live monitor as the app's SimulatedDrive does (no
      * engine of its own); only the host's ticker could run the rule.
      */
     @Test
-    fun aSimulatedDriveDryRunsAutomationsUnlessTheDeveloperAllowsRealOnes() = runTest {
+    fun aSimulatedDriveRunsNoAutomationUnlessTheDeveloperAllowsIt() = runTest {
         var real = false
         val s = Setup(this, temp.root.toPath(), live = { real }, tickMs = 250)
         s.home.controller.start()
@@ -709,7 +651,6 @@ class AssistantWiringTest {
         val rule = AutomationRule(
             id = "on-park", name = "Weekend when I park", trigger = Trigger.BecameParked(),
             actions = listOf(ActionSpec(ScreenEditorActionExecutor.SWITCH_SCREEN, mapOf("name" to "Weekend"))),
-            limits = Limits(cooldownMs = 0),
         )
         s.host.engine.propose(rule)
         s.host.engine.approve(rule.id, rule.fingerprint)
@@ -727,12 +668,6 @@ class AssistantWiringTest {
         drive()
         assertEquals("nothing carried out on a simulated drive", "Work", s.home.state.document!!.activeScreen)
         assertTrue(s.host.engine.explain("on-park")!!.lastRun == null)
-        s.host.dryRunForSimulation(SyntheticDrives.DRIVE)
-        runCurrent()
-        assertTrue(
-            "${s.host.simulationDryRun.value}",
-            s.host.simulationDryRun.value.single().contains("It would run once")
-        )
 
         real = true
         drive()

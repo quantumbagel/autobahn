@@ -136,8 +136,8 @@ Release builds are unsigned. See [the release guide](docs/RELEASE.md) for signin
 
 In a debug build, open **Settings → Health → Developer tools**:
 
-- **Simulated drive** starts parked, drives, stops at a light, parks again and disconnects. By default, you'll see what
-  automations would do without actually running them.
+- **Simulated drive** starts parked, drives, stops at a light, parks again and disconnects. Automations don't run during it
+  unless you turn that on.
 - **Simulated head unit** runs the real projection session, encoder and touch input inside the app. Choose **Connect
   without touch** to simulate a car with a knob instead of a touchscreen.
 - **Check signal only** and **Send to car for 20 s** test audio without saving a recording. Don't use Talk during the

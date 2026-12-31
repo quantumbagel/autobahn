@@ -17,7 +17,7 @@ Autobahn puts your own apps side by side, such as a map next to your music: on y
 - **Sets.** Apps that stand together stay together. Go back and forth between sets with one press, and save one under a name.
 - **Home** shows your apps while nothing is open.
 - **The edge** has the time, the next turn, what's playing, the last set, Talk and your apps. Pull a message, the next turn or a song out of it as a window.
-- **Automations,** such as opening your music whenever you park.
+- **Automations,** such as opening your music whenever you park, or a map when fuel is low, but only after six.
 
 ### In your car
 

@@ -190,7 +190,7 @@ class AutobahnTool(host: DashboardHost, log: EditLog, private val own: AutobahnP
         return edit(ctx, args, EditOp.SetDockPosition(DockPosition.valueOf(side.name)), facts, Said("The edge moved to the $word", outsideWords = false))
     }
 
-    /** On one display alone, as an automation's `set_theme` does it. The accent colour and text size stay as they are. */
+    /** On one display alone. The accent colour and text size stay as they are. */
     private suspend fun theme(mode: ThemeMode, ctx: ToolContext, args: ToolArgs, own: Map<String, JsonElement>): ToolResult {
         val editor = host.editor
         val before = editor.live
