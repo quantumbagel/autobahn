@@ -146,7 +146,6 @@ class FakePageOpener : PageOpener {
 class FakePlaces(places: List<PlaceRecord>, private val clock: Clock, private val latencyMs: Long = 150) :
     PlacesPort {
     val places = places.toMutableList()
-    override var available: Boolean = true
     val queries = ArrayList<Pair<String, String?>>()
 
     /** Why it answers nothing now. */
@@ -158,11 +157,10 @@ class FakePlaces(places: List<PlaceRecord>, private val clock: Clock, private va
     /** The positions that were sent along, one for each query. */
     val around = ArrayList<Here.At?>()
 
-    override suspend fun search(query: String, near: String?, limit: Int, here: Here.At?, openNow: Boolean, towards: NavDestination?): PlacesResponse {
+    override suspend fun search(query: String, near: String?, limit: Int, here: Here.At?, towards: NavDestination?): PlacesResponse {
         this.towards = towards
         queries += query to near
         around += here
-        if (!available) return PlacesResponse.Unavailable("offline")
         refuses?.let { return PlacesResponse.Unavailable(it) }
         delay(latencyMs)
         val t = terms(query)

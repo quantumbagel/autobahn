@@ -116,9 +116,16 @@ at every call. An app counts as "media browsable" only after its service has acc
 - It reports the typed `NavigationShown` and never reports guidance as observed.
 
 **`ports.OpenPlaces`** finds places without a key. It loads squares of the map (`TileId`, zoom 14) from OpenFreeMap, at most 4 at a time,
-and picks the places out itself, a ring at a time until nothing beyond could be nearer. Hours, addresses and cuisines come from
-Private.coffee's Overpass server by the places' numbers, within 2.5 s or not at all. OpenFreeMap's terms are about maps to look at and
-don't mention a search like this one. **Ask them, and tell Private.coffee, before a release that many people install.**
+and picks the places out itself, a ring at a time until nothing beyond could be nearer. Hours, addresses and cuisines come from other
+servers, by the places' numbers and within 3.5 s, or the answer says that they aren't known:
+
+1. **Private.coffee's Overpass server.** On 31 December 2026 about half of all requests got error 504, "too busy", within 0.4 s. Several machines answer there, and some
+   refuse. It made no difference how small the question was or which limits it named. After some 20 requests in 40 s it refused all (429). It asks for ten seconds of rest, and gets them.
+2. **Nominatim,** only where the first one fails, with one `/lookup` for each search. [Its policy](https://operations.osmfoundation.org/policies/nominatim/) allows **one request a second for all users
+   of an app together**, and an app has to be able to stop without an update. A phone keeps to one a second for itself, and after a 403, 418 or 429 it doesn't ask again for a day. Nothing counts all users together.
+
+Who enters the address of their own Overpass server (Settings, Assistant, Search) has it asked instead of both. OpenFreeMap's terms are about maps to look at and
+don't mention a search like this one. **Ask OpenFreeMap and Nominatim's operators, and tell Private.coffee, before a release that many people install.**
 
 **`ports.WeatherServices`**: Open-Meteo for forecasts and names of towns, and the US National Weather Service for warnings. Elsewhere than in
 US time zones the answer about warnings is null, which the tool never tells as "none". Open-Meteo's limits (10,000 calls a day) count by
@@ -143,33 +150,26 @@ and calls work.
 - **`ui.UiConfirmationPort`** states exactly what will happen, with No and the affirmative answer side by side. After 60 s without an answer it
   is No. Stop and End answer No at once. Closing Talk answers nothing: the question is there again when Talk is opened.
 
-## Search and places endpoint contracts
+## Searching the web
 
-Web and places are set up separately. Each is **Off** (the web in new installs), a direct service or **My own server**
-(`SearchMode.CUSTOM`). The web can also use the key of the AI service (`SearchMode.SERVICE`), and places OpenStreetMap (`SearchMode.OPEN`,
-the default). Every other service has its own key in the vault. Nothing falls back to another service.
+`SearchServices` asks one service, and no other one if that fails. By default (`WebSearch.AI_KEY`) it is the AI service, with the key that is there anyway, so nobody has to set anything up. The page
+says what that costs and who gets the search words. **OpenAI's and Google's keys can't do it, and neither can a server of one's own.** Then the page says so and offers the other two, and the model
+is told that there is no search. The person can also turn it off.
 
-A custom server's access token belongs to its address. Changing the address removes the token first, and the new address is saved only when
-the token is verified gone.
-
-Turning one on lets the model search during Talk, more than once per request, and each search can cost money. Results go back to the task
-provider, marked as outside text.
-
-| Direct service | Request | What is used |
+| Service | Request | What is used |
 | --- | --- | --- |
+| [Claude's web search tool](https://platform.claude.com/docs/en/agents-and-tools/tool-use/web-search-tool) | The Messages API, `claude-haiku-5-5`, `web_search_20250305` with one use | Title, URL, page age, and the first 150 characters of each passage it cites. Not what the model writes |
+| [OpenRouter's search tool](https://openrouter.ai/docs/guides/features/server-tools/web-search) (beta) | `anthropic/claude-haiku-5.5`, `openrouter:web_search` with the Exa engine, one use | Title, URL and excerpts. Not what the model writes, and no dates |
+| [SearXNG](https://docs.searxng.org/dev/search_api.html), on the person's own server | A form with `format=json` | Title, URL, its line or two of the page, and the date if known, which it rarely is |
 | [Tavily Search](https://docs.tavily.com/documentation/api-reference/endpoint/search) | Basic depth, up to 10 results, no generated answer. With fewer than three pages in the person's language it searches once more in all of them | Title, URL, a bounded snippet, the date if known |
 | [Tavily Extract](https://docs.tavily.com/documentation/api-reference/endpoint/extract) | One address, for a page the phone got no text from. Only while Tavily is the chosen search | The page's text and date |
-| [Claude's web search tool](https://platform.claude.com/docs/en/agents-and-tools/tool-use/web-search-tool) | The Messages API, the saved model, `web_search_20250305` with one use | Title, URL, page age, and the first 150 characters of each passage it cites. Not what the model writes |
-| [OpenRouter's search tool](https://openrouter.ai/docs/guides/features/server-tools/web-search) (beta) | The saved model, `openrouter:web_search` with the Exa engine, one use | Title, URL and excerpts. Not what the model writes, and no dates |
-| [Google Places Text Search (New)](https://developers.google.com/maps/documentation/places/web-service/text-search) | One page of at most 20 | The field mask: ID, name, address, Maps link and [regular opening periods](https://developers.google.com/maps/documentation/places/web-service/reference/rest/v1/places#OpeningHours) |
 
 All are limited to 400 characters of search words, 15 s (18 s where a model searches, 8 s for one page) and a 4 MiB answer, with no
 redirects. An error never repeats the service's own text.
 
-**Searching with the key of the AI service** (`ports/ServiceSearch.kt`) is a request of its own, with nothing of the conversation. The
-model's own sentences are thrown away, so a snippet always has the page's words, and [scores and numbers can be
-checked](../assistant/README.md#searching-reading-and-showing-the-web) against it. Read in the services' documentation on 30 December 2026.
-Claude's was tried through a proxy the day after, OpenRouter's never:
+**Searching with the key of the AI service** (`ports/ServiceSearch.kt`) is a request of its own, with nothing of the conversation. The service's small model always searches,
+whatever model answers: it found the same, for a quarter of the price. Its own sentences are thrown away, so a snippet always has the page's words, and [scores and numbers can be
+checked](../assistant/README.md#searching-reading-and-showing-the-web) against it. Claude's was tried through a proxy, OpenRouter's never:
 
 | Service | Works | Cost, besides the tokens |
 | --- | --- | --- |
@@ -178,9 +178,19 @@ Claude's was tried through a proxy the day after, OpenRouter's never:
 | OpenAI | **Left out.** It returns its model's words and no words of the pages, so no score could be checked. It wants links that can be pressed next to what is shown, and [the car has none](../DECISIONS.md) | $10 for 1,000 |
 | Google | **Left out.** The [terms](https://aistudio.google.com/docs/terms) want results unchanged, together with Google's own suggestions in HTML | 5,000 a month free on a paid account, then $14 for 1,000 |
 
-For these two, and any other address, the page offers Tavily: 1,000 searches a month free, then $8 for 1,000. Before you distribute a build,
-check the direct services' current terms (for Google Maps: attribution, storage, and passing results to a model), prices and key
-restrictions.
+**SearXNG** (`ports/SearxngSearch.kt`). The address is `https`, with or without `/search` at its end. The access is optional, and it goes to that address only: `name:password` becomes basic authentication, anything
+else a bearer token. A new address removes it first. SearXNG answers in JSON only if its `settings.yml` lists it:
+
+```yaml
+search:
+  formats: [html, json]
+```
+
+Without that it answers 403, and Autobahn says what to change. It also says when its limiter refuses (429), and when its engines are paused, which happens after some searches: DuckDuckGo and others then want to see a person.
+Its lines about a page are short. Reading the first three pages by itself with every search was tried and taken out again: 14 questions had the same answers without it, because the model has a page [read](#reading-a-page) where it needs one.
+
+**Tavily** gives 1,000 searches a month for free, then takes $8 for 1,000. Its [terms](https://www.tavily.com/terms) let it keep the searches and train AI on them, which the page says. They also forbid telling others how well it performs, so
+don't write that down here. Before you distribute a build, check the services' current terms, prices and key restrictions.
 
 ### Reading a page
 
@@ -193,63 +203,6 @@ restrictions.
 - **Limits:** 2 MB, 6 s to connect, 8 s of silence, 10 s in all. HTML and plain text only. Scripts don't run.
 - **If there is next to no text,** Tavily gets one try, if it is the chosen search. An address that was refused for where it leads goes to
   nobody.
-
-### Custom JSON
-
-Both endpoints take a `POST` with `Content-Type: application/json` at an `https` URL (in debug builds also `http://localhost/...` or
-`http://127.0.0.1/...`). `Authorization: Bearer <token>` is sent only if the user stored a token for that address. A non-2xx or non-JSON
-answer, or one without the list, is reported as unavailable. Nothing is repaired or guessed.
-
-Web search request: `{"query": "why do leaves turn red", "limit": 5}`. If the search is narrowed, it also has any of `"news": true`,
-`"days": 7`, `"site": "example.org"`, `"country": "US"` and `"language": "en"`. Answer:
-
-```json
-{
-  "service": "my-metasearch",
-  "results": [
-    {
-      "title": "Why leaves change colour",
-      "url": "https://botany.example.org/leaves",
-      "snippet": "...",
-      "published": "2026-10-01T08:00:00Z"
-    }
-  ]
-}
-```
-
-`published` (ISO-8601) or `published_at_ms` are optional. `snippet` should be the page's own words: scores are checked against it. A result
-without a title or an `http(s)` URL is dropped.
-
-Places request: `{"query": "botanical gardens", "near": "Columbus, Ohio", "limit": 10}`. `near` may be null. If the user wants what is near
-them, it is, and `"latitude"` and `"longitude"` (two decimals) are there. `"open_now": true` is there if the place should be open; Autobahn
-checks the hours itself too. Answer:
-
-```json
-{
-  "service": "my-places-proxy",
-  "places": [
-    {
-      "id": "garden-a",
-      "name": "Example Botanical Garden",
-      "address": "1 Park Road",
-      "latitude": 39.96,
-      "longitude": -83.0,
-      "category": "garden",
-      "source_url": "https://places.example.org/garden-a",
-      "hours": {
-        "saturday": {
-          "status": "open",
-          "intervals": [{ "opens": "09:00", "closes": "17:00" }]
-        },
-        "sunday": { "status": "closed" }
-      }
-    }
-  ]
-}
-```
-
-`id`, `name` and an `http(s)` `source_url` are required. `status` is `open`, `closed` or `unknown`. Times are `HH:MM`; `24:00` may close, and
-`+1` marks the next day (`"02:00+1"`). A weekday that is missing or malformed is **unknown** for that day only.
 
 ## What each setting and permission enables
 

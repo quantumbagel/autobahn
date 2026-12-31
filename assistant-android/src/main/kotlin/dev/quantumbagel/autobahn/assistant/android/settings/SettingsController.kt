@@ -40,11 +40,10 @@ import kotlinx.coroutines.withTimeoutOrNull
 
 enum class SettingsPage { MAIN, SAYINGS, READY, VOICE, PROVIDER, SEARCH, ASKING, MEMORY, PRIVACY }
 
-enum class EndpointField { PROVIDER, SEARCH, PLACES }
+enum class EndpointField { PROVIDER, SEARCH, HOURS }
 
-enum class CredentialField {
-    PROVIDER_KEY, SEARCH_TOKEN, PLACES_TOKEN, TAVILY_KEY, GOOGLE_PLACES_KEY,
-}
+/** [SEARCH_TOKEN]: for the person's own SearXNG. */
+enum class CredentialField { PROVIDER_KEY, SEARCH_TOKEN, TAVILY_KEY }
 
 enum class SearchKind(val sample: String) { WEB("lunar eclipse"), PLACES("public libraries in London") }
 
@@ -152,14 +151,9 @@ sealed interface SettingsIntent {
 
     data class RemoveCredential(val field: CredentialField) : SettingsIntent
 
-    data class SetSearchMode(val kind: SearchKind, val mode: SearchMode) : SettingsIntent
+    data class SetWebSearch(val by: WebSearch) : SettingsIntent
 
     data class TestSearch(val kind: SearchKind) : SettingsIntent
-
-    /** Web search in one step: save [key] (blank: there is one, or none is needed), choose [mode] and try it. */
-    data class UseWebSearch(val mode: SearchMode, val key: String = "") : SettingsIntent {
-        override fun toString(): String = "UseWebSearch(mode=$mode, key=<redacted>)"
-    }
 
     data class SetVoice(val voice: String?) : SettingsIntent
 
@@ -269,7 +263,7 @@ class SettingsController(
 
     fun onIntent(intent: SettingsIntent) {
         if (intent is SettingsIntent.Open || intent is SettingsIntent.SetEndpoint || intent is SettingsIntent.SetCredential ||
-            intent is SettingsIntent.RemoveCredential || intent is SettingsIntent.SetSearchMode || intent is SettingsIntent.SetEnabled ||
+            intent is SettingsIntent.RemoveCredential || intent is SettingsIntent.SetWebSearch || intent is SettingsIntent.SetEnabled ||
             intent is SettingsIntent.SetModel || intent is SettingsIntent.Connect
         ) cancelProbe()
         when (intent) {
@@ -290,22 +284,8 @@ class SettingsController(
                 }
             }
 
-            is SettingsIntent.SetSearchMode -> change {
-                when (intent.kind) {
-                    SearchKind.WEB -> it.copy(webMode = intent.mode)
-                    SearchKind.PLACES -> it.copy(placesMode = intent.mode)
-                }
-            }
-
+            is SettingsIntent.SetWebSearch -> change { it.copy(webSearch = intent.by) }
             is SettingsIntent.TestSearch -> runProbe(intent.kind)
-            is SettingsIntent.UseWebSearch -> {
-                if (intent.key.isNotBlank()) onIntent(SettingsIntent.SetCredential(CredentialField.TAVILY_KEY, intent.key.trim()))
-                if (intent.key.isBlank() || state.value.credentialProblem?.first != CredentialField.TAVILY_KEY) {
-                    onIntent(SettingsIntent.SetSearchMode(SearchKind.WEB, intent.mode))
-                    if (state.value.searchConfigured(SearchKind.WEB)) runProbe(SearchKind.WEB)
-                }
-            }
-
             is SettingsIntent.SetEnabled -> change { it.copy(enabled = intent.on) }
             is SettingsIntent.SetEndpoint -> setEndpoint(intent.field, intent.url)
             is SettingsIntent.Connect -> connect(intent.endpoint.trim(), intent.model.trim(), intent.key.trim())
@@ -323,7 +303,7 @@ class SettingsController(
                 if (intent.field == CredentialField.PROVIDER_KEY &&
                     (state.value.taskAddressBlocked || EndpointField.PROVIDER in state.value.endpointProblems)
                 ) return
-                val address = store.state.value.searchAddress(intent.field)
+                val address = store.state.value.searchEndpoint.takeIf { intent.field == CredentialField.SEARCH_TOKEN }
                 if (address != null && !EndpointPolicy.isAllowed(address)) return
                 // The address is on disk before its key, or a restart could find the new key beside the old address.
                 val problem = if (address != null && !store.flush()) SecretProblem.STORAGE else try {
@@ -486,13 +466,9 @@ class SettingsController(
             )
         }
         if (problem != null || blocked) return
-        val token = when (field) {
-            EndpointField.PROVIDER -> null
-            EndpointField.SEARCH -> CredentialField.SEARCH_TOKEN
-            EndpointField.PLACES -> CredentialField.PLACES_TOKEN
-        }
         // A token was given for its address only. Until it is verified gone, the old address stays.
-        if (token != null && store.state.value.searchAddress(token)?.trim() != t) {
+        if (field == EndpointField.SEARCH && store.state.value.searchEndpoint.trim() != t) {
+            val token = CredentialField.SEARCH_TOKEN
             val vault = vaults.getValue(token)
             if (vault.state.value != VaultState.Empty) vault.remove()
             val gone = vault.state.value == VaultState.Empty
@@ -507,13 +483,12 @@ class SettingsController(
                 return onChanged(store.state.value)
             }
         }
-        if (token == null) mutable.update { it.copy(lastTestFailure = null) }
+        if (field == EndpointField.PROVIDER) mutable.update { it.copy(lastTestFailure = null) }
         change {
             when (field) {
                 EndpointField.PROVIDER -> it.copy(provider = it.provider.copy(endpoint = t))
-
                 EndpointField.SEARCH -> it.copy(searchEndpoint = t)
-                EndpointField.PLACES -> it.copy(placesEndpoint = t)
+                EndpointField.HOURS -> it.copy(hoursEndpoint = t)
             }
         }
     }

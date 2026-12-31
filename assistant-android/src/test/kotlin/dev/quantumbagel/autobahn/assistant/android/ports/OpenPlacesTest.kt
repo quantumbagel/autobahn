@@ -41,6 +41,9 @@ class OpenPlacesTest {
     private var tags: String? = """{"elements":[
         {"type":"way","id":1,"tags":{"addr:housenumber":"12","addr:street":"Example Street","addr:city":"Columbus","opening_hours":"Mo-Fr 06:00-22:00; Sa,Su off"}},
         {"type":"node","id":4,"tags":{"opening_hours":"sunrise-sunset"}},{"type":"node","id":8,"tags":{"cuisine":"mexican;tex-mex"}}]}"""
+    private var lookup: String? = null
+    private var own = ""
+    private var now = 1_000L
     private var broken: ByteArray? = null
     private var down = false
 
@@ -53,6 +56,7 @@ class OpenPlacesTest {
         override suspend fun get(url: String, headers: Map<String, String>): HttpResponse {
             sent += HttpRequest(url, headers, "")
             if (down) throw IOException("no route")
+            if ("nominatim" in url) return lookup?.let { HttpResponse(200, it) } ?: HttpResponse(403, "blocked")
             return HttpResponse(200, index)
         }
 
@@ -65,7 +69,7 @@ class OpenPlacesTest {
         override suspend fun postStreaming(request: HttpRequest, onLine: suspend (String) -> Unit): Int = error("not here")
     }
     private val towns = HashMap<String, Spot>()
-    private val open = OpenPlaces({ http }, { WeatherAnswer.Found(listOfNotNull(towns[it])) }, Clock { 1_000 }, clientName("1.2"), { "en" }, EmptyCoroutineContext)
+    private val open = OpenPlaces({ http }, { WeatherAnswer.Found(listOfNotNull(towns[it])) }, Clock { now }, clientName("1.2"), { own }, { "en" }, EmptyCoroutineContext)
 
     // ---- a tile, as the format has it: field and type, then a number or a length and that much
 
@@ -97,7 +101,7 @@ class OpenPlacesTest {
         return message(3 to message(15 to 2L, 1 to "building", 2 to message(1 to 7L)), 3 to poi)
     }
 
-    private suspend fun ask(query: String, near: String? = null, from: Here.At? = here, towards: NavDestination? = null) = open.search(query, near, 5, from, false, towards)
+    private suspend fun ask(query: String, near: String? = null, from: Here.At? = here, towards: NavDestination? = null) = open.search(query, near, 5, from, towards)
 
     private suspend fun names(query: String, near: String? = null, from: Here.At? = here, towards: NavDestination? = null) =
         (ask(query, near, from, towards) as PlacesResponse.Results).places.map { it.name }
@@ -137,6 +141,36 @@ class OpenPlacesTest {
         assertTrue(unsure.places.isEmpty() && unsure.doubt != null)
         val fuel = busy.ask("gas station") as PlacesResponse.Results
         assertTrue("too busy means unknown", fuel.places.first().hours == null && fuel.noHours)
+    }
+
+    @Test
+    fun whereTheHoursServerIsTooBusyNominatimIsAskedOnceASecondAndNeverAgainThatDayIfItSaysNo() = runTest {
+        fun asked(where: String) = sent.count { where in it.url }
+        tags = null
+        lookup = """[{"osm_type":"way","osm_id":1,"address":{"house_number":"12","road":"Example Street","town":"Columbus"},"extratags":{"opening_hours":"Mo-Fr 06:00-22:00"}},
+            {"osm_type":"node","osm_id":2,"address":{"road":"Only Near It"},"extratags":null}]"""
+        val found = ask("gas station") as PlacesResponse.Results
+        assertEquals("12 Example Street, Columbus" to DayHours.Open(listOf(OpenInterval(360, 1320))), found.places.first().let { it.address to it.hours!!.on(DayOfWeek.MONDAY) })
+        assertEquals("the nearest street is no address", "", found.places.last().address)
+        assertFalse(found.noHours)
+        val request = sent.last()
+        assertEquals("https://nominatim.openstreetmap.org/lookup?osm_ids=W1,N2&format=jsonv2&extratags=1&addressdetails=1", request.url)
+        assertEquals("Autobahn/1.2 (+https://github.com/quantumbagel/autobahn)", request.headers["User-Agent"])
+
+        lookup = null
+        val before = testScheduler.currentTime
+        assertTrue((ask("pharmacy") as PlacesResponse.Results).noHours)
+        assertEquals("a second after the last one", 1_000, testScheduler.currentTime - before)
+        assertEquals("it wanted to be left alone for ten seconds", 1, asked("private.coffee"))
+        now += 60 * 60_000
+        assertTrue((ask("Target") as PlacesResponse.Results).noHours)
+        assertEquals("Private.coffee is tried again, and Nominatim, which said no, isn't", 2 to 2, asked("private.coffee") to asked("nominatim"))
+
+        val home = OpenPlacesTest().apply { own = "https://maps.example.test/api/" }
+        assertFalse((home.ask("gas station") as PlacesResponse.Results).noHours)
+        home.tags = null
+        assertTrue((home.ask("pharmacy") as PlacesResponse.Results).noHours)
+        assertEquals("who has a server of their own asks nobody else", setOf("https://maps.example.test/api/interpreter"), home.sent.filter { "openfreemap" !in it.url }.map { it.url }.toSet())
     }
 
     @Test

@@ -21,7 +21,7 @@ location, storage or camera permission, none to read text messages or the call l
 
 | Permission | From | What it is for, and when it is first used |
 | --- | --- | --- |
-| `INTERNET` | `:car`, `:assistant-android` | Local TCP to the car during wireless projection. Requests to the AI, search and places services you configured and to the [open ones for the weather and places](#weather-and-places-near-you), when the assistant is on or you test a connection, and to the site of a web page the assistant reads for you |
+| `INTERNET` | `:car`, `:assistant-android` | Local TCP to the car during wireless projection. Requests to the AI and search services you configured and to the [open ones for the weather and places](#weather-and-places-near-you), when the assistant is on or you test a connection, and to the site of a web page the assistant reads for you |
 | `RECORD_AUDIO` | `:assistant-android` | Speech input. Android asks the first time you press Talk with the assistant on, answer a message by voice, or tap **Allow** in Settings → Setup or on **Ready for the car**. Never because of something you did in the car. While projecting, the car's microphone is used instead |
 | `READ_CONTACTS` | `:assistant-android` | Finds who you name when you ask the assistant to call or write to somebody. Read for that request, compared on the phone and not kept |
 | `CALL_PHONE`, `ANSWER_PHONE_CALLS` | `:assistant-android` | Places a call you asked for, and answers, declines or ends one where the call's notification has no button for it. Never an emergency number |
@@ -142,7 +142,7 @@ Everything is private to the app. An unreadable file is moved aside, never delet
 | Whether Autobahn opens when charging starts | Preferences `autobahn-mounted` | |
 | Saved places, and the last eight you went to without saving | `files/places/places.json` | Address or position. Ask the assistant to correct, rename or forget one, or to clear the recent ones |
 | Projection identity | `noBackupFilesDir/car-identity/` | Encrypted; its key is in Android Keystore. See [credentials](#how-the-credentials-are-stored) |
-| AI provider key, search and places keys and tokens | `noBackupFilesDir/assistant/vault-<name>.bin` | One encrypted file and one Keystore key per credential |
+| AI provider key, search key and access | `noBackupFilesDir/assistant/vault-<name>.bin` | One encrypted file and one Keystore key per credential |
 | Assistant settings, per-app grants, your choices in **When to ask** and **Privacy**, preferences you chose to keep | Preferences and `noBackupFilesDir` | Endpoint and model name are not secrets; keys and tokens are never stored here |
 | What you call somebody, and how often you wrote to or called a contact with the assistant | `noBackupFilesDir/assistant/people.json` | A contact's name and Android's key for it. No number and no message. See and delete it in Settings → Assistant → Memory. Never exported, or sent to a provider |
 | Ways through apps that worked, so that the next time needs no AI provider | `noBackupFilesDir/assistant/ways.json` | The app, its version, when it was last used, and a sentence and steps such as "play … season … in …". Only words from a fixed list in Autobahn can be in them, never yours or an app's. Which apps are listed shows what you ask for by voice. Kept without asking you. **Forget everything** in Settings → Assistant → Memory deletes them. Never exported, or sent to a provider |
@@ -194,7 +194,7 @@ Nothing goes to a provider until you turn the assistant on or test the connectio
 | Setting or permission | How you turn it on | What leaves the phone |
 | --- | --- | --- |
 | None (default) | Nothing to do | Nothing. No session, HTTP port, recognizer, speech engine, media connection or accessibility listener exists |
-| Assistant on, with a provider | Settings → Assistant: an endpoint, a model and a key | Your words, instructions, the date, time zone and phone language, what is open on the display you ask from (the app in each window, in your other sets and put away), the names of your saved layouts, selection and kept preferences go to the provider you chose. So do the results of the tools it uses: installed apps by name and package, car readings, web results, and private data of the kinds you [let go there](#private-data-by-kind). Queries go to the search and places endpoints you configured. Search terms go to media apps on the phone. A page it reads for you is fetched [from its site](#web-pages) |
+| Assistant on, with a provider | Settings → Assistant: an endpoint, a model and a key | Your words, instructions, the date, time zone and phone language, what is open on the display you ask from (the app in each window, in your other sets and put away), the names of your saved layouts, selection and kept preferences go to the provider you chose. So do the results of the tools it uses: installed apps by name and package, car readings, web results, and private data of the kinds you [let go there](#private-data-by-kind). Web searches go to [the service that searches](#web-pages). Search terms go to media apps on the phone. A page it reads for you is fetched [from its site](#web-pages) |
 | Android speech (default) | `RECORD_AUDIO`; Android asks when you first press Talk | Audio stays on the phone if an on-device recognizer is available. Otherwise it goes to the installed recognition service, under its terms. Recognized text goes to the provider, [sometimes a moment before you are done](#words-sent-early) |
 | Listening after a question | With the assistant on, only after you asked it something by voice | As for Android speech. The microphone opens once by itself for the answer to a question the assistant asked aloud, with Talk's sound and sign, while Talk is open on a screen. It closes after 8 s of silence. It never opens for anything else |
 | Timers, reminders, lists and notes | Nothing to turn on | Plain English requests such as "timer for ten minutes" stay on the phone. For others, what your AI service needs of them, unless **Lists, notes and reminders** is off under **Privacy** |
@@ -232,15 +232,16 @@ Your AI service answers better when it has what a request is about, so results m
 These services get a request when you ask the assistant something that needs them, and nothing else about you: no name, account or key of Autobahn's. As with any request, they see your IP address. The weather services and the open map services also learn which app
 asks: `User-Agent: Autobahn/<version> (+https://github.com/quantumbagel/autobahn)`. It says nothing of you, your phone or its language.
 
-| Service | What it gets | When | Terms, read 2026-12-30 |
+| Service | What it gets | When | Terms, read 2026-12-31 |
 | --- | --- | --- | --- |
 | [Open-Meteo](https://open-meteo.com/en/terms), forecast | A position rounded to two decimals, about a kilometer: where you are, a saved place, or your route's destination | You ask about the weather. If a route that Autobahn started leads more than 30 km away, it asks for the destination too | Free without advertising or subscriptions. Its logs can hold coordinates, for 90 days |
 | Open-Meteo, names of towns | The name of the town you said, or the town in the address of a saved place, a found place or a calendar event. Never the street or the event | You name a town, or a place or an event that has an address but no position, or look for places on the way to one | The same |
 | [US National Weather Service](https://www.weather.gov/documentation/services-web-api) | The same rounded position | With every weather request about a place in the US | Free for any use |
-| [OpenFreeMap](https://openfreemap.org/tos/), for places if you chose no other service | Which squares of the map to send, each about 2 km wide: 9 or more around you, around the town you named, or towards your route's destination. Never what you look for | You search for places. **OpenStreetMap** under Settings, Assistant, Search is its switch | No limit on requests, commercial use allowed. It says that it keeps [no IP addresses or addresses of tiles](https://openfreemap.org/privacy/) in its access logs. Cloudflare delivers the tiles |
+| [OpenFreeMap](https://openfreemap.org/tos/), for places | Which squares of the map to send, each about 2 km wide: 9 or more around you, around the town you named, or towards your route's destination. Never what you look for | You search for places | No limit on requests, commercial use allowed. It says that it keeps [no IP addresses or addresses of tiles](https://openfreemap.org/privacy/) in its access logs. Cloudflare delivers the tiles |
 | [Private.coffee](https://overpass.private.coffee/), for their opening hours, addresses and cuisines | The OpenStreetMap numbers of up to 15 places that were found, or 40 if you asked for a cuisine. They show the area and the kind of place | After such a search | Free for any project. It says that it keeps a shortened IP address for up to 48 hours, and not the numbers |
-| Your places service, if you set one up | Search words, an area you named, and where you are, rounded the same way, only if you asked for something near you or on your way | You search for places | Your own agreement with it |
-| Your map app | The words of a search, or a route with all its stops | You ask for a route, or a search for places doesn't work or is turned off | On your phone |
+| [Nominatim](https://operations.osmfoundation.org/policies/nominatim/), OpenStreetMap's own service, for the same | The same numbers | If Private.coffee has no time, which is often | One request a second for all users of an app together. If it turns Autobahn away, your phone doesn't ask it again for a day. [Its privacy policy](https://wiki.osmfoundation.org/wiki/Privacy_Policy) |
+| Your own Overpass server, if you enter its address | The same numbers | After such a search, instead of the two above | Your own |
+| Your map app | The words of a search, or a route with all its stops | You ask for a route, or a search for places doesn't work | On your phone |
 
 Answers are kept in memory for a while (a forecast for 20 minutes, warnings for 2, squares of the map for an hour), never in a file.
 
@@ -304,7 +305,8 @@ By default it asks before it sends, calls, deletes, forgets or replaces somethin
 | **Where it can't lead** | Only `https` addresses on the internet are read. Your phone, your home network and the car's are refused, also if a site redirects there |
 | **Who else gets it** | The page's text goes to your AI service, marked as somebody else's words. If the phone gets no text and you search with Tavily, Tavily gets the address and fetches the page |
 | **What is kept** | The text of the last four pages, in memory, for at most 15 minutes. Nothing on disk |
-| **Searching with your AI service's key** | A request of its own to that service, with the search words, today's date, your language and what else narrows the search. Nothing of your conversation |
+| **Searching** | With a key for Claude or OpenRouter it is on from the start, and that service gets the search. You can choose SearXNG or Tavily instead under Settings, Assistant, Search, or turn it off. No other key can search, and Autobahn says so |
+| **What a search has in it** | The search words, today's date, your language and what else narrows the search. Nothing of your conversation. With OpenRouter, Exa gets it too. Your own SearXNG passes the search on to other search engines. Tavily's [terms](https://www.tavily.com/terms) let it keep your searches and train AI on them |
 | **Open** | On the phone, your browser gets the address and loads the page with its own cookies and settings |
 
 #### Providers and connections
@@ -313,7 +315,7 @@ By default it asks before it sends, calls, deletes, forgets or replaces somethin
 - Requests use HTTPS (plain HTTP only to loopback, in debug builds). Autobahn never switches to another provider by itself.
 - **Answers are read aloud by the phone's speech engine,** in the voice chosen there or in Settings → Assistant → Voice. If that is a network voice, the engine's own service gets the words. **Hear it** never uses such a voice.
 - **No sound goes from Autobahn to an internet service.** The microphone's sound goes only to Android's speech recognition on this phone. The installed recognition service may use its own servers.
-- **Autobahn's own requests go to Google only if** you chose Gemini chat as your provider, entered a Google address yourself, or chose Google Places for places.
+- **Autobahn's own requests go to Google only if** you chose Gemini chat as your provider or entered a Google address yourself.
 
 **The car's microphone.** While you speak, Autobahn keeps the request in memory, up to 30 seconds, and passes it to the recognizer through an in-memory pipe. No audio file is stored. If the on-device recognizer lacks your language, the installed recognition service gets the same
 audio; Settings → Assistant → Voice says at any time who hears you. A recognizer that ignores the supplied audio might open the phone's own microphone: what it reports before it has read from the pipe is refused, and it is released.
@@ -323,7 +325,7 @@ audio; Settings → Assistant → Voice says at any time who hears you. A recogn
 **Removing access.** If you turn off screen sharing or a kind of private data, or change a preference on the Memory page, Talk ends and drops previous messages, including replies that might quote the removed data. None of this retracts what a provider already received. **Forget
 everything** also removes the assistant's own damaged preference files set aside for recovery.
 
-**Tested so far.** Of the services at their makers' own addresses only Gemini has been used live, and for searching the web Tavily. The others and the places endpoints remain unverified.
+**Tested so far.** Of the services at their makers' own addresses only Gemini has been used live, and for searching the web Tavily. Claude, with its search, was used through a proxy, and SearXNG on a computer. The others remain unverified.
 
 ### Words sent early
 
@@ -356,7 +358,7 @@ session re-imports and validates the identity, and destroys its copy when it end
 The PKCS#12 passphrase never becomes a `String` in Autobahn's code, is not put in saved instance state, and its array is wiped, also when the import is rejected. **The practical limit:** the characters reach the field through the keyboard's input connection, which makes `String`s in this
 process (and in the keyboard's). They stay on the heap until collected.
 
-**AI credentials.** The provider key and the search and places keys and tokens are separate credentials, each encrypted with AES-256-GCM under its own non-exportable Keystore key.
+**AI credentials.** The provider key, the key for Tavily and the access to your SearXNG are separate credentials, each encrypted with AES-256-GCM under its own non-exportable Keystore key.
 
 - **On screen,** settings show at most the last four characters and never more than a quarter of the value.
 - **In use,** a key is decrypted only for the duration of a request, and the buffer is wiped afterwards. It is sent only to the endpoint you configured and redacted from request `toString`. A request whose stored token cannot be opened fails instead of being sent without it.

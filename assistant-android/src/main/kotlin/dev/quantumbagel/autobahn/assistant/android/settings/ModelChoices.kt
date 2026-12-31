@@ -17,14 +17,14 @@ internal enum class TaskPreset(
     val suggestions: List<String>,
     /** Where the provider's own site makes a key; null where only the person knows. */
     val keyPage: String? = null,
-    /** Its key can search the web for Autobahn, too: `ports/ServiceSearch.kt`, with the reasons why others can't. */
-    val searches: Boolean = false,
+    /** What searches the web with its key, whatever model answers. Null where the key can't: `ports/ServiceSearch.kt` has the reasons. */
+    val searchModel: String? = null,
 ) {
     CLAUDE(
         "https://api.anthropic.com/v1/chat/completions",
         listOf("claude-sonnet-5-6", "claude-haiku-5-5"),
         "https://console.anthropic.com/settings/keys",
-        searches = true,
+        searchModel = "claude-haiku-5-5",
     ),
     OPENAI(
         "https://api.openai.com/v1/chat/completions",
@@ -40,7 +40,7 @@ internal enum class TaskPreset(
         "https://openrouter.ai/api/v1/chat/completions",
         listOf("anthropic/claude-sonnet-5.6", "anthropic/claude-haiku-5.5", "openai/gpt-6-luna"),
         "https://openrouter.ai/settings/keys",
-        searches = true,
+        searchModel = "anthropic/claude-haiku-5.5",
     ),
     CUSTOM(null, listOf("qwen3:8b", "llama3.1:8b"));
 
@@ -60,35 +60,18 @@ internal fun modelNote(id: String): Int? = when (plainModelName(id).replace('.',
     else -> null
 }
 
-/** The saved address a search token was given for; null for every other credential. */
-internal fun AssistantSettings.searchAddress(field: CredentialField): String? = when (field) {
-    CredentialField.SEARCH_TOKEN -> searchEndpoint
-    CredentialField.PLACES_TOKEN -> placesEndpoint
-    else -> null
-}
-
-internal fun AssistantSettings.searchMode(kind: SearchKind): SearchMode =
-    if (kind == SearchKind.WEB) webMode else placesMode
-
-/** Whether the chosen service has what it needs. False while none is chosen. */
-internal fun AssistantSettingsUiState.searchConfigured(kind: SearchKind): Boolean {
-    val web = kind == SearchKind.WEB
-    return when (settings.searchMode(kind)) {
-        SearchMode.OFF -> false
-        SearchMode.CUSTOM -> EndpointPolicy.isAllowed(if (web) settings.searchEndpoint else settings.placesEndpoint) &&
-                (if (web) EndpointField.SEARCH else EndpointField.PLACES) !in endpointProblems
-
-        SearchMode.SERVICE -> web && canSearchWithProvider
-        SearchMode.OPEN -> !web
-
-        SearchMode.DIRECT ->
-            credentials[if (web) CredentialField.TAVILY_KEY else CredentialField.GOOGLE_PLACES_KEY] is VaultState.Configured
+/** Whether the web can be searched as things are set up. */
+internal val AssistantSettingsUiState.searchesWeb: Boolean
+    get() = when (settings.webSearch) {
+        WebSearch.AI_KEY -> searchesWithKey
+        WebSearch.SEARXNG -> EndpointPolicy.isAllowed(settings.searchEndpoint) && EndpointField.SEARCH !in endpointProblems
+        WebSearch.TAVILY -> credentials[CredentialField.TAVILY_KEY] is VaultState.Configured
+        WebSearch.OFF -> false
     }
-}
 
 /** The key the person has for the AI service can search the web as well. */
-internal val AssistantSettingsUiState.canSearchWithProvider: Boolean
-    get() = taskConfigured && TaskPreset.forEndpoint(settings.provider.endpoint)?.searches == true
+internal val AssistantSettingsUiState.searchesWithKey: Boolean
+    get() = taskConfigured && TaskPreset.forEndpoint(settings.provider.endpoint)?.searchModel != null
 
 internal val AssistantSettingsUiState.taskConfigured: Boolean
     get() = settings.provider.target() != null && credentials[CredentialField.PROVIDER_KEY] is VaultState.Configured

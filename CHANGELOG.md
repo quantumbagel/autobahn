@@ -52,4 +52,4 @@ Android 12 or later, and [Shizuku](https://shizuku.rikka.app) or a computer to t
 - Talk in the car needs Android 13. Without a network, only simple commands in English work.
 - When your phone locks, the apps in the car stop until you unlock it, also maps. It doesn't lock itself while the car shows Autobahn, unless you turn off **Keep the screen on**. Whoever holds it can use it then.
 - There's no backup. When you set up a new phone from your old one, Android can copy your layouts, places, timers and lists. The rest you set up again.
-- Weather warnings are for the US only. Many places have no opening hours.
+- Official weather warnings are for the US only. Many places have no opening hours.

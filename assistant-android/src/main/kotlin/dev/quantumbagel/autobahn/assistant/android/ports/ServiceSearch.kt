@@ -13,7 +13,6 @@ import dev.quantumbagel.autobahn.assistant.port.WebHit
 import dev.quantumbagel.autobahn.assistant.port.WebSearchPort
 import dev.quantumbagel.autobahn.assistant.port.WebSearchResponse
 import dev.quantumbagel.autobahn.assistant.provider.chat.HttpPort
-import dev.quantumbagel.autobahn.assistant.provider.chat.reasoningEffort
 import dev.quantumbagel.autobahn.assistant.web.WebTimes
 import dev.quantumbagel.autobahn.core.Clock
 import kotlinx.serialization.json.JsonArray
@@ -24,7 +23,8 @@ import java.util.Locale
 
 // Searching with the key of the AI service the person has. One request of its own that holds the search words, the day and what
 // narrows the search, and nothing of the conversation. What the service's model writes is thrown away: only the pages it found and their own
-// words are kept, so that a score or a number can be checked against them.
+// words are kept, so that a score or a number can be checked against them. It is always the service's small model that searches (TaskPreset.searchModel):
+// it found the same as the large one, for a quarter of the price. The answer is written by the model the person chose.
 //
 // Read on 30 December 2026. Not here, and why (assistant-android/README.md has more): Google's search isn't in the free tier, and its terms want
 // the results shown unchanged with Google's own suggestions. OpenAI's returns its model's words and no words of the pages, and wants links that can be
@@ -73,23 +73,23 @@ private class Finds {
  * assistant uses otherwise has no such tool. The basic version of it runs with every model and starts nothing else.
  * https://platform.claude.com/docs/en/agents-and-tools/tool-use/web-search-tool
  */
-internal class ClaudeSearch(http: HttpPort, private val model: () -> String, key: CredentialVault, private val clock: Clock) : WebSearchPort {
+internal class ClaudeSearch(http: HttpPort, key: CredentialVault, private val clock: Clock) : WebSearchPort {
     private val call = JsonEndpoint(
         http, { "https://api.anthropic.com/v1/messages" }, key, "Claude", requiresKey = true, timeoutMs = MODEL_MS, page = "Provider",
     ) { mapOf("x-api-key" to it, "anthropic-version" to "2026-10-21") }
-    override val available get() = call.configured && model().isNotBlank()
+    override val available get() = call.configured
 
     override suspend fun search(query: String, limit: Int, scope: SearchScope): WebSearchResponse {
         val tool = obj("type" to "web_search_20250305", "name" to "web_search", "max_uses" to 1) + scope.site?.let { obj("allowed_domains" to listOf(it)) }.orEmpty()
         val body = JsonObject(
             obj(
-                "model" to model(), "max_tokens" to 4_096, "tools" to JsonArray(listOf(JsonObject(tool))),
+                "model" to TaskPreset.CLAUDE.searchModel, "max_tokens" to 4_096, "tools" to JsonArray(listOf(JsonObject(tool))),
                 "messages" to JsonArray(listOf(obj("role" to "user", "content" to question(query, limit, scope, clock)))),
-                // Only for models known to take it.
-            ) + if (model() in TaskPreset.CLAUDE.suggestions) obj("output_config" to obj("effort" to "low")) else obj(),
+                "output_config" to obj("effort" to "low"),
+            ),
         )
         val root = when (val out = call.call(body)) {
-            JsonEndpoint.Outcome.NotConfigured -> return WebSearchResponse.Unavailable(JsonWebSearch.NOT_CONFIGURED)
+            JsonEndpoint.Outcome.NotConfigured -> return WebSearchResponse.Unavailable(NOT_SET_UP)
             is JsonEndpoint.Outcome.Failed -> return WebSearchResponse.Unavailable(
                 if (out.status == 400) "Claude didn't take the search. Web search may be turned off for your organization in the Claude Console" else out.reason,
             )
@@ -141,25 +141,25 @@ internal class ClaudeSearch(http: HttpPort, private val model: () -> String, key
 }
 
 /**
- * OpenRouter's search tool, at the address and with the model the assistant uses. Its Exa engine works with every model there, has one price and returns
+ * OpenRouter's search tool, at the address the assistant uses. Its Exa engine works with every model there, has one price and returns
  * excerpts of the pages, but no dates. The tool is in beta; the web plugin before it is deprecated.
  * https://openrouter.ai/docs/guides/features/server-tools/web-search
  */
-internal class OpenRouterSearch(http: HttpPort, private val model: () -> String, key: CredentialVault, private val clock: Clock) : WebSearchPort {
+internal class OpenRouterSearch(http: HttpPort, key: CredentialVault, private val clock: Clock) : WebSearchPort {
     private val call = JsonEndpoint(http, { TaskPreset.OPENROUTER.endpoint }, key, "OpenRouter", requiresKey = true, timeoutMs = MODEL_MS, page = "Provider")
-    override val available get() = call.configured && model().isNotBlank()
+    override val available get() = call.configured
 
     override suspend fun search(query: String, limit: Int, scope: SearchScope): WebSearchResponse {
         val narrow = obj("engine" to "exa", "max_results" to MOST_PAGES, "max_total_results" to MOST_PAGES, "max_uses" to 1) + scope.site?.let { obj("allowed_domains" to listOf(it)) }.orEmpty()
         val body = JsonObject(
             obj(
-                "model" to model(), "stream" to false, "max_tokens" to 4_096,
+                "model" to TaskPreset.OPENROUTER.searchModel, "stream" to false, "max_tokens" to 4_096,
                 "tools" to JsonArray(listOf(obj("type" to "openrouter:web_search", "parameters" to JsonObject(narrow)))),
                 "messages" to JsonArray(listOf(obj("role" to "user", "content" to question(query, limit, scope, clock)))),
-            ) + reasoningEffort(model())?.let { obj("reasoning_effort" to it) }.orEmpty(),
+            ),
         )
         val root = when (val out = call.call(body)) {
-            JsonEndpoint.Outcome.NotConfigured -> return WebSearchResponse.Unavailable(JsonWebSearch.NOT_CONFIGURED)
+            JsonEndpoint.Outcome.NotConfigured -> return WebSearchResponse.Unavailable(NOT_SET_UP)
             is JsonEndpoint.Outcome.Failed -> return WebSearchResponse.Unavailable(out.reason)
             is JsonEndpoint.Outcome.Ok -> out.root
         }

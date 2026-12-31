@@ -50,7 +50,8 @@ internal fun AssistantSetup(state: AssistantSettingsUiState, onIntent: (Settings
     val providers: @Composable () -> Unit = {
         Choices {
             TaskPreset.entries.forEach { option ->
-                RadioRow(stringResource(option.label()), preset == option, stringResource(option.terms())) {
+                val searches = stringResource(if (option.searchModel != null) R.string.assistant_terms_searches else R.string.assistant_terms_no_search)
+                RadioRow(stringResource(option.label()), preset == option, "${stringResource(option.terms())} $searches") {
                     if (preset != option) {
                         preset = option
                         model = when {

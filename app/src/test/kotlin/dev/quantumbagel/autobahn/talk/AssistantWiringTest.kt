@@ -31,7 +31,7 @@ import dev.quantumbagel.autobahn.assistant.android.provider.SecretStorage
 import dev.quantumbagel.autobahn.assistant.android.provider.VaultState
 import dev.quantumbagel.autobahn.assistant.android.settings.CredentialField
 import dev.quantumbagel.autobahn.assistant.android.settings.KeyValueStore
-import dev.quantumbagel.autobahn.assistant.android.settings.SearchMode
+import dev.quantumbagel.autobahn.assistant.android.settings.SearchKind
 import dev.quantumbagel.autobahn.assistant.android.settings.SettingsIntent
 import dev.quantumbagel.autobahn.assistant.android.settings.SettingsPage
 import dev.quantumbagel.autobahn.assistant.android.settings.SpecialAccessControls
@@ -431,18 +431,21 @@ class AssistantWiringTest {
     }
 
     @Test
-    fun webSearchIsOneButtonWithTheKeyThatIsThereAndNobodyInTheCarIsOfferedToOpenAPage() = runTest {
+    fun webSearchIsThereWithTheKeyThatIsThereAndNobodyInTheCarIsOfferedToOpenAPage() = runTest {
         val service = ScriptedEndpoint()
         val rig = TalkRig(this, temp.root.toPath(), phone = RigPhone(model = service)).ready()
         fun press(intent: SettingsIntent) = rig.runtime.onSettingsIntent(intent).also { rig.step() }
         press(SettingsIntent.Open(SettingsPage.SEARCH))
-        press(SettingsIntent.UseWebSearch(SearchMode.SERVICE))
-        assertTrue("this service can't search, so its key goes nowhere", service.requests.isEmpty() && rig.runtime.settings.value.searchCheck == null)
+        press(SettingsIntent.TestSearch(SearchKind.WEB))
+        assertTrue("this service can't search, so its key goes nowhere", service.requests.isEmpty())
+        rig.host.onTalkIntent(TalkIntent.Send("who won?"))
+        rig.step()
+        assertTrue("and the model says so", "No web search service is set up" in service.requests.single().body)
 
         press(SettingsIntent.Connect("https://api.anthropic.com/v1/chat/completions", "claude-haiku-5-5", RIG_KEY))
         press(SettingsIntent.Open(SettingsPage.SEARCH))
         service.requests.clear()
-        press(SettingsIntent.UseWebSearch(SearchMode.SERVICE))
+        press(SettingsIntent.TestSearch(SearchKind.WEB))
         assertEquals("https://api.anthropic.com/v1/messages", service.requests.single().url)
         val check = rig.runtime.settings.value.searchCheck!!
         assertEquals("it was tried, and this one didn't search", "Claude answered without searching", check.failure)

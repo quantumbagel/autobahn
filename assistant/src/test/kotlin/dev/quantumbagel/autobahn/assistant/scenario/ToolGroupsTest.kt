@@ -52,17 +52,14 @@ class ToolGroupsTest {
         val provider = ScriptedProvider(listOf(say("ok"), say("ok")))
         val r = rig(provider = provider)
         r.web.available = false
-        r.places.available = false
         r.navigation.available = false
         r.control.off = "Assisted control is off. Turn it on in Assistant settings."
         r.session.submit(UserInput.Typed("szukaj w internecie"))
         val off = provider.requests.single()
-        assertEquals(emptyList<String>(), listOf("web_search", "places_search", "app_action").filter { it in provider.tools })
-        assertFalse("nor are the tools for places that can't be found", "place_hours" in provider.tools)
+        assertEquals(emptyList<String>(), listOf("web_search", "app_action").filter { it in provider.tools })
         assertEquals(
             listOf(
                 "- searching the web: No web search service is set up. One can be added in Assistant settings, Search.",
-                "- searching for places: No places service is set up. One can be added in Assistant settings, Search.",
                 "- starting navigation: No navigation app is available.",
                 "- using the app: Assisted control is off. Turn it on in Assistant settings.",
             ),

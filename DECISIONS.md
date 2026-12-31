@@ -259,12 +259,16 @@ simulation or parked.
 - **A score is shown only as a page says it.** Pages that disagree get no card. A wrong score on a card would look like a fact, and a missing one costs a sentence.
 - **Code makes the card for an answer from the web, not the model:** two models answered right and never called the tools that filled a card. The list of results is only for whoever asked for it or has to choose.
 - **Search with the AI service's own key, where it returns the pages' words and its rules can be kept:** Anthropic and OpenRouter, not OpenAI and Google
-  ([why](assistant-android/README.md#search-and-places-endpoint-contracts)).
+  ([why](assistant-android/README.md#searching-the-web)). Since 2026-12-31 that is on without any setting, always with the service's small model. It takes about 5 seconds longer than a search service with an account of its own,
+  and nobody needs a second account for an ordinary question. SearXNG took the place of a search protocol of ours that no server spoke. Tavily stays for whoever wants it or has a key that can't search.
+- **Warnings where we have no official source** (2026-12-31): Autobahn says so and where they are, and then searches the web like for anything else. It says whose page it is, how old it is, and that it isn't the official service's word.
 - **Weather without a key,** from Open-Meteo, with US warnings from the National Weather Service. MET Norway wants a contact address and a proxy, which don't fit an app without a server. The weather services learn that Autobahn asks,
   in which version, and where its source is. Reading web pages keeps a plain User-Agent.
 - **Places without a key,** from OpenStreetMap, on from the start. OpenFreeMap's map tiles say what is there, and the phone picks out what was asked for, so nobody else learns that. Private.coffee's Overpass server adds opening hours,
-  addresses and cuisines, but is often too busy, so nothing depends on it. Not used, by their own terms: the main Overpass server and Postpass (not for apps that many use), Nominatim (one request a second for all users together)
-  and Photon's demo server ("very occasional searches").
+  addresses and cuisines, but refuses about every other request. Then Nominatim is asked, once for each search. Its policy allows one request a second for all users together, which fits a beta and not many users, so its operators are asked first
+  and can turn the app away. Not used, by their own terms: the main Overpass server and Postpass (not for apps that many use) and Photon's demo server ("very occasional searches").
+- **No Google Places** (2026-12-31). Its [terms](https://cloud.google.com/maps-platform/terms) rule out text-to-speech and devices built into a vehicle, and the assistant reads its results aloud. Places have no switch and no other service, only
+  a field for one's own Overpass server.
 
 ### Timers, reminders and lists
 

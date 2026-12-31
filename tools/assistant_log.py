@@ -163,17 +163,16 @@ class Timeline:
         self.setup(s)
         return [
             f"Autobahn {e.get('version')} ({short(e.get('commit') or 'commit unknown', 12)}), Android {e.get('android')}, {e.get('device')}, on {e.get('display')}",
-            f"model {s.get('model')} at {s.get('service')}, effort {s.get('effort')}, web search {s.get('web_search')}, places {s.get('places_search')}",
+            f"model {s.get('model')} at {s.get('service')}, effort {s.get('effort')}, web search {s.get('web_search')}",
             f"apps allowed: {args_of(s.get('apps', {})) or 'none'}",
             f"not set up: {args_of(self.missing) or 'nothing'}",
         ]
 
     def setup(self, s):
-        for name in ("web_search", "places_search"):
-            if s.get(name) == "off":
-                self.missing[name.replace("_", " ")] = "off"
-            else:
-                self.missing.pop(name.replace("_", " "), None)
+        if s.get("web_search") == "off":
+            self.missing["web search"] = "off"
+        else:
+            self.missing.pop("web search", None)
 
     def on_settings(self, e):
         self.setup(e)

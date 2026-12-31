@@ -874,7 +874,7 @@ class UntrustedContentTest {
         use("media_control", "app" to TUNES, "action" to "play", "item" to "Twenty One")
         use("media_control", "action" to "pause")
         use("media_control", "action" to "play")
-        use("places_search", "query" to "garden", "open_on" to "saturday")
+        use("places_search", "query" to "garden", "near" to "Columbus", "open_on" to "saturday")
         use("place_hours", "place" to "the first one")
         use("places_compare", "by" to "closes_latest")
         use("navigate", "destination" to "@{places_search.items[0].id}")

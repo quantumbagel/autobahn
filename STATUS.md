@@ -23,13 +23,13 @@ What works, how we know, and what nobody has seen yet. Last updated 2026-12-31.
 | **Inside an app.** "Open a series and play season 2, episode 2" | Yes | Tablet: one media app, 7 of the last 8, after 5.5 to 7.2 s. A page in Chrome, 4 of 4. A named playlist, 2 of 4. [Emulator](docs/evidence/assistant/emulator-api37-20261230-google/README.md), YouTube and Chrome: a named video mostly after 5 to 10 s, "the second one", a search, a page | Other apps. An app that ended in a set that isn't on the screen |
 | **Games** and apps that draw their own buttons | Yes | Only with a drawn game on a computer: three live models did 7 to 9 of 9 | Any real game. Whether taps land where the picture shows them |
 | **Music.** "Play some jazz", "Next song", "What's playing?" | Yes | Tablet: pause and play with Amazon Music. Resuming it, 2 of 3 | Playing a song by its name in a real app. Other players |
-| **Places.** "Find a gas station near me" | Yes | Tablet, by voice: all 8 searches found the right kind of place. Opening hours were rare. The position was made up | A real position. Google Places. Driving |
+| **Places.** "Find a gas station near me" | Yes | Tablet, by voice: all 8 searches found the right kind of place. Opening hours were rare. The position was made up | A real position. Driving |
 | **Routes.** "Take me home", "How long until we arrive?", "Avoid tolls" | Yes | Tablet, Google Maps: starting one worked 6 of 7 times. The miss, with no map open in the car, was fixed since. "Stop navigation" ended it, 2 of 2 | Next turn and arrival, stops, tolls, other map apps |
 | **Messages and calls.** "Read my messages", "Text Sam that I'm outside", "Call Sam" | Yes | [Emulator](docs/evidence/assistant/emulator-api37-20261230-people/README.md), with Android's own phone app and a real model, once or twice each: reading, replying, texting, calling, answering, declining, hanging up, calling back. Also with the phone locked. The words were handed over, not heard | A real phone and its messages app. Whether a microphone hears "answer" while it rings. WhatsApp and the like |
 | **Timers, reminders, lists.** "Set a timer for ten minutes" | Yes | Emulator: the pages, the cards and the panel of a ringing timer were looked at. Two reminders rang to the second with the screen off, [one after an update, one after a restart](docs/evidence/app/emulator-api37-20261231-release/README.md) | On a phone or in a car. Nobody has heard one |
 | **Calendar.** "What's next today?", "Am I free at three?" | Yes | Emulator, with a made-up calendar and a real model, once or twice each: what's next, free or not, adding, moving, deleting, the way to an event's address | A real account that syncs, invitations, repeating events, several calendars |
 | **Weather.** "Will it rain tonight?" | Yes, with canned answers | **Nothing** | Real forecasts and warnings in the app |
-| **News, games, pages.** "Who won the game last night?", "Read me the second one" | Yes | A computer, with real sites, a real Tavily key and real models: 24 questions in the later rounds. Tablet: made-up results only | The cards with real results on a screen. Search with an Anthropic or OpenRouter key |
+| **News, games, pages.** "Who won the game last night?", "Read me the second one" | Yes | A computer, with real sites and real models, searching with Claude, SearXNG and Tavily. Tablet: made-up results only | The cards with real results on a screen. Search at Anthropic's own address, and with OpenRouter |
 | **Your car.** "How much fuel is left?" | Yes, with a simulated car | **Nothing** | All of it |
 | **The phone and Autobahn.** "Louder", "Use dark mode", "Why did the car disconnect?" | Yes | **Nothing** | All of it |
 | **Automations.** "Open Music whenever I park" | Yes, whole simulated drives | Emulator: a simulated drive | Real driving. Asking for one with a real model in the app |
@@ -76,7 +76,7 @@ Only Android 17 has been tried.
    tools. Autobahn can't be used without the companion because an ordinary app can't have third-party windows
    ([why](docs/COMPATIBILITY.md)).
 5. **Security contact:** reports go [privately to GitHub](SECURITY.md). That can only be switched on once the repository is public.
-6. **Free services:** [ask](assistant-android/README.md#ports-supplied-by-the-app-and-the-rest) Open-Meteo, OpenFreeMap and Private.coffee before many people use the weather and the places without a key.
+6. **Free services:** [ask](assistant-android/README.md#ports-supplied-by-the-app-and-the-rest) Open-Meteo, OpenFreeMap, Nominatim and Private.coffee before many people use the weather and the places without a key.
 
 ## Known defects and gaps
 

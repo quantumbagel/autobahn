@@ -43,6 +43,7 @@ import dev.quantumbagel.autobahn.vehicle.signals.SignalUnit
 import dev.quantumbagel.autobahn.vehicle.signals.Units
 import java.time.DayOfWeek
 import java.time.LocalDate
+import java.time.ZoneId
 import java.time.format.TextStyle
 import java.util.Locale
 import kotlinx.serialization.json.JsonArray
@@ -73,6 +74,8 @@ class WeatherTool(
     override val wordsOut = WordsOut("Look up the weather for", "place")
     override val description =
         "The weather and official warnings, now and for a week. The result's message answers the question that was asked, in the person's units."
+    override val guidance =
+        "Where it has no official warnings, search the web for them. Say whose page it is and from when, and that it isn't the official service's word."
     override val params = listOf(
         Param("place", ParamType.STRING, "A town, a saved place such as home, or $DESTINATION for where the route goes. Leave it out for where the person is.", required = false),
         Param("at", ParamType.STRING, "Instead of place: a calendar event, for the weather there on its day, or a place that was found.", required = false, ref = RefKind.ITEM),
@@ -137,7 +140,7 @@ class WeatherTool(
             ?: return ctx.result(this, ResultStatus.EMPTY, "The forecast doesn't reach that far.")
         val warnings = port.warnings(place.spot, forecast.zone)
         val found = (warnings as? WeatherAnswer.Found)?.value.orEmpty()
-        val answer = if (topic == WeatherTopic.WARNINGS) warned(warnings, found, words, place.phrase)
+        val answer = if (topic == WeatherTopic.WARNINGS) warned(warnings, found, words, place.phrase, forecast.zone)
         else words.answer(topic, span, place.phrase) +
                 // Whatever was asked, a storm is worth a word.
                 found.filter { it.severe }.take(2).joinToString("") { " Official warning: ${words.warning(it)}." }
@@ -156,8 +159,10 @@ class WeatherTool(
         )
     }
 
-    private fun warned(answer: WeatherAnswer<List<WeatherWarning>>?, found: List<WeatherWarning>, words: WeatherWords, where: String): String = when {
-        answer == null -> "I can only look up official warnings in the US."
+    private fun warned(answer: WeatherAnswer<List<WeatherWarning>>?, found: List<WeatherWarning>, words: WeatherWords, where: String, zone: ZoneId): String = when {
+        // Both are official: the European services together, and what countries send to the World Meteorological Organization.
+        answer == null -> "I only get official warnings for the US. " +
+                if (zone.id.startsWith("Europe/")) "Those for most of Europe are at meteoalarm.org." else "The country's weather service has them, and many are at severeweather.wmo.int."
         answer is WeatherAnswer.Unavailable -> "I couldn't check for warnings. ${sentenceOf(answer.reason)}"
         found.isEmpty() -> "There are no official warnings$where now."
         else -> "Yes$where: ${found.take(MOST_WARNINGS).joinToString(", and ") { words.warning(it) }}."

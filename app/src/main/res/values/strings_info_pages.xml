@@ -13,7 +13,7 @@
     <string name="privacy_search_title">When it searches the web</string>
     <string name="privacy_search">The search goes to your AI service, or to the search service you set up. A website it reads for you sees your internet address, as with any browser.</string>
     <string name="privacy_weather_title">When you ask about the weather or places</string>
-    <string name="privacy_weather">Open-Meteo gets the town, or where you are or are going, to about a kilometer. In the US, the National Weather Service gets the position too. For places, OpenFreeMap learns which squares of the map you need, about 2 km wide, and Private.coffee which places were found. If you set up another places service, it gets your search and about where you are.</string>
+    <string name="privacy_weather">Open-Meteo gets the town, or where you are or are going, to about a kilometer. In the US, the National Weather Service gets the position too. For places, OpenFreeMap learns which squares of the map you need, about 2 km wide, and Private.coffee or Nominatim, OpenStreetMap\'s own service, which places were found.</string>
     <string name="privacy_apps_title">To the apps you use</string>
     <string name="privacy_apps">Routes go to your map app, replies to the app the message came from, texts and calls to your carrier, and events to your calendar\'s account.</string>
     <string name="privacy_new_phone_title">To a new phone</string>

@@ -54,8 +54,8 @@ data class ProviderSettings(
         if (model.isNotBlank() && EndpointPolicy.isAllowed(endpoint)) ProviderTarget(endpoint.trim(), model.trim()) else null
 }
 
-/** [SERVICE]: with the key of the AI service, for the web only. [OPEN]: OpenStreetMap, without a key, for places only. */
-enum class SearchMode { OFF, OPEN, CUSTOM, DIRECT, SERVICE }
+/** Who searches the web. [AI_KEY]: the AI service, with the key that is there anyway, if it can. */
+enum class WebSearch { AI_KEY, SEARXNG, TAVILY, OFF }
 
 /**
  * Everything the assistant settings keep in ordinary preferences. Per-app grants default to denied. Nothing here is a secret.
@@ -63,8 +63,11 @@ enum class SearchMode { OFF, OPEN, CUSTOM, DIRECT, SERVICE }
 data class AssistantSettings(
     val enabled: Boolean = false,
     val provider: ProviderSettings = ProviderSettings(),
+    val webSearch: WebSearch = WebSearch.AI_KEY,
+    /** The person's own SearXNG. */
     val searchEndpoint: String = "",
-    val placesEndpoint: String = "",
+    /** The person's own Overpass server, for opening hours; blank: the public ones. */
+    val hoursEndpoint: String = "",
     val grants: Map<String, Set<Grant>> = emptyMap(),
     /** What was allowed once and turned off again: asked about also where [asking] says not to. */
     val withdrawn: Map<String, Set<Grant>> = emptyMap(),
@@ -72,8 +75,6 @@ data class AssistantSettings(
     val asking: AskingChoices = AskingChoices(),
     /** Kinds of data whose results the phone tells by itself, so that the provider never gets them. */
     val onPhone: Set<PrivateData> = emptySet(),
-    val webMode: SearchMode = SearchMode.OFF,
-    val placesMode: SearchMode = SearchMode.OPEN,
     /** Short sounds when Talk starts and stops listening, when it fails, and while it works on something. */
     val sounds: Boolean = true,
     /** The language to recognize speech in, as a tag; null: the phone's. */
@@ -129,9 +130,6 @@ class AssistantSettingsStore(private val kv: KeyValueStore) {
         override fun withdrawn(packageName: String, grant: Grant): Boolean = grant in state.value.withdrawn[packageName].orEmpty()
     }
 
-    private fun mode(key: String, otherwise: SearchMode): SearchMode =
-        SearchMode.entries.firstOrNull { it.name == kv.get(key) } ?: otherwise
-
     private fun loadGrants(prefix: String): Map<String, Set<Grant>> = kv.keys().filter { it.startsWith(prefix) }.associate { key ->
         key.removePrefix(prefix) to kv.get(key).orEmpty().split(',')
             .mapNotNull { g -> Grant.entries.firstOrNull { it.name == g } }.toSet()
@@ -163,10 +161,9 @@ class AssistantSettingsStore(private val kv: KeyValueStore) {
                 model = kv.get(MODEL).orEmpty(),
                 voice = kv.get(VOICE),
             ),
-            webMode = mode("$SEARCH.mode", SearchMode.OFF),
-            placesMode = mode(PLACES_SOURCE, SearchMode.OPEN),
-            searchEndpoint = kv.get(SEARCH).orEmpty(),
-            placesEndpoint = kv.get(PLACES).orEmpty(),
+            webSearch = WebSearch.entries.firstOrNull { it.name == kv.get(SEARCH) } ?: WebSearch.AI_KEY,
+            searchEndpoint = kv.get(SEARCH_ENDPOINT).orEmpty(),
+            hoursEndpoint = kv.get(HOURS_ENDPOINT).orEmpty(),
             grants = loadGrants(GRANT),
             withdrawn = loadGrants(WITHDRAWN),
             asking = loadAsking(),
@@ -187,10 +184,9 @@ class AssistantSettingsStore(private val kv: KeyValueStore) {
         kv.put(SPEECH_LANGUAGE, s.speechLanguage)
         kv.put(ASKED, if (s.asked) "true" else null)
         kv.put(RECORD, if (s.record) "true" else null)
-        kv.put("$SEARCH.mode", s.webMode.name)
-        kv.put(PLACES_SOURCE, s.placesMode.name)
-        kv.put(SEARCH, s.searchEndpoint.ifBlank { null })
-        kv.put(PLACES, s.placesEndpoint.ifBlank { null })
+        kv.put(SEARCH, s.webSearch.name)
+        kv.put(SEARCH_ENDPOINT, s.searchEndpoint.ifBlank { null })
+        kv.put(HOURS_ENDPOINT, s.hoursEndpoint.ifBlank { null })
         saveGrants(GRANT, s.grants)
         saveGrants(WITHDRAWN, s.withdrawn)
         ConsequenceKind.entries.forEach { kv.put(ASKING + it.name, s.asking.byKind[it]?.name) }
@@ -208,9 +204,9 @@ class AssistantSettingsStore(private val kv: KeyValueStore) {
         private const val ENDPOINT = "provider.endpoint"
         private const val MODEL = "provider.model"
         private const val VOICE = "provider.voice"
-        private const val SEARCH = "search.endpoint"
-        private const val PLACES = "places.endpoint"
-        private const val PLACES_SOURCE = "places.source"
+        private const val SEARCH = "search.by"
+        private const val SEARCH_ENDPOINT = "search.endpoint"
+        private const val HOURS_ENDPOINT = "hours.endpoint"
         private const val GRANT = "grant."
         private const val WITHDRAWN = "withdrawn."
         private const val ASKING = "asking."

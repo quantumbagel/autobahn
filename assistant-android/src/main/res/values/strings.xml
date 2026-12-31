@@ -157,17 +157,37 @@
     <string name="assistant_voice_default">Phone default</string>
     <string name="assistant_voice_none">Turn on the assistant to see more voices.</string>
 
-    <!-- Settings: search -->
+    <!-- Settings: search. Prices from the services’ own pages on 31 December 2026. -->
     <string name="assistant_search_off">Off</string>
-    <string name="assistant_search_probe">The test sends “%1$s” once to the saved service. Needs the assistant on. Charges may apply.</string>
+    <string name="assistant_search_key">Your key for %1$s</string>
+    <string name="assistant_search_cost_claude">Nothing to set up. Costs about 1 cent a search. Anthropic gets the search words, in a request of their own.</string>
+    <string name="assistant_search_cost_openrouter">Nothing to set up. Costs about 1 cent a search. OpenRouter and Exa, which searches for it, get the search words, in a request of their own. We haven’t tried this one with a real key yet.</string>
+    <string name="assistant_search_searxng">SearXNG</string>
+    <string name="assistant_search_searxng_detail">Free, on a server you run yourself.</string>
+    <string name="assistant_search_searxng_json">Let it answer in JSON: in its settings.yml, add json under search, formats. Its address has to begin with https, also at home.</string>
+    <string name="assistant_search_tavily">Tavily</string>
+    <string name="assistant_search_tavily_detail">Needs an account and a key of its own. 1,000 searches a month are free. By its terms it may keep your searches and train AI with them.</string>
+    <string name="assistant_search_cannot">The key for %1$s can’t search the web. For news, scores and prices, choose SearXNG or Tavily.</string>
+    <string name="assistant_search_summary_key">With your AI key</string>
+    <string name="assistant_search_summary_none">Your AI key can’t search the web</string>
+    <string name="assistant_search_missing_address">Not working yet. Save an address.</string>
+    <string name="assistant_search_missing_key">Not working yet. Save a key.</string>
+    <string name="assistant_search_address">SearXNG address</string>
+    <string name="assistant_search_token">Access (optional)</string>
+    <string name="assistant_search_token_field">Token, or name:password</string>
+    <string name="assistant_search_token_moves">The access belongs to the saved address. Saving another address removes it.</string>
+    <string name="assistant_search_token_stuck">The address wasn’t changed, because the old access may still be on this phone. Remove it, then save again.</string>
+    <string name="assistant_search_kept_key">Unused key: %1$s</string>
+    <string name="assistant_search_probe">The test searches once for “%1$s”. The assistant has to be on. Charges may apply.</string>
     <string name="assistant_search_ok">Received a usable result in %1$d ms.</string>
     <string name="assistant_search_empty">Answered in %1$d ms, but with no results.</string>
-    <string name="assistant_search_web">Web search address</string>
-    <string name="assistant_search_places">Places address</string>
-    <string name="assistant_search_token">Access token (optional)</string>
-    <string name="assistant_search_unverified">So far only Tavily and OpenStreetMap have been tried for real. The others follow their documentation.</string>
+    <string name="assistant_search_sent">A search has the search words in it, the date and your language, and nothing else of your conversation. What it finds goes to your AI service, which writes the answer.</string>
     <string name="assistant_search_pages">To read a page, this phone gets it from the site, as a browser does, but without cookies. The site sees your IP address. Pages the phone can’t read are fetched by Tavily, if you search with it.</string>
-    <string name="assistant_search_sent">These services get search words and named areas. Web results go to your provider, and so do places unless you keep them on your phone. If you ask for something near you or on your way, your own places service also gets where you are, to about a kilometer. Charges may apply to searches, opening hours and tests.</string>
+    <!-- The licence asks for the last sentence. -->
+    <string name="assistant_places_about">From OpenStreetMap, without a key. OpenFreeMap learns which squares of the map, about 2 km wide, lie around you or the town, but not what you look for. For opening hours, Private.coffee gets the numbers of the places that were found, and Nominatim, OpenStreetMap’s own service, if that one has no time. They learn that Autobahn asks, and see your IP address, not who you are. Your position itself stays on this phone. Many places have no opening hours there. © OpenMapTiles, © OpenStreetMap contributors.</string>
+    <string name="assistant_places_own">My own server for opening hours</string>
+    <string name="assistant_places_own_detail">If you run an Overpass server, Autobahn asks it instead of Private.coffee and Nominatim.</string>
+    <string name="assistant_places_address">Overpass address</string>
 
     <!-- Ready for the car: using apps. -->
     <string name="assistant_assisted_open">Open accessibility settings</string>

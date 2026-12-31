@@ -12,9 +12,8 @@ import dev.quantumbagel.autobahn.assistant.android.control.AssistedControlServic
 import dev.quantumbagel.autobahn.assistant.android.ports.MediaAccess
 import dev.quantumbagel.autobahn.assistant.android.settings.CredentialField
 import dev.quantumbagel.autobahn.assistant.android.settings.EndpointField
-import dev.quantumbagel.autobahn.assistant.android.settings.SearchKind
-import dev.quantumbagel.autobahn.assistant.android.settings.SearchMode
 import dev.quantumbagel.autobahn.assistant.android.settings.SettingsIntent
+import dev.quantumbagel.autobahn.assistant.android.settings.WebSearch
 import dev.quantumbagel.autobahn.assistant.android.ui.TalkUiState
 import dev.quantumbagel.autobahn.assistant.json.obj
 import dev.quantumbagel.autobahn.assistant.tool.ResultStatus
@@ -89,9 +88,9 @@ internal class VoiceCheck(private val context: Context, private val app: AppCont
             // A pretend search on the computer, which wants to hear the same word.
             given["search"]?.let { SettingsIntent.SetEndpoint(EndpointField.SEARCH, it) },
             given["search"]?.let { SettingsIntent.SetCredential(CredentialField.SEARCH_TOKEN, given["word"].orEmpty()) },
-            given["search"]?.let { SettingsIntent.SetSearchMode(SearchKind.WEB, if (it.isEmpty()) SearchMode.OFF else SearchMode.CUSTOM) },
+            given["search"]?.let { SettingsIntent.SetWebSearch(if (it.isEmpty()) WebSearch.OFF else WebSearch.SEARXNG) },
             given["tavily"]?.let { SettingsIntent.SetCredential(CredentialField.TAVILY_KEY, it) },
-            given["tavily"]?.let { SettingsIntent.SetSearchMode(SearchKind.WEB, SearchMode.DIRECT) },
+            given["tavily"]?.let { SettingsIntent.SetWebSearch(WebSearch.TAVILY) },
             SettingsIntent.SetEnabled(true),
         )
         intents.forEach(app.assistant.runtime::onSettingsIntent)

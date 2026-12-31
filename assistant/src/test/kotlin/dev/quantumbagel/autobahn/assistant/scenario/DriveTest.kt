@@ -313,7 +313,7 @@ class DriveTest {
     }
 
     @Test
-    fun nearMeNeedsAPositionAndWithoutAServiceTheMapSearches() = runTest {
+    fun nearMeNeedsAPositionAndWhereTheSearchFailsTheMapSearches() = runTest {
         val r = drive()
         val cafe = call("places_search", "query" to "garden", "near" to "me")
         r.navigation.shown = NavigationShown.PLACE_ONLY
@@ -323,11 +323,11 @@ class DriveTest {
         r.ask("Which garden in Columbus is nice?", call("places_search", "query" to "garden", "near" to "Columbus"))
         assertEquals("only if they asked for what is near", listOf(true, false), r.places.around.map { it != null })
 
-        r.places.available = false
+        r.places.refuses = "the map service didn't answer in time"
         r.navigation.requests.clear()
         val shown = r.ask("Find a garden near Cleveland", call("places_search", "query" to "garden", "near" to "Cleveland")).exec("places_search").result
         assertEquals("garden near Cleveland" to true, r.navigation.requests.single().let { it.first.label to it.second })
-        assertTrue(shown.message, shown.message.startsWith("No places service is set up. So I opened"))
+        assertTrue(shown.message, shown.message.startsWith("Places search didn't work: the map service didn't answer in time. So I opened"))
         assertFalse("nobody saw what it found", shown.verified)
         assertTrue("their own words, and no route to lose", r.confirmations.asked.isEmpty())
         r.route.runs(now)
@@ -419,7 +419,9 @@ class DriveTest {
         r.weather.warnings = listOf(WeatherWarning("Winter Storm Warning", severe = true, fromMs = null, untilMs = null))
         assertTrue("a storm is told whatever was asked", told("Is it windy?", "about" to "wind").endsWith("Official warning: Winter Storm Warning."))
         r.weather.warnings = null
-        assertEquals("I can only look up official warnings in the US.", told("Any warnings?", "about" to "warnings"))
+        assertEquals(
+            "I only get official warnings for the US. The country's weather service has them, and many are at severeweather.wmo.int.", told("Any warnings?", "about" to "warnings"),
+        )
 
         // On the way to somewhere, both ends count.
         r.route.runs(now, NavDestination(null, "Lake", "Lake", 41.5, -81.7))

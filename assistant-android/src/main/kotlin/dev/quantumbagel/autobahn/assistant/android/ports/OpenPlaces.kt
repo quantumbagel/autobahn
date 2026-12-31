@@ -14,6 +14,7 @@ import dev.quantumbagel.autobahn.assistant.port.Spot
 import dev.quantumbagel.autobahn.assistant.port.WeatherAnswer
 import dev.quantumbagel.autobahn.assistant.provider.chat.HttpPort
 import dev.quantumbagel.autobahn.assistant.provider.chat.HttpRequest
+import dev.quantumbagel.autobahn.assistant.provider.chat.HttpResponse
 import dev.quantumbagel.autobahn.assistant.tools.PlaceKinds
 import dev.quantumbagel.autobahn.assistant.tools.PlaceWish
 import dev.quantumbagel.autobahn.assistant.tools.Towns
@@ -30,28 +31,39 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.Semaphore
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.contentOrNull
 
 /**
- * Places from OpenStreetMap, without a key and there from the start. Two services, each for what its operator offers to any app:
+ * Places from OpenStreetMap, without a key and there from the start. Three services, each for what its operator offers to any app:
  *
  * - **[OpenFreeMap](https://openfreemap.org/tos/)** has the map as tiles, plain files behind a network made for many. It sets no limit on requests, allows
  *   commercial use and wants OpenMapTiles and OpenStreetMap named ([CREDIT]). An app may load an area with up to 4 requests at a time and a
  *   User-Agent of its own; collecting data without a person asking is not allowed. The phone picks the places out of the tiles, so that the
  *   service learns which squares of the map were asked for and never what for.
  * - **[Overpass by Private.coffee](https://overpass.private.coffee/)** has everything else OpenStreetMap knows of a place: opening hours, address, cuisine. Any project may
- *   use it without a limit, best with POST and a User-Agent with a link; whoever sends more than ten requests a second is to tell them first. It
- *   gets one small request with the numbers of the places in question. It is run by a small association and is often too busy, so
- *   nothing waits for it for long: then the hours are unknown.
+ *   use it, best with POST and a User-Agent with a link. It gets one small request with the numbers of the places in question.
+ *   Several machines answer for it, and about half of all requests get "too busy" (504) from one within 0.4 s, however small the question is and whatever limits it
+ *   names (tried on 2026-12-31). After some 20 requests in a minute it turns an address away for a while (429). It asks to be left alone for 10 s then, and is.
+ * - **[Nominatim](https://operations.osmfoundation.org/policies/nominatim/)**, only where that one fails. It has the same by the same numbers. Its policy allows one
+ *   request a second for all of an app's users together, asks for answers to be kept, and wants to be able to switch an app off without an
+ *   update. A phone can only keep to its own share: one request a second at most, one for each search, none while the other one answers. If Nominatim turns it away,
+ *   it isn't asked again for a day, which is the switch its operators have.
  *
- * Read on 2026-12-30. The other public servers don't fit an app that many install: Overpass's main one and Geofabrik's Postpass rule it out, Nominatim
- * allows one request a second for all of an app's users together, and Photon "very occasional" ones.
+ * Who runs an Overpass server of their own ([own]) has it asked instead of those two.
+ *
+ * Read on 2026-12-31. The other public servers don't fit an app that many install: Overpass's main one and Geofabrik's Postpass rule it out, and Photon
+ * allows "very occasional" requests.
  *
  * Tiles stay in memory only, since they would tell where somebody was.
  */
@@ -61,12 +73,11 @@ internal class OpenPlaces(
     private val towns: suspend (String) -> WeatherAnswer<List<Spot>>,
     private val clock: Clock,
     private val client: String,
+    /** The address of the person's own Overpass server. Blank: none. */
+    private val own: () -> String = { "" },
     private val language: () -> String = { Locale.getDefault().language },
     private val work: CoroutineContext = Dispatchers.Default,
 ) : PlacesPort {
-    override val available: Boolean get() = true
-    override val needsArea: Boolean get() = true
-
     private class Kept<T>(val atMs: Long, val value: T)
 
     private class Lru<K, V>(private val most: Int) : LinkedHashMap<K, V>(16, 0.75f, true) {
@@ -77,9 +88,16 @@ internal class OpenPlaces(
     private val tiles = Lru<TileId, Kept<List<TilePlace>>>(MOST_TILES)
     private val details = Lru<String, Kept<Map<String, String>>>(MOST_DETAILS)
 
+    /** Until then Private.coffee isn't asked, and Nominatim not. */
+    private var busyUntilMs = 0L
+    private var refusedUntilMs = 0L
+    private val turn = Mutex()
+    private var askedAtMs = -SECOND_MS
+
     private class Refused(val reason: String) : Exception()
 
-    override suspend fun search(query: String, near: String?, limit: Int, here: Here.At?, openNow: Boolean, towards: NavDestination?): PlacesResponse {
+    override suspend fun search(query: String, near: String?, limit: Int, here: Here.At?, towards: NavDestination?): PlacesResponse {
+        if (query.length > 400 || (near?.length ?: 0) > 160) return PlacesResponse.Unavailable("use a shorter query and area")
         val (what, area) = if (near == null && here == null) IN_TOWN.matchEntire(query)?.destructured?.let { (a, b) -> a to b } ?: (query to null) else query to near
         return try {
             val town = area?.let { town(it) ?: return PlacesResponse.Unavailable("it doesn't know a town called \"${it.take(60)}\"") }
@@ -263,31 +281,67 @@ internal class OpenPlaces(
 
     // ---- what else is known of them
 
-    /** By [TilePlace.osm]: OpenStreetMap's tags. Empty when the service is busy, which it often is. */
+    /** By [TilePlace.osm]: OpenStreetMap's tags. Empty where nobody answered. */
     private suspend fun details(found: List<TilePlace>, wish: PlaceWish): Map<String?, Map<String, String>> {
         val ids = found.take(if (wish.cuisine != null) MOST_FOUND else MOST_ASKED).mapNotNull { it.osm }
         val now = clock.nowMillis()
         val known = synchronized(details) { ids.mapNotNull { id -> details[id]?.takeIf { now - it.atMs in 0 until DETAILS_MS }?.let { id to it.value } } }.toMap()
         val missing = ids - known.keys
         if (missing.isEmpty()) return known.toMap<String?, Map<String, String>>()
-        fun of(letter: Char, word: String) = missing.filter { it[0] == letter }.takeIf { it.isNotEmpty() }?.joinToString(",", "$word(id:", ");") { it.drop(1) }.orEmpty()
-        val question = "[out:json][timeout:3][maxsize:4194304];(${of('n', "node")}${of('w', "way")}${of('r', "rel")});out tags;"
-        val answer = try {
-            withTimeoutOrNull(DETAILS_WAIT_MS) {
-                http().post(HttpRequest(DETAILS, mapOf("User-Agent" to client, "Content-Type" to "application/x-www-form-urlencoded"), "data=" + URLEncoder.encode(question, "UTF-8")))
-            }
-        } catch (_: IOException) {
-            null
-        }
-        val root = answer?.takeIf { it.status in 200..299 }?.let { runCatching { AssistantJson.parseToJsonElement(it.body) as? JsonObject }.getOrNull() }
-        val rows = (root?.get("elements") as? JsonArray).orEmpty().mapNotNull { it as? JsonObject }.mapNotNull { o ->
-            val id = "${o.str("type")?.firstOrNull() ?: return@mapNotNull null}${(o["id"] as? JsonPrimitive)?.content}"
-            id to o.objOrNull("tags").orEmpty().mapNotNull { (k, v) -> (v as? JsonPrimitive)?.content?.take(MOST_TAG)?.let { k to it } }.toMap()
-        }.toMap()
+        val server = own().trim()
+        val rows = withTimeoutOrNull(DETAILS_WAIT_MS) {
+            if (server.isNotEmpty()) overpass(overpassAt(server), missing) else publicOverpass(missing) ?: nominatim(missing)
+        }.orEmpty()
         // One that has no tags any more is gone, and known to have none.
         if (rows.isNotEmpty()) synchronized(details) { missing.forEach { details[it] = Kept(now, rows[it].orEmpty()) } }
         return known + if (rows.isEmpty()) emptyMap() else missing.associateWith { rows[it].orEmpty() }
     }
+
+    private suspend fun publicOverpass(ids: List<String>): Map<String, Map<String, String>>? {
+        if (clock.nowMillis() < busyUntilMs) return null
+        // It answers within a second, or not soon. The rest of the time is for the other service.
+        val rows = withTimeoutOrNull(OVERPASS_WAIT_MS) { overpass(DETAILS, ids) }
+        if (rows == null) busyUntilMs = clock.nowMillis() + BUSY_MS
+        return rows
+    }
+
+    /** Null where it didn't answer. */
+    private suspend fun overpass(url: String, ids: List<String>): Map<String, Map<String, String>>? {
+        fun of(letter: Char, word: String) = ids.filter { it[0] == letter }.takeIf { it.isNotEmpty() }?.joinToString(",", "$word(id:", ");") { it.drop(1) }.orEmpty()
+        val question = "[out:json][timeout:3][maxsize:4194304];(${of('n', "node")}${of('w', "way")}${of('r', "rel")});out tags;"
+        val answer = reached { http().post(HttpRequest(url, mapOf("User-Agent" to client, "Content-Type" to "application/x-www-form-urlencoded"), "data=" + URLEncoder.encode(question, "UTF-8"))) }
+        val root = answer?.takeIf { it.status in 200..299 }?.let { json(it.body) as? JsonObject }
+        return (root?.get("elements") as? JsonArray)?.objects()?.associate { o -> id(o.str("type"), o["id"]) to tags(o.objOrNull("tags")) }?.ifEmpty { null }
+    }
+
+    /** What Nominatim has of the same places, with the names OpenStreetMap gives it. https://nominatim.org/release-docs/latest/api/Lookup/ */
+    private suspend fun nominatim(ids: List<String>): Map<String, Map<String, String>>? = turn.withLock {
+        if (clock.nowMillis() < refusedUntilMs) return null
+        delay(askedAtMs + SECOND_MS - clock.nowMillis())
+        askedAtMs = clock.nowMillis()
+        val list = ids.take(MOST_LOOKED_UP).joinToString(",") { it[0].uppercaseChar() + it.drop(1) }
+        val answer = reached { http().get("$LOOKUP?osm_ids=$list&format=jsonv2&extratags=1&addressdetails=1", mapOf("User-Agent" to client, "Accept" to "application/json")) }
+        if (answer?.status in REFUSED) refusedUntilMs = clock.nowMillis() + DAY_MS
+        (answer?.takeIf { it.status in 200..299 }?.let { json(it.body) as? JsonArray })?.objects()?.associate { o ->
+            val at = o.objOrNull("address")
+            // Without a number the street is only the nearest one, which nobody wrote down.
+            val address = at?.str("house_number")?.let { house ->
+                mapOf("addr:housenumber" to house, "addr:street" to at.str("road"), "addr:city" to TOWNS.firstNotNullOfOrNull(at::str))
+            }.orEmpty().mapNotNull { (k, v) -> v?.let { k to it } }
+            id(o.str("osm_type"), o["osm_id"]) to tags(o.objOrNull("extratags")) + address
+        }?.ifEmpty { null }
+    }
+
+    private suspend fun reached(call: suspend () -> HttpResponse): HttpResponse? = try {
+        call()
+    } catch (_: IOException) {
+        null
+    }
+
+    private fun json(text: String) = runCatching { AssistantJson.parseToJsonElement(text) }.getOrNull()
+    private fun JsonArray.objects() = mapNotNull { it as? JsonObject }
+    private fun id(type: String?, number: JsonElement?) = "${type?.firstOrNull()}${(number as? JsonPrimitive)?.content}"
+    private fun tags(of: JsonObject?) = of.orEmpty().mapNotNull { (k, v) -> (v as? JsonPrimitive)?.contentOrNull?.take(MOST_TAG)?.let { k to it } }.toMap()
 
     private fun record(p: TilePlace, tags: Map<String, String>?): PlaceRecord? {
         val (type, number) = when (p.osm?.first()) {
@@ -313,12 +367,25 @@ internal class OpenPlaces(
         const val TILES_HOST = "https://tiles.openfreemap.org/"
         const val TILES = "${TILES_HOST}planet"
         const val DETAILS = "https://overpass.private.coffee/api/interpreter"
+        const val LOOKUP = "https://nominatim.openstreetmap.org/lookup"
+
+        /** It can be typed as people know it, without the last part. */
+        fun overpassAt(server: String) = server.trimEnd('/').let { if (it.endsWith("/interpreter")) it else "${it.removeSuffix("/api")}/api/interpreter" }
 
         /** What the operator lets one app load at a time. */
         const val AT_ONCE = 4
         const val SEARCH_MS = 9_000L
         const val LONG_MS = 4_000L
-        const val DETAILS_WAIT_MS = 2_500L
+        const val DETAILS_WAIT_MS = 3_500L
+        const val OVERPASS_WAIT_MS = 1_500L
+        const val BUSY_MS = 10_000L
+        const val SECOND_MS = 1_000L
+        const val DAY_MS = 24 * 60 * 60_000L
+
+        /** By which a server says that it doesn't want this app, or no more of it. */
+        val REFUSED = setOf(403, 418, 429)
+        const val MOST_LOOKED_UP = 50
+        val TOWNS = listOf("city", "town", "village", "municipality", "hamlet")
 
         /** New tiles come once a week. */
         const val ADDRESS_MS = 12 * 60 * 60_000L

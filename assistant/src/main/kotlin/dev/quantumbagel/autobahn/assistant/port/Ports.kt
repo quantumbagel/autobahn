@@ -102,19 +102,11 @@ sealed interface PlacesResponse {
 }
 
 /**
- * A places directory with structured opening hours. [here]: look around this position, rounded, because the person asked for what is near
- * them. [openNow]: a service that can leaves out what is closed; what it returns is checked all the same. [towards]: where they are going, for what
- * should be on the way.
+ * A places directory with structured opening hours. It looks around a town, [near] or named in the query, or around [here], because the person asked
+ * for what is near them. [towards]: where they are going, for what should be on the way.
  */
 interface PlacesPort {
-    val available: Boolean
-
-    /** It can only look around a town or a position. */
-    val needsArea: Boolean get() = false
-
-    suspend fun search(
-        query: String, near: String?, limit: Int, here: Here.At? = null, openNow: Boolean = false, towards: NavDestination? = null,
-    ): PlacesResponse
+    suspend fun search(query: String, near: String?, limit: Int, here: Here.At? = null, towards: NavDestination? = null): PlacesResponse
 }
 
 // ---------------------------------------------------------------- installed apps

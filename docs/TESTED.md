@@ -124,8 +124,13 @@ Autobahn as the home app, secure apps in a window, opening a saved layout with t
 - **How many requests a task takes.** Five window tasks took 22 requests [on the tablet](evidence/assistant-tablet-2026-12-25.md#live-app-windows-tasks). With calls grouped in one response, 12 to 14 are enough (scripted model).
 - **Long presses, sliders and drags in apps** have only run against pretend apps, with a real model on a computer (20 of 20).
 - **YouTube, Chrome and Google Maps by voice** ran on [an emulator with Google's apps][egoogle], without an account. An advertisement was pressed once instead of a video, which is fixed. Ways that are known were taken in YouTube there.
-- **Web search.** A real Tavily key, real sites and real models were used with the assistant's own code on a computer. In the last two rounds 7 answers named a score, and all 7 had a card for it. Search with an Anthropic or OpenRouter key, Google Places and
-  **Open** have only been tested with stand-ins.
+- **Web search,** with the assistant's own code on a computer, real sites and `claude-sonnet-5-6` through a proxy. On 2026-12-31, 14 questions each (scores, a table, a share price, prices, opening hours, news, an invented company):
+  - With **Claude's search** by `claude-haiku-5-5`: 14 answered, half of them within 9.5 s, the slowest after 14 s. One was out of date (a team's record from Wikipedia), and the answer said that it couldn't confirm its date. A search costs about 1.2 cents.
+  - With **SearXNG** (version of 28 December 2026, on the same computer): 14 answered, half of them within 4.3 s, the slowest after 12 s. It ran for an hour, not for a week.
+  - **Tavily** was used on 30 December with 24 questions. Its terms forbid saying more. **OpenRouter's** search has only been tested with a stand-in, and so has **Open**.
+  - **From an empty setup:** with a key for Claude, search was there after one button. With OpenAI's address it wasn't, and the assistant said where to add one; with SearXNG's address entered it was. OpenAI's own model wasn't there, a Claude model stood in.
+    A SearXNG without JSON was told apart, and the answer said what to change.
+- **Opening hours.** On 2026-12-31, 16 searches (pharmacy, gas station, coffee, supermarket in New York, Berlin, Columbus and Tokyo): 75 of 126 places had hours, in 15 of 16 searches. Private.coffee answered none of the three it was asked and Nominatim all 16.
 
 ## Adding a result
 

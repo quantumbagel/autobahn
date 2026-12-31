@@ -10,8 +10,6 @@
     <string name="assistant_ui_provider_summary">%1$s · %2$s</string>
     <string name="assistant_ui_enter_key_again">The saved key can’t be opened. Enter it again.</string>
     <string name="assistant_ui_turn_on_untested">The last test failed. Check Provider and key first.</string>
-    <string name="assistant_ui_search_summary">Web: %1$s · Places: %2$s</string>
-    <string name="assistant_ui_search_needs_setup">needs setup</string>
     <plurals name="assistant_ui_memory_summary">
         <item quantity="one">%1$d thing remembered</item>
         <item quantity="other">%1$d things remembered</item>
@@ -29,36 +27,6 @@
     <string name="assistant_ui_replies">Replies</string>
     <string name="assistant_ui_voice_network">Some voices use the internet, so their service may get the text of replies.</string>
     <string name="assistant_ui_voice_only_default">No other voices found yet.</string>
-
-    <!-- Search -->
-    <string name="assistant_ui_search_no_fallback">If a service fails, no other one is tried.</string>
-    <string name="assistant_ui_search_tavily">Tavily</string>
-    <string name="assistant_ui_search_open">OpenStreetMap</string>
-    <string name="assistant_ui_search_open_detail">Needs no key. Opening hours only for some places.</string>
-    <!-- The licence asks for the last sentence. -->
-    <string name="assistant_ui_search_open_sent">OpenFreeMap learns which squares of the map, about 2 km wide, lie around you or the town, but not what you look for. Private.coffee gets the numbers of the places that were found, for their opening hours. Both learn that Autobahn asks, and see your IP address, not who you are. Your position itself stays on this phone. © OpenMapTiles, © OpenStreetMap contributors.</string>
-    <string name="assistant_ui_search_google">Google Places</string>
-    <string name="assistant_ui_search_google_detail">With opening hours. Needs your own Google key.</string>
-    <string name="assistant_ui_search_own">My own server</string>
-    <string name="assistant_ui_search_own_detail">For people who run a search service themselves</string>
-    <string name="assistant_ui_search_missing_address">Not working yet. Save an address.</string>
-    <string name="assistant_ui_search_missing_key">Not working yet. Save a key.</string>
-    <string name="assistant_ui_search_token_moves">The access token belongs to the saved address. Saving another address removes it.</string>
-    <string name="assistant_ui_search_token_stuck">The address wasn’t changed, because the old token may still be on this phone. Remove the token, then save again.</string>
-    <string name="assistant_ui_search_service">The key of your AI service</string>
-    <string name="assistant_ui_search_service_detail">A request of its own, with nothing but the search in it</string>
-    <string name="assistant_ui_search_missing_service">Not working. The AI service you use now can’t search the web for Autobahn.</string>
-    <string name="assistant_ui_search_can">Your key for %1$s can search the web, too. You need nothing else.</string>
-    <string name="assistant_ui_search_cannot">%1$s can’t search the web for Autobahn. Tavily can. It needs a key of its own.</string>
-    <string name="assistant_ui_search_on">Web search is on: %1$s.</string>
-    <string name="assistant_ui_search_go">Turn on and test</string>
-    <string name="assistant_ui_search_others">All ways to search</string>
-    <string name="assistant_ui_search_about">Good to know</string>
-    <!-- Prices from the services’ own pages on 30 December 2026 -->
-    <string name="assistant_ui_search_cost_claude">Anthropic takes $10 for 1,000 searches, and the usual price for the text it reads. (December 2026)</string>
-    <string name="assistant_ui_search_cost_openrouter">OpenRouter takes $7 for 1,000 searches, and the usual price for the text it reads. (December 2026)</string>
-    <string name="assistant_ui_search_cost_tavily">Tavily gives you 1,000 searches a month for free, without a credit card. (December 2026)</string>
-    <string name="assistant_ui_search_kept_key">Unused key: %1$s</string>
 
     <!-- Memory -->
     <string name="assistant_ui_memory_sent">Your provider gets everything remembered here with each request.</string>

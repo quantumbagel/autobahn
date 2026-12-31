@@ -5,7 +5,7 @@ import dev.quantumbagel.autobahn.assistant.android.FakeCipher
 import dev.quantumbagel.autobahn.assistant.android.MemoryStorage
 import dev.quantumbagel.autobahn.assistant.android.RecordingHttp
 import dev.quantumbagel.autobahn.assistant.android.TEST_KEY
-import dev.quantumbagel.autobahn.assistant.android.ports.JsonWebSearch
+import dev.quantumbagel.autobahn.assistant.android.ports.SearxngSearch
 import dev.quantumbagel.autobahn.assistant.android.settings.AssistantSettingsUiState
 import dev.quantumbagel.autobahn.assistant.android.settings.CredentialField
 import dev.quantumbagel.autobahn.assistant.android.settings.SettingsIntent
@@ -63,7 +63,7 @@ class KeyExposureTest {
         val token = CredentialVault(MemoryStorage(), cipher).apply { set("test-token-search-0001") }
         cipher.broken = true
         val http = RecordingHttp()
-        val web = JsonWebSearch(http, { "https://search.example.test/api" }, token, Clock { 0 })
+        val web = SearxngSearch(http, { "https://search.example.test/search" }, token, Clock { 0 })
         val r = web.search("why do leaves turn red", 3) as WebSearchResponse.Unavailable
         assertTrue(r.reason, r.reason.contains("can no longer be opened"))
         assertTrue("nothing was sent", http.requests.isEmpty())

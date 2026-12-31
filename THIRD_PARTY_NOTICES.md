@@ -106,7 +106,8 @@ Autobahn bundles none of this. The app fetches it when the user asks about the w
 - Names of towns by [GeoNames](https://www.geonames.org/), through Open-Meteo, also under CC BY 4.0.
 - Weather warnings by the [US National Weather Service](https://www.weather.gov/documentation/services-web-api), free for any use.
 - **Places from [OpenStreetMap](https://www.openstreetmap.org/copyright)**, © OpenStreetMap contributors, under the [Open Database License](https://opendatacommons.org/licenses/odbl/). They come as map tiles of
-  [OpenFreeMap](https://openfreemap.org/) in the schema of [OpenMapTiles](https://www.openmaptiles.org/) (© OpenMapTiles), and their opening hours through [Overpass by Private.coffee](https://overpass.private.coffee/).
+  [OpenFreeMap](https://openfreemap.org/) in the schema of [OpenMapTiles](https://www.openmaptiles.org/) (© OpenMapTiles), and their opening hours through [Overpass by Private.coffee](https://overpass.private.coffee/)
+  or [Nominatim](https://nominatim.org/).
 
 ## Code from other projects
 

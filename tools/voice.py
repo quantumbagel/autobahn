@@ -123,7 +123,9 @@ class Handler(BaseHTTPRequestHandler):
         body = self.rfile.read(size)
         if self.path == SEARCH:
             s.log.append({"at": time.time(), "search": True})
-            return self.answer({"service": "Test results", "results": s.results})
+            # As SearXNG answers.
+            names = {"snippet": "content", "published": "publishedDate"}
+            return self.answer({"results": [{names.get(k, k): v for k, v in r.items()} for r in s.results]})
         if self.path != CHAT:
             return self.refuse(404)
         try:

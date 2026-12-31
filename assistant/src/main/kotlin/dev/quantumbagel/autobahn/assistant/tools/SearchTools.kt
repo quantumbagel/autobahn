@@ -9,7 +9,6 @@ import dev.quantumbagel.autobahn.assistant.port.NavDestination
 import dev.quantumbagel.autobahn.assistant.port.NavigationPort
 import dev.quantumbagel.autobahn.assistant.port.NavigationResponse
 import dev.quantumbagel.autobahn.assistant.port.OpenInterval
-import dev.quantumbagel.autobahn.assistant.port.OwnPage
 import dev.quantumbagel.autobahn.assistant.port.PhoneLockPort
 import dev.quantumbagel.autobahn.assistant.port.PlaceRecord
 import dev.quantumbagel.autobahn.assistant.port.PlacesPort
@@ -19,7 +18,6 @@ import dev.quantumbagel.autobahn.assistant.port.Today
 import dev.quantumbagel.autobahn.assistant.port.WeeklyHours
 import dev.quantumbagel.autobahn.assistant.select.ReferenceResolver
 import dev.quantumbagel.autobahn.assistant.select.ResultSet
-import dev.quantumbagel.autobahn.assistant.tool.Availability
 import dev.quantumbagel.autobahn.assistant.tool.Card
 import dev.quantumbagel.autobahn.assistant.tool.Consequence
 import dev.quantumbagel.autobahn.assistant.tool.ConsequenceKind
@@ -159,10 +157,6 @@ object PlaceHours {
 /** The site an address belongs to, as a person would name it. */
 internal fun siteOf(url: String): String = runCatching { URI(url).host }.getOrNull()?.removePrefix("www.") ?: url
 
-private fun PlacesPort.availability(): Availability = if (available) Availability.Available else Availability.Unavailable(
-    "No places service is set up. One can be added in Assistant settings, Search.", where = OwnPage.SEARCH,
-)
-
 /**
  * Places with structured opening hours per weekday. "Open on a day" is computed here from the hours; a place without
  * hours for that day is reported as unknown (listed separately), never assumed open or closed.
@@ -188,7 +182,7 @@ class PlacesSearchTool(
     override val holds = setOf(PrivateData.PLACES_AND_ROUTE, PrivateData.LOCATION)
     override val wordsOut = WordsOut("Search for places:", "query", "near")
     override val description =
-        "Find places (parks, shops, gas stations...) with how far they are, address, opening hours and source. Without a places service it shows the search on the map."
+        "Find places (parks, shops, gas stations...) with how far they are, address, opening hours and source."
     override val params = listOf(
         Param("query", ParamType.STRING, "What kind of place or its name, in the person's words."),
         Param("near", ParamType.STRING, "A city or area, or $ME for around the person, also when they name none.", required = false),
@@ -203,7 +197,7 @@ class PlacesSearchTool(
         Param("limit", ParamType.INTEGER, "1 to 10, default 5.", required = false),
     )
     override val capability = ToolCapability.PLACES
-    override val sensitivity get() = if (port.available) Sensitivity.READ else Sensitivity.CHANGE
+    override val sensitivity = Sensitivity.READ
     override val ownFields = setOf(
         "hours", "latitude", "longitude", "day", "open_on_day", "opens_at", "closes_at", "count", "searched_at_ms", "open_on",
         "excluded_closed_ids", "hours_unknown_ids", "around_person", "distance", "direction", NEAREST, NO_HOURS, SHOWN_ON_MAP,
@@ -213,9 +207,6 @@ class PlacesSearchTool(
     override val guidance =
         "Use only the requested search terms and named area. Cite sources. These are regular hours, not holiday guarantees. Don't search again for a follow-up about the same places. Never guess unknown hours. " +
                 "If nothing was found, offer to show the search on the map: navigate with mode preview and the words as address."
-
-    override fun availability(): Availability =
-        if (!port.available && map?.available == true) Availability.Available else port.availability()
 
     override fun changed(result: ToolResult): Boolean = SHOWN_ON_MAP in result.facts
 
@@ -255,14 +246,13 @@ class PlacesSearchTool(
     override suspend fun suggestion(): Suggestion = Suggestion("Find a gas station near me")
 
     override suspend fun execute(args: ToolArgs, ctx: ToolContext): ToolResult {
-        if (!port.available) return showOnMap(args, ctx, "No places service is set up.")
         val limit = (args.long("limit") ?: 5).toInt().coerceIn(1, 10)
         val openNow = args.string("open_on")?.lowercase() == NOW
         val day = if (openNow) today.weekday() else PlaceHours.parseDay(args.string("open_on"), today)
         val area = args.string("near")?.takeUnless { it.lowercase() in AROUND_ME }
         val onRoute = args.bool("on_route") == true
-        // The position goes to the service only if they want what is near them. One that knows no other way takes no town for "here".
-        val wantsHere = onRoute || args.string("near") != null || port.needsArea && !IN_TOWN.containsMatchIn(args.string("query").orEmpty())
+        // Where no town is named, they mean what is near them.
+        val wantsHere = onRoute || args.string("near") != null || !IN_TOWN.containsMatchIn(args.string("query").orEmpty())
         val around = if (area != null || !wantsHere) null else here.look(ctx, precise = false)
         if (around is Here.Unknown) {
             val why = "${around.why.words} "
@@ -270,7 +260,7 @@ class PlacesSearchTool(
             else ctx.result(this, ResultStatus.UNAVAILABLE, "${why}Or name a town.", verified = false, unverifiedReason = around.why.words)
         }
         val position = around as? Here.At
-        val response = port.search(args.string("query").orEmpty(), area, maxOf(limit * 3, 10), position, openNow, if (onRoute) route?.trip() else null)
+        val response = port.search(args.string("query").orEmpty(), area, maxOf(limit * 3, 10), position, if (onRoute) route?.trip() else null)
         val r = when (response) {
             is PlacesResponse.Unavailable -> return if (map?.available == true && ctx.said(args.string("query"))) showOnMap(args, ctx, "Places search didn't work: ${response.reason}.")
             else ctx.result(
@@ -440,8 +430,6 @@ class PlaceHoursTool(private val port: PlacesPort, private val today: Today) : T
     override val ownFields = setOf("place_id", "day", "hours", "searched_at_ms")
     override val ownMessages = true
 
-    override fun availability(): Availability = port.availability()
-
     override suspend fun execute(args: ToolArgs, ctx: ToolContext): ToolResult {
         val target = args.item("place")?.takeIf { it.item.kind == "place" && it.set.tool == "places_search" }
             ?: return ctx.result(this, ResultStatus.REJECTED, "Choose a place from the search results first.")
@@ -493,8 +481,6 @@ class PlacesCompareTool(private val port: PlacesPort, private val today: Today) 
     override val ownFields =
         setOf("day", "by", "compared_result_id", "ranking", "hours_unknown_ids", "closed_ids", "winner_id")
     override val ownMessages = true
-
-    override fun availability(): Availability = port.availability()
 
     override suspend fun execute(args: ToolArgs, ctx: ToolContext): ToolResult {
         val requested = args.string("result_id")

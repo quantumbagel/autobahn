@@ -408,7 +408,8 @@ class AssistantRuntime(private val platform: AssistantPlatform, scope: Coroutine
     private var policyMuted = false
     private var permissions: AppPermissions? = null
     private var sharedHttp: HttpPort? = null
-    private val search by lazy { SearchServices(http(), { store.state.value }, vaults, deps.clock, OpenPlaces(::http, weather::find, deps.clock, clientName(deps.version))) }
+    private val search by lazy { SearchServices(http(), { store.state.value }, vaults, deps.clock) }
+    private val places by lazy { OpenPlaces(::http, weather::find, deps.clock, clientName(deps.version), { store.state.value.hoursEndpoint }) }
     private val weather by lazy { WeatherServices(::http, deps.clock, clientName(deps.version)) }
 
     /** The Talk surface's state, on or off. */
@@ -515,7 +516,7 @@ class AssistantRuntime(private val platform: AssistantPlatform, scope: Coroutine
     private fun told(s: AssistantSettings) = mapOf(
         "enabled" to s.enabled, "service" to host(s.provider.endpoint), "model" to s.provider.model, "effort" to reasoningEffort(s.provider.model),
         "voice" to s.provider.voice, "speech_language" to s.speechLanguage,
-        "web_search" to s.webMode, "places_search" to s.placesMode, "asks" to mapOf("everything" to s.asking.everything, "chosen" to s.asking.byKind.mapKeys { it.key.name.lowercase() }),
+        "web_search" to s.webSearch, "own_hours_server" to s.hoursEndpoint.isNotBlank(), "asks" to mapOf("everything" to s.asking.everything, "chosen" to s.asking.byKind.mapKeys { it.key.name.lowercase() }),
         "stays_on_phone" to s.onPhone, "talk_sounds" to s.sounds,
         "apps" to s.grants, "apps_taken_back" to s.withdrawn,
     )
@@ -689,8 +690,8 @@ class AssistantRuntime(private val platform: AssistantPlatform, scope: Coroutine
                 is WebSearchResponse.Unavailable -> result(0, r.reason)
             }
 
-            SearchKind.PLACES -> when (val r = search.places.search(kind.sample, null, 1)) {
-                is PlacesResponse.Results -> result(r.places.size)
+            SearchKind.PLACES -> when (val r = places.search(kind.sample, null, 1)) {
+                is PlacesResponse.Results -> result(r.places.size, "places were found, but no server had time for their opening hours".takeIf { r.noHours })
                 is PlacesResponse.Unavailable -> result(0, r.reason)
             }
         }
@@ -781,7 +782,7 @@ class AssistantRuntime(private val platform: AssistantPlatform, scope: Coroutine
         catalogRef = catalog
         val ports = StandardPorts(
             web = search.web,
-            places = search.places,
+            places = places,
             apps = catalog,
             media = media,
             navigation = IntentNavigation(platform.intents()),

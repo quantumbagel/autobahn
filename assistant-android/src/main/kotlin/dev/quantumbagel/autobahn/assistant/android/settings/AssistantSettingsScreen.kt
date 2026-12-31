@@ -341,7 +341,7 @@ internal fun Note(text: String, warning: Boolean = false) =
 
 /** A text field with its own Save. [secret] fields are masked and kept only in plain `remember`, never saved state. */
 @Composable
-private fun FieldWithSave(
+internal fun FieldWithSave(
     label: String,
     initial: String,
     onSave: (String) -> Unit,
@@ -520,13 +520,7 @@ private fun pageRow(page: SettingsPage, state: AssistantSettingsUiState): PageRo
             )
         }
 
-        SettingsPage.SEARCH -> PageRow(
-            stringResource(R.string.assistant_settings_search),
-            stringResource(
-                R.string.assistant_ui_search_summary, searchState(state, SearchKind.WEB), searchState(state, SearchKind.PLACES),
-            ),
-            warning = SearchKind.entries.any { s.searchMode(it) != SearchMode.OFF && !state.searchConfigured(it) },
-        )
+        SettingsPage.SEARCH -> PageRow(stringResource(R.string.assistant_settings_search), searchSummary(state), warning = state.searchUnfinished)
 
         SettingsPage.MEMORY -> PageRow(
             stringResource(R.string.assistant_settings_memory),
@@ -539,24 +533,6 @@ private fun pageRow(page: SettingsPage, state: AssistantSettingsUiState): PageRo
         SettingsPage.PRIVACY ->
             PageRow(stringResource(R.string.assistant_settings_privacy), privacySummary(state), warning = state.recordingProblem != null)
     }
-}
-
-/** The name of a kind's chosen service, "Off", or that it still needs something. */
-@Composable
-private fun searchState(state: AssistantSettingsUiState, kind: SearchKind): String {
-    val mode = state.settings.searchMode(kind)
-    return stringResource(
-        if (mode != SearchMode.OFF && !state.searchConfigured(kind)) R.string.assistant_ui_search_needs_setup
-        else searchLabel(kind, mode)
-    )
-}
-
-internal fun searchLabel(kind: SearchKind, mode: SearchMode): Int = when (mode) {
-    SearchMode.OFF -> R.string.assistant_search_off
-    SearchMode.CUSTOM -> R.string.assistant_ui_search_own
-    SearchMode.DIRECT -> if (kind == SearchKind.WEB) R.string.assistant_ui_search_tavily else R.string.assistant_ui_search_google
-    SearchMode.SERVICE -> R.string.assistant_ui_search_service
-    SearchMode.OPEN -> R.string.assistant_ui_search_open
 }
 
 internal fun TaskPreset.label(): Int = when (this) {
@@ -689,134 +665,6 @@ private fun Listening(state: AssistantSettingsUiState, onIntent: (SettingsIntent
             )
         )
     }
-}
-
-@Composable
-private fun SearchPage(state: AssistantSettingsUiState, onIntent: (SettingsIntent) -> Unit) {
-    WebSearchSetup(state, onIntent) { SearchBlock(SearchKind.WEB, state, onIntent) }
-    SearchBlock(SearchKind.PLACES, state, onIntent)
-    Section(stringResource(R.string.assistant_ui_search_about))
-    Note(stringResource(R.string.assistant_search_sent))
-    Note(stringResource(R.string.assistant_search_pages))
-    Note(stringResource(R.string.assistant_ui_search_no_fallback))
-    Note(stringResource(R.string.assistant_search_unverified))
-}
-
-/** Every way to search for [kind]. For the web it is what [WebSearchSetup] has under other ways, and that has the test. */
-@Composable
-private fun SearchBlock(kind: SearchKind, state: AssistantSettingsUiState, onIntent: (SettingsIntent) -> Unit) {
-    val web = kind == SearchKind.WEB
-    val mode = state.settings.searchMode(kind)
-    val field = if (web) EndpointField.SEARCH else EndpointField.PLACES
-    val address = if (web) state.settings.searchEndpoint else state.settings.placesEndpoint
-    val custom = if (web) CredentialField.SEARCH_TOKEN else CredentialField.PLACES_TOKEN
-    val direct = if (web) CredentialField.TAVILY_KEY else CredentialField.GOOGLE_PLACES_KEY
-    if (!web) Section(stringResource(R.string.assistant_results_places))
-    Choices {
-        SearchMode.entries.filter {
-            when (it) {
-                SearchMode.SERVICE -> web && (it == mode || state.canSearchWithProvider)
-                SearchMode.OPEN -> !web
-                else -> true
-            }
-        }.forEach { choice ->
-            val detail = when {
-                choice == SearchMode.SERVICE -> stringResource(R.string.assistant_ui_search_service_detail)
-                choice == SearchMode.CUSTOM -> stringResource(R.string.assistant_ui_search_own_detail)
-                choice == SearchMode.OPEN -> stringResource(R.string.assistant_ui_search_open_detail)
-                choice == SearchMode.DIRECT && !web -> stringResource(R.string.assistant_ui_search_google_detail)
-                else -> null
-            }
-            RadioRow(stringResource(searchLabel(kind, choice)), mode == choice, detail) {
-                onIntent(SettingsIntent.SetSearchMode(kind, choice))
-            }
-        }
-    }
-    val configured = state.searchConfigured(kind)
-    if (mode != SearchMode.OFF && !configured) Note(
-        stringResource(
-            when (mode) {
-                SearchMode.CUSTOM -> R.string.assistant_ui_search_missing_address
-                SearchMode.SERVICE -> R.string.assistant_ui_search_missing_service
-                else -> R.string.assistant_ui_search_missing_key
-            }
-        ),
-        warning = true,
-    )
-    // Never carry an unsaved secret draft across provider changes.
-    key(kind, mode) {
-        when (mode) {
-            SearchMode.OFF, SearchMode.SERVICE -> Unit
-            SearchMode.OPEN -> Note(stringResource(R.string.assistant_ui_search_open_sent))
-            SearchMode.CUSTOM -> {
-                val token = state.credentials[custom] ?: VaultState.Empty
-                FieldWithSave(
-                    stringResource(if (web) R.string.assistant_search_web else R.string.assistant_search_places),
-                    address,
-                    { onIntent(SettingsIntent.SetEndpoint(field, it)) },
-                    endpointError(state.endpointProblems[field]),
-                ) { draft ->
-                    if (draft.trim() != address.trim() && token != VaultState.Empty) Note(
-                        stringResource(
-                            if (token is VaultState.RemovalUnverified) R.string.assistant_ui_search_token_stuck
-                            else R.string.assistant_ui_search_token_moves
-                        ),
-                        warning = true,
-                    )
-                }
-                QueryCredentialWarning(address)
-                // A token belongs to an address, so the address comes first. One that is already here can be removed.
-                val takesToken = EndpointPolicy.isAllowed(address)
-                val tokenLabel = stringResource(R.string.assistant_search_token)
-                if (takesToken || token != VaultState.Empty) {
-                    CredentialBlock(custom, tokenLabel, state, onIntent, takesToken, tokenLabel)
-                }
-            }
-
-            SearchMode.DIRECT -> CredentialBlock(direct, stringResource(searchLabel(kind, mode)), state, onIntent)
-        }
-    }
-    // A key of a service that is not chosen can be removed without choosing, and so turning on, that service.
-    listOf(SearchMode.CUSTOM to custom, SearchMode.DIRECT to direct).forEach { (service, credential) ->
-        if (service != mode && (state.credentials[credential] ?: VaultState.Empty) != VaultState.Empty) CredentialBlock(
-            credential, stringResource(R.string.assistant_ui_search_kept_key, stringResource(searchLabel(kind, service))),
-            state, onIntent, allowEntry = false,
-        )
-    }
-    if (!web && mode != SearchMode.OFF) SearchTest(kind, state, onIntent)
-}
-
-/** Tries the chosen service for [kind] with one real search, and says how that went. */
-@Composable
-internal fun SearchTest(kind: SearchKind, state: AssistantSettingsUiState, onIntent: (SettingsIntent) -> Unit) {
-    Note(stringResource(R.string.assistant_search_probe, kind.sample))
-    BigButton(
-        stringResource(if (state.checking == kind) R.string.assistant_testing else R.string.assistant_test_connection),
-        null, { onIntent(SettingsIntent.TestSearch(kind)) }, Modifier.fillMaxWidth(),
-        enabled = state.settings.enabled && state.searchConfigured(kind) && state.checking == null,
-    )
-    SearchTestResult(kind, state)
-}
-
-@Composable
-internal fun SearchTestResult(kind: SearchKind, state: AssistantSettingsUiState) {
-    Announced {
-        state.searchCheck?.takeIf { it.kind == kind }?.let { r ->
-            if (r.failure != null) Note(sentence(r.failure), warning = true)
-            else Note(
-                stringResource(
-                    if (r.count == 0) R.string.assistant_search_empty else R.string.assistant_search_ok,
-                    r.elapsedMs
-                )
-            )
-        }
-    }
-}
-
-/** A search service's reason is a clause, such as "the connection was refused". Here it stands alone. */
-private fun sentence(reason: String): String {
-    val text = reason.trim().replaceFirstChar { it.uppercase() }
-    return if (text.isEmpty() || text.last() in ".!?") text else "$text."
 }
 
 @Composable

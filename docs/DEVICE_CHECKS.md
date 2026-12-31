@@ -403,22 +403,22 @@ shows for text messages before and after **Allow restricted settings**. Then on 
    - "Stop navigation" ends it within 4 seconds, or Autobahn says that it couldn't.
    - "Take me to my next meeting and get gas on the way", with a route running and without one. Then "undo that": the route from before is back, or the new one ends.
    - "Use Waze for routes", start one, uninstall Waze, start another one.
-   - With the places service off and a route running, "find a gas station": does the map app keep guiding?
+   - Without a network for Autobahn and with a route running, "find a gas station": does the map app keep guiding?
 2. **Your position,** on Android 14 and later, once with approximate and once with precise location.
    - Fresh install, no permission: on the phone Android asks in place. In the car it is said once, and nothing appears on the phone.
    - Allow it, plug in with the phone unlocked, lock it, ask for the weather. Then plug in with the phone locked from the start. `adb shell dumpsys activity services dev.quantumbagel.autobahn` shows the
      service's types: `location` must be among them in the first case. Write down the second. The car session must start in both.
    - Turn location off in Android, and take the permission away during a session: the session goes on.
    - Set up wireless on Android 13 or later: Android asks for nearby devices and never for location.
-3. **Places** without a service of your own: a gas station, a pharmacy that is open, coffee on the way, a shop by its name, a restaurant by its cuisine, in a town and in the country. Compare with the map app. Then in another language, and
+3. **Places:** a gas station, a pharmacy that is open, coffee on the way, a shop by its name, a restaurant by its cuisine, in a town and in the country. Compare with the map app. Then in another language, and
    without a network. "Which one closes later?" uses the list without another search, and unknown hours don't win.
-4. **Weather** for here, a town, home and a trip of more than 30 km. Compare with another source, and press the source line on the phone's card. Look for a place with an official warning and ask there.
+4. **Weather** for here, a town, home and a trip of more than 30 km. Compare with another source, and press the source line on the phone's card. Look for a place with an official warning and ask there. Ask for warnings in Europe: it says that it has none from there, searches, and names the page and how old it is.
 5. **Parking.** Allow precise location and turn on **Remember where I parked**. Drive, stop at a light, park, unplug: the time and distance are right, and **Show the way** opens a walking route. Park in a garage without reception.
    Unplug while moving: it says that it doesn't know. Do it with a car that doesn't report Park.
 
 ### The web
 
-Set up search on Settings, Assistant, Search, once with a Claude or OpenRouter key and once with Tavily: one button, and a real result.
+With a Claude or OpenRouter key search is there without setting it up. Try it once like that and once with SearXNG, with **Test connection** on Settings, Assistant, Search.
 
 1. A team's last result, a game that is on now, one next week, and the news about your town. Compare each card with the site it names: the score, "Final" or "Going on", the time. No card is right where the page isn't clear. A wrong one is a bug.
 2. "Sum up the second one", "read it to me", and a link you say yourself. Try a newspaper, a page that needs scripts and one behind a paywall.
