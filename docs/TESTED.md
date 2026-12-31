@@ -157,8 +157,8 @@ Autobahn as the home app, secure apps in a window, and signing a release with a 
   Several faults it found were fixed after it. The tasks concerned were run again, the whole benchmark wasn't.
   `claude-sonnet-5-6` did the voice requests on the tablet, through the same proxy. `gemini-helium` comes from its maker's documentation and hasn't been tried.
 - **Long presses, sliders and drags in apps** have only run against pretend apps, with a real model on a Mac (20 of 20). No finger of Autobahn's has dragged anything on a device.
-- **YouTube, Chrome and Google Maps by voice** ran on [an emulator with Google's apps][egoogle] (2026-12-30), without an account. YouTube takes a search handed to it and stays in its window, and a way that is known needs no model. "A video about ..." still
-  ended in a Short, and the last fixes for that have only run in automated tests. No phone or tablet has done any of it.
+- **YouTube, Chrome and Google Maps by voice** ran on [an emulator with Google's apps][egoogle] (2026-12-30), without an account. YouTube takes a search handed to it and stays in its window, and a way that is known needs no model. An advertisement was
+  pressed once instead of a video, which is fixed. No phone or tablet has done any of it.
 - **Ways through apps that are known** were taken in YouTube on that emulator. Nobody has looked at their part of the Memory page.
 - **Web search.** On 2026-12-30 a real Tavily key, real sites and real models through that proxy were used with the assistant's own code on a Mac, with stand-ins for the
   windows and the display. The later rounds, 24 questions, ran with `claude-haiku-5-5`: last results, all results of a day, a game that hasn't begun, news, a page to read, a company that

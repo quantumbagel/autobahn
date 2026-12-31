@@ -116,6 +116,7 @@ class KnownWaysTest {
         assertEquals(emptyList<Any>(), ways())
         r.ask("open trams.example.test in Surfer Browser", use("Surfer Browser", "go to trams.example.test"), say("ok"))
         assertEquals(listOf("open {1} in {app}" to listOf("type \"{1}\" into address bar")), ways())
+        assertEquals("I went to trams.example.test in Surfer Browser.", r.ask("open trams.example.test in Surfer Browser").reply)
         val before = asked
         r.ask("open my mail in Surfer Browser", say("Which site is that?"))
         assertEquals("that is no address", before + 1, asked)

@@ -307,7 +307,9 @@ class AppStepsTest {
             { "id": "0.2.0.0", "role": "button", "label": "Tram videos in Zurich - 48 minutes - play video", "actions": ["click"], "to": { "click": "page" }, "plays": "Tram videos in Zurich" },
             { "id": "0.2.0.0.0", "role": "button", "label": "Action menu", "actions": ["click"] },
             { "id": "0.2.0.1", "role": "row", "label": "Matching chapter", "actions": ["click"] },
-            { "id": "0.2.1.0", "role": "button", "label": "Sponsored - Pick what you want", "actions": ["click"] }
+            { "id": "0.2.1.0", "role": "button", "label": "Sponsored - Pick what you want", "actions": ["click"] },
+            { "id": "0.2.1.0.3", "role": "button", "label": "Watch", "actions": ["click"], "plays": "Pick what you want" },
+            { "id": "0.2.2.0", "role": "button", "label": "Sponsored - Tram facts, art print", "actions": ["click"] }, { "id": "0.2.3.0", "role": "button", "label": "Sponsored - Tram facts, night light", "actions": ["click"] }
           ],
           "more": [ BAR, SMALL,
             { "id": "0.2", "role": "list", "actions": ["scroll_forward", "scroll_backward"], "to": { "scroll_forward": "end" } },
@@ -347,6 +349,12 @@ class AppStepsTest {
         val said = videos(results.replace(""""label": "tram videos"""", """"label": "a video about tram of the Zurich""""))
         said.ask("play a video about the trams of Zurich in Reelhouse", use("Reelhouse", "play a video about tram of the Zurich", then = "plays"), say("ok"))
         assertEquals("Tram videos in Zurich", said.media.playback("com.example.reelhouse").title)
+
+        // Before the videos there can be a card about the topic, which starts nothing.
+        val list = """"to": { "scroll_forward": "more" } },"""
+        val card = videos(results.replace(""""label": "tram videos"""", """"label": "the tram of Zurich"""").replace(list, """$list { "id": "0.2.x.0", "role": "row", "label": "Zurich - Tram, topic", "actions": ["click"] },"""))
+        card.ask("play the trams of Zurich in Reelhouse", use("Reelhouse", "play the tram of Zurich", then = "plays"), say("ok"))
+        assertEquals("Tram videos in Zurich", card.media.playback("com.example.reelhouse").title)
 
         // The video takes so long to open that a "Play" on the page would be tried.
         val late = videos()
@@ -395,6 +403,21 @@ class AppStepsTest {
         assertEquals("an app that doesn't tell of its changes", "Tram facts for kids", r.ask("open the second one", use("Reelhouse", "tap the second result"), say("ok")).last.dataFacts["picked"].let { (it as JsonPrimitive).content.substringBefore(" -") })
         val none = r.ask("open the ninth one", use("Reelhouse", "tap the ninth result"), say("There are only two."))
         assertEquals("not_there", none.last.fact("stopped"))
+    }
+
+    /** A search engine's page is one list with everything in it: its menu, its tabs, and somewhere the results. */
+    @Test
+    fun onAWebPageTheModelSaysWhichIsTheFirstResultAndSoonGetsThePage() = runTest {
+        val r = apps("surfer")
+        r.control.ui("com.example.surfer")!!.let { it.screens[it.screen] = listOf(
+            UiNode("0.0", "list", "tram museums", setOf(UiActionKind.SCROLL_FORWARD), web = true), UiNode("0.0.0", "link", "Sign in", setOf(UiActionKind.CLICK), web = true),
+            UiNode("0.0.1.0", "link", "List of tram museums", setOf(UiActionKind.CLICK), web = true),
+        ) }
+        val began = currentTime
+        val out = r.ask("open the first result in Surfer Browser", use("Surfer Browser", "tap the first result"), use("Surfer Browser", "tap List of tram museums"), say("ok"))
+        assertEquals("not_there", out.executions.first().result.fact("stopped"))
+        assertEquals(listOf("0.0.1.0"), r.pressed)
+        assertTrue("${currentTime - began}", currentTime - began < 3 * 1_200 + 3_000)
     }
 
     /** An encyclopedia's page has a search field too, and it stands first in the tree. */

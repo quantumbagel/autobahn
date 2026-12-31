@@ -367,7 +367,8 @@ internal class StepWalk(private val hands: AppHands, private val clock: Clock) {
                 val gone = result?.let { r -> now.nodes.none { it.id == r.id && it.label == r.label } } != false
                 val patience = if (gone && !now.loading) LOOKS_MS else UNANSWERED_MS
                 val next = if (clock.nowMillis() - usedAt < patience || tried.size > MOST_RESULTS || plays(now) && before?.let(::plays) != true) null
-                else AppChoice.all(now, title, ::pressed).firstOrNull { it.label !in tried && !isShort(it, now, title) && !opensSearch(it) && it.role != InAppActions.SEARCH }
+                else AppChoice.all(now, title, ::pressed).firstOrNull { it.label !in tried && !isAd(it, now) && !isShort(it, now, title) && !opensSearch(it) && it.role != InAppActions.SEARCH }
+                    ?: nearest(now, title, tried)
                 if (next != null) {
                     tried += next.label
                     result = next
@@ -407,15 +408,21 @@ internal class StepWalk(private val hands: AppHands, private val clock: Clock) {
         return within(ANSWERS_MS) { look().nodes.any { !it.behind && (it.id to it.label) !in old && NameWords.of(it.label).containsAll(words) } }
     }
 
-    /** Counts through the page's list, from where it is, and presses the entry it comes to. A page of results often shows one or two at a time. */
+    /**
+     * Counts through the page's list, from where it is, and presses the entry it comes to. A page of results often shows one or two at a time. A web page is
+     * no such list: what stands on it can be anything, so the model gets it to say which one it is.
+     */
     private suspend fun nth(step: AppStep.Nth) {
         val seen = LinkedHashSet<String>()
         var quietSince = clock.nowMillis()
         var pages = 0
         var missed = 0
+        var arrivedAt = quietSince
         while (true) {
             val screen = look()
-            if (!screen.loading && clock.nowMillis() - quietSince >= SETTLED_MS) {
+            // Some pages never stand still.
+            if (!screen.loading && clock.nowMillis() - quietSince >= SETTLED_MS || clock.nowMillis() - arrivedAt > RESULTS_MS) {
+                if (screen.nodes.any { it.web && !it.behind }) halt(Walked.Stop.NOT_THERE)
                 val (list, entries) = entries(screen) ?: (null to emptyList())
                 for (e in entries) if (seen.add(e.label!!) && seen.size == step.n) {
                     result = e
@@ -436,9 +443,10 @@ internal class StepWalk(private val hands: AppHands, private val clock: Clock) {
                     // Not every app says that it changed.
                     if (!hands.changed(FIRST_MS) && look() == screen) halt(Walked.Stop.NOT_THERE)
                     quietSince = clock.nowMillis()
+                    arrivedAt = quietSince
                     continue
                 }
-                if (clock.nowMillis() - quietSince > GIVE_UP_MS) halt(Walked.Stop.NOT_THERE)
+                if (clock.nowMillis() - arrivedAt > GIVE_UP_MS) halt(Walked.Stop.NOT_THERE)
             }
             if (hands.changed(TICK_MS)) quietSince = clock.nowMillis()
             if (clock.nowMillis() - startedAt - hands.waitedMs > MOST_MS) halt(Walked.Stop.TOO_LONG)
@@ -446,14 +454,21 @@ internal class StepWalk(private val hands: AppHands, private val clock: Clock) {
     }
 
     /** The first result that has all the words of [name] that say something. "The trailer of Low Tide" is called "Low Tide | Official Trailer" there. */
-    private fun nearest(screen: AppScreen, name: AppName): UiNode? {
+    private fun nearest(screen: AppScreen, name: AppName, but: Set<String?> = emptySet()): UiNode? {
         val wanted = NameWords.of(name.said).filter { it !in LITTLE }.ifEmpty { return null }
-        return entries(screen)?.second?.firstOrNull { !isShort(it, screen, name) && NameWords.of(it.label).containsAll(wanted) }
+        return entries(screen)?.second?.firstOrNull { it.label !in but && !isShort(it, screen, name) && NameWords.of(it.label).containsAll(wanted) }
     }
 
     /** In a clip of a few seconds that repeats itself, for a phone held upright. Its player tells nobody that it plays. Only for whoever asks for one. */
     private fun isShort(node: UiNode, screen: AppScreen, wanted: AppName): Boolean = !wanted.mentions("short") && !wanted.mentions("shorts") &&
-            screen.nodes.any { (it.id == node.id || node.id.startsWith(it.id + ".")) && it.label?.let(SHORT::containsMatchIn) == true }
+            isIn(node, screen) { it.label?.let(SHORT::containsMatchIn) == true }
+
+    /** An advertisement, or a part of one: they have a "Watch" of their own. */
+    private fun isAd(node: UiNode, screen: AppScreen): Boolean = isIn(node, screen) { InAppWords.isAd(it.label) || InAppWords.isAd(it.around) }
+
+    /** Whether [node] or anything around it is [what]. */
+    private fun isIn(node: UiNode, screen: AppScreen, what: (UiNode) -> Boolean): Boolean =
+        screen.nodes.any { (it.id == node.id || node.id.startsWith(it.id + ".")) && what(it) }
 
     /** The list that has most entries, and those: what stands first in each, without advertisements and without rows that scroll by themselves. */
     private fun entries(screen: AppScreen): Pair<UiNode, List<UiNode>>? {
@@ -494,7 +509,7 @@ internal class StepWalk(private val hands: AppHands, private val clock: Clock) {
 
     /** The button that starts what a page is about. */
     private fun start(screen: AppScreen): UiNode? =
-        screen.nodes.firstOrNull { n -> !n.behind && UiActionKind.CLICK in n.actions && !isSmallPlayers(n, screen) && STARTS.any { AppName(it).fits(n)?.let { f -> f <= 1 } == true } }
+        screen.nodes.firstOrNull { n -> !n.behind && UiActionKind.CLICK in n.actions && !isSmallPlayers(n, screen) && !isAd(n, screen) && STARTS.any { AppName(it).fits(n)?.let { f -> f <= 1 } == true } }
 
     /** A small player of what was on before lies over the page. What closes it stands beside its buttons. */
     private fun isSmallPlayers(node: UiNode, screen: AppScreen): Boolean = node.id.substringBeforeLast('.', "").let { row ->
@@ -520,7 +535,8 @@ internal class StepWalk(private val hands: AppHands, private val clock: Clock) {
             val quiet = now - quietSince
             var there = false
             for (name in names) {
-                fun can(n: UiNode) = pressed(n) && !(near && isShort(n, screen, name))
+                // Something to buy that is called like the film is no result, also while it is the only one there.
+                fun can(n: UiNode) = pressed(n) && !(first && isAd(n, screen)) && !(near && isShort(n, screen, name))
                 val new = if (typed) AppChoice.of(screen, name) { can(it) && !isOld(it) } else AppChoice.None
                 when (val choice = if (new != AppChoice.None) new else AppChoice.of(screen, name, ::can)) {
                     is AppChoice.One -> {
@@ -536,8 +552,7 @@ internal class StepWalk(private val hands: AppHands, private val clock: Clock) {
                     }
 
                     is AppChoice.Several -> if (quiet >= SETTLED_MS) {
-                        val real = if (first) choice.nodes.filter { !InAppWords.isAd(it.label) && !InAppWords.isAd(it.around) } else emptyList()
-                        real.firstOrNull()?.let {
+                        if (first) choice.nodes.first().let {
                             picked = it.label
                             return it to screen
                         }

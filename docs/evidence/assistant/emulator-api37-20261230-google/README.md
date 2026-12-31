@@ -25,19 +25,37 @@ The first build pressed wrong things on the way. With what was fixed, a video as
 | Avoid tolls | - | 1.4 s until Maps had it | 2 |
 | How long until we arrive, Stop navigation | Not possible: **Show the next turn** was off, and the answer says where it is | The same | 0 |
 
-## What went wrong, and what was done
+## The second round, an hour later
+
+On the release with those fixes, and four more builds. The bridge was asked for after another film each time, since otherwise the open video only goes on.
+
+| Request | Result |
+| --- | --- |
+| Play a video about the Golden Gate Bridge | 6 of 7, a different video about it now and then, after 6.6 to 10.8 s. In the miss, two advertisements for things of that name were the only hits so far. 3 of 3 since that is fixed |
+| Play the trailer of Inside Out 2, of Dune Part Two | The right one 7 of 8 times, after 5.3 to 21 s, at times only at the second go. **Once an advertisement played,** see below. With the last build 3 of 3, after 6.2 to 9.8 s |
+| Tap the address bar and type tram museums, with Wikipedia open | In the address bar, 3.7 s |
+| Open wikipedia.org in Chrome | 7.4 s; 1.5 s by a known way |
+| Open the first result, on a page of web results | Failed after 52 s, then 7.6 s |
+| Go back, in Chrome | 1.9 s |
+| Put YouTube Music next to Maps | 5.0 s at the first try. The app's label is "YT Music" |
+
+- **An advertisement's "Watch" was pressed.** YouTube shows a card about the topic before the videos, and pressing it starts nothing. The walk then looked for a "Play" on the page and took the one in an advertisement. What lies in an advertisement counts as
+  one now, and the next result is tried instead.
+- **A web page isn't counted through.** It never stood still, and its first entry is the menu. The model gets the page at once and says which one it means.
+
+## What went wrong in the first round, and what was done
 
 - **The search bar was taken for a result,** because it shows the words too, and so was the "Play" of the small player with the video before. Neither is one now, and the old video going on is no success.
 - **"The second one"** can't be seen by a model when two advertisements fill the window. Code counts through the list now.
 - **An error ended the request** when a list had fewer entries than a moment before: Android throws for a child that is gone. It counts as gone now.
-- **A Short** is passed by. That took three goes: its long name was cut off before "play Short", its title stands in it once more, and the list that was scrolled past it changed at that moment. **The last of these fixes has only run in automated tests.**
-- **"Tap the address bar, type ..."** goes into the address bar on a page that has a search of its own. **Only in automated tests** as well.
+- **A Short** is passed by. That took three goes: its long name was cut off before "play Short", its title stands in it once more, and the list that was scrolled past it changed at that moment.
+- **"Tap the address bar, type ..."** goes into the address bar on a page that has a search of its own.
 
 ## What is not shown
 
 - Real speech: this image's recognizer had no language pack at first, so a stand-in handed over the words.
 - Speed on a phone. The emulator had 4 cores and 3 GB. After an install, three apps started at once, and the first request took 26 s.
-- YouTube Music, which shows only "Sign in" and "Device files only" without an account.
+- Playing anything in YouTube Music, which shows only "Sign in" and "Device files only" without an account.
 - Nothing was signed in to, sent, bought or changed. A freshly installed YouTube asks for notifications before anything else. In the car that needs the phone; here the answer was given beforehand, as no.
 
 What was on the screens isn't kept here.

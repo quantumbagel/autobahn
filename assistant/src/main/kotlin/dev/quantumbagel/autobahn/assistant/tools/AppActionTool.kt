@@ -211,7 +211,7 @@ class AppActionTool(
                 result.dataFacts["playing"] != null -> "Playing \"${(result.dataFacts["playing"] as? JsonPrimitive)?.contentOrNull}\" in $app."
                 fact("sent") == "true" -> title?.let { "Sent to $it in $app." } ?: "Sent in $app."
                 fact("sent") == "false" -> "I pressed Send in $app, but I don't see the message there."
-                result.dataFacts["searched"] != null -> "Here is what $app has for \"${(result.dataFacts["searched"] as? JsonPrimitive)?.contentOrNull}\"."
+                result.dataFacts["searched"] != null -> (result.dataFacts["searched"] as? JsonPrimitive)?.contentOrNull.orEmpty().let { if (SpokenAddress.of(it) != null) "I went to $it in $app." else "Here is what $app has for \"$it\"." }
                 else -> "I used $app.$shows"
             }
             RunEnd.FINISHED.name.lowercase() -> when {
