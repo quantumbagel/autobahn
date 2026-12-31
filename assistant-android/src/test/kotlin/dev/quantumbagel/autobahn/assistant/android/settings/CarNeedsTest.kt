@@ -18,6 +18,9 @@ class CarNeedsTest {
         val went = ArrayList<String>()
         override val how: Int? = null
         override fun on() = on
+        override fun offer() {
+            went += "offer"
+        }
         override fun open() {
             went += "switch"
         }
@@ -58,11 +61,18 @@ class CarNeedsTest {
     @Test
     fun whatNothingUsesHasNoCard() {
         var assistant = false
-        val needs = CarNeeds(listOf(CarNeed("calls", 1, 2, listOf("phone")) { it }, CarNeed("music", 3, 4, switch = Phone())), { assistant }) { false }
+        val phone = Phone()
+        val needs = CarNeeds(
+            listOf(CarNeed("calls", 1, 2, listOf("phone")) { it }, CarNeed("music", 3, 4, switch = Phone()), CarNeed("apps", 5, 6, switch = phone) { it }), { assistant },
+        ) { false }
         fun cards() = needs.rows().map { it.need.id }
-        assertEquals("the assistant is off, and nothing else calls", listOf("music"), cards())
+        needs.offer()
+        assertEquals("the assistant is off, and nothing else calls", listOf("music") to emptyList<String>(), cards() to phone.went)
         assistant = true
-        assertEquals(listOf("calls", "music"), cards())
+        assertEquals(listOf("calls", "music", "apps"), cards())
+        // Android takes a moment to list a switch, so it is there before anybody presses, and it isn't asked again and again.
+        repeat(2) { needs.offer() }
+        assertEquals(listOf("offer"), phone.went)
     }
 
     @Test

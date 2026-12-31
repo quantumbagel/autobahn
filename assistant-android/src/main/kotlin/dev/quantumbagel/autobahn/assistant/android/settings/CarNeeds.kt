@@ -33,6 +33,9 @@ interface AndroidSwitch {
     /** The feature can use it now. */
     fun on(): Boolean
 
+    /** Has Android list Autobahn on that page. It takes Android a moment, so this comes well before [open]. */
+    fun offer() {}
+
     /** Turns on what Autobahn itself has to have on for the feature, and opens Android's page with the switch unless that is on there already. */
     fun open()
 
@@ -82,6 +85,7 @@ internal class CarNeeds(private val needs: List<CarNeed>, private val assistantO
     /** Whose switch the person has been to, and came back without. */
     private val tried = HashSet<String>()
     private val refused = HashSet<String>()
+    private val offered = HashSet<String>()
 
     fun rows(): List<NeedRow> = needs.filter { it.used(assistantOn()) }.map { need ->
         val missing = need.permissions.filterNot(permitted)
@@ -94,6 +98,12 @@ internal class CarNeeds(private val needs: List<CarNeed>, private val assistantO
             need.id in tried && switch.restricted -> NeedRow(need, NeedStep.RESTRICTED)
             else -> NeedRow(need, NeedStep.SWITCH)
         }
+    }
+
+    /** Prepares the switches that something would use now, each once. */
+    fun offer() = needs.filter { it.switch != null && it.used(assistantOn()) && it.id !in offered }.forEach {
+        offered += it.id
+        it.switch?.offer()
     }
 
     /** Android answered. [silently]: those it refused without showing its question. */
@@ -138,6 +148,7 @@ internal fun ownNeeds(access: SpecialAccessControls, screens: SystemScreens, rep
     }
     val apps = object : AndroidSwitch {
         override fun on() = access.assistedControl() != ServiceState.OFF
+        override fun offer() = screens.offerAccessibility()
         override fun open() = screens.accessibility()
         override val restricted get() = access.restrictedSettingsLikely()
         override val stuck get() = access.assistedControl() == ServiceState.STUCK

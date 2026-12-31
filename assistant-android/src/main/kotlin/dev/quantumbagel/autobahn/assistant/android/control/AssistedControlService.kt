@@ -204,10 +204,9 @@ class AssistedControlService : AccessibilityService() {
         /** Has Android list the service among those that can be turned on. Nothing runs before the person does that there. */
         fun offer(context: Context) {
             val packages = context.packageManager
-            packages.setComponentEnabledSetting(
-                ComponentName(context, AssistedControlService::class.java),
-                PackageManager.COMPONENT_ENABLED_STATE_ENABLED, PackageManager.DONT_KILL_APP,
-            )
+            val service = ComponentName(context, AssistedControlService::class.java)
+            if (packages.getComponentEnabledSetting(service) == PackageManager.COMPONENT_ENABLED_STATE_ENABLED) return
+            packages.setComponentEnabledSetting(service, PackageManager.COMPONENT_ENABLED_STATE_ENABLED, PackageManager.DONT_KILL_APP)
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.VANILLA_ICE_CREAM) return
             // Android 13 and 14 read that list again only when an app changes as a whole. Both of these mean that it is on.
             val on = packages.getApplicationEnabledSetting(context.packageName) == PackageManager.COMPONENT_ENABLED_STATE_ENABLED

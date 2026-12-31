@@ -218,7 +218,7 @@ session, HTTP port, recognizer, speech engine, media connection or accessibility
 | Calls | `CALL_PHONE`, `ANSWER_PHONE_CALLS` | Placing, answering and ending calls |
 | Text messages | `SEND_SMS`. From Android 15 a sideloaded copy needs "Allow restricted settings" first | Sending a text message |
 | Messages | The app's notification listener | Reading and answering what waits in the notifications |
-| Accessibility (assisted control) | The row for it on Setup enables a disabled service and opens Android's switch (for sideloads on 13+, "Allow restricted settings" first) | Operating apps that have the per-app control grant |
+| Accessibility (assisted control) | Turning the assistant on enables a disabled service, so that Android lists it by the time the row on Setup opens the switch (a copy opened as a file needs "Allow restricted settings" first) | Operating apps that have the per-app control grant |
 
 The app's page Settings, Setup is where the user allows all of this beforehand, because in the car nobody can be asked.
 Register a `CarNeed` and it has a row there: in `ownNeeds` (`settings/CarNeeds.kt`), or in `AssistantDeps.needs` for one of the app's. It names

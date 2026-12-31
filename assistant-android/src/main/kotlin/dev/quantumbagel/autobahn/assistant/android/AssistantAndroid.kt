@@ -8,6 +8,7 @@ import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.content.pm.ApplicationInfo
+import android.content.pm.PackageInstaller
 import android.content.pm.PackageManager
 import android.net.ConnectivityManager
 import android.net.NetworkCapabilities
@@ -310,7 +311,7 @@ class AndroidAssistantPlatform(
 
         /**
          * Android's own answer where it gives one (the operation behind "Allow restricted settings" has a name but no public
-         * constant), else a guess from where the install came from.
+         * constant), else what decides it for Android: whether the APK was opened as a file. From a store or a computer it isn't restricted.
          */
         override fun restrictedSettingsLikely(): Boolean {
             val mode = runCatching {
@@ -321,16 +322,8 @@ class AndroidAssistantPlatform(
                 AppOpsManager.MODE_ALLOWED -> return false
                 AppOpsManager.MODE_IGNORED, AppOpsManager.MODE_ERRORED -> return true
             }
-            val installer = runCatching {
-                context.packageManager.getInstallSourceInfo(context.packageName).installingPackageName
-            }.getOrNull()
-            return installer == null || installer in SIDELOAD_INSTALLERS
-        }
-
-        companion object {
-            val SIDELOAD_INSTALLERS = setOf(
-                "com.google.android.packageinstaller", "com.android.packageinstaller", "com.android.shell",
-            )
+            val source = runCatching { context.packageManager.getInstallSourceInfo(context.packageName).packageSource }.getOrNull()
+            return source == PackageInstaller.PACKAGE_SOURCE_LOCAL_FILE || source == PackageInstaller.PACKAGE_SOURCE_DOWNLOADED_FILE
         }
     }
 
@@ -351,8 +344,10 @@ class AndroidAssistantPlatform(
             )
         }
 
+        override fun offerAccessibility() = AssistedControlService.offer(context)
+
         override fun accessibility() {
-            AssistedControlService.offer(context)
+            offerAccessibility()
             start(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
         }
 

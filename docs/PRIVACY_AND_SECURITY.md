@@ -242,7 +242,7 @@ Answers are kept in memory for a while (a forecast for 20 minutes, warnings for 
 
 #### Apps the assistant uses
 
-**Two switches per app** in Settings → Assistant → **Apps**: **May use this app** and **Share its screen with your provider**. Turning on the first turns on both, as a yes to the assistant's question does; the second can be turned off by itself. **Naming an app in a
+**Two switches per app** in Settings → **Apps** → the app: **May use this app** and **Share its screen with your provider**. Turning on the first turns on both, as a yes to the assistant's question does; the second can be turned off by itself. **Naming an app in a
 request allows it**, without a question, and "play some jazz" allows the app you listen with: both switches turn on and stay on, so what the assistant reads on that app's screen goes to your AI provider, now and in later requests. For an app you didn't name, and for apps
 about money or passwords, it asks first and says what leaves the phone. Those are recognized by their names, so it can miss one. After that first yes they are used, read and pictured like every other app. An
 app you turned off is asked about again. To be asked about every app, choose **Ask about everything** under **When to ask**. If you turn off the question for new apps, the assistant may use any app your request needs, and shares its screen.

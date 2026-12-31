@@ -23,7 +23,7 @@ You don't need an account, a car or a key to try the rest.
 
 1. **Install the APK.** Open it on your phone and allow your browser or file manager to install apps when Android asks. Or, with a computer: `adb install -r autobahn-<version>.apk`.
 2. **[Turn on App windows](#app-windows-required).** Autobahn starts with that page.
-3. **Home opens with your apps.** Open two, and they stand side by side.
+3. **Home opens with your apps.** Open two, and they stand side by side, or one below the other on an upright phone.
 
 None of this needs an account, and with a computer it doesn't need a network either.
 
@@ -41,7 +41,7 @@ at the top, then **Allow restricted settings**. They only show up after you've t
   set and back, or swipe along the edge. In Apps, hold an app and drag it onto a set to put it there.
 - **Pull things out.** A place on the edge with a short line beside it, like a message or the next turn, can be pulled out as a window.
 - **Answer an app's questions.** When an app asks for a permission, its window can't take the answer. Tap **Open on phone**, answer there, come back and tap **Try again**.
-- **Save.** Settings (Apps → Autobahn) → Dashboard → Layouts keeps a set under a name.
+- **Save.** Settings (Apps → Autobahn) → Display → Layouts keeps a set under a name.
 - **Move to a new phone.** Android can copy your layouts, places, timers and lists when you set up a new phone from your old
   one. The certificate, keys, permissions and automations [stay behind](docs/PRIVACY_AND_SECURITY.md#moving-to-a-new-phone).
 

@@ -51,10 +51,12 @@ data class SearchCheck(val kind: SearchKind, val count: Int, val elapsedMs: Long
 
 /**
  * Opens Android's own settings screens. The app supplies an implementation; tests use a recorder. What the first two are about is
- * off in the manifest, and Android lists it from the first time its screen is opened here.
+ * off in the manifest: Android lists the one from the first time its screen is opened here, and the other from [offerAccessibility] on.
  */
 interface SystemScreens {
     fun notificationAccess()
+
+    fun offerAccessibility() = Unit
 
     fun accessibility()
 
@@ -231,6 +233,10 @@ class SettingsController(
     val state: StateFlow<AssistantSettingsUiState> = mutable.asStateFlow()
     private var probe: Job? = null
 
+    init {
+        needs.offer()
+    }
+
     internal fun cancelProbe() {
         probe?.cancel()
         probe = null
@@ -373,7 +379,10 @@ class SettingsController(
     }
 
     /** Re-reads everything that can change outside this screen (Android's switches after returning, vaults). */
-    fun refresh() = mutable.update { snapshot(it) }
+    fun refresh() {
+        needs.offer()
+        mutable.update { snapshot(it) }
+    }
 
     private fun change(f: (AssistantSettings) -> AssistantSettings) {
         store.update(f)
