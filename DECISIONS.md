@@ -177,7 +177,7 @@ simulation or parked.
 - **The tools say what can be said.** Since 2026-12-30. The page "What can I say?", Talk's examples and the answer to "What can you do?" come from the tools themselves, because a list kept beside them would be wrong
   with the next tool. An example is sent as soon as it's pressed, so none has a made-up name in it or loses anything. Messages aren't looked at to offer one.
 - **Talk is as big as what it says.** Decided 2026-12-30, after the owner saw it: "The screen space usage is horrible." It was a page of one size, a third of a wide car display for
-  four words. Now it is a card beside its key, as CarPlay's assistant is, without a header, a cross or a second microphone. Who hears the microphone is said in Talk until
+  four words. Now it is a card beside its key, as CarPlay's assistant is, without a header, a cross or a second microphone. Who hears the microphone is said in Talk on the phone until
   the first request, and on the Voice page at any time.
 - **Talk is on the phone's edge before the assistant is set up.** Since 2026-12-30, because nobody would look in the settings for something they don't know of. It says that nothing is set up and leads there,
   and listens to nothing. Whoever set it up and turned it off doesn't see it, and the car display has it only while the assistant is on.

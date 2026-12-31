@@ -27,6 +27,7 @@ import dev.quantumbagel.autobahn.assistant.support.say
 import dev.quantumbagel.autobahn.assistant.support.settle
 import dev.quantumbagel.autobahn.assistant.support.step
 import dev.quantumbagel.autobahn.assistant.tool.Card
+import dev.quantumbagel.autobahn.assistant.tool.ConsequenceKind
 import dev.quantumbagel.autobahn.assistant.tool.ResultStatus
 import dev.quantumbagel.autobahn.assistant.tool.ToolResult
 import dev.quantumbagel.autobahn.assistant.voice.AudioEvent
@@ -332,6 +333,14 @@ class ConversationTest {
         last.session.submit(UserInput.Typed("play chlorine"))
         assertTrue("their player for what they asked for is no question, also where the model names it", last.confirmations.asked.isEmpty())
         assertEquals("the only one on screen", "com.example.tunes", fresh("app:com.example.tunes", "app:com.example.waymark").ask(say("ok")).fact("media_control", "app"))
+
+        // It played last, but nobody can tell that it is a music app: a browser plays, too.
+        val unknown = fresh()
+        val tunes = unknown.apps.installed().single { it.packageName == "com.example.tunes" }
+        unknown.apps.install(tunes.copy(kind = null))
+        unknown.player.last = "com.example.tunes"
+        unknown.ask(say("ok"))
+        assertEquals(listOf(ConsequenceKind.ALLOW_APP), unknown.confirmations.asked.map { it.kind })
 
         // Where it plays nothing by name, the model goes on in the same app.
         val closed = fresh()

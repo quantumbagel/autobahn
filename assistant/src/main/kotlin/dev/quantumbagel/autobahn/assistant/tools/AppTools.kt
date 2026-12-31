@@ -413,7 +413,9 @@ class MediaControlTool internal constructor(
         val what = (item?.let(ReferenceResolver::label) ?: args.string("item"))?.let { "\"$it\"" } ?: "the current item"
         return Assessment(
             // The person's playback keys need no app allowed: Autobahn's own media access is the leave for them.
-            app = app?.packageName, needsControlGrant = app != null, driving = Capability.MEDIA_TRANSPORT, meant = chosenApp != null,
+            app = app?.packageName, needsControlGrant = app != null, driving = Capability.MEDIA_TRANSPORT, 
+            // One that played last can be a browser, too. Playing there is fine, but opening it up is asked.
+            meant = chosenApp != null && music.app(chosenApp.packageName)?.kind == AppKind.MUSIC,
             consequence = if (unasked) Consequence(
                 ConsequenceKind.START_PLAYBACK_UNASKED,
                 if (app == null) "Start playing music." else "Start playing $what in ${app.label}.",

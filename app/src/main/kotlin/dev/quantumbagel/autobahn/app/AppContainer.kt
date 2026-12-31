@@ -1068,6 +1068,10 @@ class AppContainer(
     @Volatile
     var micPermission: MicPermissionRequester? = null
 
+    /** `RoadOverlay` is there on the phone, for what is due. */
+    @Volatile
+    internal var duePanel: Boolean = false
+
     /** Shows Android's question about notifications; set as [micPermission] is. */
     @Volatile
     var askNotifications: (() -> Unit)? = null
@@ -1140,7 +1144,7 @@ class AppContainer(
             say = { text, rings -> spokenMessages.alarms.say(text, Urgency.DUE, if (rings) TalkSound.RING else TalkSound.NOTICE) },
             talk = talkActivity(), calls = calling, inCar = projecting, carOpened = { car.state.awaitOpened() },
             askedOnCar = { !safeStart && assistant.display == TalkSurfaceKind.CAR },
-            inFront = { micPermission != null }, locked = { phoneLock.now(onCar = false) != PhoneLock.OPEN },
+            inFront = { micPermission != null }, panelShown = { duePanel }, locked = { phoneLock.now(onCar = false) != PhoneLock.OPEN },
             askNotifications = { askNotifications?.invoke() },
             live = { !vehicleSimulated.value || developer?.realAutomationsWhileSimulated == true },
             journal = journal,

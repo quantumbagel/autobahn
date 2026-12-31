@@ -392,9 +392,10 @@ class DriveTest {
         val way = r.navigation.requests.single().first
         assertTrue(way.way.onFoot && way.latitude == 40.0)
 
+        r.memory.remember("parking_permit", "in the glove box")
         r.memory.remember("parking_spot", "level 3, row B")
         r.ask("Forget my parking spot.", call("parked_car", "action" to "forget"))
-        assertTrue("what they said about it, too", r.parked.spot == null && r.memory.view().isEmpty())
+        assertEquals("what they said about it, too, and nothing else", null to listOf("parking_permit"), r.parked.spot to r.memory.view().map { it.key })
     }
 
     // ---- the weather

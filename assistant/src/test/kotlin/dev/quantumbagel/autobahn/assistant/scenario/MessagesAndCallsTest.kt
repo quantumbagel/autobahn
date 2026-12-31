@@ -110,6 +110,12 @@ class MessagesAndCallsTest {
         val result = next.exec("messages_read").result
         assertEquals("Examplebank, in Texts, a minute ago: Your login code is. (only on your phone)", next.reply)
         assertFalse("482913" in "${result.items} ${(result.card!!.shape as Card.Rows).rows.map { it.detail }}")
+
+        // Nothing but the number, and nobody says what it is.
+        val alone = people()
+        alone.people.wrote("Texts", "Examplebank", "482913")
+        val read = alone.ask("read my messages", "messages_read")
+        assertFalse("482913" in "${read.reply} ${read.exec("messages_read").result}")
     }
 
     /** The person presses Talk and says [words]. */

@@ -18,6 +18,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -65,6 +66,10 @@ import kotlinx.coroutines.delay
 @Composable
 internal fun RoadOverlay(container: AppContainer) {
     val onCar = LocalDashSurface.current == DashSurface.CAR
+    if (!onCar) DisposableEffect(container) {
+        container.duePanel = true
+        onDispose { container.duePanel = false }
+    }
     val ringing by phoneCalls.ringing.collectAsState()
     val places by container.places.state.collectAsState()
     val running by routeAhead.running.collectAsState()

@@ -58,6 +58,8 @@ class DayOnPhone internal constructor(
     private val askedOnCar: () -> Boolean,
     /** Autobahn is in front on the phone, and the person can answer Android there. */
     private val inFront: () -> Boolean,
+    /** The panel with Stop can be seen on the phone: only Home has it, not the settings or the first steps. */
+    private val panelShown: () -> Boolean,
     private val locked: () -> Boolean,
     private val askNotifications: () -> Unit,
     live: () -> Boolean,
@@ -102,7 +104,7 @@ class DayOnPhone internal constructor(
         )
     }
 
-    private val notes = PhoneDueNotes(context, inFront)
+    private val notes = PhoneDueNotes(context) { inFront() && panelShown() }
     internal val ringer: DayRinger by lazy {
         DayRinger(scope, Dispatchers.IO, day, say, inCar, talk, calls, AlarmTone(context), notes, SystemClock::elapsedRealtime, journal)
     }

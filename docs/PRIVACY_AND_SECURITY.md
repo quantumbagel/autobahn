@@ -485,7 +485,7 @@ can see.
 
 **The car's microphone.** While you speak, Autobahn keeps the request in memory, up to 30 seconds, and passes it to the
 recognizer through an in-memory pipe. If the on-device recognizer lacks your language, the installed recognition service gets the
-same audio from its beginning. Talk says that your phone's speech service hears you until you have asked for something the first time, and
+same audio from its beginning. On the phone, Talk says that your phone's speech service hears you until you have asked for something the first time, and
 Settings → Assistant → Voice says at any time who does. No audio file is stored. A recognizer
 that ignores the supplied audio might open the phone's own microphone: what it reports before it has read from the pipe is
 refused, and it is released.

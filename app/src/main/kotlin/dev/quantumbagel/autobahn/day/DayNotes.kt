@@ -52,9 +52,9 @@ internal class AlarmTone(private val context: Context) : Bell {
 
 /**
  * What is due, on the phone, with the buttons that answer it. What it is about is hidden on a lock screen that hides private things.
- * [inFront]: Autobahn is on the phone's screen and shows it there, so Android must not lay the same over it.
+ * [shown]: Autobahn shows it on the phone's screen, so Android must not lay the same over it.
  */
-internal class PhoneDueNotes(private val context: Context, private val inFront: () -> Boolean) : DueNotes {
+internal class PhoneDueNotes(private val context: Context, private val shown: () -> Boolean) : DueNotes {
     private val manager = context.getSystemService(NotificationManager::class.java)
     private var posted = emptySet<Int>()
 
@@ -95,7 +95,7 @@ internal class PhoneDueNotes(private val context: Context, private val inFront: 
         val title = context.getString(if (d.timer) R.string.day_note_timer else R.string.day_note_reminder)
         // The title says already that it is a reminder.
         val words = (d.call as? DayCall.Remind)?.takeIf { !d.call.late }?.reminder?.text ?: d.words
-        val quiet = inFront()
+        val quiet = shown()
         fun build(text: String?) = Notification.Builder(context, CHANNEL)
             .setSmallIcon(R.drawable.ic_clock).setContentTitle(title).setContentText(text)
             .setCategory(if (d.ringsForMs != null) Notification.CATEGORY_ALARM else Notification.CATEGORY_REMINDER)

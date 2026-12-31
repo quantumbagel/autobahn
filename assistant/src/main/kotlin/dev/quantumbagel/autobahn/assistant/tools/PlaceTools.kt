@@ -400,7 +400,7 @@ class ParkedCarTool(
     /** What they had it remember about the spot, such as the level. They mean that, too, and are asked as [ForgetPreferenceTool] asks. */
     private val told = Assessed<Preference>()
 
-    private fun told(): Preference? = runCatching { memory?.view()?.firstOrNull { SPOT.containsMatchIn(it.key) } }.getOrNull()
+    private fun told(): Preference? = runCatching { memory?.view()?.firstOrNull { SPOT.matches(it.key) } }.getOrNull()
 
     override fun assess(args: ToolArgs, ctx: ToolContext): Assessment = when (action(args)) {
         GO -> if (NavigationIntent.asked(ctx.userText) || WALK.containsMatchIn(ctx.userText)) Assessment(noConsequenceBecause = "The person asked for the way.")
@@ -501,7 +501,9 @@ class ParkedCarTool(
         const val GO = "go"
         const val REMEMBER = "remember"
         const val FORGET = "forget"
-        val SPOT = Regex("park(ed|ing)(_|$)")
+        
+        /** "parking_spot", "where_i_parked", "parked_car", and not "parking_permit". */
+        val SPOT = Regex("(?:(?:my|the|car|where|i|is|we)_)*park(?:ed|ing)(?:_(?:spot|space|place|location|level|floor|garage|lot|car|here|at))*")
 
         /** From here on it isn't the next parking space but the next street. */
         const val ROUGH_M = 100.0

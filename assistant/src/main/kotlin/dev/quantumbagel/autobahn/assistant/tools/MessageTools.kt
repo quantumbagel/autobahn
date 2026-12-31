@@ -97,7 +97,7 @@ private fun said(c: WaitingConversation, most: Int): Pair<String, Boolean> {
             null -> null
         }
         // Their words stay as they are. Only where one ends is made clear.
-        val text = LoginCodes.hide(line.text.trim(), around).replace(LoginCodes.HIDDEN, "(only on your phone)")
+        val text = LoginCodes.hide(line.text.trim(), around, alone = true).replace(LoginCodes.HIDDEN, "(only on your phone)")
         val words = listOfNotNull(media, text.ifEmpty { null }).joinToString(": ").let { if (it.lastOrNull()?.isLetterOrDigit() == true) "$it." else it }
         // In a group each writer is named when it becomes another one.
         (if (c.group && line.who != null && line.who != last) "${line.who}: " else "").also { last = line.who } + words
