@@ -300,6 +300,29 @@ class RecoveryTest {
     }
 
     @Test
+    fun anAnswerThatWasBegunByVoiceAndGivenAnotherWayLeavesTalkWorking() = runTest {
+        // The microphone fails, and the person taps Yes: they still hear what came of it.
+        val failed = askedToSend(SendNoteTool())
+        failed.saidToTheEnd()
+        failed.session.mic!!.onAudio(AudioEvent.PermissionGranted)
+        failed.session.mic!!.onAudio(AudioEvent.CaptureError("audio focus lost"))
+        failed.confirmations.release(ConfirmationAnswer.APPROVED)
+        settle(100)
+        assertEquals("All right.", failed.audio.spoken.last())
+
+        // They write something else instead, and what they say after that is a request.
+        val written = askedToSend(SendNoteTool(), enqueue = 2)
+        written.saidToTheEnd()
+        written.session.mic!!.onAudio(AudioEvent.PermissionGranted)
+        written.session.mic!!.onAudio(AudioEvent.CaptureStarted)
+        written.confirmations.hold = false
+        written.session.submit(UserInput.Typed("never mind, what's the time?"))
+        written.hears("why are leaves green")
+        settle(100)
+        assertEquals("why are leaves green", written.session.messages.filterIsInstance<ModelMessage.User>().last().text)
+    }
+
+    @Test
     fun theMicrophoneOpensForNothingButAQuestionThatWasHeardToItsEnd() = runTest {
         fun unopened(why: String, r: AssistantRig) = assertTrue("$why: ${r.session.mic!!.state.value}", r.session.mic!!.state.value !in OPENING && !r.audio.captureOpen)
 

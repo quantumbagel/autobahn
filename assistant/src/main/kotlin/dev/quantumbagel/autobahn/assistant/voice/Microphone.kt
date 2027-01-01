@@ -242,6 +242,8 @@ class Microphone(
     /** Talk (rail or steering wheel): starts listening, ends the utterance, or barges in. False when refused. */
     fun talk(): Boolean {
         if (pressedForAnswer()) return true
+        // No question waits, so what is said now is a request.
+        answering = false
         val opens = state.value in setOf(MicState.OFF, MicState.ERROR, MicState.THINKING, MicState.SPEAKING)
         if (opens && !captureAllowed()) return false
         when (state.value) {
@@ -477,6 +479,7 @@ class Microphone(
     /** A typed turn or the session started thinking about something. Capture is not touched. */
     fun thinking() {
         spokenRequest = false
+        answering = false
         endCompany()
         if (state.value == MicState.SPEAKING) stopSpeaking()
         if (state.value == MicState.OFF || state.value == MicState.SPEAKING) move(MicState.THINKING)
@@ -623,7 +626,8 @@ class Microphone(
         guarded { closeCapture(abandonRequest = requested) }
         guarded { stopSpeaking() }
         guarded { endCompany() }
-        if (to != MicState.THINKING) answering = false
+        // An answer that couldn't be heard can still be given by touch, and the work goes on then.
+        if (to != MicState.THINKING && to != MicState.ERROR) answering = false
         move(to)
         check(!captureOpen && !speaking) { "the microphone must be closed after a release" }
     }

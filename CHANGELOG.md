@@ -53,6 +53,8 @@ What's in each version, for the people who install it. The [README](README.md) t
 - If something the assistant does takes too long, it doesn't try the same again, because the first try may have worked.
 - When you say no to something, the assistant takes that for the whole request and doesn't ask the same again.
 - If a request takes too long and is stopped, you hear what was already changed.
+- If the microphone fails while you answer a question and you tap Yes instead, you hear the answer again. And after you
+  typed something instead of answering, the next thing you say is no longer lost.
 
 ## 0.1.0-rc1 (2026-12-31)
 
