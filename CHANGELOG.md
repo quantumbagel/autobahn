@@ -10,6 +10,8 @@ What's in each version, for the people who install it. The [README](README.md) t
   To get back, tap the grid and choose **Autobahn**. Under Settings → Display, **Start in dashboard** skips this step.
 - See the last car's layout on your phone or choose your own name and photo for it. When you switch to the phone
   during a car session, Autobahn asks before it disconnects.
+- On some Samsung tablets, games could stay at 60 Hz after you left Autobahn. The helper now asks Android to
+  lift that limit when it turns off a display.
 
 ## 0.1.0-rc2 (2027-01-01)
 
