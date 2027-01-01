@@ -57,7 +57,7 @@ enum class PaneStage(val failure: PaneFailure) {
 
 /**
  * How long each stage of a pane may take (`WindowHost.paneDeadlines`). When one passes the pane makes at most
- * [automaticRetries] (0 or 1) automatic retry per generation, then ends in [PaneState.Failed] with the stage's
+ * [automaticRetries] (0 or 1) automatic retry, and another once its app was there again, then ends in [PaneState.Failed] with the stage's
  * [PaneFailure]. So no pane is left in Requested, Attached or FrameSeen: what lasts is [PaneState.Interactive],
  * [PaneState.Suspended] (no surface: off screen, screen off) and FrameSeen after the user left the app (another app on
  * top). A pane whose view is not on screen has not been asked for yet and has no deadline.

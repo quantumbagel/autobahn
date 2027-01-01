@@ -503,6 +503,15 @@ class AppPanesTest {
         f.send(
             AppPaneIntent.Notice(
                 dev.quantumbagel.autobahn.windows.pane.PaneNotice.Retrying(
+                    slot.number, slot.generation, dev.quantumbagel.autobahn.windows.pane.PaneFailure.NOT_SETTLED, "slow",
+                ),
+            ),
+        )
+        runCurrent()
+        assertNotEquals("it goes on, and only takes long to get its new size", NoticeKind.PANE_RETRYING, f.state.notice?.kind)
+        f.send(
+            AppPaneIntent.Notice(
+                dev.quantumbagel.autobahn.windows.pane.PaneNotice.Retrying(
                     slot.number, slot.generation, dev.quantumbagel.autobahn.windows.pane.PaneFailure.NOT_ATTACHED,
                     "the companion did not make the pane's display within 5 s",
                 ),

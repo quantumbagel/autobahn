@@ -131,7 +131,7 @@ internal class PaneSession(
     val intendedPackage: String get() = machine.intendedPackage
     val topComponent: String? get() = lastTop
 
-    /** Automatic retries made (0 or 1), and why the last one was needed. */
+    /** Automatic retries made, and why the last one was needed. */
     var retries: Int = 0
         private set
     var lastRetryReason: String? = null
@@ -387,7 +387,8 @@ internal class PaneSession(
     )
 
     /** Its app ran before and can't draw until the phone is unlocked: no frame seen meanwhile is its own, and it isn't late. */
-    val waitsForUnlock: Boolean get() = machine.wasEverConfirmed && state is PaneState.Attached && owner.isLocked
+    val waitsForUnlock: Boolean
+        get() = machine.wasEverConfirmed && (state is PaneState.Attached || state is PaneState.Settling) && owner.isLocked
 
     private fun disarm() {
         armedStage = null
@@ -478,8 +479,10 @@ internal class PaneSession(
         for (e in events) {
             host.displays.follow(e)
             if (e is PaneEvent.StateChanged && e.state is PaneState.Attached) owner.needsFrame()
-            if (e is PaneEvent.StateChanged && e.state is PaneState.Interactive && interactiveAt < 0) {
-                interactiveAt = SystemClock.uptimeMillis()
+            if (e is PaneEvent.StateChanged && e.state is PaneState.Interactive) {
+                if (interactiveAt < 0) interactiveAt = SystemClock.uptimeMillis()
+                // It runs, so whatever goes wrong next is another matter and may be tried again too.
+                retriesLeft = host.paneDeadlines.automaticRetries
             }
             owner.onPaneEvent(e)
         }

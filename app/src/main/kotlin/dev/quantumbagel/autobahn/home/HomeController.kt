@@ -42,6 +42,7 @@ import dev.quantumbagel.autobahn.render.DeskMemory
 import dev.quantumbagel.autobahn.render.DeskPlans
 import dev.quantumbagel.autobahn.talk.OutcomeReports
 import dev.quantumbagel.autobahn.windows.pane.PaneEvent
+import dev.quantumbagel.autobahn.windows.pane.PaneFailure
 import dev.quantumbagel.autobahn.windows.pane.PaneNotice
 import dev.quantumbagel.autobahn.windows.pane.PaneState as HostState
 import java.io.IOException
@@ -431,7 +432,8 @@ class HomeController(
             }
 
             is AppPaneIntent.Notice -> when (val n = intent.notice) {
-                is PaneNotice.Retrying -> appPanes.running(n.paneId)?.let { app ->
+                // An app that only settles slowly on a new size goes on and is not opened again.
+                is PaneNotice.Retrying -> if (n.failure != PaneFailure.NOT_SETTLED) appPanes.running(n.paneId)?.let { app ->
                     val retrying = Notice(nextId(), NoticeKind.PANE_RETRYING, subject = app.label, detail = n.reason)
                     for (display in AppDisplay.entries) {
                         if (appPanes.slots(display).values.any { it.number == n.paneId }) {

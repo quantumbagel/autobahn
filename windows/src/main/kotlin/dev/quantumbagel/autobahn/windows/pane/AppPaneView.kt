@@ -7,6 +7,7 @@ import android.content.Context
 import android.content.pm.PackageManager
 import android.graphics.PixelFormat
 import android.graphics.drawable.Drawable
+import android.os.PowerManager
 import android.os.SystemClock
 import android.util.AttributeSet
 import android.view.MotionEvent
@@ -188,7 +189,7 @@ class AppPaneView @JvmOverloads constructor(context: Context, attrs: AttributeSe
     /** The platform's state at this generation's first forwarded touch-down ([PaneNotice.FirstTouch]), or null. */
     val firstTouch: TouchReport? get() = session?.firstTouch
 
-    /** Automatic retries of the current generation (0 or 1), and why the last one was made. */
+    /** Automatic retries of the current generation, and why the last one was made. */
     val retries: Int get() = session?.retries ?: 0
     val lastRetryReason: String? get() = session?.lastRetryReason
 
@@ -341,6 +342,7 @@ class AppPaneView @JvmOverloads constructor(context: Context, attrs: AttributeSe
     }
 
     private val keyguard by lazy { context.getSystemService(KeyguardManager::class.java) }
+    private val power by lazy { context.getSystemService(PowerManager::class.java) }
     private var lockedAt = Long.MIN_VALUE / 2
 
     /** The phone is locked, or was so lately that the lock screen's own clock may still be on the pane's display. */
@@ -375,7 +377,7 @@ class AppPaneView @JvmOverloads constructor(context: Context, attrs: AttributeSe
             return PaneSurface(sf, surfaceWidth, surfaceHeight, openedDpi, onCar)
         }
 
-        override val isLocked: Boolean get() = underLock() && !(onCar && host.whileLocked.value == WhileLocked.ON)
+        override val isLocked: Boolean get() = (underLock() || power?.isInteractive == false) && !(onCar && host.whileLocked.value == WhileLocked.ON)
 
         override fun renewSurface() {
             if (session == null) return
