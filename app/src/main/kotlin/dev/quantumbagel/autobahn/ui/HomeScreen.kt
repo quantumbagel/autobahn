@@ -96,6 +96,7 @@ fun HomeScreen(
                     DashboardState(doc, palette, ui.appContext(onPhone = true).copy(elsewhereLabel = destination)),
                     profile, talking, Modifier.fillMaxSize(), onOpenSettings,
                 )
+                RanCard(container, ui, frame.workspace, talking)
                 if (ui.sheetFor(onCar = false) == null && !talking) Box(Modifier.fillMaxSize().padding(LocalRailEdge.current.room())) {
                     WorkspaceAlerts(container, frame)
                 }

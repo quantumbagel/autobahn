@@ -58,6 +58,13 @@ import dev.quantumbagel.autobahn.home.HomeController
 import dev.quantumbagel.autobahn.home.HomeFixture
 import dev.quantumbagel.autobahn.home.HomeUiState
 import dev.quantumbagel.autobahn.home.SurfaceIntent
+import dev.quantumbagel.autobahn.car.input.MediaKey
+import dev.quantumbagel.autobahn.carlink.MediaKeyResult
+import dev.quantumbagel.autobahn.home.AppPaneIntent
+import dev.quantumbagel.autobahn.home.ShellIntent
+import dev.quantumbagel.autobahn.home.RanPress
+import dev.quantumbagel.autobahn.home.RanState
+import dev.quantumbagel.autobahn.media.ConnectMusic
 import dev.quantumbagel.autobahn.vehicle.automation.ActionSpec
 import dev.quantumbagel.autobahn.vehicle.automation.AutomationRule
 import dev.quantumbagel.autobahn.vehicle.automation.CarState
@@ -170,6 +177,7 @@ class AssistantWiringTest {
         live: () -> Boolean = { true },
         tickMs: Long = 60_000,
         val platform: CountingPlatform = CountingPlatform(scope.backgroundScope),
+        ports: AutomationPorts = NoAutomationPorts,
     ) {
         val home = HomeFixture(scope)
         lateinit var deps: dev.quantumbagel.autobahn.assistant.android.AssistantDeps
@@ -192,6 +200,7 @@ class AssistantWiringTest {
             create = { s, d -> deps = d; AssistantRuntime(platform, s, d) },
             tickMs = tickMs,
             automationsLive = live,
+            automationPorts = ports,
         )
 
         init {
@@ -683,6 +692,65 @@ class AssistantWiringTest {
         after(1_000)
         assertEquals("the car's windows stay as they were left", left, s.home.controller.carEditor!!.live)
         assertTrue(s.home.state.hasMusic)
+    }
+
+    /** Music comes over a connection of its own, later than the picture, and a player can take a key and stay silent. */
+    @Test
+    fun musicThatStartsWithTheCarIsToldOnceItSoundsAndUndoPausesIt() = runTest {
+        val keys = ArrayList<MediaKey>()
+        var sounds = false
+        var came: (ConnectMusic?) -> Unit = {}
+        val s = Setup(this, temp.root.toPath(), tickMs = 250, ports = object : AutomationPorts by NoAutomationPorts {
+            override suspend fun music(key: MediaKey, late: (ConnectMusic?) -> Unit): MediaKeyResult? {
+                keys += key
+                if (key == MediaKey.PAUSE) return MediaKeyResult.Sent.also { sounds = false }
+                came = late
+                return null
+            }
+
+            override fun playing() = sounds
+        })
+        s.home.controller.start()
+        s.host.start()
+        runCurrent()
+        val rule = AutomationRule(id = "come", name = "come", trigger = Trigger.CarConnected, actions = listOf(ActionSpec("play_music"), openMusic))
+        s.host.engine.propose(rule)
+        s.host.engine.approve(rule.id, rule.fingerprint)
+        fun after(millis: Long) {
+            s.home.vehicleClock.advance(millis)
+            testScheduler.advanceTimeBy(millis)
+            runCurrent()
+        }
+        fun line() = s.home.onCar.ran?.let { it.state to it.press }
+        after(1_000)
+        s.home.connectCar()
+        // The app is there already, so opening it is nothing to tell.
+        s.home.appWindowsOn = true
+        s.home.send(AppPaneIntent.Mode(true))
+        s.home.sendOnCar(ShellIntent.OpenApp(MUSIC, "Music"))
+        s.car.value = CarStatus(CarLinkPhase.CONNECTED, DisplayProfiles.WIDE_CAR)
+        runCurrent()
+        s.home.localMonitor.onLink(LinkEvent.LinkUp("car-1"))
+        after(1_000)
+        assertEquals(RanState.WAITS to null, line())
+        after(20_000)
+        assertNull("it doesn't stand there until the car's sound comes", line())
+
+        came(ConnectMusic.SILENT)
+        after(200)
+        assertEquals(RanState.FAILED to RanPress.AGAIN, line())
+        s.host.onRanPress(s.home.onCar.ran!!.id, RanPress.AGAIN)
+        after(200)
+        assertEquals(RanState.WAITS to null, line())
+        sounds = true
+        came(null)
+        after(200)
+        assertEquals(RanState.DONE to RanPress.UNDO, line())
+        s.host.onRanPress(s.home.onCar.ran!!.id, RanPress.UNDO)
+        after(200)
+        assertNull(line())
+        assertEquals(listOf(MediaKey.PLAY, MediaKey.PLAY, MediaKey.PAUSE), keys)
+        assertNull("the phone is away", s.home.state.ran)
     }
 
     /**

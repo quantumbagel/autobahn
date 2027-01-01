@@ -437,7 +437,9 @@ class HomeController(
                 is PaneNotice.Retrying -> if (n.failure != PaneFailure.NOT_SETTLED) appPanes.running(n.paneId)?.let { app ->
                     val retrying = Notice(nextId(), NoticeKind.PANE_RETRYING, subject = app.label, detail = n.reason)
                     for (display in AppDisplay.entries) {
-                        if (appPanes.slots(display).values.any { it.number == n.paneId }) {
+                        // The line about the automation that opens it is there already, and waits for it.
+                        val told = stateOn(display == AppDisplay.CAR).value.ran?.action?.parameters?.get("package") == app.content.packageName
+                        if (!told && appPanes.slots(display).values.any { it.number == n.paneId }) {
                             say(retrying, onCar = display == AppDisplay.CAR)
                         }
                     }
@@ -804,6 +806,12 @@ class HomeController(
     fun explain(reason: String) = say(
         Notice(nextId(), NoticeKind.REJECTED_REQUEST, detail = reason), onCar = carUi.value.document != null,
     )
+
+    /** What an automation did, on the display where it happened; null when its time is up. Call on the editor's worker. */
+    fun ran(line: RanLine?, onCar: Boolean) {
+        if (onCar && car == null) return
+        (if (onCar) carUi else phoneUi).update { it.copy(ran = line) }
+    }
 
     /** Says [text] on the display it is about. */
     fun tell(text: String, onCar: Boolean) = say(Notice(nextId(), NoticeKind.MESSAGE, detail = text), onCar)

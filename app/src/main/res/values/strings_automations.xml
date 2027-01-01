@@ -32,4 +32,18 @@
     <string name="automations_delete">Delete</string>
     <string name="automations_delete_title">Delete “%1$s”?</string>
     <string name="automations_delete_body">This can\'t be undone.</string>
+
+    <!-- The line about one that ran: "You parked. Opened Music.", "You parked, but Music didn't open." -->
+    <string name="ran_time">It\'s %1$s</string>
+    <string name="ran_but">%1$s, but %2$s.</string>
+    <string name="ran_opened">Opened %1$s.</string>
+    <string name="ran_played">Started your music.</string>
+    <string name="ran_paused">Paused your music.</string>
+    <!-- After "but", or as a sentence of its own. -->
+    <string name="ran_not_opened">%1$s didn\'t open</string>
+    <string name="ran_not_played">your music didn\'t start</string>
+    <string name="ran_not_paused">your music didn\'t pause</string>
+    <string name="ran_music_access_later">You can allow it later on your phone, in Settings, Setup.</string>
+    <string name="ran_no_route">the route to %1$s didn\'t start</string>
+    <string name="ran_no_action">it didn\'t work</string>
 </resources>

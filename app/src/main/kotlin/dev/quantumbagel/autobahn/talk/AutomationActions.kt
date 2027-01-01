@@ -6,6 +6,7 @@ import dev.quantumbagel.autobahn.assistant.journal.Journal
 import dev.quantumbagel.autobahn.assistant.journal.Noted
 import dev.quantumbagel.autobahn.carlink.MediaKeyResult
 import dev.quantumbagel.autobahn.car.input.MediaKey
+import dev.quantumbagel.autobahn.media.ConnectMusic
 import dev.quantumbagel.autobahn.places.NavOutcome
 import dev.quantumbagel.autobahn.vehicle.automation.ActionCheck
 import dev.quantumbagel.autobahn.vehicle.automation.ActionContext
@@ -18,9 +19,13 @@ import dev.quantumbagel.autobahn.vehicle.automation.ActionSpec
 interface AutomationPorts {
     /**
      * The steering wheel's playback keys: the session the edge shows, and play with none resumes the last player. Null: it
-     * plays once the car's sound is there, which comes over a connection of its own.
+     * plays once the car's sound is there, which comes over a connection of its own. [late] then hears why it didn't, or null
+     * when it does; it hears nothing when something else took its place.
      */
-    suspend fun music(key: MediaKey): MediaKeyResult?
+    suspend fun music(key: MediaKey, late: (ConnectMusic?) -> Unit): MediaKeyResult?
+
+    /** Something plays. */
+    fun playing(): Boolean
 
     /** Whether media access is on; null when that is not known yet. */
     fun musicAllowed(): Boolean?
@@ -34,7 +39,8 @@ interface AutomationPorts {
 
 /** For a host with nothing but a layout (tests). */
 object NoAutomationPorts : AutomationPorts {
-    override suspend fun music(key: MediaKey): MediaKeyResult = MediaKeyResult.NothingPlaying
+    override suspend fun music(key: MediaKey, late: (ConnectMusic?) -> Unit): MediaKeyResult = MediaKeyResult.NothingPlaying
+    override fun playing(): Boolean = false
     override fun musicAllowed(): Boolean? = null
     override suspend fun navigate(place: String): NavOutcome? = null
     override fun canNavigate(): Boolean? = null
@@ -49,6 +55,8 @@ class AutomationActions(
     private val ports: AutomationPorts,
     private val text: (id: Int, args: List<Any>) -> String,
     private val journal: Journal = Journal(),
+    /** What became of music that waited for the car's sound. */
+    private val musicCame: (ConnectMusic?) -> Unit = {},
 ) : ActionExecutor {
     private fun say(id: Int, vararg args: Any) = text(id, args.toList())
 
@@ -68,10 +76,11 @@ class AutomationActions(
                 null -> ActionResult.Failed(say(R.string.action_no_place))
                 is NavOutcome.Failed -> ActionResult.Failed(outcome.reason)
                 is NavOutcome.Waiting -> ActionResult.Partial(say(R.string.action_route_waits, outcome.place))
-                is NavOutcome.Opened -> if (outcome.placeOnly) {
-                    ActionResult.Partial(say(R.string.places_opened_place_only, outcome.app, outcome.place))
-                } else {
-                    ActionResult.Done(say(R.string.places_opened, outcome.app, outcome.place))
+                is NavOutcome.Opened -> {
+                    val window = outcome.inWindow
+                    if (outcome.placeOnly) ActionResult.Partial(
+                        say(if (window) R.string.action_place_shown else R.string.places_opened_place_only, outcome.app, outcome.place),
+                    ) else ActionResult.Done(say(if (window) R.string.action_route_opened else R.string.places_opened, outcome.app, outcome.place))
                 }
             }
         }
@@ -79,7 +88,7 @@ class AutomationActions(
         else -> null
     }
 
-    private suspend fun music(key: MediaKey): ActionResult = when (val r = ports.music(key)) {
+    private suspend fun music(key: MediaKey): ActionResult = when (val r = ports.music(key, musicCame)) {
         null -> ActionResult.Partial(say(R.string.action_music_waits))
         MediaKeyResult.Sent -> ActionResult.Done()
         // Nothing to pause is what the rule wanted.

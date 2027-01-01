@@ -150,6 +150,9 @@ If you ask the assistant for one, it's on right away too. You've just said what 
 automation does, and "undo that" deletes it. If you didn't ask for it, or you chose to be asked, nothing is saved before
 your yes.
 
+When one has run, a line on that display says why and what it did. Undo is there for windows and for music that it
+started. We can't take back a route or a pause, so those have none.
+
 "Whenever I park" needs real driving first, then Park for a moment. A stop at a light or a gap in the signal doesn't
 trigger it. If something it needs to know is unknown, the automation doesn't run.
 

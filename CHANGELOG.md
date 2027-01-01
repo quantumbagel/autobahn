@@ -37,6 +37,8 @@ What's in each version, for the people who install it. The [README](README.md) t
 - When a car connection fails, the line on the Car page stays green up to the step that stopped it. It says what worked
   and what to do next, also when the car just hangs up or its screen stays black.
 - Report a problem has the details of every failed connection now. Autobahn remembers the last 50.
+- When an automation runs, a line tells you why and what it did: "You parked. Opened Music." You can undo it right there,
+  and if something didn't work, it says so.
 - An automation has one Save now, and that turns it on. Its switch is in the list. If it needs access to your music, you
   can allow that right where it says so.
 - When your phone runs out of memory, Autobahn closes the apps you can't see and keeps the ones you can. A phone with

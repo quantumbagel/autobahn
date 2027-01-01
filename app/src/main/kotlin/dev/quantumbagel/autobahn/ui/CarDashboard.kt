@@ -122,6 +122,7 @@ fun CarDashboard(container: AppContainer) {
                     container, ui, frame, DashboardState(doc, palette, ui.appContext(onPhone = false)),
                     profile, talking, Modifier.fillMaxSize().dashboardFocus(),
                 )
+                RanCard(container, ui, frame.workspace, talking)
                 HomeSheet(ui, send, onCar = true)
                 TalkOverlay(container, TalkSurfaceKind.CAR)
                 Box(Modifier.fillMaxSize().padding(LocalRailEdge.current.room())) {

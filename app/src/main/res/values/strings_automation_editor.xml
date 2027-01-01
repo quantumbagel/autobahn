@@ -76,6 +76,9 @@
     <string name="action_music_nothing">No app had music to play.</string>
     <string name="action_music_last_app">Uses the app that played last, opening it if needed.</string>
     <string name="action_music_waits">Music starts once your car\'s sound is connected.</string>
+    <!-- %1$s is a map app and %2$s a place. -->
+    <string name="action_route_opened">Opened %2$s in %1$s.</string>
+    <string name="action_place_shown">Showing %2$s in %1$s.</string>
     <string name="action_route_waits">A route is running, so Autobahn asks before it goes to %1$s.</string>
 
     <!-- %1$s is a reading: "fuel level". -->

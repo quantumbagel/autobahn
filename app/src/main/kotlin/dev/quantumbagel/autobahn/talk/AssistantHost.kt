@@ -53,6 +53,7 @@ import dev.quantumbagel.autobahn.home.HomeController
 import dev.quantumbagel.autobahn.home.HomeIntent
 import dev.quantumbagel.autobahn.home.OnDisplay
 import dev.quantumbagel.autobahn.home.LaunchableApp
+import dev.quantumbagel.autobahn.home.RanPress
 import dev.quantumbagel.autobahn.home.ShellIntent
 import dev.quantumbagel.autobahn.home.SurfaceIntent
 import dev.quantumbagel.autobahn.panes.AppDisplay
@@ -148,6 +149,8 @@ class AssistantHost(
     automationPorts: AutomationPorts = NoAutomationPorts,
     /** A string of the app's by its id, for what automations say. */
     automationText: (Int, List<Any>) -> String = { id, args -> "$id $args" },
+    /** How long the line about an automation that ran stays. */
+    automationStaysMs: () -> Long = { RunLines.STAYS_MS },
     /** The local date and time, for the triggers and conditions about it. */
     private val localTime: () -> LocalDateTime? = { null },
     /** How often it is looked at while no car is connected. */
@@ -298,15 +301,23 @@ class AssistantHost(
         watchedAway.value = rules.any { it.isActive && !it.trigger.needsCar && it.trigger != Trigger.CarDisconnected }
     }
 
+    /** A rule about the car leaving runs before its layout is put away, and is about what is left: the phone. */
+    private fun automationsOnCar() = controller.carEditor != null && car.value.phase != CarLinkPhase.NONE
+
+    private val lines = RunLines(
+        editorScope, controller, car, ::automationsOnCar, automationPorts, automationText, units,
+        retry = { onCar, pane -> windowAppsOn(if (onCar) TalkSurfaceKind.CAR else TalkSurfaceKind.PHONE)?.retry(pane) }, staysMs = automationStaysMs,
+    )
+
     // Music and routes are about neither display, so they are taken out before one is chosen.
-    private val executor = AutomationActions(
-        DisplayActionExecutor(
-            phone = executorOn(TalkSurfaceKind.PHONE), car = executorOn(TalkSurfaceKind.CAR),
-            // A rule about the car leaving runs before its layout is put away, and is about what is left: the phone.
-            carConnected = { controller.carEditor != null && car.value.phase != CarLinkPhase.NONE },
-            awaitCar = car::awaitOpened, carWords = { displayWords(TalkSurfaceKind.CAR) },
+    private val executor = lines.watching(
+        AutomationActions(
+            DisplayActionExecutor(
+                phone = executorOn(TalkSurfaceKind.PHONE), car = executorOn(TalkSurfaceKind.CAR), carConnected = ::automationsOnCar,
+                awaitCar = car::awaitOpened, carWords = { displayWords(TalkSurfaceKind.CAR) },
+            ),
+            automationPorts, automationText, journal, lines::musicCame,
         ),
-        automationPorts, automationText, journal,
     )
 
     // An unreadable ledger is kept aside (never deleted) and the loss recorded: every rule then waits one cooldown.
@@ -473,7 +484,7 @@ class AssistantHost(
             if (monitor.decision.value is DrivingDecision.OffTrip) {
                 val watched = watchedAway.value
                 if ((stepped || watched) && automationsLive()) {
-                    kept { engine.tick() }
+                    kept { runAutomations() }
                     refreshAutomationsIfShown()
                 }
                 stepped = false
@@ -484,7 +495,7 @@ class AssistantHost(
             // A simulated drive must not carry out real automations (unless the developer chose so).
             if (automationsLive()) {
                 if (engine.rules().any { it.isActive }) {
-                    kept { engine.tick() }
+                    kept { runAutomations() }
                     stepped = true
                 } else if (stepped) {
                     kept { engine.step() }
@@ -494,6 +505,14 @@ class AssistantHost(
             delay(tickMs)
         }
     }
+
+    /** One look at every trigger. What fired runs at once and is told on its display. */
+    private suspend fun runAutomations() {
+        for (run in engine.step().pending) lines.tell(run, engine.rule(run.key.ruleId)) { engine.execute(run) }
+    }
+
+    /** A button beside the line about an automation that ran. */
+    fun onRanPress(id: Long, what: RanPress) = lines.press(id, what)
 
     /** Rail Talk, the car's voice key, or the Talk sheet: opens Talk on [surface] and starts listening if it can. */
     fun openTalk(surface: TalkSurfaceKind) {

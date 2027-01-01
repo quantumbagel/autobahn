@@ -246,7 +246,7 @@ A stable release has to do all of this on real devices:
 6. Making it yours. Resize a window by voice and by touch. It survives a restart, another display, Undo and an app
    that has been uninstalled.
 7. An automation. "Open Moonfin whenever I park" runs once per drive. A light or a gap in the signal doesn't trigger
-   it.
+   it. A line says what it did, and its Undo works by touch and with the knob.
 8. Interruptions. Stop the assistant, take away a permission, lose the network or unplug at a bad moment. No
    microphone stays on, and nothing happens twice or in the wrong window.
 9. Endurance. Open, resize, swap, close and restore 100 times, on a small and a wide display, without leaks or stuck

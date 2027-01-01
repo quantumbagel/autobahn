@@ -25,7 +25,7 @@ joined or follow each other:
 - your phone and your car, on the Car page and at the top of Settings. If a connection fails, what worked stays green and
   a cross stands where it stopped, until the next try
 - the steps of a setup, and how much of Setup is done
-- what starts an automation, and what it does
+- what starts an automation, and what it does. When one runs, the line turns green once the result is really there
 - the words Talk has heard so far
 - your phone and the person on a call: dashes while it rings, and whole once you've answered. We can't see when
   somebody picks up a call you placed, so that line stays dashed
@@ -41,6 +41,7 @@ marks the tab you're on and the apps that are open.
 | Behind the time | Notifications, trouble with the connection, Exit | Settings |
 | Behind Apps | Every set and every app | Notifications |
 | A panel at the top | A call, or a question that can't wait | Everything that can |
+| A line at the foot | What an automation just did, for eight seconds | What you did yourself |
 | Settings, on the phone | Defaults, permissions, the report | A page for one row, or a row that repeats another |
 
 ## Rules that hold everywhere
@@ -134,7 +135,8 @@ you touch the screen. A page takes the focus when it opens and gives it back whe
 so use `touchPress` and `keyboardPress` on the same element. Long text needs a stop every few lines so it scrolls.
 
 If something opens by itself, a key that was already on its way mustn't answer it. The first press only shows the
-ring.
+ring. The line about an automation doesn't take the focus at all. The knob gets to its button right after the edge, and
+the line stays longer while you use the knob.
 
 ## Motion
 

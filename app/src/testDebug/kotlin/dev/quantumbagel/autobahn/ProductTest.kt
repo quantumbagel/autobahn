@@ -42,6 +42,8 @@ import dev.quantumbagel.autobahn.home.HomeEffect
 import dev.quantumbagel.autobahn.home.HomeFixture
 import dev.quantumbagel.autobahn.home.ShellIntent
 import dev.quantumbagel.autobahn.home.Storage
+import dev.quantumbagel.autobahn.home.RanPress
+import dev.quantumbagel.autobahn.home.RanState
 import dev.quantumbagel.autobahn.home.SurfaceIntent
 import dev.quantumbagel.autobahn.link.MonotonicClock
 import dev.quantumbagel.autobahn.link.message.SensorBatch
@@ -134,6 +136,24 @@ class ProductTest {
         assertEquals(run.toString(), RunStatus.EXECUTED_REDUCED, run.status)
         assertTrue("Music opened in the car", app.home.onCar.document!!.openPanes.any { (it.content as? PaneContent.App)?.packageName == MUSIC })
         assertFalse(app.phoneShowsMusic)
+
+        // The car alone says what it did, and no more than what can be seen there.
+        fun line() = app.home.onCar.ran
+        assertNull(app.home.state.ran)
+        assertEquals("nothing is there yet", RanState.WAITS to null, line()?.let { it.state to it.press })
+        app.musicIs(HostState.Failed("gone"))
+        assertEquals(RanState.FAILED to RanPress.AGAIN, line()?.let { it.state to it.press })
+        val failed = app.musicOnCar
+        app.talk.host.onRanPress(line()!!.id, RanPress.AGAIN)
+        app.after(200)
+        assertTrue("a new attempt", app.musicOnCar.generation > failed.generation)
+        assertEquals(RanState.WAITS to null, line()?.let { it.state to it.press })
+        app.musicIs(HostState.FrameSeen(3), HostState.AppConfirmed(3, "$MUSIC/.Main"), HostState.Interactive(3, "$MUSIC/.Main"))
+        assertEquals(RanState.DONE to RanPress.UNDO, line()?.let { it.state to it.pressAt(app.home.onCar.document!!.revision) })
+        app.talk.host.onRanPress(line()!!.id, RanPress.UNDO)
+        app.after(200)
+        assertNull(line())
+        assertFalse("Undo takes its window away", app.home.onCar.document!!.openPanes.any { (it.content as? PaneContent.App)?.packageName == MUSIC })
 
         app.unplug()
         assertEquals(CarLinkPhase.NONE, app.car.state.value.phase)

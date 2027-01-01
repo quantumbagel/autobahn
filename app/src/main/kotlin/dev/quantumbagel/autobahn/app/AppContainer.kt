@@ -12,6 +12,7 @@ import android.os.SystemClock
 import android.util.Log
 import android.provider.Settings
 import android.text.format.DateFormat
+import android.view.accessibility.AccessibilityManager
 import androidx.compose.runtime.getValue
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -115,6 +116,7 @@ import dev.quantumbagel.autobahn.media.AndroidPhoneSound
 import dev.quantumbagel.autobahn.media.ConnectMusic
 import dev.quantumbagel.autobahn.media.LastMusic
 import dev.quantumbagel.autobahn.media.MediaConsent
+import dev.quantumbagel.autobahn.media.Playback
 import dev.quantumbagel.autobahn.media.MediaFeed
 import dev.quantumbagel.autobahn.media.MusicPreferences
 import dev.quantumbagel.autobahn.media.MusicResume
@@ -158,6 +160,7 @@ import dev.quantumbagel.autobahn.render.key
 import dev.quantumbagel.autobahn.talk.AppWindowsHosting
 import dev.quantumbagel.autobahn.talk.AssistantHost
 import dev.quantumbagel.autobahn.talk.AutomationPorts
+import dev.quantumbagel.autobahn.talk.RunLines
 import dev.quantumbagel.autobahn.talk.CarAudioBridge
 import dev.quantumbagel.autobahn.talk.CarAudioLink
 import dev.quantumbagel.autobahn.talk.KeptPlaces
@@ -951,6 +954,12 @@ class AppContainer(
             },
             automationPorts = automationPorts,
             automationText = { id, args -> context.getString(id, *args.toTypedArray()) },
+            // Android asks for longer where the person reads or presses more slowly.
+            automationStaysMs = {
+                context.getSystemService(AccessibilityManager::class.java).getRecommendedTimeoutMillis(
+                    RunLines.STAYS_MS.toInt(), AccessibilityManager.FLAG_CONTENT_TEXT or AccessibilityManager.FLAG_CONTENT_CONTROLS,
+                ).toLong()
+            },
             localTime = LocalDateTime::now,
             savedPlaces = KeptPlaces(places, { context.getString(pinName(it)) }, ::projecting),
             route = routes,
@@ -997,15 +1006,17 @@ class AppContainer(
         /** Music that waits for the car's sound; whatever comes after it takes its place. */
         private var waits: Job? = null
 
-        override suspend fun music(key: MediaKey): MediaKeyResult? {
+        override suspend fun music(key: MediaKey, late: (ConnectMusic?) -> Unit): MediaKeyResult? {
             waits?.cancel()
             if (key != MediaKey.PLAY || car.state.value.phase == CarLinkPhase.NONE || phoneSound.awayFromPhone()) return mediaKeys.perform(key)
             waits = scope.launchKept {
-                if (!phoneSound.awaitAway()) explainMusic(ConnectMusic.NO_SPEAKER)
-                else if (!phoneSound.busy() && mediaKeys.perform(key) == MediaKeyResult.Silent) explainMusic(ConnectMusic.SILENT)
+                if (!phoneSound.awaitAway()) late(ConnectMusic.NO_SPEAKER)
+                else if (!phoneSound.busy()) late(ConnectMusic.SILENT.takeIf { mediaKeys.perform(key) != MediaKeyResult.Sent })
             }
             return null
         }
+
+        override fun playing() = mediaSessions.read().sessions.any { it.playback == Playback.PLAYING }
 
         override fun musicAllowed() = mediaSessions.read().consent == MediaConsent.GRANTED
 
@@ -1093,15 +1104,6 @@ class AppContainer(
             it.message(context.resources)?.let(controller::explain)
         }
     }
-
-    private fun explainMusic(why: ConnectMusic) = controller.explain(
-        context.getString(
-            when (why) {
-                ConnectMusic.NO_SPEAKER -> R.string.music_no_speaker
-                ConnectMusic.SILENT -> R.string.music_silent
-            },
-        ),
-    )
 
     /** What `:car` shows on the car screen and where its keys go. */
     val carUi: CarUi = CarUi(

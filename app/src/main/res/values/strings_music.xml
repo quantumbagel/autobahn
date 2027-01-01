@@ -4,6 +4,6 @@
 <resources>
     <string name="media_nothing">Nothing playing</string>
 
-    <string name="music_no_speaker">Music didn\'t resume. Your phone\'s audio isn\'t connected to the car.</string>
+    <string name="music_no_speaker">Your phone\'s sound isn\'t connected to the car.</string>
     <string name="music_silent">Your last player didn\'t start. Open it to play.</string>
 </resources>

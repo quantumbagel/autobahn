@@ -35,6 +35,8 @@ data class HomeUiState(
     val undoAvailable: Boolean = false,
     /** What can be taken back on the edge at this moment. */
     val offer: UndoOffer? = null,
+    /** What an automation did on this display, for a few seconds. */
+    val ran: RanLine? = null,
     /** Every app pane on the live screen, with its `:windows` id and current attempt. */
     val appPanes: Map<PaneId, dev.quantumbagel.autobahn.panes.AppPaneSlot> = emptyMap(),
     /** The app pane holding keyboard focus, or null. */

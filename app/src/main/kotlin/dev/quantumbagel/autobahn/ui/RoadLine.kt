@@ -78,10 +78,10 @@ private fun DrawScope.road(done: Float, ahead: Color, green: Color, across: Bool
 
 /** The line from side to side. [done] from 0 to 1. */
 @Composable
-internal fun RoadLine(done: Float, modifier: Modifier = Modifier, ahead: Color = LocalPalette.current.lane.toColor()) {
+internal fun RoadLine(done: Float, modifier: Modifier = Modifier, ahead: Color = LocalPalette.current.lane.toColor(), dash: Dp = DASH, gap: Dp = GAP) {
     val green = LocalPalette.current.signal.toColor()
     val at = followed(done)
-    Canvas(modifier.fillMaxWidth().height(6.dp)) { road(at, ahead, green, across = true) }
+    Canvas(modifier.fillMaxWidth().height(6.dp)) { road(at, ahead, green, across = true, dash = dash, gap = gap) }
 }
 
 /** How many of a few things are done: one long piece each. */
