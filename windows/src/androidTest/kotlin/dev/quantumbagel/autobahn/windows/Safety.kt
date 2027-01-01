@@ -114,17 +114,19 @@ class RotationSession {
     /** Puts rotation back as found and verifies it; fails loudly (the owner must then re-enable auto-rotate). */
     fun restore() {
         if (!touched) return
-        val ok = if (autoBefore == 1) {
-            Harness.ui.setRotation(UiAutomation.ROTATION_UNFREEZE)
-        } else {
-            Harness.ui.setRotation(userBefore.coerceIn(0, 3))
+        fun rotationIs(auto: Int) = Settings.System.getInt(resolver, Settings.System.USER_ROTATION, -1) == userBefore &&
+                Settings.System.getInt(resolver, Settings.System.ACCELEROMETER_ROTATION, -1) == auto
+        // Letting go keeps the angle of that moment, which on a tablet that lies flat is the test's. So the old one comes first.
+        try {
+            set(userBefore)
+            val displays = Harness.context.getSystemService(android.hardware.display.DisplayManager::class.java)
+            Harness.await("the old angle") {
+                rotationIs(0) && displays.getDisplay(android.view.Display.DEFAULT_DISPLAY)?.rotation == userBefore
+            }
+        } finally {
+            if (autoBefore == 1) check(Harness.ui.setRotation(UiAutomation.ROTATION_UNFREEZE)) { "auto-rotation was not restored: turn it on in the quick settings" }
         }
-        SystemClock.sleep(500)
-        val autoNow = Settings.System.getInt(resolver, Settings.System.ACCELEROMETER_ROTATION, 1)
-        if (!ok || autoNow != autoBefore) {
-            Harness.observe("Safety", "ROTATION RESTORE FAILED", "was $describeOriginal, now autoRotate=$autoNow")
-            fail("auto-rotation was not restored (was $autoBefore, now $autoNow): re-enable it in the device's quick settings")
-        }
+        Harness.await("rotation as it was ($describeOriginal); else set it in the device's quick settings") { rotationIs(autoBefore) }
         touched = false
     }
 }

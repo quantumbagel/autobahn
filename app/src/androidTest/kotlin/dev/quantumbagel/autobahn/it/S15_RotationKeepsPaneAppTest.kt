@@ -144,6 +144,20 @@ class S15_RotationKeepsPaneAppTest {
         val resolver = Device.instrumentation.targetContext.contentResolver
         val autoRotate = Settings.System.getInt(resolver, Settings.System.ACCELEROMETER_ROTATION, 0) == 1
         val rotation = Device.onMain { activity.display?.rotation ?: Surface.ROTATION_0 }
+        val kept = Settings.System.getInt(resolver, Settings.System.USER_ROTATION, rotation)
+        fun rotationIs(auto: Boolean) = Settings.System.getInt(resolver, Settings.System.USER_ROTATION, -1) == kept &&
+                Settings.System.getInt(resolver, Settings.System.ACCELEROMETER_ROTATION, -1) == (if (auto) 1 else 0)
+
+        /** Letting go keeps the angle of that moment, which on a tablet that lies flat is the test's. So the old one comes first. */
+        fun restoreRotation() {
+            try {
+                assertTrue(Device.ui.setRotation(freezeAt(kept)))
+                Device.await("the old angle") { rotationIs(auto = false) && Device.onMain { activity.display?.rotation } == kept }
+            } finally {
+                if (autoRotate) assertTrue(Device.ui.setRotation(UiAutomation.ROTATION_UNFREEZE))
+            }
+            Device.await("rotation as it was") { rotationIs(autoRotate) }
+        }
         try {
             val count = tapProbe(activity, 2)
             val generation = Device.home.appPanes.getValue(pane).generation
@@ -162,9 +176,12 @@ class S15_RotationKeepsPaneAppTest {
             assertTrue("handled in place: the same activity", Device.activity(scenario) === activity)
             check("t1", activity, generation, pid, count, display)
         } finally {
-            Device.ui.setRotation(if (autoRotate) UiAutomation.ROTATION_UNFREEZE else freezeAt(rotation))
-            Device.container.controller.onIntent(EditIntent.Reset)
-            scenario.close()
+            try {
+                restoreRotation()
+            } finally {
+                Device.container.controller.onIntent(EditIntent.Reset)
+                scenario.close()
+            }
         }
     }
 
