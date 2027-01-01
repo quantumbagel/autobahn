@@ -24,7 +24,8 @@ In [the main package](src/main/kotlin/dev/quantumbagel/autobahn/link/):
 
 ## How a session goes
 
-1. The car speaks first and asks for a protocol version. We echo it if the major version is 1 to 4.
+1. The car speaks first and asks for a protocol version. We echo it if the major version is 1 to 4. A car
+   that asks for something newer gets 4.1, the newest we know, and decides whether that will do.
 2. TLS 1.2 follows, with the phone as the **server**. The phone shows the user's certificate, and accepts any from the
    car.
 3. The car says that it's satisfied, and we ask for its list of services.
@@ -53,7 +54,7 @@ When a connection fails, the app shows a sentence and a code. They're in `Diagno
 | L01 | Android never gave us the car, or wouldn't open it |
 | L02 | The user said no to USB access |
 | L03 | The connection opened, but the car never started talking |
-| L04 | The car wants a protocol version we don't speak |
+| L04 | The car's first message names no version we could answer |
 | L05 | The car refused the certificate |
 | L06 | There's no usable certificate |
 | L07 | Reading or writing failed |

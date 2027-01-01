@@ -81,9 +81,14 @@ data class PictureCorrection(
     val isEmpty: Boolean get() = this == PictureCorrection()
 }
 
+/** A version of the car protocol, as it stands in the first two messages. */
+data class ProtocolVersion(val major: Int, val minor: Int) {
+    override fun toString(): String = "$major.$minor"
+}
+
 /**
  * What the phone asks for and how it behaves. Defaults: echo the head unit's version when its major is one head units
- * are known to send, bind keys of those offered, open display, input, media audio and microphone channels, sensors
+ * are known to send, answer a later one with the newest we know, bind keys of those offered, open display, input, media audio and microphone channels, sensors
  * optional.
  */
 data class SessionConfig(
@@ -92,10 +97,17 @@ data class SessionConfig(
     /**
      * Majors of the head unit's version request that are echoed back with status 0 (and the session goes on). The
      * bench head unit sent 1.7 and the earlier project's car 4.1 in every recorded session, where an echo of 4.1 was
-     * followed by a completed handshake; the majors between are accepted as well. Anything else (0, a later major, the
-     * text-like values a stale read produces) is refused with 0xFFFF and ends as L04.
+     * followed by a completed handshake; the majors between are accepted as well.
      */
     val acceptedMajorVersions: IntRange = 1..4,
+    /**
+     * Majors after those, which get [newestVersion] as the answer, with status 0: the car then decides whether it goes on with
+     * that. What is in neither range (0, the text-like values a stale read produces) is no version. It is refused with
+     * 0xFFFF and ends as L04.
+     */
+    val laterMajorVersions: IntRange = 5..99,
+    /** The newest version this side is known to work with: what the earlier project's car asked for. */
+    val newestVersion: ProtocolVersion = ProtocolVersion(4, 1),
     val wantedKeys: List<Int> = KeyCode.BOUND_BY_DEFAULT,
     val wantAudio: Boolean = true,
     val wantMicrophone: Boolean = true,

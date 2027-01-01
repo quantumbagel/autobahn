@@ -53,7 +53,7 @@ assumptions the car contradicted. We took only structure and behaviour from it, 
 
 | Fact | Source | Where it is used |
 | --- | --- | --- |
-| The car's version request was 4.1 in every recorded session; 1.7 was the Mac bench; an echo of 4.1 with status 0 was followed by a completed handshake | E-log (via the review), R `session.rs` | `SessionConfig.acceptedMajorVersions` (1..4: Autobahn's choice of range); the real-shaped simulator sends 4.1 |
+| The car's version request was 4.1 in every recorded session; 1.7 was the Mac bench; an echo of 4.1 with status 0 was followed by a completed handshake | E-log (via the review), R `session.rs` | `SessionConfig.acceptedMajorVersions` (1..4: Autobahn's choice of range) and `newestVersion`; the real-shaped simulator sends 4.1 |
 | A display may name its codec only on each video configuration (field 10), with no `available_type` (field 1) on the sink | E-fix (Accord, desktop head unit), R `video.rs` | `MediaSinkService.codecOf`, `h264FormatIndices`, `isMainDisplay`; fixture `real-shaped-service-discovery.hex` |
 | The shape of a real list: several formats largest first, display id and type on the sink, packed key codes, unused services (Bluetooth, vendor extensions, a guidance sink), top-level field 16, the head-unit info block 17 (with a vehicle id at 17/4) | E-fix | the fixture and `HeadUnitProfile.realShaped()`; every value synthetic, service ids chosen not to be the car's |
 | The Bluetooth service of a list (field 6) begins with the car's own address (its field 1) | E-fix | `ServiceDiscoveryResponse.bluetoothAddress`, one of the things a car is known again by. Autobahn hasn't read one from a car; one that isn't an address counts as none |
@@ -93,6 +93,9 @@ SEI-carried state used by tests.
    session id 1 and only stops/starts sending.
 5. Whether `AuthComplete` arrives encrypted or clear on real cars (both are accepted; the reader can decrypt before the
    phone's last handshake flight is written, so an encrypted one sent at once is not refused).
+   What a car does that asks for more than 4.x and gets 4.1 with status 0 isn't known either. The answer carries a version of
+   its own next to the status, so we take it as the place to name ours. That a receiver called Open Headunit asks for 6.1
+   is from a report, and we haven't seen it.
 6. Whether focus can arrive before `Start`, multiple configs, odd margins (`CEIL_FIRST`), and real ack timing; how
    long a car may withhold video focus (the phone waits without a deadline).
 7. Every service-list shape beyond the synthetic presets.

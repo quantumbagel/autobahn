@@ -115,3 +115,5 @@ data class SessionFacts(
     /** The car's whole service list, its texts included; [ServiceDiscoveryResponse.shape] is what may be stored. */
     val services: ServiceDiscoveryResponse? = null,
 )
+    /** The one it got as the answer; null when it was refused. */
+    val answeredVersion: ProtocolVersion? = null,

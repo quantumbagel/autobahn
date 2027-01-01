@@ -699,7 +699,12 @@ class CarSession(
                     )
                 }
                 facts = facts.copy(versionMajor = req.major, versionMinor = req.minor)
-                if (req.major !in config.acceptedMajorVersions) {
+                val answer = when (req.major) {
+                    in config.acceptedMajorVersions -> ProtocolVersion(req.major, req.minor)
+                    in config.laterMajorVersions -> config.newestVersion
+                    else -> null
+                }
+                if (answer == null) {
                     send(
                         VersionResponse(req.major, req.minor, VersionResponse.STATUS_MISMATCH),
                         CONTROL_CHANNEL,
@@ -716,7 +721,7 @@ class CarSession(
                     return
                 }
                 send(
-                    VersionResponse(req.major, req.minor, VersionResponse.STATUS_MATCH),
+                    VersionResponse(answer.major, answer.minor, VersionResponse.STATUS_MATCH),
                     CONTROL_CHANNEL,
                     encrypt = false
                 )
@@ -728,6 +733,7 @@ class CarSession(
                 setStage(SessionStage.HANDSHAKE)
             }
 
+                facts = facts.copy(answeredVersion = answer)
             ControlId.ENCAPSULATED_SSL -> {
                 val channel = secure
                 if (stage != SessionStage.HANDSHAKE) return ignore { copy(duplicate = duplicate + 1) }
