@@ -84,7 +84,7 @@ class TalkController(
                     mutable.update {
                         it.copy(
                             mic = m,
-                            micProblem = audio?.problem?.value ?: it.micProblem,
+                            micProblem = audio?.problem?.value ?: it.micProblem.takeUnless { m == MicState.LISTENING || m == MicState.HEARING_SPEECH },
                             recognition = audio?.recognition ?: it.recognition,
                             notice = when {
                                 silent -> TalkNotice.NOTHING_HEARD

@@ -76,7 +76,7 @@ internal sealed class CalendarTool(protected val calendar: CalendarPort) : Tool 
         fun touches(days: CalendarWords.Days) = firstDay <= days.last && lastDay >= days.first
 
         /** "3:00 to 4:00 PM", "All day". */
-        fun hours(words: CalendarWords): String = if (event.allDay) "All day" else words.span(from, to)
+        fun hours(words: CalendarWords): String = if (event.allDay) "All day" else if (from == to) words.time(from) else words.span(from, to)
 
         /** "today at 3:00 PM", "all day on Friday". */
         fun start(words: CalendarWords, day: Boolean = true): String = when {

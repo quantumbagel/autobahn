@@ -415,6 +415,10 @@ class TalkLifecycleTest {
         c.step()
         c.assertIdle("car recognizer permission error", MicState.ERROR)
         assertEquals(AudioProblem.PERMISSION_REVOKED, c.runtime.talk.value.micProblem)
+
+        // It's over as soon as the phone hears them.
+        c.listening(TalkSurfaceKind.PHONE)
+        assertEquals(null, c.runtime.talk.value.micProblem)
     }
 
     @Test
