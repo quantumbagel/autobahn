@@ -21,6 +21,7 @@ internal class ResizeCover(
     private val host: AppPaneView,
     private val source: SurfaceView,
     private val protected: () -> Boolean,
+    private val onFace: () -> Unit,
 ) : View(host.context) {
     private val paint = Paint(Paint.FILTER_BITMAP_FLAG)
     private var picture: Bitmap? = null
@@ -29,6 +30,17 @@ internal class ResizeCover(
     private var scale = 1f
     private var left = 0f
     private var top = 0f
+
+    /** Nobody announced this size. The picture fills the window then: it has another shape, and there is no edit to follow. */
+    private var unannounced = false
+
+    /** The app is covered and there is no picture of it to show, so the host shows its icon and name. */
+    var faceless = false
+        private set(value) {
+            if (field == value) return
+            field = value
+            onFace()
+        }
     private var animator: ValueAnimator? = null
     private var armed = false
     private var fade = false
@@ -36,6 +48,11 @@ internal class ResizeCover(
 
     /** The app as it was before, small. */
     private var before: IntArray? = null
+    private var oldWidth = 0
+    private var oldHeight = 0
+
+    /** A resize nobody announced waits for the app's picture as it was. Late ones belong to no cover. */
+    private var looking: Any? = null
     private val expire = Runnable { if (showing) reveal(++epoch) else clear() }
     var showing = false
         private set
@@ -65,12 +82,14 @@ internal class ResizeCover(
         val mine = if (showing) epoch else ++epoch
         fade = animate
         if (!showing) {
+            looking = null
+            unannounced = false
             picture = null
             left = 0f
             top = 0f
             before = null
-            if (!protected() && host.paneState is PaneState.Interactive) {
-                val factor = minOf(1.0, 1536.0 / maxOf(source.width, source.height, 1))
+            if (!protected() && host.settledState is PaneState.Interactive) {
+                val factor = minOf(1.0, LONGEST / maxOf(source.width, source.height, 1))
                 val copy = withTimeoutOrNull(160) {
                     suspendCancellableCoroutine { continuation ->
                         copy((source.width * factor).roundToInt(), (source.height * factor).roundToInt()) {
@@ -110,10 +129,80 @@ internal class ResizeCover(
     }
 
     override fun onSizeChanged(w: Int, h: Int, oldw: Int, oldh: Int) {
-        if (!showing) return
+        val comes = !showing
+        if (comes && !comes(w, h, oldw, oldh)) return
         epoch++
         armed = false
         opaque()
+        if (comes) lookBack() else if (unannounced && picture == null && looking == null) noPicture(Any())
+    }
+
+    /**
+     * The window got another size without [prepare]: the phone was turned, or the display changed. It is covered in the same frame, so
+     * there is no black at the app's end or foot until it has drawn itself again, and [lookBack] says with what.
+     */
+    private fun comes(w: Int, h: Int, oldw: Int, oldh: Int): Boolean {
+        val state = host.settledState
+        if (oldw <= 0 || oldh <= 0 || w <= 0 || h <= 0 || host.cover != null || !source.isShown) return false
+        if (state !is PaneState.Interactive && state !is PaneState.Settling) return false
+        picture = null
+        before = null
+        left = 0f
+        top = 0f
+        // The app's surface has its new size already. What lies around it is as wide as it was.
+        oldWidth = oldw - (w - source.width)
+        oldHeight = oldh - (h - source.height)
+        // The app comes back at another scale, so a fade would show everything in it twice.
+        fade = false
+        unannounced = true
+        return true
+    }
+
+    /**
+     * What the app last drew is still what its surface has, until the companion has changed its display. Copied in the shape it had then.
+     * One plain color shows nothing anybody would know the app by, so that is no picture.
+     */
+    private fun lookBack() {
+        val mine = Any()
+        looking = mine
+        if (protected()) return noPicture(mine)
+        // Turned by a quarter, the picture would be much enlarged and cut off. Only how bright the app was is of use then.
+        if (turned()) {
+            noPicture(mine)
+            return copy(CoverRules.WIDE, CoverRules.HIGH) { sample ->
+                if (sample != null && looking === mine && !protected()) before = brightness(sample)
+                sample?.recycle()
+            }
+        }
+        val factor = minOf(1.0, LONGEST / maxOf(oldWidth, oldHeight, 1))
+        copy((oldWidth * factor).roundToInt(), (oldHeight * factor).roundToInt()) { image ->
+            if (looking !== mine) {
+                image?.recycle()
+                return@copy
+            }
+            val sample = image?.takeUnless { protected() }?.let(::small)
+            before = sample
+            if (sample == null || CoverRules.plain(sample)) {
+                image?.recycle()
+                noPicture(mine)
+            } else {
+                picture = image
+                scale = (1 / factor).toFloat()
+                invalidate()
+            }
+        }
+    }
+
+    private fun turned(): Boolean {
+        val was = oldWidth / oldHeight.coerceAtLeast(1).toFloat()
+        val now = width / height.coerceAtLeast(1).toFloat()
+        return maxOf(was / now, now / was.coerceAtLeast(0.01f)) > TURNED
+    }
+
+    /** The host lays its icon out for this, which has to wait when the size is only just being given. */
+    private fun noPicture(mine: Any) {
+        looking = mine
+        post { if (showing && looking === mine) faceless = true }
     }
 
     private fun opaque() {
@@ -130,7 +219,12 @@ internal class ResizeCover(
         // Room the window has gained is empty paper, as it was while the window grew.
         canvas.drawColor(host.look.background)
         val image = picture ?: return
-        canvas.drawBitmap(image, null, RectF(left, top, left + image.width * scale, top + image.height * scale), paint)
+        if (unannounced) {
+            val fill = maxOf(scale, width.toFloat() / image.width, height.toFloat() / image.height)
+            canvas.drawBitmap(image, null, RectF(0f, 0f, image.width * fill, image.height * fill), paint)
+        } else {
+            canvas.drawBitmap(image, null, RectF(left, top, left + image.width * scale, top + image.height * scale), paint)
+        }
     }
 
     /** The corner of the picture, in this view's pixels. */
@@ -147,7 +241,7 @@ internal class ResizeCover(
         val rules = CoverRules(before)
         fun probe() {
             if (mine != epoch) return
-            if (host.paneState !is PaneState.Interactive || source.holder.surfaceFrame.width() != event.width ||
+            if (host.settledState !is PaneState.Interactive || source.holder.surfaceFrame.width() != event.width ||
                 source.holder.surfaceFrame.height() != event.height) {
                 postOnAnimation { probe() }
                 return
@@ -156,7 +250,7 @@ internal class ResizeCover(
             copy(CoverRules.WIDE, CoverRules.HIGH) { sample ->
                 if (mine == epoch) {
                     val ready = sample != null && rules.ready(brightness(sample), SystemClock.uptimeMillis())
-                    if (ready && host.paneState is PaneState.Interactive) reveal(mine)
+                    if (ready && host.settledState is PaneState.Interactive) reveal(mine)
                     else postOnAnimation { probe() }
                 }
                 sample?.recycle()
@@ -180,7 +274,9 @@ internal class ResizeCover(
 
     private fun reveal(mine: Int) {
         removeCallbacks(expire)
-        if (!fade) return clear()
+        // An icon goes at once when its app is there, as it does everywhere else.
+        if (!fade || faceless) return clear()
+        looking = null
         animator = ValueAnimator.ofFloat(0f, 1f).apply {
             duration = 120
             addUpdateListener {
@@ -194,6 +290,8 @@ internal class ResizeCover(
 
     fun redact() {
         picture = null
+        looking = null
+        if (showing && unannounced) faceless = true
         invalidate()
     }
 
@@ -204,14 +302,16 @@ internal class ResizeCover(
         animator = null
         armed = false
         showing = false
+        unannounced = false
         before = null
         // The render thread may still reference a drawn bitmap. Drop ownership rather than recycling it under HWUI.
         redact()
+        faceless = false
     }
 
     /** What the app shows now, no wider or higher than [longest], or null when it may not or cannot be copied. */
     suspend fun picture(longest: Int): Bitmap? {
-        if (protected() || host.paneState !is PaneState.Interactive || host.cover != null) return null
+        if (protected() || host.settledState !is PaneState.Interactive || host.cover != null) return null
         val factor = minOf(1.0, longest.toDouble() / maxOf(source.width, source.height, 1))
         return withTimeoutOrNull(160) {
             suspendCancellableCoroutine { continuation ->
@@ -240,5 +340,13 @@ internal class ResizeCover(
             bitmap.recycle()
             result(null)
         }
+    }
+
+    private companion object {
+        /** The longest side of a picture, in pixels. */
+        const val LONGEST = 1536.0
+
+        /** So much between the shapes of the old and the new size, and the picture is of no use in the new one. */
+        const val TURNED = 1.6f
     }
 }

@@ -98,6 +98,8 @@ About windows:
   starting it again would lose its state.
 - When the phone turns, Android recreates the activity. The pane waits a few seconds for its new view, and the app
   doesn't notice. Keep the same pane number and generation.
+- A size nobody announced, like when the phone turns, is covered in the same frame by `ResizeCover`, with the app's last
+  picture or its icon. Until that goes, `AppPaneView.paneState` says `Settling`, because a touch wouldn't reach the app.
 - Showing the same pane and generation in a second place moves the app there, with its state.
 - Apps can forbid being shown (`FLAG_SECURE`), as many banking apps do. Android paints them black and we can only say
   so. A player that protects just its video isn't noticed.

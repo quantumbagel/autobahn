@@ -59,6 +59,12 @@ internal class CoverRules(before: IntArray?) {
         const val SURE_MS = 32L
         private const val DARK = 12
 
+        /** So little between the darkest and the brightest of a picture, of 255, and it shows nothing. */
+        private const val PLAIN = 12
+
+        /** One plain color shows nothing anybody would know the app by. An app is black, too, while the phone goes to sleep. */
+        fun plain(brightness: IntArray): Boolean = brightness.max() - brightness.min() < PLAIN
+
         /** The brightness of ARGB [pixels], in place. */
         fun brightness(pixels: IntArray): IntArray {
             for (i in pixels.indices) {

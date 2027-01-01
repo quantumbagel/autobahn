@@ -162,7 +162,15 @@ class AppPaneView @JvmOverloads constructor(context: Context, attrs: AttributeSe
     val target: PaneTarget? get() = binding?.target
 
     /** The current generation's state, or null when no pane is open (mode off, or not bound). */
-    val paneState: PaneState? get() = session?.state
+    val paneState: PaneState?
+        get() {
+            val state = settledState
+            // The app is ready before it can be seen: a touch on what still covers it is not for it, so it isn't interactive yet.
+            return if (state is PaneState.Interactive && resizeCover.holdsTouches) PaneState.Settling(state.displayId, state.component) else state
+        }
+
+    /** [paneState] as the companion and the frames have it, whatever covers the app here. */
+    internal val settledState: PaneState? get() = session?.state
 
     /** The pane's virtual display, or -1. */
     val displayId: Int get() = session?.displayId ?: -1
@@ -218,7 +226,7 @@ class AppPaneView @JvmOverloads constructor(context: Context, attrs: AttributeSe
         holder.setFormat(PixelFormat.RGBA_8888)
         visibility = GONE
     }
-    internal val resizeCover = ResizeCover(this, surfaceView) { session?.isProtected != false }
+    internal val resizeCover = ResizeCover(this, surfaceView, { session?.isProtected != false }, ::refreshWords)
 
     /** Shows only [part] of the app, in this view's pixels; null shows all of it. See [AppPaneController.crop]. */
     fun crop(part: android.graphics.Rect?) {
@@ -624,7 +632,13 @@ class AppPaneView @JvmOverloads constructor(context: Context, attrs: AttributeSe
     }
 
     override fun dispatchTouchEvent(ev: MotionEvent): Boolean {
-        if (resizeCover.holdsTouches && ev.actionMasked == MotionEvent.ACTION_DOWN) return true
+        if (resizeCover.holdsTouches && ev.actionMasked == MotionEvent.ACTION_DOWN) {
+            // Kept from the app like any touch while it is resized, so it is counted and said like one.
+            gesturesSeen++
+            gesturesDeclined++
+            if (geometry.contains(ev.x, ev.y)) declinedTouch(DeclineReason.SETTLING)
+            return true
+        }
         if (ev.actionMasked == MotionEvent.ACTION_DOWN) gestureDownTime = ev.downTime
         return super.dispatchTouchEvent(ev)
     }
@@ -758,7 +772,8 @@ class AppPaneView @JvmOverloads constructor(context: Context, attrs: AttributeSe
         await(waits && s?.state !is PaneState.Suspended)
         isWaking = waits && !late
         val words = when (says) {
-            PaneSays.NOTHING -> null
+            // Covered for a new size, with no picture of the app that may be shown: its icon and name, as when it comes back.
+            PaneSays.NOTHING -> if (resizeCover.faceless) PaneCover("") else null
             PaneSays.COVER -> cover
             PaneSays.ELSEWHERE -> PaneCover(
                 elsewhereLabel ?: context.getString(
