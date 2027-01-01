@@ -44,14 +44,28 @@ interface SecureChannel {
 
 /**
  * A handshake or record failure. [peerAlert] is true when the other side sent a fatal alert (it refused us); otherwise
- * this side failed. [alertToSend] holds the alert record this side produced, to be passed on to the peer if possible.
+ * this side failed. [alert] is that alert's number when it could be read. [alertToSend] holds the alert record this side
+ * produced, to be passed on to the peer if possible.
  */
 class SecureChannelException(
     message: String,
     val peerAlert: Boolean,
     val alertToSend: ByteArray = ByteArray(0),
     cause: Throwable? = null,
-) : Exception(message, cause)
+    val alert: Int? = null,
+) : Exception(message, cause) {
+    internal companion object {
+        /**
+         * Whether a TLS library's [message] says that the other side sent an alert, for one that came encrypted. Java names it after
+         * "Received fatal alert", Android's library (Conscrypt) as BoringSSL does, such as `SSLV3_ALERT_CERTIFICATE_EXPIRED` or
+         * `TLSV1_ALERT_UNKNOWN_CA`.
+         */
+        fun tellsOfAnAlert(message: String?): Boolean =
+            message != null && (message.contains("Received fatal alert", ignoreCase = true) || BORING_ALERT.containsMatchIn(message))
+
+        private val BORING_ALERT = Regex("(SSLV3|TLSV1)_ALERT_[A-Z]")
+    }
+}
 
 /** How a side treats the other side's certificate. */
 fun interface PeerCertificatePolicy {
@@ -108,6 +122,29 @@ private fun Buffer.flipBuffer() {
 private fun Buffer.clearBuffer() {
     clear()
 }
+
+/**
+ * The number of the fatal alert (or the closing one) among the whole TLS records in [records], which it leaves as they are. Null
+ * when there is none, or when it is encrypted: then its record is longer than the two bytes of an alert.
+ */
+internal fun fatalAlertIn(records: ByteBuffer): Int? {
+    val b = records.duplicate()
+    while (b.remaining() >= RECORD_HEADER) {
+        val type = b.get().toInt() and 0xFF
+        b.short // version
+        val length = b.short.toInt() and 0xFFFF
+        if (b.remaining() < length) return null
+        val body = ByteArray(length).also { b.get(it) }
+        if (type != ALERT_RECORD || length != 2) continue
+        val number = body[1].toInt() and 0xFF
+        if (body[0].toInt() == FATAL || number == 0) return number
+    }
+    return null
+}
+
+private const val RECORD_HEADER = 5
+private const val ALERT_RECORD = 21
+private const val FATAL = 2
 
 /** Always offers the one identity, and only for the key type it has. */
 private class FixedKeyManager(private val chain: Array<X509Certificate>, private val key: PrivateKey) :
@@ -220,6 +257,9 @@ private class SslEngineChannel(private val engine: SSLEngine) : SecureChannel {
     private fun pump(incoming: ByteArray): ByteArray = synchronized(unwrapLock) {
         synchronized(wrapLock) {
             append(incoming)
+            // Read from the bytes themselves: every TLS library words it in its own way. It only names a failure, and decides none.
+            val told = fatalAlertIn(netIn)
+            var closed = false
             val out = ByteArrayOutputStream()
             try {
                 loop@ while (true) {
@@ -251,18 +291,19 @@ private class SslEngineChannel(private val engine: SSLEngine) : SecureChannel {
                         break@loop
                     }
                     if (result?.status == SSLEngineResult.Status.CLOSED) {
+                        closed = true
                         throw SSLException("the peer closed the connection during the handshake")
                     }
                 }
             } catch (e: SSLException) {
                 val alert = drainAlert(out)
-                val peer = e.message?.contains("Received fatal alert", ignoreCase = true) == true ||
-                        e.message?.contains("closed", ignoreCase = true) == true && out.size() == 0
+                val peer = told != null || closed && out.size() == 0 || SecureChannelException.tellsOfAnAlert(e.message)
                 throw SecureChannelException(
                     e.message ?: "TLS handshake failed",
                     peerAlert = peer,
                     alertToSend = alert,
-                    cause = e
+                    cause = e,
+                    alert = told,
                 )
             }
             out.toByteArray()
@@ -368,7 +409,7 @@ private class SslEngineChannel(private val engine: SSLEngine) : SecureChannel {
         } catch (e: SSLException) {
             throw SecureChannelException(
                 e.message ?: "decrypt failed",
-                peerAlert = e.message?.contains("alert", true) == true,
+                peerAlert = SecureChannelException.tellsOfAnAlert(e.message),
                 cause = e
             )
         }

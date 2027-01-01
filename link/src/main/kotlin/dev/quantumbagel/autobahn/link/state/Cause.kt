@@ -18,7 +18,7 @@ data class Cause(val what: What, val first: Int? = null, val second: Int? = null
         VERSION_REFUSED,
         VERSION_UNREADABLE,
 
-        /** The car's TLS alert, as a [TlsAlert] ordinal when it is a known one. */
+        /** The car's TLS alert: a [TlsAlert] ordinal when it is a known one, else null and the alert's own number. */
         TLS_ALERT_FROM_CAR,
         TLS_FAILED_HERE,
 
@@ -59,9 +59,13 @@ data class Cause(val what: What, val first: Int? = null, val second: Int? = null
 
     override fun toString(): String = buildString {
         append(what)
-        if (what == What.TLS_ALERT_FROM_CAR) first?.let { TlsAlert.entries.getOrNull(it) }?.let { append(' ').append(it) }
+        val alert = alert
+        if (alert != null) append(' ').append(alert)
         else listOfNotNull(first, second).takeIf { it.isNotEmpty() }?.let { append(it.joinToString(".", " ")) }
     }
+
+    /** What the car's TLS said, when this is that and it is a known alert. */
+    val alert: TlsAlert? get() = if (what == What.TLS_ALERT_FROM_CAR) first?.let(TlsAlert.entries::getOrNull) else null
 
     companion object {
         internal fun of(e: Throwable): Cause = Cause(
@@ -81,18 +85,24 @@ data class Cause(val what: What, val first: Int? = null, val second: Int? = null
             },
         )
 
-        internal fun ofHandshake(e: SecureChannelException): Cause =
-            if (e.peerAlert) Cause(What.TLS_ALERT_FROM_CAR, TlsAlert.named(e.message)?.ordinal) else Cause(What.TLS_FAILED_HERE)
+        internal fun ofHandshake(e: SecureChannelException): Cause {
+            if (!e.peerAlert) return Cause(What.TLS_FAILED_HERE)
+            val known = e.alert?.let(TlsAlert::numbered) ?: TlsAlert.named(e.message)
+            return Cause(What.TLS_ALERT_FROM_CAR, known?.ordinal, e.alert.takeIf { known == null })
+        }
     }
 }
 
 /** TLS alerts (RFC 5246 7.2) that say something about why a car refused. Append only: ordinals are stored. */
-enum class TlsAlert {
-    CLOSE_NOTIFY, UNEXPECTED_MESSAGE, HANDSHAKE_FAILURE, NO_CERTIFICATE, BAD_CERTIFICATE, UNSUPPORTED_CERTIFICATE,
-    CERTIFICATE_REVOKED, CERTIFICATE_EXPIRED, CERTIFICATE_UNKNOWN, ILLEGAL_PARAMETER, UNKNOWN_CA, ACCESS_DENIED,
-    DECODE_ERROR, DECRYPT_ERROR, PROTOCOL_VERSION, INSUFFICIENT_SECURITY, INTERNAL_ERROR, UNSUPPORTED_EXTENSION;
+enum class TlsAlert(internal val number: Int) {
+    CLOSE_NOTIFY(0), UNEXPECTED_MESSAGE(10), HANDSHAKE_FAILURE(40), NO_CERTIFICATE(41), BAD_CERTIFICATE(42),
+    UNSUPPORTED_CERTIFICATE(43), CERTIFICATE_REVOKED(44), CERTIFICATE_EXPIRED(45), CERTIFICATE_UNKNOWN(46),
+    ILLEGAL_PARAMETER(47), UNKNOWN_CA(48), ACCESS_DENIED(49), DECODE_ERROR(50), DECRYPT_ERROR(51), PROTOCOL_VERSION(70),
+    INSUFFICIENT_SECURITY(71), INTERNAL_ERROR(80), UNSUPPORTED_EXTENSION(110);
 
     companion object {
+        internal fun numbered(number: Int): TlsAlert? = entries.firstOrNull { it.number == number }
+
         /** The alert a TLS library's [message] names, in either spelling ("certificate_unknown", "…_ALERT_UNKNOWN_CA"). */
         internal fun named(message: String?): TlsAlert? {
             val text = message?.uppercase()?.replace(' ', '_') ?: return null
