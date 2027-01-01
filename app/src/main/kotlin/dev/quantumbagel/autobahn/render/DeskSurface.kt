@@ -437,7 +437,9 @@ fun DeskSurface(
                         at == null || inHand() -> Unit
                         hand == null -> (at.x + at.width / 2 to at.y + at.height / 2).let { (x, y) -> takeUp(id, x, y, byHand = false) }
                         hand.id == id -> hand.aim?.let { put(id, it) } ?: leave(hand)
-                        else -> hand.ways.firstOrNull { (it.drop?.outcome as? Outcome.Swap)?.with == id }?.let { put(hand.id, it) }
+                        // Of two ways that end the same only one is among the ways. Let go over its middle, it always trades places.
+                        else -> (hand.ways.firstOrNull { (it.drop?.outcome as? Outcome.Swap)?.with == id } ?: hand.over(at.x + at.width / 2, at.y + at.height / 2))
+                            ?.let { put(hand.id, it) }
                     }
                 },
                 tap = { x, y -> if (!inHand()) arranging.taken?.takeIf { it.held }?.let { hand -> hand.over(x, y)?.let { put(hand.id, it) } ?: leave(hand) } ?: arranging.end() },

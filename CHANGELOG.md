@@ -52,6 +52,7 @@ What's in each version, for the people who install it. The [README](README.md) t
 - An app that was still starting no longer opens over Autobahn after you went to another set.
 - With the buttons on the right, your apps no longer lie over your sets.
 - When Android interrupts you while you drag something, everything stays where it was.
+- Two windows of different sizes trade places again when you press one handle after the other.
 - The notifications make way when you open an app, your sets or Apps from the edge.
 - Apps has room for everything in split screen, works in languages that run from right to left, and shows each window's
   outline in high contrast. It no longer lists the few apps that Android won't let Autobahn open.
