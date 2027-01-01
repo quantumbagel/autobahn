@@ -217,7 +217,10 @@ class TalkController(
                 if (found != null) tap(found.first.resultId, found.second.id)
                 val place = if (asked?.onPhone != true) -1 else found?.let { (set, item) -> set.items.indexOf(item) }
                     ?: asked.candidates.indexOf(intent.candidate)
-                send(intent.candidate.label, ready, if (place < 0) intent.candidate.label else ReferenceResolver.wordsFor(place))
+                // Of two apps with one name the words have to say which. What tells people or places apart stays on the screen.
+                val app = intent.candidate.detail?.takeIf { intent.candidate.ref == "app:$it" }
+                val name = intent.candidate.label + app?.let { " ($it)" }.orEmpty()
+                send(intent.candidate.label, ready, if (place < 0) name else ReferenceResolver.wordsFor(place))
             }
 
             TalkIntent.DismissNotice -> mutable.update { it.copy(notice = null) }

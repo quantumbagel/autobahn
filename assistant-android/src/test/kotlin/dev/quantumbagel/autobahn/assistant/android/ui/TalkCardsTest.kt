@@ -6,6 +6,7 @@ import dev.quantumbagel.autobahn.assistant.android.audio.RecognitionMode
 import dev.quantumbagel.autobahn.assistant.android.settle
 import dev.quantumbagel.autobahn.assistant.fake.AssistantRig
 import dev.quantumbagel.autobahn.assistant.json.obj
+import dev.quantumbagel.autobahn.assistant.port.InstalledApp
 import dev.quantumbagel.autobahn.assistant.port.SavedPlace
 import dev.quantumbagel.autobahn.assistant.provider.InputMode
 import dev.quantumbagel.autobahn.assistant.provider.ModelMessage
@@ -127,5 +128,19 @@ class TalkCardsTest {
         settle()
         assertEquals("Old mill school", talk.state.value.entries.filterIsInstance<ConversationEntry.You>().last().text)
         assertEquals("the second one", (provider.requests.last().messages.last() as ModelMessage.User).text)
+    }
+
+    @Test
+    fun aPickedAppIsToldFromAnotherOfTheSameName() = runTest {
+        val provider = ScriptedProvider(listOf(ScriptedProvider.call("window_place", obj("app" to "Smart Home")), ScriptedProvider.say("It's open.")))
+        val r = AssistantRig({ 1_000_000L + testScheduler.currentTime }, backgroundScope, provider = provider)
+        for (it in listOf("one", "two")) r.apps.install(InstalledApp("com.example.$it", "Smart Home", runsInWindow = true, mediaBrowsable = false, controlMechanism = null))
+        val talk = TalkController(r.session, UiConfirmationPort {}, null, backgroundScope)
+        talk.onIntent(TalkIntent.Send("open Smart Home"))
+        settle()
+        talk.onIntent(TalkIntent.Pick(talk.state.value.clarification!!.candidates[1]))
+        settle()
+        assertEquals("Smart Home", talk.state.value.entries.filterIsInstance<ConversationEntry.You>().last().text)
+        assertEquals("Smart Home (com.example.two)", r.session.messages.filterIsInstance<ModelMessage.User>().last().text)
     }
 }

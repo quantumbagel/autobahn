@@ -426,7 +426,7 @@ class ReferenceResolver(
                         "tile:${it.id}",
                         it.title
                     )
-                } + appMatch.map { Candidate("app:${it.packageName}", it.label) },
+                } + appChoices(appMatch),
             )
         }
     }
@@ -476,10 +476,14 @@ class ReferenceResolver(
         return when (matches.size) {
             1 -> Resolution.Ok(Resolved.App(matches.single().packageName, matches.single().label))
             0 -> Resolution.Invalid("No installed app is called \"$key\".")
-            else -> Resolution.NeedsClarification(
-                "Which app do you mean?",
-                matches.map { Candidate("app:${it.packageName}", it.label) })
+            else -> Resolution.NeedsClarification("Which app do you mean?", appChoices(matches))
         }
+    }
+
+    /** Two apps can have one name, such as a beta beside the real one. Only the package tells them apart then. */
+    private fun appChoices(apps: List<InstalledApp>): List<Candidate> = apps.map { app ->
+        val alone = apps.count { normalize(it.label) == normalize(app.label) } == 1
+        Candidate("app:${app.packageName}", app.label, app.packageName.takeUnless { alone })
     }
 
     private fun appFromContent(c: PaneContent.App): Resolution =
@@ -494,7 +498,8 @@ class ReferenceResolver(
 
     private fun findApps(text: String): List<InstalledApp> {
         val all = apps?.installed().orEmpty()
-        val exact = all.filter { normalize(it.label) == text || it.packageName.lowercase() == text }
+        // The last is how one of two with the same name is chosen from [appChoices].
+        val exact = all.filter { normalize(it.label) == text || it.packageName.lowercase() == text || normalize("${it.label} (${it.packageName})") == text }
         return exact.ifEmpty { all.filter { normalize(it.label).contains(text) } }.ifEmpty { all.filter { it.packageHas(text) } }.ifEmpty {
             // Nobody's app has to be called "Music" for "open Music" to mean something. Of several it is the one they look at, or use.
             val kind = AppKind.called(text) ?: return emptyList()

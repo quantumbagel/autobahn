@@ -119,6 +119,20 @@ class CombinedTaskTest {
     }
 
     @Test
+    fun twoAppsOfOneNameCanBeToldApartAndTheChosenOneOpens() = runTest {
+        val open = { name: String -> step(call("window_place", "app" to name)) }
+        val r = rig(screen = listOf("app:com.example.tunes"), provider = ScriptedProvider(listOf(open("Smart Home"), open("Smart Home (com.example.two)"), say("It's open."))))
+        val app = r.apps.installed().first()
+        for (it in listOf("one", "two")) r.apps.install(app.copy(packageName = "com.example.$it", label = "Smart Home"))
+
+        val choices = r.session.submit(UserInput.Typed("open Smart Home")).clarification!!.candidates
+        assertEquals(listOf("com.example.one", "com.example.two"), choices.map { it.detail })
+        // What a tap on the second one sends.
+        r.session.submit(UserInput.Typed("Smart Home (com.example.two)"))
+        assertTrue(r.editor.live.layout.panes.any { (it.content as? PaneContent.App)?.packageName == "com.example.two" })
+    }
+
+    @Test
     fun variantAnotherAppAndArtistGoesThroughTheSameCode() = runTest {
         val r = rig(
             screen = listOf("app:com.example.moonfin"),
