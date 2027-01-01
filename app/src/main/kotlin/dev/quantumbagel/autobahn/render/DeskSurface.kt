@@ -35,12 +35,14 @@ import androidx.compose.ui.layout.layoutId
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
@@ -528,7 +530,10 @@ fun DeskSurface(
             // What is handed on below are lambdas. A reference to one of the functions above equals the one before it, whichever document that
             // had, so Compose would keep the old one.
             Box(Modifier.size((model.widthDp * scale).toFloat().dp, (model.heightDp * scale).toFloat().dp).clipToBounds()) {
-                CompositionLocalProvider(LocalDensity provides inner, LocalResizeViews provides views, LocalAppNames provides apps.names) {
+                // Everything is where it is on the display, whichever way the language runs, and the hands look for it there.
+                CompositionLocalProvider(
+                    LocalDensity provides inner, LocalLayoutDirection provides LayoutDirection.Ltr, LocalResizeViews provides views, LocalAppNames provides apps.names,
+                ) {
                     val openApps = apps.all.filter { it.open }
                     val hands = Hands(
                         strip, plan, run, model.rail.bounds, openApps to openColumns(run, LocalDensity.current.fontScale),

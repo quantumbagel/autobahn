@@ -40,6 +40,7 @@ What's in each version, for the people who install it. The [README](README.md) t
 - When App windows stops, the car's screen says so and keeps Exit.
 - With the buttons on the right, your apps no longer lie over your sets.
 - When Android interrupts you while you drag an app, a window or a line, everything stays where it was.
+- If your phone's language runs from right to left, a press under Apps opens the app you see there.
 
 ## 0.1.0-rc1 (2026-12-31)
 
