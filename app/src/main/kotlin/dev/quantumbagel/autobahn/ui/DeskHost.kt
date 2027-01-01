@@ -217,6 +217,7 @@ internal fun DeskHost(
         state, profile, container.environment, send, modifier, edge = edge, apps = deskApps(own, container, state.document, edge.playing?.takeIf { it.on }?.packageName, onOpenSettings != null),
         car = car, memory = container.controller.deskMemory(if (car) AppDisplay.CAR else AppDisplay.PHONE), ask = workspace.ask, onFar = { workspace.far = it }, covered = talking || edge.open || workspace.center || workspace.bannerDetail,
         onOwn = { if (it == own) onOpenSettings?.invoke(); it == own },
+        onReveal = workspace::reset,
         onUndo = { ui.offer?.let { send(EditIntent.TakeBack(it)) } },
         way = homeWay(container, car),
         onPage = { place ->

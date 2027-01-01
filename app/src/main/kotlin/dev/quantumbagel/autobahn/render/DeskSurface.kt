@@ -107,6 +107,8 @@ fun DeskSurface(
     onOwn: (String) -> Boolean = { false },
     onEdge: (EdgePlace) -> Unit = {},
     onPage: (EdgePlace) -> Boolean = { false },
+    /** The sets or a window come to the front, so the notifications make way. */
+    onReveal: () -> Unit = {},
     /** Something of the desk's own that Back closes opened or went: the set view, or the handles for arranging the windows. */
     onFar: (Boolean) -> Unit = {},
     /** Talk, the notifications or a question lies over all of this, so Back is for that first. */
@@ -221,6 +223,7 @@ fun DeskSurface(
 
             /** The set that is left goes along as a picture, so that is taken first. The movement doesn't wait for it. */
             fun visit(key: Int, speed: Double = 0.0) {
+                onReveal()
                 if (key == strip.current) return strip.near()
                 desk.arrive()
                 strip.visit(key, speed)
@@ -232,6 +235,7 @@ fun DeskSurface(
 
             /** To an app wherever it is: here, in the set that has it, or, if none has, beside what is here. */
             fun open(app: PaneContent) {
+                onReveal()
                 if (strip.picking) {
                     val alone = sets.firstOrNull { set -> set.members.singleOrNull()?.id == doc.paneIdFor(app) }
                     strip.picking = false
@@ -278,6 +282,7 @@ fun DeskSurface(
                 val alone = if (cancelled) null else hand.drop(speed)
                 hand.held = false
                 if (alone == null) return hand.by.to(0.0, minOf(0.0, speed))
+                onReveal()
                 // It goes on from where the finger left it, as a window.
                 if (alone || standing == null) {
                     strip.atOnce = true
@@ -297,6 +302,7 @@ fun DeskSurface(
 
             fun see(on: Boolean) {
                 if (!on) return strip.near()
+                onReveal()
                 desk.arrive()
                 strip.afar(plan)
                 scope.launch { pictures.take(views) { places[it]?.width } }

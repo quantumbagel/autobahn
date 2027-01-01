@@ -43,6 +43,7 @@ What's in each version, for the people who install it. The [README](README.md) t
 - If your phone's language runs from right to left, a press under Apps opens the app you see there.
 - In high contrast you can see where each window of a set is, also without a picture of its app.
 - In large text, the distance to your next turn is no longer cut off.
+- The notifications make way when you open an app, your sets or Apps from the edge. They used to stay on top.
 - In split screen, Apps has room for its tabs, New set and your apps' names.
 
 ## 0.1.0-rc1 (2026-12-31)
