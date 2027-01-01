@@ -80,6 +80,8 @@ object CompanionMain {
         relay.start()
         relay.join(TimeUnit.SECONDS.toMillis(20))
         if (ready) return 0
+        // A helper that gave up closes its output just before it ends. Without this wait it would count as started, only slowly.
+        if (!relay.isAlive) process.waitFor(1, TimeUnit.SECONDS)
         return if (process.isAlive) {
             println(PREFIX + "started, but it did not report back in time; check Autobahn's App windows status")
             0
