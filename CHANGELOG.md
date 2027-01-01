@@ -6,7 +6,11 @@ What's in each version, for the people who install it. The [README](README.md) t
 
 ## Unreleased
 
-This is 0.1.0-rc1, the first version you can download. It's pre-alpha: it has run on one tablet with a simulated car,
+Nothing yet.
+
+## 0.1.0-rc1 (2026-12-31)
+
+This is the first version you can download. It's pre-alpha: it has run on one tablet with a simulated car,
 and nobody has tried it on a phone or in a real car. Expect things to break, and please [tell
 us](https://github.com/quantumbagel/autobahn/issues/new/choose) when they do.
 
