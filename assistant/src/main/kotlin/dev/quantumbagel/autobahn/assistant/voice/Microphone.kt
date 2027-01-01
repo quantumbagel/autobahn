@@ -197,6 +197,9 @@ class Microphone(
     /** Ends the wait for an answer that doesn't come. */
     private var patience: Job? = null
 
+    /** Ends what is being said when its end isn't reported: a speech engine can go away in the middle of a sentence. */
+    private var playing: Job? = null
+
     /** The state after a capture ends without words, or with an answer. */
     private val resting: MicState get() = if (answering) MicState.THINKING else MicState.OFF
 
@@ -314,7 +317,7 @@ class Microphone(
         asked = text
         heard = 0
         noteSpeaking("question", text)
-        audio.speak(text, voice)
+        say(text, voice)
     }
 
     /** The question was answered (or dropped) and the work goes on: stops asking and listening for the answer. */
@@ -499,11 +502,22 @@ class Microphone(
             reply = text
             heard = 0
             noteSpeaking("reply", text)
-            audio.speak(text, voice)
+            say(text, voice)
         } else {
             if (text.isNotBlank()) noteSpeaking("only_shown", text)
             move(MicState.OFF)
         }
+    }
+
+    private fun say(text: String, voice: String?) {
+        playing?.cancel()
+        playing = scope?.launch {
+            delay(SAID_MS + SAID_MS_PER_CHARACTER * text.length)
+            val forWork = asking
+            guarded { stopSpeaking() }
+            move(if (forWork) MicState.THINKING else MicState.OFF)
+        }
+        audio.speak(text, voice)
     }
 
     /** New input interrupts a reply that is playing. */
@@ -663,6 +677,8 @@ class Microphone(
 
     /** [why] is for the journal, where not all of it was heard. */
     private fun replyOver(why: String) {
+        playing?.cancel()
+        playing = null
         (reply ?: asked)?.let { if (heard < it.trimEnd().length) metrics.journal.note(Noted.CUT) { mapOf("how" to if (reply != null) "reply" else "question", "why" to why, "heard" to heard, "of" to it.length) } }
         asked = null
         val said = reply ?: return
@@ -683,6 +699,10 @@ class Microphone(
 
         /** Opened by a question, the microphone closes again when nobody has begun to speak by then. */
         const val ANSWER_MS: Long = 8_000
+
+        /** What is said may take this long and no longer. Enough for a slow voice, and for a car that plays late. */
+        const val SAID_MS: Long = 15_000
+        const val SAID_MS_PER_CHARACTER: Long = 300
 
         /** A press this soon after that was meant to open it. */
         const val SAME_MOMENT_MS: Long = 1_500

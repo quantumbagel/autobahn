@@ -323,6 +323,28 @@ class RecoveryTest {
     }
 
     @Test
+    fun aReplyOrQuestionWhoseEndIsNeverReportedDoesNotLeaveTalkSpeaking() = runTest {
+        val r = rig(provider = ScriptedProvider(listOf(say("On the way."), say("Second answer."))))
+        val mic = r.session.mic!!
+        r.hears("what now")
+        settle()
+        assertEquals("a slow voice may take its time", MicState.SPEAKING, mic.state.value)
+        settle(30_000)
+        assertEquals(MicState.OFF, mic.state.value)
+        assertFalse("the sound is given back", r.audio.speaking)
+
+        r.hears("and now")
+        settle(10_000)
+        assertEquals("the next one has its own time", MicState.SPEAKING, mic.state.value)
+
+        val asked = askedToSend(SendNoteTool())
+        settle(45_000)
+        assertEquals("nobody knows that it was heard, so nothing opens", MicState.THINKING, asked.session.mic!!.state.value)
+        assertEquals("the question is still there", 1, asked.session.pendingConfirmations)
+        assertFalse(asked.audio.speaking)
+    }
+
+    @Test
     fun theMicrophoneOpensForNothingButAQuestionThatWasHeardToItsEnd() = runTest {
         fun unopened(why: String, r: AssistantRig) = assertTrue("$why: ${r.session.mic!!.state.value}", r.session.mic!!.state.value !in OPENING && !r.audio.captureOpen)
 

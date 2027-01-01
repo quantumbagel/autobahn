@@ -55,6 +55,7 @@ What's in each version, for the people who install it. The [README](README.md) t
 - If a request takes too long and is stopped, you hear what was already changed.
 - If the microphone fails while you answer a question and you tap Yes instead, you hear the answer again. And after you
   typed something instead of answering, the next thing you say is no longer lost.
+- Talk no longer stays on "speaking" when the phone's voice stops in the middle of a sentence.
 
 ## 0.1.0-rc1 (2026-12-31)
 
