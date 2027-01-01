@@ -5,6 +5,7 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
+import android.content.pm.PackageManager
 import androidx.core.content.ContextCompat
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
@@ -71,7 +72,12 @@ class AppList(
             val pm = context.packageManager
             val launcher = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
             return pm.queryIntentActivities(launcher, 0)
-                .filter { it.activityInfo.packageName != context.packageName }
+                .filter { found ->
+                    val app = found.activityInfo
+                    // The companion starts nothing that Autobahn itself may not start, so an app without such an entry isn't offered.
+                    app.packageName != context.packageName && app.exported &&
+                            (app.permission == null || context.checkSelfPermission(app.permission) == PackageManager.PERMISSION_GRANTED)
+                }
                 .distinctBy { it.activityInfo.packageName }
                 .map { found ->
                     val name = found.activityInfo.packageName
