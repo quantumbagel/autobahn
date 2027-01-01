@@ -27,7 +27,11 @@ it down.**
 ### 1. Plug in
 
 1. Connect the cable. If Android asks which app to open, choose Autobahn and tick **Always**.
-2. Do you get a picture? If you don't, go to [Car over USB](#car-over-usb).
+2. Do you get a picture? If you don't, open Settings → Car. The line there stops at the step that failed, and says what to
+   do. [Car over USB](#car-over-usb) has more.
+
+   **After each try that fails, tap Report a problem and share it, before you try the next thing.** Write down what the
+   car's screen showed. That's the one thing your phone can't see.
 3. Your phone asks whether this car may be used while the phone is locked. Did you notice the question? Say yes.
 
 ### 2. Look and touch
@@ -119,7 +123,7 @@ sends, buys or deletes.
 
 ## Car over USB
 
-Connecting can fail at a few points. They come in this order, and Settings → Car shows the code of the last problem.
+Connecting can fail at a few points. They come in this order, and **Recent connections** in Settings → Car has the code of each try.
 [All codes](../link/README.md#diagnosis-codes).
 
 | What you see | What to try |
@@ -128,7 +132,9 @@ Connecting can fail at a few points. They come in this order, and Settings → C
 | L02 | Nobody tapped **Allow** in Android's USB question within a minute. Plug in again |
 | L03 | The car never started. Turn on phone projection in the car's settings and try another USB port, since some only charge |
 | L06 | There's no usable certificate on the phone |
-| L05 | The car doesn't accept your certificate. There's nothing else to try with it |
+| L05 | The car doesn't accept your certificate. If Settings → Car says it has expired, you need a newer one. Otherwise there's nothing else to try with it |
+| **Your car hung up** (L13 or L15) | The report says how far it came. Unplug, wait a few seconds and try once more. If it stops at the same step again, send us both |
+| **Connected, but no picture yet** | Open Android Auto on the car's screen, and wait a minute. If it stays black, tap **Stop car display** and share the report |
 | L09 or L10 | The connection works, but the picture doesn't. Please send us the report |
 
 If it works, these tell us the most:
