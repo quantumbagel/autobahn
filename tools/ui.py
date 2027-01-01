@@ -284,6 +284,17 @@ class Journey:
     def point(self, target):
         return center(self.box(target)) if isinstance(target, str) else target
 
+    def open_settings(self):
+        """Presses Autobahn's icon once it stands still: on the way in, it may be somewhere else by the time the tap arrives."""
+        deadline = time.monotonic() + 12
+        last = None
+        while (left := deadline - time.monotonic()) > 0:
+            self.wait("Autobahn", seconds=left)
+            if self.box("Autobahn") == last:
+                return self.step("settings", "Autobahn", SETTINGS)
+            last = self.box("Autobahn")
+        raise RuntimeError(f"{self.folder}: the Autobahn icon kept moving")
+
     def shot(self, name):
         path = self.folder / f"{name}.png"
         path.write_bytes(output(self.command + ["exec-out", "screencap", "-p"]))
@@ -444,7 +455,7 @@ def panels(j):
 
 def settings(j):
     j.step("apps", "Apps", SETS)
-    j.step("settings", "Autobahn", SETTINGS)
+    j.open_settings()
     j.step("display", "Display", "Theme")
     if j.step("back", "KEY_BACK", [SETTINGS, HOME]) != HOME:
         j.step("back-again", "KEY_BACK", HOME)

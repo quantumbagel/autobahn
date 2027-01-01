@@ -44,6 +44,17 @@ class RecorderTest(unittest.TestCase):
         self.assertEqual(j.shell.call_count, 2)
         self.assertEqual(j.point("Home"), (25, 40))
 
+    def test_settings_are_pressed_once_the_icon_stands_still(self):
+        j = ui.Journey(ui.adb("emulator-5554"), ui.ROOT, {})
+        def screen(x):
+            icon = f'<node package="{ui.PACKAGE}" text="Autobahn" bounds="[{x},142][{x + 100},242]"/>'
+            return f'<displays><display id="0">{icon}</display></displays>'
+        j.shell = Mock(side_effect=[screen(327), screen(231), screen(231)])
+        j.step = Mock()
+        j.open_settings()
+        self.assertEqual(j.point("Autobahn"), (281, 192))
+        j.step.assert_called_once_with("settings", "Autobahn", ui.SETTINGS)
+
     def test_irregular_pts_stay_paired_with_decoded_frames(self):
         frames = [
             {"best_effort_timestamp_time": t}
