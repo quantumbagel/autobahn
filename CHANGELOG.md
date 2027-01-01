@@ -28,43 +28,39 @@ What's in each version, for the people who install it. The [README](README.md) t
 - After you open an app with the car's knob, the next turn moves on from there. It used to get stuck.
 - When your phone runs out of memory, Autobahn closes the apps you can't see and keeps the ones you can. A phone with
   3 GB never runs hidden ones, except for what guides you or plays. They load again when you go back to them.
-- If Autobahn can't confirm that your car certificate was removed, it no longer uses what's left of it.
-- Interrupting a spoken answer in the car no longer risks ending the connection.
-- If your car switches off its touch while you're holding something, that touch ends instead of getting stuck.
-- After a reconnect, your phone no longer says it's waiting for the car while your apps are already on its display.
-- When a window gets smaller, its app no longer shows with black above and below it for a moment.
+
+### Fixed in your windows
+
+- No more black around an app while its window gets smaller or you turn the phone. You see its last picture or its icon.
+- An app no longer starts over when the phone was asleep for just a moment, or when it's slow to take a new size.
 - In a small window, the buttons under "Couldn't start this app" stay in sight.
-- When you turn the phone, each app shows its last picture or its icon until it has its new size. No more black beside it.
-- An app in a window doesn't start over anymore when the phone was asleep for just a moment.
-- An app that's slow to take its new size gets another chance each time, and the phone's lock doesn't count against it.
-- When App windows stops, the car's screen says so and keeps Exit.
 - With the buttons on the right, your apps no longer lie over your sets.
-- When Android interrupts you while you drag an app, a window or a line, everything stays where it was.
-- If your phone's language runs from right to left, a press under Apps opens the app you see there.
-- In high contrast you can see where each window of a set is, also without a picture of its app.
+- When Android interrupts you while you drag something, everything stays where it was.
+- The notifications make way when you open an app, your sets or Apps from the edge.
+- Apps has room for everything in split screen, works in languages that run from right to left, and shows each window's
+  outline in high contrast. It no longer lists the few apps that Android won't let Autobahn open.
+- You can close a message that offers Undo.
 - In large text, the distance to your next turn is no longer cut off.
-- The notifications make way when you open an app, your sets or Apps from the edge. They used to stay on top.
-- A long message that's cut in the list now ends in "…".
-- In split screen, Apps has room for its tabs, New set and your apps' names.
-- If you replace a route and the new one can't start, Autobahn says so.
-- Apps no longer lists the few apps that Android won't let Autobahn open.
-- You can close a message that offers Undo, so it doesn't stay over what you want to press.
-- After you pick an app for an automation, the page stays where you can see it. Beside the settings, the list shows the page you're on.
-- If something the assistant does takes too long, it doesn't try the same again, because the first try may have worked.
-- When you say no to something, the assistant takes that for the whole request and doesn't ask the same again.
-- If a request takes too long and is stopped, you hear what was already changed.
-- If the microphone fails while you answer a question and you tap Yes instead, you hear the answer again. And after you
-  typed something instead of answering, the next thing you say is no longer lost.
-- Talk no longer stays on "speaking" when the phone's voice stops in the middle of a sentence.
-- When two apps have the same name and the assistant asks which one you mean, each choice shows its package name, and the
-  one you tap opens.
-- Closing Talk right after you opened it can no longer leave the microphone on. That could happen where the phone's own
-  speech recognition lacks your language.
-- A reply isn't cut off anymore when it follows right after one you stopped.
+
+### Fixed in the assistant
+
+- When you say no, that counts for the whole request. It doesn't ask the same again.
+- If something takes too long, it doesn't try again, because the first try may have worked. It tells you what was
+  already changed.
+- When two apps have the same name, each choice shows which one it is.
+- Closing Talk right after you opened it can no longer leave the microphone on. Talk also no longer gets stuck when the
+  phone's voice stops in the middle of a sentence, or when you answer a question by tapping or typing.
 - If you pause, change or delete an automation while it runs, or the car leaves, it stops after the step it's on.
-- In cars that won't lower their own sound for a spoken answer, the assistant asks them to pause it instead. Until now you
-  heard nothing there.
-- When a call or the car cuts off a spoken question, the microphone no longer opens for its answer.
+- If you replace a route and the new one can't start, it says so.
+
+### Fixed in the car
+
+- You now hear answers in cars that pause their own sound but won't lower it.
+- Interrupting an answer no longer risks ending the connection, and the next answer isn't cut off.
+- If your car switches off its touch while you're holding something, that touch ends instead of getting stuck.
+- When App windows stops, the car's screen says so and keeps Exit.
+- After a reconnect, your phone no longer says it's waiting for the car while your apps are already on its display.
+- If Autobahn can't confirm that your car certificate was removed, it no longer uses what's left of it.
 
 ## 0.1.0-rc1 (2026-12-31)
 
