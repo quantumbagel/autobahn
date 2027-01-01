@@ -3,7 +3,7 @@
 # Status
 
 Autobahn is pre-alpha. It has run on one tablet (a Samsung Galaxy Tab S11 with Android 17) and on emulators with
-Android 13 to 17, always with a simulated car. Nobody has tried it on a phone yet, or in a car. [What's been
+Android 13 to 17, always with a simulated car. It had one short try on a phone and none in a car. [What's been
 tested](docs/TESTED.md) has the details and numbers.
 
 ## What works

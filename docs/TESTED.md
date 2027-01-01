@@ -2,16 +2,17 @@
 
 # What's been tested
 
-Here's what we've seen work, and where. [Status](../STATUS.md) has the short version. Last updated 2026-12-31.
+Here's what we've seen work, and where. [Status](../STATUS.md) has the short version. Last updated 2027-01-01.
 
-Everything below ran in one of three places:
+Nearly everything below ran in one of three places:
 
 - Automated tests on a computer. The car, the apps and the AI model are stand-ins, so these show that our code does
   the right thing with an answer. They can't show that a real model or car gives that answer.
 - Emulator: Android 17, and where it says so, Android 13 to 16.
 - Tablet: a Samsung Galaxy Tab S11 with Android 17 and real apps.
 
-Every car was simulated. We have no result from a phone or a real car.
+Every car was simulated, and we have no result from a real one. One phone had a short try, without a car. It's under
+[Problems we've seen](#problems-weve-seen).
 
 ## Features
 
