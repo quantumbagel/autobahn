@@ -273,9 +273,6 @@ class CarProjectionHost(
     @Volatile
     private var parts: Parts? = null
 
-    @Volatile
-    private var carScreenAwaited = false
-
     private inner class Parts(val session: CarSession, format: VideoFormat) {
         val job = SupervisorJob(hostJob)
         val scope = CoroutineScope(
@@ -311,7 +308,7 @@ class CarProjectionHost(
             link.state.collect { st ->
                 // Whatever fails around it, the app must see the state the link is in.
                 val publishAnyway: suspend (Exception) -> Unit = {
-                    _state.update { it.copy(phase = phaseOf(st, carScreenAwaited), link = st) }
+                    _state.update { it.copy(phase = phaseOf(st, it.waitingForCarScreen), link = st) }
                 }
                 guard.run("following the link", publishAnyway) { onLinkState(st) }
             }
@@ -321,7 +318,6 @@ class CarProjectionHost(
         }
         scope.launch(CoroutineName("car-host-car-screen")) {
             awaitingCarScreen(link.session).collect { w ->
-                carScreenAwaited = w
                 _state.update { it.copy(waitingForCarScreen = w, phase = phaseOf(it.link, w)) }
             }
         }
@@ -604,14 +600,14 @@ class CarProjectionHost(
             signals.onEvent(CarEvent.Ended(st.diagnosis))
             dropIdentity()
         }
-        val phase = phaseOf(st, carScreenAwaited)
         val explanation = (st as? LinkState.Ended)?.let {
             val now = _state.value
             explainEnd(it, now.outputProblem, port.handoff == Mark.WIRELESS_HANDOFF, now.selfMadeCertificate, ::explain)
         }
         _state.update {
+            // Video focus can change while this is published, so the phase is derived from the state it is written to.
             it.copy(
-                phase = phase, link = st, generation = link.generation,
+                phase = phaseOf(st, it.waitingForCarScreen), link = st, generation = link.generation,
                 explanation = explanation ?: if (st.isLive) null else it.explanation,
             )
         }
