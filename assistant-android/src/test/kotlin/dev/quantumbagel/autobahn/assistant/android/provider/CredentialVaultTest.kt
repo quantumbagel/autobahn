@@ -15,7 +15,18 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
+import dev.quantumbagel.autobahn.core.Clock
 import org.junit.Test
+import kotlinx.coroutines.test.runTest
+import dev.quantumbagel.autobahn.assistant.android.control.ServiceState
+import dev.quantumbagel.autobahn.assistant.android.settings.KeyValueStore
+import dev.quantumbagel.autobahn.assistant.android.settings.SettingsController
+import dev.quantumbagel.autobahn.assistant.android.settings.SpecialAccessControls
+import dev.quantumbagel.autobahn.assistant.android.settings.SystemScreens
+import dev.quantumbagel.autobahn.assistant.memory.InMemoryPreferenceStore
+import dev.quantumbagel.autobahn.assistant.memory.LongTermMemory
+import dev.quantumbagel.autobahn.assistant.people.PeopleBook
+import dev.quantumbagel.autobahn.assistant.ways.WayBook
 
 class CredentialVaultTest {
     private val storage = MemoryStorage()
@@ -200,6 +211,61 @@ class CredentialVaultTest {
         assertEquals("model-x", reloaded.provider.model)
         assertTrue(reloaded.granted("org.example.music", Grant.CONTROL))
         assertFalse(reloaded.granted("org.example.music", Grant.SHARE_SCREEN))
+    }
+
+    @Test
+    fun `a key is stored only once the address it was given for is on disk`() = runTest {
+        // Otherwise a phone that dies in between finds the new key beside the old address, and sends it there.
+        class Disk(private val kept: InMemoryKeyValueStore = InMemoryKeyValueStore()) : KeyValueStore by kept {
+            var waits = false
+            var full = false
+            override fun put(key: String, value: String?) {
+                if (kept.get(key) != value) waits = true
+                kept.put(key, value)
+            }
+
+            override fun flush(): Boolean {
+                if (!full) waits = false
+                return !full
+            }
+        }
+
+        val disk = Disk()
+        val waited = ArrayList<Boolean>()
+        val vaults = CredentialField.entries.associateWith {
+            val kept = MemoryStorage()
+            CredentialVault(object : SecretStorage by kept {
+                override fun write(bytes: ByteArray) {
+                    waited += disk.waits
+                    kept.write(bytes)
+                }
+            }, FakeCipher())
+        }
+        val provider = vaults.getValue(CredentialField.PROVIDER_KEY)
+        val controller = SettingsController(
+            AssistantSettingsStore(disk), vaults, LongTermMemory(InMemoryPreferenceStore(), Clock { 0 }),
+            object : SpecialAccessControls {
+                override fun mediaAccess() = false
+                override fun assistedControl() = ServiceState.OFF
+                override fun restrictedSettingsLikely() = false
+            },
+            object : SystemScreens {
+                override fun notificationAccess() = Unit
+                override fun accessibility() = Unit
+                override fun appInfo() = Unit
+            },
+            backgroundScope, tester = { ConnectionTestResult.Ok }, permissions = { null },
+            people = PeopleBook(InMemoryPreferenceStore()), ways = WayBook(InMemoryPreferenceStore()),
+        )
+        controller.onIntent(SettingsIntent.Connect("https://one.example.test/v1", "model-x", TEST_KEY))
+        controller.onIntent(SettingsIntent.SetCredential(CredentialField.PROVIDER_KEY, TEST_KEY))
+        assertTrue(provider.isConfigured)
+        assertEquals("the address came first, every time", listOf(false, false), waited)
+
+        disk.full = true
+        controller.onIntent(SettingsIntent.Connect("https://two.example.test/v1", "model-x", TEST_KEY))
+        assertFalse("an address that can't be kept gets no key", provider.isConfigured)
+        assertEquals(CredentialField.PROVIDER_KEY to SecretProblem.STORAGE, controller.state.value.credentialProblem)
     }
 
     @Test

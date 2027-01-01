@@ -309,12 +309,7 @@ class SettingsController(
                 ) return
                 val address = store.state.value.searchEndpoint.takeIf { intent.field == CredentialField.SEARCH_TOKEN }
                 if (address != null && !EndpointPolicy.isAllowed(address)) return
-                // The address is on disk before its key, or a restart could find the new key beside the old address.
-                val problem = if (address != null && !store.flush()) SecretProblem.STORAGE else try {
-                    vaults.getValue(intent.field).set(intent.text)
-                } catch (e: VaultException) {
-                    SecretProblem.STORAGE
-                }
+                val problem = saveKey(intent.field, intent.text)
                 mutable.update {
                     it.copy(
                         credentialProblem = problem?.let { p -> intent.field to p },
@@ -390,6 +385,14 @@ class SettingsController(
         onChanged(store.state.value)
     }
 
+    /** The address is on disk before its key, or a restart could find the new key beside the old address and send it there. */
+    private fun saveKey(field: CredentialField, text: String): SecretProblem? =
+        if (field != CredentialField.TAVILY_KEY && !store.flush()) SecretProblem.STORAGE else try {
+            vaults.getValue(field).set(text)
+        } catch (_: VaultException) {
+            SecretProblem.STORAGE
+        }
+
     /**
      * What is wrong with what was typed is said before anything is changed. A key belongs to the address it was given
      * for, so with another address the old key is removed first, and a new one has to come with it.
@@ -426,11 +429,7 @@ class SettingsController(
         }
         store.update { it.copy(provider = it.provider.copy(endpoint = address, model = model)) }
         if (key.isNotEmpty()) {
-            val stored = try {
-                vault.set(key)
-            } catch (_: VaultException) {
-                SecretProblem.STORAGE
-            }
+            val stored = saveKey(CredentialField.PROVIDER_KEY, key)
             if (stored != null) {
                 problems(stored)
                 refresh()
