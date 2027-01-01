@@ -38,7 +38,6 @@ import dev.quantumbagel.autobahn.R
 import dev.quantumbagel.autobahn.app.AppContainer
 import dev.quantumbagel.autobahn.car.output.LocalCarVideoFormat
 import dev.quantumbagel.autobahn.carlink.CarProfiles
-import dev.quantumbagel.autobahn.core.screen.DockPosition
 import dev.quantumbagel.autobahn.core.screen.ThemeRef
 import dev.quantumbagel.autobahn.display.KeepsScreenOn
 import dev.quantumbagel.autobahn.home.EditIntent
@@ -112,16 +111,13 @@ fun CarDashboard(container: AppContainer) {
             val talkOpen by container.assistant.openOn.collectAsState()
             val talking = talkOpen == TalkSurfaceKind.CAR
             // The car display is drawn at the car's own size: the edge is exactly where `:core` solved it.
-            val side = solved.rail.dock == DockPosition.START || solved.rail.dock == DockPosition.END
             val frame = workspaceFrame(container, ui, true, talking, dispatch)
             val send = frame.send
             CompositionLocalProvider(
                 LocalWorkspace provides frame,
                 LocalDashSurface provides DashSurface.CAR,
                 LocalEdgeHost provides EdgeHost(stopSimulated = container.developer?.stopSimulated),
-                LocalRailEdge provides RailEdge(
-                    solved.rail.dock, (if (side) solved.rail.boundsDp.width else solved.rail.boundsDp.height).toFloat().dp,
-                ),
+                LocalRailEdge provides railEdge(solved, 1f, solved.profile.widthDp.toFloat().dp, solved.profile.heightDp.toFloat().dp),
             ) {
                 DeskHost(
                     container, ui, frame, DashboardState(doc, palette, ui.appContext(onPhone = false)),

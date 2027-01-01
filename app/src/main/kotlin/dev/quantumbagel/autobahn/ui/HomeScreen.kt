@@ -35,6 +35,7 @@ import dev.quantumbagel.autobahn.home.HomeIntent
 import dev.quantumbagel.autobahn.home.HomeUiState
 import dev.quantumbagel.autobahn.home.ShellIntent
 import dev.quantumbagel.autobahn.render.DashboardState
+import dev.quantumbagel.autobahn.render.edgePlaces
 import dev.quantumbagel.autobahn.talk.TalkSurfaceKind
 import dev.quantumbagel.autobahn.theme.Palette
 import dev.quantumbagel.autobahn.theme.toColor
@@ -115,5 +116,9 @@ internal fun railEdge(solved: SolvedLayout, scale: Float, width: Dp, height: Dp)
         DockPosition.START, DockPosition.END -> padX + r.width.toFloat() * scale
         DockPosition.BOTTOM -> padY + r.height.toFloat() * scale
     }
-    return RailEdge(solved.rail.dock, thickness.dp)
+    val upright = solved.rail.dock != DockPosition.BOTTOM
+    val middle = edgePlaces(r, upright).mapValues { (_, at) ->
+        ((if (upright) padY else padX) + (if (upright) at.y + at.height / 2 else at.x + at.width / 2).toFloat() * scale).dp
+    }
+    return RailEdge(solved.rail.dock, thickness.dp, middle)
 }

@@ -21,15 +21,16 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.absolutePadding
 import androidx.compose.foundation.layout.exclude
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.ime
+import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.sizeIn
-import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.shape.AbsoluteRoundedCornerShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -42,9 +43,12 @@ import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.ui.AbsoluteAlignment
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -52,13 +56,20 @@ import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
-import androidx.compose.ui.graphics.RectangleShape
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.InputMode
+import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
+import androidx.compose.ui.input.nestedscroll.NestedScrollSource
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalInputModeManager
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -68,8 +79,10 @@ import androidx.compose.ui.semantics.paneTitle
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntSize
+import androidx.compose.ui.unit.Velocity
 import androidx.compose.ui.unit.dp
 import dev.quantumbagel.autobahn.R
 import dev.quantumbagel.autobahn.app.AppContainer
@@ -80,7 +93,10 @@ import dev.quantumbagel.autobahn.car.wireless.WirelessStage
 import dev.quantumbagel.autobahn.car.wireless.WirelessStatus
 import dev.quantumbagel.autobahn.carlink.loadLine
 import dev.quantumbagel.autobahn.core.screen.DockPosition
+import dev.quantumbagel.autobahn.render.EdgePlace
 import dev.quantumbagel.autobahn.render.FocusSurface
+import dev.quantumbagel.autobahn.render.LocalKeyFocus
+import dev.quantumbagel.autobahn.render.enter
 import dev.quantumbagel.autobahn.theme.Dash
 import dev.quantumbagel.autobahn.theme.LocalPalette
 import dev.quantumbagel.autobahn.theme.labelLines
@@ -107,38 +123,67 @@ internal class PageSlide {
 }
 
 /**
- * A page that comes out of Autobahn's edge over the windows beside it, as high as they are; along the foot of a phone, as wide. The host
- * already pads for the edge, so that stays in reach and in sight. It can be pushed back, and a press anywhere else closes it.
+ * A card that comes out of Autobahn's edge over the windows beside it, where the place [from] is that opened it: as large as what is in it, up to a
+ * limit, and then that scrolls. The host already pads for the edge, so that stays in reach and in sight. It grows and shrinks calmly with its
+ * content, can be pushed back, and a press anywhere else closes it.
  *
- * With [most] it is a card instead: only as big as what is in it, at most so wide where the edge is at the side, and beside the end of the edge that has
- * Talk. It grows and shrinks calmly with its content.
- *
- * [title] heads only a page that is a step further in ([back]). [asks]: the question inside, which came up by itself, so a key already
- * on its way must not answer it, nor the one after it ([FocusSurface]).
+ * [most] is how wide it may be at the side of a display ([cardWidth]). [title] heads only a page that is a step further in ([back]). [asks]: the
+ * question inside, which came up by itself, so a key already on its way must not answer it, nor the one after it ([FocusSurface]).
  */
 @Composable
 internal fun EdgePage(
-    slide: PageSlide, shown: Boolean, title: String, still: Boolean, close: () -> Unit, back: (() -> Unit)? = null, asks: Any? = null, tag: String = "page", most: Dp? = null,
-    content: @Composable ColumnScope.() -> Unit,
+    slide: PageSlide, shown: Boolean, title: String, still: Boolean, close: () -> Unit, from: EdgePlace, back: (() -> Unit)? = null, asks: Any? = null, tag: String = "page",
+    most: Dp = PAGE_WIDTH, content: @Composable ColumnScope.() -> Unit,
 ) {
     LaunchedEffect(slide, shown, still) { if (still) slide.at.snapTo(if (shown) 1f else 0f) else slide.at.animateTo(if (shown) 1f else 0f, SLIDE) }
     if (!shown && !slide.seen) return
     val palette = LocalPalette.current
-    val dock = LocalRailEdge.current.dock
+    val edge = LocalRailEdge.current
+    val dock = edge.dock
     val focus = remember { FocusRequester() }
     if (shown) FocusSurface(focus)
     if (asks != null) key(asks) { FocusSurface(focus, asks = true) }
+    // Without a knob's landing the first key after a touch would go to the windows, which are in sight around the card.
+    val keys = LocalInputModeManager.current.inputMode == InputMode.Keyboard
+    val touched = remember(shown) { !keys }
+    var inside by remember { mutableStateOf(false) }
+    if (LocalKeyFocus.current == null) LaunchedEffect(keys) {
+        if (!shown || !keys || !touched || inside) return@LaunchedEffect
+        withFrameNanos { }
+        focus.enter()
+    }
     val scope = rememberCoroutineScope()
     val outside = stringResource(R.string.panel_outside)
     val closeLabel = stringResource(R.string.action_close)
-    val side = dock == DockPosition.START || dock == DockPosition.END || dock == null
+    val side = dock != DockPosition.BOTTOM
     val sign = if (dock == DockPosition.END || dock == DockPosition.BOTTOM) -1 else 1
-    BoxWithConstraints(Modifier.fillMaxSize().clipToBounds()) {
-        val card = most != null
-        val long = if (side) minOf(most ?: PAGE_WIDTH, maxWidth - 56.dp) else minOf(maxOf(PAGE_HEIGHT, maxHeight * if (labelLines() > 1) UPRIGHT_LARGE else UPRIGHT), maxHeight - 56.dp)
-        val gap = with(LocalDensity.current) { 8.dp.toPx() }
+    // The bar that Android shows with a keyboard counts as well. The edge along the foot keeps it clear of both by as much already.
+    val keyboard = keyboardInsets().union(WindowInsets.navigationBars.only(WindowInsetsSides.Bottom)).exclude(WindowInsets(bottom = if (side) 0.dp else edge.thickness))
+    BoxWithConstraints(Modifier.fillMaxSize().windowInsetsPadding(keyboard).clipToBounds()) {
+        val large = labelLines() > 1
+        // A keyboard that comes makes it no wider.
+        val whole = maxHeight + with(LocalDensity.current) { keyboard.getBottom(this).toDp() }
+        val wide = cardWidth(most, maxWidth, whole, side, large)
+        val high = cardHeight(maxHeight, side, large)
+        val gap = with(LocalDensity.current) { FIELD.toPx() }
         // How far it goes to be out of sight. Read by the hand only.
         val way = remember { floatArrayOf(1f) }
+        fun push(by: Float) = scope.launch { slide.at.snapTo((slide.at.value + by * sign / way[0]).coerceIn(0f, 1f)) }
+        val letGo by rememberUpdatedState { speed: Float ->
+            val toward = speed * sign / way[0]
+            if (slide.at.value + toward * 0.5f < 0.5f) close()
+            else scope.launch { slide.at.animateTo(1f, SLIDE, toward) }
+        }
+        // A list fills its card, so along the foot what it can't scroll any further pushes the card.
+        val rest = remember(side) {
+            object : NestedScrollConnection {
+                override fun onPreScroll(available: Offset, source: NestedScrollSource): Offset = take(available, source, slide.at.value < 1f && available.y * sign > 0)
+                override fun onPostScroll(consumed: Offset, available: Offset, source: NestedScrollSource): Offset = take(available, source, available.y * sign < 0)
+                override suspend fun onPreFling(available: Velocity): Velocity = if (side || slide.at.value == 1f) Velocity.Zero else available.also { letGo(it.y) }
+                private fun take(by: Offset, source: NestedScrollSource, ours: Boolean): Offset =
+                    if (side || !ours || source != NestedScrollSource.UserInput) Offset.Zero else Offset(0f, by.y).also { push(it.y) }
+            }
+        }
         if (shown) Box(
             Modifier.fillMaxSize()
                 // Keys have Close and Back; focus on what is outside could not be seen.
@@ -148,51 +193,41 @@ internal fun EdgePage(
         )
         Column(
             Modifier
-                .align(
-                    when (dock) {
-                        DockPosition.END -> if (card) AbsoluteAlignment.BottomRight else AbsoluteAlignment.TopRight
-                        DockPosition.BOTTOM -> Alignment.BottomCenter
-                        DockPosition.START -> if (card) AbsoluteAlignment.BottomLeft else AbsoluteAlignment.TopLeft
-                        else -> AbsoluteAlignment.TopLeft
-                    },
-                )
-                .then(
-                    when {
-                        card && side -> Modifier.sizeIn(maxWidth = long + 8.dp, maxHeight = maxHeight)
-                        card -> Modifier.width(maxWidth).heightIn(max = long + 8.dp)
-                        side -> Modifier.size(long, maxHeight)
-                        else -> Modifier.size(maxWidth, long)
-                    },
-                )
+                .layout { card, room ->
+                    val field = FIELD.roundToPx()
+                    val around = 2 * field
+                    val placed = card.measure(
+                        if (side) Constraints(maxWidth = wide.roundToPx() + field, maxHeight = high.roundToPx() + around)
+                        else Constraints(maxWidth = wide.roundToPx() + around, maxHeight = high.roundToPx() + field),
+                    )
+                    val long = if (side) room.maxHeight else room.maxWidth
+                    val at = cardStart((if (side) placed.height else placed.width) - around, long, edge.middle[from]?.roundToPx() ?: 0, REACH.roundToPx()) - field
+                    layout(room.maxWidth, room.maxHeight) {
+                        if (side) placed.place(if (dock == DockPosition.END) room.maxWidth - placed.width else 0, at) else placed.place(at, room.maxHeight - placed.height)
+                    }
+                }
                 .onSizeChanged { way[0] = (if (side) it.width else it.height) + gap }
                 .graphicsLayer {
                     val by = (slide.at.value - 1) * ((if (side) size.width else size.height) + gap) * sign
                     if (side) translationX = by else translationY = by
                 }
                 .draggable(
-                    rememberDraggableState { by -> scope.launch { slide.at.snapTo((slide.at.value + by * sign / way[0]).coerceIn(0f, 1f)) } },
-                    if (side) Orientation.Horizontal else Orientation.Vertical,
-                    onDragStopped = { speed ->
-                        val toward = speed * sign / way[0]
-                        if (slide.at.value + toward * 0.5f < 0.5f) close()
-                        else scope.launch { slide.at.animateTo(1f, SLIDE, toward) }
-                    },
+                    rememberDraggableState { push(it) }, if (side) Orientation.Horizontal else Orientation.Vertical, onDragStopped = { letGo(it) },
                 )
-                // Windows end at the field between them, and so does this.
-                .background(palette.background.toColor(), if (card) ring(dock) else RectangleShape)
-                .padding(
-                    start = if (dock == DockPosition.END) 8.dp else 0.dp, end = if (dock == DockPosition.END || !side) 0.dp else 8.dp,
-                    top = if (card) 8.dp else 0.dp,
+                .nestedScroll(rest)
+                // Windows end at the field between them, and so does this. Along the rim of the display the field lies outside.
+                .background(palette.background.toColor(), ring(dock))
+                .absolutePadding(
+                    left = if (dock == DockPosition.END || !side) FIELD else 0.dp, right = if (dock == DockPosition.END) 0.dp else FIELD,
+                    top = FIELD, bottom = if (side) FIELD else 0.dp,
                 )
                 .clip(RoundedCornerShape(16.dp))
                 .background(palette.surface.toColor())
                 .pointerInput(Unit) { awaitPointerEventScope { while (true) awaitPointerEvent() } }
                 .semantics { paneTitle = title }
                 .testTag(tag)
-                .focusRequester(focus).focusGroup()
-                .then(if (card && !still) Modifier.animateContentSize(GROW) else Modifier)
-                // The edge along the foot keeps it clear of the keyboard by as much already.
-                .windowInsetsPadding(WindowInsets.ime.exclude(WindowInsets(bottom = if (dock == DockPosition.BOTTOM) LocalRailEdge.current.thickness else 0.dp))),
+                .onFocusChanged { inside = it.hasFocus }.focusRequester(focus).focusGroup()
+                .then(if (still) Modifier else Modifier.animateContentSize(GROW)),
         ) {
             if (back != null) Row(verticalAlignment = Alignment.CenterVertically) {
                 IconAction(R.drawable.ic_back, stringResource(R.string.action_back), onClick = back)
@@ -253,19 +288,45 @@ internal fun ConnectionLine(container: AppContainer) {
 
 /** As wide as a window beside the ground. */
 internal val PAGE_WIDTH = 384.dp
-internal val PAGE_HEIGHT = 422.dp
 
-/** Of a display that is held upright. An answer or a list there is longer than a window is high. */
-private const val UPRIGHT = 0.7f
+/**
+ * How wide a card may be in [room]. Along the foot of a tablet it has a little more than at the side, and the whole width only where what would be left
+ * is no use. What is long ([most]) gets more, above all on a low display, which would show a line or two of it. Large letters need the most.
+ */
+internal fun cardWidth(most: Dp, room: Dp, high: Dp, side: Boolean, large: Boolean): Dp = when {
+    large -> minOf(640.dp, if (side) room - 56.dp else room)
+    side -> minOf(most, if (high < LOW) 640.dp else 480.dp, room - 56.dp)
+    room < 520.dp -> room
+    else -> most.coerceIn(440.dp, 480.dp)
+}.coerceAtLeast(0.dp)
 
-/** The same in large letters, which leave less of an answer in sight. */
-private const val UPRIGHT_LARGE = 0.9f
+/** How high a card may be in [room]. A list that is longer scrolls, and some of the windows stays in sight. */
+internal fun cardHeight(room: Dp, side: Boolean, large: Boolean): Dp =
+    if (side && room < LOW) room else minOf(maxOf(422.dp, room * if (large) 0.9f else 0.6f), if (side) room else room - 56.dp).coerceAtLeast(0.dp)
+
+/**
+ * Where a card of [size] begins along an edge that is [room] long: in the corner that is nearer to the [middle] of its place, and out of it only as far
+ * as a small one needs to get [reach] past that. One that nearly does stays in the corner, without a strip of the window beside it.
+ */
+internal fun cardStart(size: Int, room: Int, middle: Int, reach: Int): Int {
+    val first = middle * 2 <= room
+    val short = (if (first) middle else room - middle) + reach - size
+    val off = minOf(short, 2 * short - 3 * reach).coerceAtLeast(0)
+    return if (first) off else room - size - off
+}
+
+/** A display that has no height to give away: a car's, or a phone on its side. */
+private val LOW = 600.dp
+
+/** What parts a card from the windows under it, and how much of its place a small one stands beside. */
+private val FIELD = 8.dp
+private val REACH = 28.dp
 
 /** The field that parts a card from the windows under it follows its corners. */
 private fun ring(dock: DockPosition?): Shape = when (dock) {
-    DockPosition.END -> AbsoluteRoundedCornerShape(topLeft = 24.dp)
+    DockPosition.END -> AbsoluteRoundedCornerShape(topLeft = 24.dp, bottomLeft = 24.dp)
     DockPosition.BOTTOM -> RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp)
-    else -> AbsoluteRoundedCornerShape(topRight = 24.dp)
+    else -> AbsoluteRoundedCornerShape(topRight = 24.dp, bottomRight = 24.dp)
 }
 
 /** What is in it grows with every few words, and with an answer all at once: both as slowly as it comes out. */

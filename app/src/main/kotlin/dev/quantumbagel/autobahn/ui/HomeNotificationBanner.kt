@@ -4,24 +4,19 @@ package dev.quantumbagel.autobahn.ui
 import android.app.Notification
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.Image
-import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
-import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
-import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
@@ -34,6 +29,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.State
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -45,10 +41,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.focus.FocusRequester
-import androidx.compose.ui.focus.focusProperties
-import androidx.compose.ui.focus.focusRequester
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.graphicsLayer
@@ -58,9 +50,7 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
-import androidx.compose.ui.semantics.paneTitle
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -75,7 +65,7 @@ import dev.quantumbagel.autobahn.banners.HomeBanner
 import dev.quantumbagel.autobahn.banners.MessageReader
 import dev.quantumbagel.autobahn.banners.conversations
 import dev.quantumbagel.autobahn.banners.homeBanners
-import dev.quantumbagel.autobahn.render.FocusSurface
+import dev.quantumbagel.autobahn.render.EdgePlace
 import dev.quantumbagel.autobahn.theme.Dash
 import dev.quantumbagel.autobahn.theme.LocalPalette
 import dev.quantumbagel.autobahn.theme.labelLines
@@ -188,9 +178,9 @@ internal fun BoxScope.HomeNotificationBanner(
     val answering = replying && detail?.canReply == true
     val muted = stringResource(R.string.home_banner_muted)
     val mutedWhere = stringResource(R.string.home_banner_muted_where)
-    val actions: @Composable (HomeBanner) -> Unit = { item ->
+    val actions: @Composable (HomeBanner, Boolean) -> Unit = { item, answers ->
         BannerActions(
-            item, messages, replying = answering,
+            item, messages, replying = answers,
             reply = {
                 replying = true
                 fromOptions = true
@@ -206,37 +196,42 @@ internal fun BoxScope.HomeNotificationBanner(
         onDispose { workspace.bannerBack = null }
     }
     BackHandler(enabled = answering && fromOptions) { stepBack() }
+    // What one notification leads to is a step into the list, or comes out by itself for the one that is being read aloud.
+    val out = centerOpen || detail != null
+    // On its way back into the edge the card still shows what it showed.
+    var last by remember { mutableStateOf<Pair<HomeBanner?, Boolean>>(null to false) }
+    if (out) SideEffect { last = detail to answering }
+    val (inside, answers) = if (out) detail to answering else last
     EdgePage(
-        slide, centerOpen, if (detail == null) stringResource(R.string.home_banner_center) else detailTitle(detail, answering),
-        still, closeCenter, back = if (detail == null) null else ::stepBack, asks = (centerOpen && answering).takeIf { it }, tag = "page_now",
+        slide, out, if (inside == null) stringResource(R.string.home_banner_center) else detailTitle(inside, answers),
+        still, { if (centerOpen) closeCenter() else closeDetail() }, from = EdgePlace.NOW, back = if (inside == null) null else ::stepBack,
+        asks = answering.takeIf { it }, tag = "page_now", most = if (LocalDashSurface.current == DashSurface.CAR) CAR_WIDTH else PAGE_WIDTH,
     ) {
         told?.let { ToldLine(it) { told = null } }
-        // BannerActions scrolls by itself, here as in BannerPanel.
-        if (detail != null) Column(Modifier.weight(1f).padding(horizontal = Dash.space3)) {
-            key(detail.key) { actions(detail) }
+        // BannerActions scrolls by itself.
+        if (inside != null) Column(Modifier.weight(1f, fill = false).padding(start = Dash.space3, end = Dash.space3, bottom = Dash.space3)) {
+            key(inside.key) { actions(inside, answers) }
         } else {
             val context = LocalContext.current
             val access = remember(context, centerOpen) { BannerAccess(context).run { bannerAvailability(enabled, granted) } }
             val now by minuteClock()
             val groups = remember(history) { history.conversations() }
-            LazyColumn(Modifier.weight(1f).fillMaxWidth(), list, contentPadding = PaddingValues(vertical = Dash.space2)) {
-                item { ConnectionLine(container) }
-                if (groups.isEmpty()) item { NoNotifications(access) }
-                notificationRows(groups, now, reader, open = { open(it) }, reply = { options(it, reply = true) }, options = { options(it) })
+            // Only as wide as its one sentence.
+            if (groups.isEmpty()) Column(Modifier.width(IntrinsicSize.Max)) {
+                ConnectionLine(container)
+                NoNotifications(access)
+                ExitButton(container)
+            } else {
+                LazyColumn(Modifier.weight(1f, fill = false).fillMaxWidth(), list, contentPadding = PaddingValues(vertical = Dash.space1)) {
+                    item { ConnectionLine(container) }
+                    notificationRows(groups, now, reader, open = { open(it) }, reply = { options(it, reply = true) }, options = { options(it) })
+                }
+                ExitButton(container)
             }
-            ExitButton(container)
         }
     }
-    if (centerOpen) return
-    if (detail != null) key(detail.key) {
-        BannerPanel(
-            detailTitle(detail, answering), asks = answering,
-            back = if (answering && fromOptions) ({ stepBack() }) else null, close = { closeDetail() },
-        ) {
-            told?.let { ToldLine(it) { told = null } }
-            actions(detail)
-        }
-    } else current?.takeIf { reading?.key == it.key && reading?.problem == null }?.let { item ->
+    if (out) return
+    current?.takeIf { reading?.key == it.key && reading?.problem == null }?.let { item ->
         // The edge says that something came. Only what is being read aloud is up here too: its Stop is on it.
         key(item) {
             Box(
@@ -246,6 +241,9 @@ internal fun BoxScope.HomeNotificationBanner(
         }
     }
 }
+
+/** A row in the car has two large keys beside its words. */
+private val CAR_WIDTH = 420.dp
 
 private const val TOLD_MILLIS = 5_000L
 
@@ -286,51 +284,6 @@ private fun detailTitle(item: HomeBanner, answering: Boolean): String {
     }
 }
 
-/** The host already pads for the rail. Keep even the options and editor in this window. [back]: one step inside it. */
-@Composable
-private fun BannerPanel(
-    title: String, asks: Boolean, back: (() -> Unit)?, close: () -> Unit, content: @Composable ColumnScope.() -> Unit,
-) {
-    val palette = LocalPalette.current
-    val closeLabel = stringResource(R.string.action_close)
-    val outside = stringResource(R.string.panel_outside)
-    val focus = remember { FocusRequester() }
-    FocusSurface(focus)
-    if (asks) FocusSurface(focus, asks = true)
-    Box(Modifier.fillMaxSize()) {
-        Box(
-            Modifier.matchParentSize().background(Color.Black.copy(alpha = Dash.SCRIM_ALPHA))
-                // Keys have Close and Back; focus on the dimmed area could not be seen.
-                .focusProperties { canFocus = false }
-                .semantics { contentDescription = outside }
-                .clickable(
-                    remember { MutableInteractionSource() },
-                    indication = null,
-                    onClickLabel = closeLabel,
-                    onClick = close
-                )
-        )
-        Surface(
-            modifier = Modifier.align(Alignment.BottomCenter).imePadding().padding(Dash.space2)
-                .widthIn(max = Dash.pageWidth).fillMaxWidth().semantics { paneTitle = title }
-                .focusRequester(focus).focusGroup(),
-            shape = Dash.panel, color = palette.surface.toColor(), contentColor = palette.onSurface.toColor(),
-        ) {
-            Column(Modifier.padding(horizontal = Dash.space3).padding(bottom = Dash.space3)) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    if (back != null) IconAction(R.drawable.ic_back, stringResource(R.string.action_back), onClick = back)
-                    Text(
-                        title, Modifier.weight(1f).semantics { heading() }, style = MaterialTheme.typography.titleLarge,
-                        maxLines = labelLines(), overflow = TextOverflow.Ellipsis
-                    )
-                    IconAction(R.drawable.ic_close, closeLabel, onClick = close)
-                }
-                content()
-            }
-        }
-    }
-}
-
 @Composable
 private fun minuteClock(): State<Long> = produceState(System.currentTimeMillis()) {
     while (true) {
@@ -344,7 +297,6 @@ private fun NoNotifications(access: BannerAvailability) {
     val setUp = LocalEdgeHost.current.openNotifications
     Column(
         Modifier.fillMaxWidth().padding(Dash.space4),
-        verticalArrangement = Arrangement.spacedBy(Dash.space2),
     ) {
         if (access != BannerAvailability.READY && setUp != null) {
             SecondaryButton(stringResource(R.string.home_banner_set_up), setUp, Modifier.fillMaxWidth())
@@ -433,7 +385,7 @@ private fun BannerRow(
             },
             onLongClickLabel = more, onLongClick = options,
             onClick = if (item.open != null) open else options,
-        ).padding(start = Dash.space3, end = Dash.space1, top = Dash.space1, bottom = Dash.space1)
+        ).padding(start = Dash.space3, end = Dash.space1).padding(vertical = if (car) 0.dp else Dash.space1)
         val dismiss: @Composable () -> Unit = {
             val both = homeBanners.carSession
             IconAction(
@@ -448,30 +400,39 @@ private fun BannerRow(
                 IconAction(R.drawable.ic_reply, stringResource(R.string.home_banner_reply_voice), onClick = reply)
             }
             dismiss()
-        } else Column(press) {
-            Row(Modifier.padding(vertical = Dash.space2), horizontalArrangement = Arrangement.spacedBy(Dash.space3)) {
-                AppIcon(app)
-                Column(Modifier.weight(1f)) {
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Dash.space2)) {
-                        Text(
-                            item.sender ?: app.label, Modifier.weight(1f),
-                            style = MaterialTheme.typography.titleMedium, maxLines = labelLines(), overflow = TextOverflow.Ellipsis,
-                        )
-                        Text(age, Modifier.padding(end = Dash.space2), style = smallStyle(), color = palette.onSurfaceMuted.toColor(), maxLines = 1)
-                    }
-                    Text(
-                        listText(item), Modifier.padding(end = Dash.space2), color = palette.onSurfaceMuted.toColor(),
-                        style = MaterialTheme.typography.bodyMedium, maxLines = 3, overflow = TextOverflow.Ellipsis,
-                    )
-                }
+        } else {
+            // Beside large letters they would leave a word or two to a line.
+            val under = labelLines() > 1
+            val keys: @Composable () -> Unit = {
+                if (hear) HearIcon(item, reader)
+                // On the car display Reply starts to listen, and shows so before it is pressed.
+                if (answer) IconAction(
+                    if (car) R.drawable.ic_mic else R.drawable.ic_reply,
+                    stringResource(if (car) R.string.home_banner_reply_voice else R.string.home_banner_reply), onClick = reply,
+                )
             }
-            if (problem != null) Body(problem, muted = true)
-            if (hear || answer) Row(
-                Modifier.padding(end = Dash.space2, bottom = Dash.space2),
-                horizontalArrangement = Arrangement.spacedBy(Dash.space2),
-            ) {
-                if (hear) HearButton(item, reader, Modifier.weight(1f))
-                if (answer) ReplyButton(reply, Modifier.weight(1f))
+            Column(press) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Row(Modifier.weight(1f).padding(vertical = Dash.space2), horizontalArrangement = Arrangement.spacedBy(Dash.space3)) {
+                        AppIcon(app)
+                        Column(Modifier.weight(1f)) {
+                            Row(horizontalArrangement = Arrangement.spacedBy(Dash.space2)) {
+                                Text(
+                                    item.sender ?: app.label, Modifier.weight(1f, fill = false).alignByBaseline(),
+                                    style = MaterialTheme.typography.titleMedium, maxLines = labelLines(), overflow = TextOverflow.Ellipsis,
+                                )
+                                Text(age, Modifier.alignByBaseline(), style = smallStyle(), color = palette.onSurfaceMuted.toColor(), maxLines = 1)
+                            }
+                            Text(
+                                listText(item), color = palette.onSurfaceMuted.toColor(),
+                                style = MaterialTheme.typography.bodyMedium, maxLines = 3, overflow = TextOverflow.Ellipsis,
+                            )
+                            if (problem != null) Body(problem, muted = true)
+                        }
+                    }
+                    if (!under) keys()
+                }
+                if (under && (hear || answer)) Row(Modifier.align(Alignment.End)) { keys() }
             }
         }
     }

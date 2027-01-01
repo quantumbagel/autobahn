@@ -139,6 +139,12 @@ internal fun secondaryButton(s: TalkUiState): TalkButton? = when {
     else -> null
 }
 
+/** What the phone's text field holds. With [talkBeside] the microphone is right beside it already, so only what stops something is left. */
+internal fun fieldButtons(s: TalkUiState, talkBeside: Boolean): List<TalkButton> =
+    // No answers a question, so there is no Stop beside it.
+    listOfNotNull(secondaryButton(s), talkButton(s).takeIf { s.confirmation == null })
+        .filter { !talkBeside || it == TalkButton.STOP || it == TalkButton.STOP_SPEAKING }
+
 /** What a press on the open microphone does. Once something is said it finishes that instead of dropping it. */
 internal fun stopListeningLabel(s: TalkUiState): Int =
     if (s.mic == MicState.HEARING_SPEECH) R.string.assistant_done_speaking else R.string.assistant_stop_listening
@@ -399,7 +405,8 @@ private fun Modifier.inSteps(): Modifier = layout { measurable, constraints ->
 
 /**
  * The phone's page, as high as what it says: what can be said, or the last exchange, or a question with its answers right under it, and at the
- * foot one row ([TalkField]) that is the text field, the microphone and what the microphone does. [onOpenSettings] opens the assistant's settings;
+ * foot one row ([TalkField]) that is the text field and what the microphone does. With [talkBeside] the key that opens the microphone can be seen right
+ * beside the page, so the field has none. [onOpenSettings] opens the assistant's settings;
  * null leaves the button out and the sentence says where to go. [onAllowMicrophone] opens Android's page for this app. [onSayings] opens the page
  * with everything that can be said. [carMicrophone]: the car's microphone is the one that listens.
  */
@@ -411,6 +418,7 @@ fun TalkSurface(
     onOpenSettings: (() -> Unit)? = null,
     onAllowMicrophone: (() -> Unit)? = null,
     carMicrophone: Boolean = false,
+    talkBeside: Boolean = false,
     onSayings: (() -> Unit)? = null,
 ) {
     val ready = state.availability == TalkAvailability.READY
@@ -422,7 +430,7 @@ fun TalkSurface(
             onIntent(TalkIntent.Written)
         }
     }
-    Column(modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+    Column(modifier.fillMaxWidth().padding(PAGE_PADDING), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         if (!ready) {
             AssistantUnavailable(state.availability, onOpenSettings = onOpenSettings, setUp = state.setUp)
             return@Column
@@ -434,12 +442,18 @@ fun TalkSurface(
             if (showsExamples(state)) Examples(state, onIntent, body, onSayings)
             else if (state.entries.isNotEmpty() || state.clarification != null) Conversation(state, onIntent, body)
             ControlRun(state, car = false)
-            Problem(state, onIntent, onOpenSettings, onAllowMicrophone, car = false)
+            if (!heardNothing(state)) Problem(state, onIntent, onOpenSettings, onAllowMicrophone, car = false)
         }
-        TalkField(state, onIntent, draft)
+        TalkField(state, onIntent, draft, talkBeside)
         VoiceNote(state, carMicrophone, car = false)
     }
 }
+
+/** What is around the words of the phone's page. */
+internal val PAGE_PADDING = 12.dp
+
+/** The field itself says so. Pressing Talk again is all there is to do about it. */
+private fun heardNothing(s: TalkUiState): Boolean = s.notice == TalkNotice.NOTHING_HEARD && s.confirmation == null
 
 /**
  * What the car shows beside the Talk key, as big as that is: the words while they are heard, a short answer in one line, a question with its answers
@@ -587,11 +601,12 @@ private val WAITING = floatArrayOf(0.3f, 0.45f, 0.3f)
 private val HEARING = floatArrayOf(0.6f, 1f, 0.6f)
 
 /**
- * The one row at the foot of the phone's page: a text field with the microphone in it, which turns into Send once something is typed. While the
- * microphone is open or a question waits, what [StateLine] says stands in the field. Start over is beside it, while there is something to forget.
+ * The one row at the foot of the phone's page: a text field with Send in it once something is typed, and Stop while there is something to stop. Only
+ * without [talkBeside] it has the microphone, too. While that is open or a question waits, what [StateLine] says stands in the field. Start over is
+ * beside it, while there is something to forget.
  */
 @Composable
-private fun TalkField(state: TalkUiState, onIntent: (TalkIntent) -> Unit, draft: MutableState<String>) {
+private fun TalkField(state: TalkUiState, onIntent: (TalkIntent) -> Unit, draft: MutableState<String>, talkBeside: Boolean) {
     var text by draft
     val c = MaterialTheme.colorScheme
     val type = MaterialTheme.typography
@@ -614,7 +629,7 @@ private fun TalkField(state: TalkUiState, onIntent: (TalkIntent) -> Unit, draft:
         ) {
             if (!typed) StateLine(state, car = false, Modifier.weight(1f))
             else {
-                val working = stateWord(state)
+                val working = stateWord(state) ?: noticeText(TalkNotice.NOTHING_HEARD).takeIf { heardNothing(state) }
                 BasicTextField(
                     text, { text = it }, Modifier.weight(1f).padding(vertical = 12.dp),
                     textStyle = type.bodyLarge.copy(color = c.onSurface), cursorBrush = SolidColor(c.primary), maxLines = 4,
@@ -631,7 +646,8 @@ private fun TalkField(state: TalkUiState, onIntent: (TalkIntent) -> Unit, draft:
             }
             if (typed && text.isNotBlank()) IconButtonLabelled(R.drawable.assistant_ic_send, stringResource(R.string.assistant_send), send)
             else {
-                secondaryButton(state)?.let { button ->
+                val buttons = fieldButtons(state, talkBeside)
+                secondaryButton(state)?.takeIf { it in buttons }?.let { button ->
                     val label = when {
                         button == TalkButton.STOP_LISTENING -> stopListeningLabel(state)
                         asks -> R.string.assistant_answer_by_voice
@@ -640,8 +656,7 @@ private fun TalkField(state: TalkUiState, onIntent: (TalkIntent) -> Unit, draft:
                     // The same glyph also opens a closed microphone.
                     IconButtonLabelled(R.drawable.assistant_ic_mic, stringResource(label), { onIntent(button.intent()) }, filled = button == TalkButton.STOP_LISTENING)
                 }
-                // No answers a question, so there is no Stop beside it.
-                if (!asks) MainButton(state, onIntent)
+                if (!asks && talkButton(state) in buttons) MainButton(state, onIntent)
             }
         }
     }
@@ -891,14 +906,15 @@ private fun Conversation(state: TalkUiState, onIntent: (TalkIntent) -> Unit, mod
     LaunchedEffect(all) { if (all) list.scrollToItem(if (hidden) asked + 1 else asked) }
     // Earlier is as large as a finger needs, and reaches over the room around the words instead of taking a row of its own.
     LazyColumn(
-        modifier.fillMaxWidth().outset(0.dp, 16.dp), state = list, contentPadding = PaddingValues(vertical = 16.dp), verticalArrangement = Arrangement.spacedBy(12.dp),
+        modifier.fillMaxWidth().outset(0.dp, PAGE_PADDING), state = list, contentPadding = PaddingValues(vertical = PAGE_PADDING),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         if (hidden) item(key = "earlier") { Caption(stringResource(R.string.assistant_earlier_hidden), car = false) }
         items(if (all) state.entries else state.entries.drop(asked), key = { it.id }) { e ->
             when (e) {
                 is ConversationEntry.You -> Row(verticalAlignment = Alignment.CenterVertically) {
-                    You(e.text, Modifier.weight(1f))
-                    if (!all && asked > 0) Box(Modifier.outset(0.dp, 16.dp)) { TextAction(stringResource(R.string.assistant_earlier), car = false) { all = true } }
+                    You(e.text, Modifier.weight(1f), if (all || state.entries.last() === e) 2 else 1)
+                    if (!all && asked > 0) Box(Modifier.outset(0.dp, 18.dp)) { TextAction(stringResource(R.string.assistant_earlier), car = false) { all = true } }
                 }
 
                 is ConversationEntry.Reply -> Reply(e, sayStatus = !failureShown(state, e))
@@ -910,10 +926,10 @@ private fun Conversation(state: TalkUiState, onIntent: (TalkIntent) -> Unit, mod
     }
 }
 
-/** What you said: muted, two lines at most. */
+/** What you said: muted, and one line once there is an answer. */
 @Composable
-private fun You(text: String, modifier: Modifier) = Text(
-    text, modifier, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2, overflow = TextOverflow.Ellipsis,
+private fun You(text: String, modifier: Modifier, lines: Int) = Text(
+    text, modifier, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = lines, overflow = TextOverflow.Ellipsis,
 )
 
 @Composable

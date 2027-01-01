@@ -8,8 +8,11 @@ import android.provider.Settings
 import android.util.Log
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.union
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -22,6 +25,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.testTagsAsResourceId
@@ -42,10 +46,13 @@ import dev.quantumbagel.autobahn.assistant.android.ui.showsExamples
 import dev.quantumbagel.autobahn.assistant.android.ui.talkWidth
 import dev.quantumbagel.autobahn.assistant.session.TurnStatus
 import dev.quantumbagel.autobahn.assistant.voice.MicState
+import dev.quantumbagel.autobahn.core.screen.DockPosition
 import dev.quantumbagel.autobahn.prefs.SettingsPage
+import dev.quantumbagel.autobahn.render.EdgePlace
 import dev.quantumbagel.autobahn.talk.AssistantHost
 import dev.quantumbagel.autobahn.talk.TalkMicrophone
 import dev.quantumbagel.autobahn.talk.TalkSurfaceKind
+import dev.quantumbagel.autobahn.theme.Dash
 import kotlinx.coroutines.delay
 
 /**
@@ -106,7 +113,7 @@ fun TalkOverlay(container: AppContainer, surface: TalkSurfaceKind, onOpenSetting
     }
     Box(Modifier.fillMaxSize().padding(LocalRailEdge.current.room()).semantics { testTagsAsResourceId = true }) {
         EdgePage(
-            slide, out, stringResource(R.string.edge_talk), surfaceStill(), a::closeTalk, asks = state.confirmation?.id, tag = TAG_TALK_PANEL,
+            slide, out, stringResource(R.string.edge_talk), surfaceStill(), a::closeTalk, from = EdgePlace.TALK, asks = state.confirmation?.id, tag = TAG_TALK_PANEL,
             most = talkWidth(state, LocalDensity.current.fontScale),
         ) {
             val fill = Modifier.weight(1f, fill = false)
@@ -116,6 +123,7 @@ fun TalkOverlay(container: AppContainer, surface: TalkSurfaceKind, onOpenSetting
                 onOpenSettings = onOpenSettings?.let { { a.closeTalk(); container.phonePages.open(SettingsPage.ASSISTANT) } },
                 onAllowMicrophone = { openAppInfo(context) },
                 carMicrophone = carMicrophone,
+                talkBeside = talkInSight(),
                 onSayings = onOpenSettings?.let {
                     {
                         a.closeTalk()
@@ -126,6 +134,18 @@ fun TalkOverlay(container: AppContainer, surface: TalkSurfaceKind, onOpenSetting
             )
         }
     }
+}
+
+/** Whether Talk's place on the edge can be seen and pressed beside the card: a keyboard may lie over it, or the bar that Android shows with one. */
+@Composable
+private fun talkInSight(): Boolean {
+    val edge = LocalRailEdge.current
+    val at = edge.middle[EdgePlace.TALK] ?: return false
+    val density = LocalDensity.current
+    val over = with(density) { keyboardInsets().union(WindowInsets.navigationBars).getBottom(density).toDp() }
+    if (edge.dock == DockPosition.BOTTOM) return over < edge.thickness / 2
+    val high = with(density) { LocalWindowInfo.current.containerSize.height.toDp() }
+    return at + Dash.TARGET / 2 <= high - over
 }
 
 /**

@@ -63,7 +63,8 @@ Build a page from these, and it will fit in:
 - `PrimaryButton` for the one main thing on a screen, `SecondaryButton` for everything else, `IconAction` for an icon
   alone.
 - `SheetFrame` for a question over the dashboard. It's as tall as its content and never covers the edge.
-- `EdgePage` for something that comes out of the edge.
+- `EdgePage` for something that comes out of the edge. It's a card as large as its content, beside the place that opened
+  it, and it scrolls once it gets too tall.
 - `ui/TalkCards.kt` in `:assistant-android` for what a tool shows in Talk.
 
 `LocalDashSurface` tells you whether you're drawing for the phone or the car, and the parts choose their size by it.

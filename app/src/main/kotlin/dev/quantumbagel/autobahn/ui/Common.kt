@@ -72,6 +72,7 @@ import androidx.compose.ui.unit.dp
 import dev.quantumbagel.autobahn.R
 import dev.quantumbagel.autobahn.core.screen.DockPosition
 import dev.quantumbagel.autobahn.render.FocusSurface
+import dev.quantumbagel.autobahn.render.EdgePlace
 import dev.quantumbagel.autobahn.render.focusRing
 import dev.quantumbagel.autobahn.theme.Dash
 import dev.quantumbagel.autobahn.theme.LocalPalette
@@ -116,9 +117,9 @@ internal fun keyboardInsets(): WindowInsets {
 }
 
 /** The rail's edge and thickness on the surface being drawn, so a sheet leaves the rail visible and usable. */
-data class RailEdge(val dock: DockPosition? = null, val thickness: Dp = 0.dp)
+internal data class RailEdge(val dock: DockPosition? = null, val thickness: Dp = 0.dp, /** How far along the edge the middle of each place is. */ val middle: Map<EdgePlace, Dp> = emptyMap())
 
-val LocalRailEdge = staticCompositionLocalOf { RailEdge() }
+internal val LocalRailEdge = staticCompositionLocalOf { RailEdge() }
 
 /** The least size of a control on the surface being drawn. */
 @Composable

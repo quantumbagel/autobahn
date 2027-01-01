@@ -3,15 +3,16 @@ package dev.quantumbagel.autobahn.assistant.android.ui
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -31,19 +32,20 @@ fun showsExamples(s: TalkUiState): Boolean =
     s.availability == TalkAvailability.READY && s.examples.isNotEmpty() && s.entries.isEmpty() && s.hearing == null && !s.busy &&
             s.confirmation == null && s.clarification == null && s.failure == null
 
-/** On the phone: a few sentences to press, as many beside each other as fit, and last the way to all of them ([onMore]). */
+/** On the phone: the way to all that can be said ([onMore]) and a few sentences to press, in one row that goes on to the side as far as the page does. */
 @Composable
-internal fun Examples(state: TalkUiState, onIntent: (TalkIntent) -> Unit, modifier: Modifier, onMore: (() -> Unit)?) = FlowRow(
-    modifier.fillMaxWidth().verticalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp),
+internal fun Examples(state: TalkUiState, onIntent: (TalkIntent) -> Unit, modifier: Modifier, onMore: (() -> Unit)?) = Row(
+    modifier.fillMaxWidth().outset(PAGE_PADDING, 0.dp).horizontalScroll(rememberScrollState()).padding(horizontal = PAGE_PADDING),
+    horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically,
 ) {
-    state.examples.forEach { words -> Chip(words, MaterialTheme.colorScheme.surfaceVariant) { onIntent(TalkIntent.Send(words)) } }
     onMore?.let { Chip(stringResource(R.string.assistant_sayings_title), Color.Transparent, it) }
+    state.examples.forEach { words -> Chip(words, MaterialTheme.colorScheme.surfaceVariant) { onIntent(TalkIntent.Send(words)) } }
 }
 
 /** Smaller than the finger's target around it, which is what keeps two rows apart. */
 @Composable
 private fun Chip(words: String, ground: Color, onClick: () -> Unit) = Box(
-    Modifier.heightIn(min = PHONE_TARGET).clip(RoundedCornerShape(CONTROL_CORNER)).clickable(role = Role.Button, onClick = onClick), contentAlignment = Alignment.Center,
+    Modifier.heightIn(min = PHONE_TARGET).widthIn(max = 300.dp).clip(RoundedCornerShape(CONTROL_CORNER)).clickable(role = Role.Button, onClick = onClick), contentAlignment = Alignment.Center,
 ) {
     Text(
         words, Modifier.padding(vertical = 6.dp).clip(RoundedCornerShape(CONTROL_CORNER)).background(ground).padding(horizontal = 14.dp, vertical = 12.dp),

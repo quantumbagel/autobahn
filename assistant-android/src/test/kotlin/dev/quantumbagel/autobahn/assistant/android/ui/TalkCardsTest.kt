@@ -55,6 +55,16 @@ class TalkCardsTest {
     }
 
     @Test
+    fun besideTheEdgesMicrophoneTheFieldHasNoneAndStopsOnce() {
+        val ready = TalkUiState(TalkAvailability.READY)
+        assertEquals(listOf(TalkButton.TALK), fieldButtons(ready, talkBeside = false))
+        for (mic in listOf(MicState.OFF, MicState.REQUESTING, MicState.LISTENING, MicState.HEARING_SPEECH))
+            assertEquals("$mic", emptyList<TalkButton>(), fieldButtons(ready.copy(mic = mic), talkBeside = true))
+        assertEquals(listOf(TalkButton.STOP_SPEAKING), fieldButtons(ready.copy(mic = MicState.SPEAKING), talkBeside = true))
+        assertEquals(listOf(TalkButton.STOP), fieldButtons(ready.copy(busy = true), talkBeside = true))
+    }
+
+    @Test
     fun whoHearsIsSaidUntilTheFirstRequestAndAPausedMicrophoneAlwaysSaysWhy() {
         val open = TalkUiState(mic = MicState.LISTENING, recognition = RecognitionMode.RECOGNIZER_SERVICE)
         assertEquals(R.string.assistant_hears_phone_service, voiceNote(open.copy(firstTime = true), carMicrophone = false))
