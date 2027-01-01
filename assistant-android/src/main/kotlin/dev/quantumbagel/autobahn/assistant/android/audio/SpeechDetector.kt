@@ -72,7 +72,10 @@ private class SpeechWindows {
     }
 }
 
-/** The end of one request, from the sound of it. Measures time in samples, not callbacks (car packets need not be 20 ms). */
+/**
+ * The end of one request, from the sound of it. Measures time in samples, not callbacks (car packets need not be 20 ms). So it never ends where the
+ * sound stops coming, which is for whoever has a clock.
+ */
 internal class EndPointer {
     private val windows = SpeechWindows()
     private var samples = 0
@@ -84,13 +87,19 @@ internal class EndPointer {
     private var distinct = false
 
     /** A steady noise floor isn't speech, even if it seemed so before the first 3 s were heard. */
-    private val hasSpeech get() = heard && (distinct || !windows.noisy)
+    val hasSpeech get() = heard && (distinct || !windows.noisy)
 
     /** The longest request, 30 s: more may have been coming. */
     val full get() = samples >= 480_000
 
     /** Noise alone is given as long as silence: the person may not have begun to speak. */
     val done get() = full || if (hasSpeech) quiet >= PAUSE else samples >= 112_000
+
+    /** Somebody speaks at this moment. */
+    val speaking get() = hasSpeech && quiet == 0
+
+    /** Any sound came at all, and be it silence. */
+    val started get() = samples > 0
 
     /** Something was said, and then nothing for a moment. That is a pause as often as the end. */
     val resting get() = hasSpeech && quiet >= REST

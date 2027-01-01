@@ -32,6 +32,12 @@ class CarSpeechTest {
 
         /** The car opened it and sends nothing. */
         var stalled = false
+
+        /** Nothing comes any more after [script], though the microphone stays open. */
+        var breaksOff = false
+
+        /** Once after so many milliseconds of [script], the sound is late by [LATE_MS]. */
+        var lateAt = -1
         private val random = Random(1)
 
         private fun packet(level: Int) = ByteArray(640).also { bytes ->
@@ -47,10 +53,14 @@ class CarSpeechTest {
             open = true
             try {
                 if (stalled) awaitCancellation()
+                var sent = 0
                 for (ms in script) for (at in 0 until abs(ms) step 20) {
+                    if (sent == lateAt) delay(LATE_MS)
+                    sent += 20
                     // Words have gaps between them.
                     send(if (ms > 0 && at % 400 < 280) 8_000 else noise)
                 }
+                if (breaksOff) awaitCancellation()
                 while (true) send(noise)
             } finally {
                 open = false
@@ -60,6 +70,10 @@ class CarSpeechTest {
         private suspend fun FlowCollector<ByteArray>.send(level: Int) {
             emit(packet(level))
             delay(20)
+        }
+
+        companion object {
+            const val LATE_MS = 2_000L
         }
     }
 
@@ -247,6 +261,43 @@ class CarSpeechTest {
             settle(10_000)
             timedOut(silent)
         }
+    }
+
+    @Test
+    fun `sound that stops coming ends the request by the clock, and sound that is late does not`() = runTest {
+        // Something was said and a pause began, in which the car sends no more.
+        val done = Talk(this, Microphone(60, -400, 1_600, -600).also { it.breaksOff = true })
+        done.press()
+        settle(2_600)
+        done.recognizer.stretch("take me to Kowalczyk Street")
+        settle(1_500)
+        assertTrue("cut off in a pause", done.car.open)
+        settle(1_500)
+        assertEquals(AudioEvent.SpeechEnded("take me to Kowalczyk Street"), done.events.last())
+        done.assertReleased()
+
+        // In the middle of a word nobody knows what else was said, so nothing is done with it.
+        val cut = Talk(this, Microphone(60, -400, 1_480).also { it.breaksOff = true })
+        cut.press()
+        settle(1_900)
+        cut.recognizer.stretch("call")
+        settle(3_200)
+        assertEquals(AudioProblem.TIMED_OUT, cut.port.problem.value)
+        assertTrue(cut.events.none { it is AudioEvent.SpeechEnded })
+        cut.assertReleased()
+
+        val never = Talk(this, Microphone(60).also { it.stalled = true })
+        never.press()
+        settle(9_000)
+        assertTrue("the car had no time to begin", never.car.open)
+        settle(1_200)
+        assertEquals(AudioProblem.TIMED_OUT, never.port.problem.value)
+        never.assertReleased()
+
+        val late = Talk(this, Microphone(60, -400, 3_000).also { it.lateAt = 1_600 })
+        late.press()
+        settle(5_300)
+        assertTrue("cut off while speaking", late.car.open && late.events.none { it is AudioEvent.SpeechEnded || it is AudioEvent.CaptureError })
     }
 
     @Test

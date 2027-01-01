@@ -197,6 +197,9 @@ class Microphone(
     /** Ends the wait for an answer that doesn't come. */
     private var patience: Job? = null
 
+    /** Ends a capture in which no new word comes any more. */
+    private var wordless: Job? = null
+
     /** Ends what is being said when its end isn't reported: a speech engine can go away in the middle of a sentence. */
     private var playing: Job? = null
 
@@ -422,6 +425,12 @@ class Microphone(
         unsettle()
         changedAtMs = clock.nowMillis()
         settle()
+        // A recognizer ends at a pause by itself. This is for one that waits for sound which has stopped, or takes noise for speech.
+        wordless?.cancel()
+        wordless = scope?.launch {
+            delay(WORDLESS_MS)
+            audio.finishUtterance()
+        }
     }
 
     /** Waits until the words have stood still for long enough, which is longer where nothing but the words tells that somebody is done. */
@@ -574,6 +583,7 @@ class Microphone(
             release(resting)
         } else null
         if (!capturing(to)) {
+            wordless?.cancel()
             unsettle()
             quiet = null
             hearingNow.value = null
@@ -696,6 +706,9 @@ class Microphone(
         const val STILL_UNHEARD_MS: Long = 700
         const val SOUND_MS: Long = 9_000
         const val WORD_EVERY_MS: Long = 30_000
+
+        /** After the last new word the request is over, whatever the recognizer waits for. Nobody looks for a word for so long. */
+        const val WORDLESS_MS: Long = 8_000
 
         /** Opened by a question, the microphone closes again when nobody has begun to speak by then. */
         const val ANSWER_MS: Long = 8_000

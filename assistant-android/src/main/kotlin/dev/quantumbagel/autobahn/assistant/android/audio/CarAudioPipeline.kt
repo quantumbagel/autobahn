@@ -14,6 +14,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.collect
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.takeWhile
@@ -82,8 +83,9 @@ interface SuppliedAudioPlatform {
  * Car microphone PCM into a recognizer through a pipe. The session is segmented and ends with the audio. An ordinary one
  * would not do: on a Samsung SM-X730 (API 37) it decodes supplied audio and then delivers a final result without words. So
  * the end of the request is found here ([EndPointer], or [finish]), and the microphone closes then, whatever the recognizer
- * does. [LONGEST_MS] and [ANSWER_MS] bound a person who never pauses and a recognizer that never answers: both end in
- * [SpeechError.TIMED_OUT], and a request that was cut short is not acted on.
+ * does. Where the sound itself stops coming, the clock ends it ([STOPPED_MS]). [LONGEST_MS] and [ANSWER_MS] bound a person
+ * who never pauses and a recognizer that never answers: both end in [SpeechError.TIMED_OUT], and a request that was cut
+ * short is not acted on.
  *
  * The on-device recognizer comes first. If it lacks the language, the installed service gets the same audio from its
  * beginning, for this capture and from then on, as in [FallbackSpeechInput]. For that the capture is kept in memory until it
@@ -174,20 +176,38 @@ class PipedPcmRecognizer(
         private suspend fun hear(audio: Flow<ByteArray>) {
             val pointer = EndPointer()
             var told: Boolean? = null
+            // Goes up for as long as somebody speaks. 0: nobody has.
+            val spoke = MutableStateFlow(0)
+            var late = false
             val ended = withTimeoutOrNull(LONGEST_MS) {
-                audio.takeWhile { chunk ->
-                    frames.accept(chunk) {
-                        pointer.accept(it)
-                        all += it.size
-                        heard.emit(it)
-                        val now = pointer.resting
-                        if (now != told) owner.post { sound(now) }
-                        told = now
+                val sound = launch {
+                    audio.takeWhile { chunk ->
+                        frames.accept(chunk) {
+                            pointer.accept(it)
+                            all += it.size
+                            heard.emit(it)
+                            val now = pointer.resting
+                            if (now != told) owner.post { sound(now) }
+                            told = now
+                            if (!pointer.hasSpeech) spoke.value = 0 else if (pointer.speaking) spoke.value++
+                        }
+                        !pointer.done
+                    }.collect()
+                }
+                // The pause is measured in sound, and the sound can stop coming.
+                val clock = launch {
+                    spoke.collectLatest {
+                        delay(if (it == 0) UNSPOKEN_MS else STOPPED_MS)
+                        late = true
+                        sound.cancel()
                     }
-                    !pointer.done
-                }.collect()
+                }
+                sound.join()
+                clock.cancel()
             }
-            if (ended == null || pointer.full) owner.post { if (capture === this) fail(SpeechError.TIMED_OUT) }
+            // Cut off in the middle of a word, or the car never sent anything.
+            val broken = late && if (pointer.hasSpeech) !pointer.resting else !pointer.started
+            if (ended == null || pointer.full || broken) owner.post { if (capture === this) fail(SpeechError.TIMED_OUT) }
             else {
                 heard.emit(null)
                 owner.post { session?.paused() }
@@ -387,6 +407,15 @@ class PipedPcmRecognizer(
     private companion object {
         /** From the microphone opening to the end of the request. */
         const val LONGEST_MS = 30_000L
+
+        /**
+         * After the last that was said, by the clock. Twice the pause that ends a request ([EndPointer]), so it only counts where the sound stops
+         * coming, and sound that is a little late still makes it.
+         */
+        const val STOPPED_MS = 3_000L
+
+        /** The same where nobody has said anything. In sound that is 7 s. */
+        const val UNSPOKEN_MS = 10_000L
 
         /** For the recognizer to deliver after the last audio, or after it took over from the other one. */
         const val ANSWER_MS = 10_000L

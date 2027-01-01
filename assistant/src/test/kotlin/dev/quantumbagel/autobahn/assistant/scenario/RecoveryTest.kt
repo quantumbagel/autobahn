@@ -441,6 +441,29 @@ class RecoveryTest {
     }
 
     @Test
+    fun aRecognizerThatNeverEndsIsAskedToOnceNoWordHasComeForLong() = runTest {
+        val r = rig(provider = ScriptedProvider(listOf(say("Yes."))))
+        val mic = r.session.mic!!
+        r.session.talk()
+        mic.onAudio(AudioEvent.PermissionGranted)
+        mic.onAudio(AudioEvent.CaptureStarted)
+        mic.onAudio(AudioEvent.SpeechStarted)
+        // Somebody looks for the next word, longer than any recognizer waits.
+        for (words in listOf("tell Sam", "tell Sam that", "tell Sam that I'm late")) {
+            mic.onAudio(AudioEvent.Hearing(words))
+            settle(6_000)
+            mic.onAudio(AudioEvent.Hearing(words))
+        }
+        assertFalse("cut off in a pause", "finish" in r.audio.log)
+        settle(2_100)
+        assertEquals("finish", r.audio.log.last())
+        mic.onAudio(AudioEvent.SpeechEnded("Tell Sam that I'm late"))
+        settle()
+        assertEquals(1, r.audio.log.count { it == "finish" })
+        assertEquals("Tell Sam that I'm late", r.session.messages.first().let { (it as ModelMessage.User).text })
+    }
+
+    @Test
     fun talkWhileThinkingCancelsTheHungTaskAndItsLateEventsAreDropped() = runTest {
         val provider = ScriptedProvider(
             listOf(

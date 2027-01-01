@@ -141,6 +141,7 @@ class AndroidSpeechInput(
     private val wanted: () -> SpeechPreferences = { SpeechPreferences.NONE },
 ) : SpeechInput {
     private var recognizer: SpeechRecognizer? = null
+    private var listener: SpeechInputListener? = null
 
     override val mode: RecognitionMode
         get() = when {
@@ -162,21 +163,29 @@ class AndroidSpeechInput(
             SpeechRecognizer.createSpeechRecognizer(context)
         }
         recognizer = r
+        this.listener = listener
         r.setRecognitionListener(recognitionListener(listener) { release(r) })
         r.startListening(recognizeIntent(
             context, wanted(), if (onDevice) RecognitionMode.ON_DEVICE else RecognitionMode.RECOGNIZER_SERVICE,
         ))
         // A recognizer ends at a pause by itself. One that never does must not keep the microphone.
-        Handler(Looper.getMainLooper()).postDelayed({
-            if (recognizer === r) {
-                cancel()
-                listener.onError(SpeechError.TIMED_OUT)
-            }
-        }, LONGEST_MS)
+        endBy(LONGEST_MS)
     }
 
     override fun finish() {
-        recognizer?.stopListening()
+        val r = recognizer ?: return
+        r.stopListening()
+        endBy(ANSWER_MS)
+    }
+
+    private fun endBy(ms: Long) {
+        val r = recognizer
+        Handler(Looper.getMainLooper()).postDelayed({
+            if (r != null && recognizer === r) {
+                cancel()
+                listener?.onError(SpeechError.TIMED_OUT)
+            }
+        }, ms)
     }
 
     override fun cancel() {
@@ -197,6 +206,9 @@ class AndroidSpeechInput(
 
     private companion object {
         const val LONGEST_MS = 60_000L
+
+        /** For its words, once it was told that this was all. */
+        const val ANSWER_MS = 10_000L
     }
 }
 
