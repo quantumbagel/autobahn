@@ -144,9 +144,13 @@ connection, and content that may no longer be shown disappear at once. If Androi
 
 ## Setup
 
-Until App windows runs, its page fills the phone, with one button for the next step. After that, Settings → Setup has
-one row for each thing that's missing and would be used. It says what it's for in two lines at most, with the button
-beside it, and it disappears when it's done. Ask for a permission in one place only.
+Until App windows runs, its page fills the phone: three stops on the road line, with one button for the next one, and
+only what's left after a restart. A stop turns green once it's really done. If the helper doesn't start, the reason and
+**Report a problem** are right there.
+
+After that, Settings → Setup has one row for each thing that's missing and would be used. It says what it's for in two
+lines at most, with the button beside it, and it disappears when it's done. Ask for a permission in one place only.
+Nobody needs a car to finish, and the assistant counts once it has worked.
 
 Something that's off isn't a problem. Use amber only for something that the person turned on and Android is holding
 back.

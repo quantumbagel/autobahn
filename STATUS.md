@@ -41,7 +41,8 @@ just worked.
 
 ## Known problems
 
-- Production cars will probably refuse a certificate made on the phone, and we don't have one we could ship.
+- Production cars will probably refuse a certificate that isn't theirs, such as one made on the phone. We don't have
+  one we could ship.
 - App windows stops whenever the phone restarts or Autobahn is updated. You have to start it again.
 - Apps in the car stop when the phone locks. Autobahn keeps the screen on while the car shows it, so this happens when
   you turn the screen off yourself. We have a way around it, but on an emulator it sometimes left the phone [stuck

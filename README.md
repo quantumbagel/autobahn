@@ -2,6 +2,8 @@
 
 # ![Autobahn](docs/autobahn-wordmark.svg)
 
+<!-- The picture goes here, above the first sentence. -->
+
 Autobahn is a solution to the lack of usability of Apple CarPlay and Android Auto. It runs on your Android phone or tablet, lets you
 split the screen between your apps and control them with your voice, and works seamlessly with or without your car supporting either.
 
@@ -25,7 +27,15 @@ certificate that the car accepts. Autobahn comes with neither.
 3. Home opens with your apps. You don't need an account.
 
 To update, install the newer APK over the old one. Your sets, settings and key stay, but you have to start App windows
-again.
+again. Autobahn doesn't look for updates itself. To hear about them, open
+[our page on GitHub](https://github.com/quantumbagel/autobahn), tap **Watch**, then **Custom**, and tick **Releases**.
+
+If you want to be sure that an APK is ours, run `apksigner verify --print-certs autobahn-<version>.apk`. It should show
+this SHA-256 digest:
+
+```text
+f387687967c35fd91ab5ff2632710dd96851234525c1eae9acf3caa61cb65f7f
+```
 
 Android may block a setting such as notification access because the APK didn't come from a store. Try the setting
 once, then open Android's App info for Autobahn, tap the three dots at the top and choose **Allow restricted
@@ -37,12 +47,13 @@ Android doesn't let an ordinary app put other apps in its own windows. Autobahn'
 privileges of the `adb shell` user. That takes a lot of trust, so please read [what it may do and how to stop
 it](docs/PRIVACY_AND_SECURITY.md#app-windows-mode-trust-model-and-how-to-turn-it-off) first.
 
-**With Shizuku,** install and start [Shizuku](https://shizuku.rikka.app), then follow the page in Autobahn. If Shizuku
-is running, Autobahn starts the helper again by itself when you open it after an update. After a restart of the phone,
-start Shizuku first.
+**With Shizuku,** just follow the page in Autobahn. It takes you through three steps: get
+[Shizuku](https://shizuku.rikka.app), start it, and allow Autobahn. The first start takes a few minutes and needs Wi-Fi,
+because Shizuku has to be paired with your phone. If Shizuku is running, Autobahn starts the helper again by itself when
+you open it after an update. After a restart of the phone, start Shizuku first. You don't have to pair it again.
 
 **With a computer,** tap **Use a computer instead** in Autobahn to see how to turn on USB debugging. Connect the
-phone, allow the computer, and run this there:
+phone, allow the computer, and run this there. You can also share the command from that page:
 
 ```sh
 adb shell 'CLASSPATH=$(pm path dev.quantumbagel.autobahn | cut -d: -f2) app_process / dev.quantumbagel.autobahn.windows.companion.CompanionMain'
@@ -92,9 +103,9 @@ ask yet about buttons it doesn't know.
 
 ## In a car
 
-Your car checks a certificate before it lets a phone use its screen. Autobahn doesn't include one. You can import one
-that you have permission to use, or create one on the phone, which production cars will probably refuse. Both are
-under Settings → Car.
+Your car checks a certificate before it lets a phone use its screen. Autobahn doesn't include one. Under Settings →
+Car, you can import one that you have permission to use, or create one on the phone. Production cars will probably
+refuse a certificate that isn't theirs, so yours may not let Autobahn in.
 
 While you're parked, plug in the phone. If Android asks, choose Autobahn and tick **Always**. Wireless works from the
 same page and never starts by itself. [An hour with a car](docs/DEVICE_CHECKS.md#an-hour-with-a-car) takes you through

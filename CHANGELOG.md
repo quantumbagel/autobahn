@@ -11,6 +11,12 @@ What's in each version, for the people who install it. The [README](README.md) t
 - A road line shows how things are going: from your phone to your car while it connects, through the steps of a setup,
   from what starts an automation to what it does, and word by word while you talk. When you call somebody, it runs from
   your phone to them.
+- The first page takes you to App windows in three steps, and explains how to pair Shizuku. After a restart of the
+  phone, it only shows what's left. If you use a computer, you can share the command with it.
+- If App windows doesn't start, you see why, and you can report it from the same page.
+- You can finish Setup without a car.
+- When an app needs the whole screen, for example to ask for a permission, its window offers Open full screen. Come back,
+  and the app is tried again by itself. You can also close it right there.
 - Settings start with your car and say what each page is set to. Setup shows how much is done.
 - In Display you see what you choose: a small picture of each theme, text size and button position.
 - Tap the line between two windows, and you can move them around: take one and drop it on any side of another, or on the
@@ -46,6 +52,9 @@ What's in each version, for the people who install it. The [README](README.md) t
 
 ### Fixed in the assistant
 
+- If your AI key is refused, Talk stays where it is and leads you back to the setup. Setup only calls the assistant done
+  once it has worked.
+- If there's no credit on your AI account, Autobahn says so.
 - When you say no, that counts for the whole request. It doesn't ask the same again.
 - If something takes too long, it doesn't try again, because the first try may have worked. It tells you what was
   already changed.

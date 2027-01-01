@@ -30,7 +30,8 @@ tries once more by itself. After that it's `Failed`, and a new try needs a new g
 The first start is always the user's. Both ways run the same program.
 
 With [Shizuku](https://shizuku.rikka.app), on the phone alone: start Shizuku with wireless debugging or adb, then
-follow the page in Autobahn. We refuse a Shizuku that runs as root. `ShizukuController` has this route. After that,
+follow the page in Autobahn. We refuse a Shizuku that runs as root. `ShizukuController` has this route, and
+`ui/HelperRoad.kt` decides which stops of it are done. `:app` draws them with its road line. After that,
 `WindowTurnOn` in `:app` can start the companion again by itself, until somebody taps **Turn off**.
 
 ### From a computer
