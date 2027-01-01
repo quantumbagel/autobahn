@@ -34,6 +34,17 @@ class WhatAMessageShowsTest {
     }
 
     @Test
+    fun aMessageThatIsCutSaysSoAndNamesItsWriterOnce() {
+        val long = "Meet at six at the harbor ".repeat(8)
+        for (body in listOf(long, "Sam: $long")) {
+            val shown = BannerPolicy.summary("Sam", body)!!
+            assertTrue(shown, shown.length <= 96 && shown.endsWith("…") && shown.startsWith("Sam: Meet"))
+            assertEquals(shown, 1, shown.split("Sam:").size - 1)
+        }
+        assertEquals("a whole one stays as it is", "Sam: dinner at six", BannerPolicy.summary("Sam", "dinner at six"))
+    }
+
+    @Test
     fun behindTheLockItGoesByWhetherTheCarIsAllowed() {
         fun reach(car: Boolean, allowed: Boolean, asked: Boolean = true) =
             BannerPolicy.reach(asked, granted = true, started = true, unlocked = false, carSession = car, carGoesOn = allowed)

@@ -44,6 +44,7 @@ What's in each version, for the people who install it. The [README](README.md) t
 - In high contrast you can see where each window of a set is, also without a picture of its app.
 - In large text, the distance to your next turn is no longer cut off.
 - The notifications make way when you open an app, your sets or Apps from the edge. They used to stay on top.
+- A long message that's cut in the list now ends in "…".
 - In split screen, Apps has room for its tabs, New set and your apps' names.
 
 ## 0.1.0-rc1 (2026-12-31)

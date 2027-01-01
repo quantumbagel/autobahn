@@ -111,15 +111,23 @@ internal object BannerPolicy {
     fun silent(group: String?, alertBehavior: Int): Boolean =
         group == "silent" && alertBehavior != Notification.GROUP_ALERT_ALL
 
+    /** A [line] to look at: one that had to be cut ends at a word and says so. Never for what is sent or compared. */
+    fun excerpt(source: CharSequence?, limit: Int = 96): String? {
+        val text = line(source, limit + 1) ?: return null
+        if (text.length <= limit) return text
+        val end = text.lastIndexOf(' ', limit - 1).takeIf { it > limit / 2 } ?: (limit - 1)
+        return text.take(end).trimEnd { it == ' ' || it.isHighSurrogate() } + "…"
+    }
+
     /** Keep the sender or subject and the first useful body, without repeating the same title twice. */
     fun summary(title: CharSequence?, vararg bodies: CharSequence?): String? {
-        val heading = line(title, 48)
-        val body = bodies.firstNotNullOfOrNull { line(it)?.takeUnless { text -> text == heading } }
+        val heading = excerpt(title, 48)
+        val body = bodies.firstNotNullOfOrNull { excerpt(it)?.takeUnless { text -> text == heading } }
         return when {
             heading == null -> body
             body == null -> heading
             body.startsWith("$heading:") -> body
-            else -> line("$heading: $body")
+            else -> excerpt("$heading: $body")
         }
     }
 

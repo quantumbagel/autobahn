@@ -333,9 +333,9 @@ internal fun Notification.stamp(): BannerStamp {
 
 private fun Notification.heading(latest: NotificationCompat.MessagingStyle.Message?): String? {
     val title = latest?.person?.name ?: extras.getCharSequence(Notification.EXTRA_TITLE)
-    val sender = BannerPolicy.line(title, 48)
-    val group = BannerPolicy.line(extras.getCharSequence(Notification.EXTRA_CONVERSATION_TITLE), 32)
-    return if (group != null && sender != null && group != sender) "$group · $sender" else sender ?: group
+    val sender = BannerPolicy.excerpt(title, 48)
+    val group = BannerPolicy.excerpt(extras.getCharSequence(Notification.EXTRA_CONVERSATION_TITLE), 32)
+    return if (group != null && sender != null && group != sender) BannerPolicy.excerpt("$group · $sender", 48) else sender ?: group
 }
 
 /** What Hear it reads: every message since [since] in full, or the newest one, not the excerpt of [bannerSummary]. */
