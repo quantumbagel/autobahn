@@ -593,10 +593,11 @@ private fun PressBox(
     val shape = RoundedCornerShape(16.dp)
     Box(
         modifier
+            // Before the finger's: the first of the two says whether it has the focus.
+            .then(if (!keys) Modifier else if (onHold == null) Modifier.keyboardPress(shape, onPress) else Modifier.keyboardPress(shape, onHold, onPress))
             .touchPress(source, onPress = onPress)
             .testTag(tag)
-            .semantics { contentDescription = label }
-            .then(if (!keys) Modifier else if (onHold == null) Modifier.keyboardPress(shape, onPress) else Modifier.keyboardPress(shape, onHold, onPress)),
+            .semantics { contentDescription = label },
         contentAlignment = Alignment.Center,
     ) {
         if (pressed && !quiet) Box(Modifier.matchParentSize().padding(2.dp).clip(shape).background(LocalPalette.current.surfaceRaised.toColor()))

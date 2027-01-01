@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.material3.Snackbar
 import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
@@ -52,6 +53,7 @@ import dev.quantumbagel.autobahn.settings.SettingsScreen
 import dev.quantumbagel.autobahn.settings.settingsTwoPane
 import dev.quantumbagel.autobahn.talk.TalkSurfaceKind
 import dev.quantumbagel.autobahn.theme.AutobahnTheme
+import dev.quantumbagel.autobahn.theme.Dash
 import dev.quantumbagel.autobahn.theme.PersonalTextSize
 import dev.quantumbagel.autobahn.theme.ThemeResolver
 import dev.quantumbagel.autobahn.theme.toColor
@@ -159,7 +161,13 @@ fun AutobahnApp(container: AppContainer) {
             // Clear of Autobahn's edge, and of a question, which asks for the middle.
             val noticeAt = if (onCompanion || ui.sheetFor(onCar = false) != null) Modifier.align(Alignment.TopCenter).safeDrawingPadding()
             else Modifier.align(Alignment.BottomCenter).safeDrawingPadding().padding(bottom = if (railAtBottom) LayoutSolver.RAIL_BAR_DP.dp else 0.dp)
-            SnackbarHost(snackbar, noticeAt)
+            SnackbarHost(snackbar, noticeAt) {
+                val paper = palette.surface.toColor()
+                Snackbar(
+                    it, shape = Dash.control, containerColor = palette.onSurface.toColor(), contentColor = paper, actionColor = paper,
+                    actionContentColor = paper, dismissActionContentColor = paper,
+                )
+            }
         }
         AskAboutCar(container)
     }

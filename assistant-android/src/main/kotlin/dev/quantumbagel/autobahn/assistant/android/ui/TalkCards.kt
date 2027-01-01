@@ -5,6 +5,7 @@ import android.os.SystemClock
 import android.text.format.DateUtils
 import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.indication
@@ -89,6 +90,7 @@ internal fun CardView(s: ShownCard, onIntent: (TalkIntent) -> Unit, car: Boolean
         when (val shape = card.shape) {
             is Card.Rows -> shape.rows.forEach { CardRowView(s, it, onIntent, car) }
             is Card.Facts -> Block { Facts(shape, car) }
+            is Card.Call -> CallLine(card.title, shape, car)
             is Card.Text -> Reading(shape.text, MaterialTheme.typography.bodyLarge, car)
         }
         card.action?.let { action ->
@@ -109,8 +111,10 @@ private fun CardHead(s: ShownCard, car: Boolean) {
     val c = MaterialTheme.colorScheme
     val card = s.card
     val headline = card.shape is Card.Text
+    // The name is said with the call itself.
+    val call = card.shape is Card.Call
     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        if (card.title.isNotBlank()) Text(
+        if (card.title.isNotBlank() && !call) Text(
             card.title, Modifier.semantics { heading() },
             style = if (!headline) type.titleSmall else if (car) type.titleLarge else type.titleMedium,
             color = if (headline) c.onSurface else c.onSurfaceVariant,
@@ -172,6 +176,35 @@ private fun CardRowView(s: ShownCard, r: CardRow, onIntent: (TalkIntent) -> Unit
         },
     )
 }
+
+/**
+ * The phone, whoever is called and the line between them: dashes while it rings, whole once they can hear each other. After the call there
+ * is no line.
+ */
+@Composable
+private fun CallLine(name: String, call: Card.Call, car: Boolean) {
+    val c = MaterialTheme.colorScheme
+    val type = MaterialTheme.typography
+    Column(Modifier.fillMaxWidth().stop(car), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        if (call.going) Row(Modifier.fillMaxWidth().clearAndSetSemantics {}, verticalAlignment = Alignment.CenterVertically) {
+            Box(Modifier.size(34.dp, 62.dp).border(3.dp, c.onSurface, RoundedCornerShape(9.dp)).padding(7.dp), contentAlignment = Alignment.BottomCenter) {
+                Box(Modifier.fillMaxWidth().height(4.dp).clip(RoundedCornerShape(2.dp)).background(c.onSurface))
+            }
+            RoadLine(if (call.on) 1f else 0f, Modifier.weight(1f).padding(horizontal = 12.dp))
+            Box(Modifier.size(62.dp).clip(RoundedCornerShape(18.dp)).background(c.inverseSurface), contentAlignment = Alignment.Center) {
+                Text(initials(name), color = c.inverseOnSurface, style = type.titleLarge.copy(fontWeight = FontWeight.Bold), maxLines = 1)
+            }
+        }
+        Column(Modifier.semantics(mergeDescendants = true) {}) {
+            Text(name, Modifier.semantics { heading() }, c.onSurface, style = if (car) type.titleLarge else type.titleMedium)
+            Text(call.state, color = c.onSurfaceVariant, style = if (car) type.bodyLarge else type.bodyMedium)
+        }
+    }
+}
+
+/** "Anna Meyer" is AM. A number, or a name without letters, is a plus. */
+internal fun initials(name: String): String = name.trim().split(Regex("\\s+")).mapNotNull { word -> word.firstOrNull { it.isLetter() } }
+    .let { letters -> if (letters.size > 2) listOf(letters.first(), letters.last()) else letters }.joinToString("").uppercase().ifEmpty { "+" }
 
 /** One value to glance at, or lines of a name and a large value, and the smaller ones under them. */
 @Composable

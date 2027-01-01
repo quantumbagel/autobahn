@@ -239,9 +239,9 @@ private fun Handle(
         val pressed by source.collectIsPressedAsState()
         Box(
             Modifier.size(target.dp, high.dp).then(
-                if (!arranging.on) Modifier else Modifier.touchPress(source) { ways.lastOrNull { it.drop == null }?.let { actions.put(id, it) } }
-                    .semantics { contentDescription = away }.testTag("away_${app.key}")
-                    .keyboardPress(grip) { ways.lastOrNull { it.drop == null }?.let { actions.put(id, it) } },
+                if (!arranging.on) Modifier else Modifier.keyboardPress(grip) { ways.lastOrNull { it.drop == null }?.let { actions.put(id, it) } }
+                    .touchPress(source) { ways.lastOrNull { it.drop == null }?.let { actions.put(id, it) } }
+                    .semantics { contentDescription = away }.testTag("away_${app.key}"),
             ),
             contentAlignment = Alignment.Center,
         ) {

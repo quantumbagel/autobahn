@@ -41,6 +41,9 @@ data class Card(
      */
     data class Facts(val large: List<Fact>, val small: List<Fact> = emptyList()) : Shape
 
+    /** A call with somebody, in a word. [going]: it is being made or goes on, and [on]: they can hear each other. */
+    data class Call(val state: String, val going: Boolean = false, val on: Boolean = false) : Shape
+
     /** A short text to read: an article, an answer. All of it is shown. */
     data class Text(val text: String) : Shape
 }

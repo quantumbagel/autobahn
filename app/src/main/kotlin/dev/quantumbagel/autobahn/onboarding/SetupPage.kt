@@ -38,6 +38,7 @@ import dev.quantumbagel.autobahn.settings.GroupRow
 import dev.quantumbagel.autobahn.settings.Note
 import dev.quantumbagel.autobahn.settings.SettingRow
 import dev.quantumbagel.autobahn.settings.SettingsGroup
+import dev.quantumbagel.autobahn.settings.SettingsLabels
 import dev.quantumbagel.autobahn.theme.Dash
 import dev.quantumbagel.autobahn.theme.LocalPalette
 import dev.quantumbagel.autobahn.theme.toColor
@@ -93,14 +94,16 @@ internal fun SetupPage(container: AppContainer, onOpen: (SettingsPage) -> Unit) 
         if (certificate != null && !car) GroupRow(stringResource(R.string.setup_car), end = { DoneMark() })
         if (!assistant) GroupRow(stringResource(R.string.settings_assistant), end = { DoneMark() })
         for (row in done) key(row.need.id) { GroupRow(stringResource(row.need.title), end = { DoneMark() }) }
-        SettingRow(stringResource(R.string.settings_app_windows), detail = stringResource(R.string.apps_windows_detail), end = { DoneMark() }) {
-            onOpen(SettingsPage.APP_WINDOWS)
-        }
+        val mode by container.windows.mode.collectAsState()
+        SettingRow(
+            stringResource(R.string.settings_app_windows), value = stringResource(SettingsLabels.appWindowsState(mode)),
+            detail = stringResource(R.string.apps_windows_detail), end = { DoneMark() },
+        ) { onOpen(SettingsPage.APP_WINDOWS) }
     }
 }
 
 @Composable
-private fun DoneMark() = Icon(painterResource(R.drawable.ic_check), contentDescription = null, Modifier.size(24.dp), LocalPalette.current.accent.toColor())
+private fun DoneMark() = Icon(painterResource(R.drawable.ic_check), contentDescription = stringResource(R.string.setup_done), Modifier.size(24.dp), LocalPalette.current.accent.toColor())
 
 /** How much of Setup is still missing; null until that is known. */
 @Composable

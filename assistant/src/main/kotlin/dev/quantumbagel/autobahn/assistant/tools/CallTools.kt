@@ -20,7 +20,6 @@ import dev.quantumbagel.autobahn.assistant.tool.Card
 import dev.quantumbagel.autobahn.assistant.tool.CardAction
 import dev.quantumbagel.autobahn.assistant.tool.Consequence
 import dev.quantumbagel.autobahn.assistant.tool.ConsequenceKind
-import dev.quantumbagel.autobahn.assistant.tool.Fact
 import dev.quantumbagel.autobahn.assistant.tool.OutsideText
 import dev.quantumbagel.autobahn.assistant.tool.Param
 import dev.quantumbagel.autobahn.assistant.tool.ParamType
@@ -42,9 +41,9 @@ import dev.quantumbagel.autobahn.assistant.tool.sentenceOf
 import kotlinx.serialization.json.JsonObject
 
 /** One card for a call, so that "Calling" doesn't stay once it is over. */
-private fun callCard(title: String, state: String, hangUp: Boolean = false) = Card(
-    title, Card.Facts(listOf(Fact(state))), about = "call",
-    action = if (hangUp) CardAction("Hang up", "call_control", obj("action" to "hang_up")) else null,
+private fun callCard(title: String, state: String, going: Boolean = false, on: Boolean = false) = Card(
+    title, Card.Call(state, going, on), about = "call",
+    action = if (going) CardAction("Hang up", "call_control", obj("action" to "hang_up")) else null,
 )
 
 /** Calls somebody. Emergency numbers are the person's own to dial, in the phone's dialer. */
@@ -138,10 +137,10 @@ class CallStartTool internal constructor(private val port: CallsPort, private va
         desk.used(who)
         val facts = obj("name" to who.name, "how" to who.kind?.word.orEmpty())
         return when (port.place(who.number!!)) {
-            CallStep.DONE -> ctx.result(this, ResultStatus.OK, "Calling ${who.name}.", facts = facts, card = callCard(who.name, "Calling", hangUp = true))
+            CallStep.DONE -> ctx.result(this, ResultStatus.OK, "Calling ${who.name}.", facts = facts, card = callCard(who.name, "Calling", going = true))
             CallStep.UNSEEN -> ctx.result(
                 this, ResultStatus.OK, "I asked your phone to call ${who.name}, but I don't see a call yet.", facts = facts,
-                verified = false, unverifiedReason = "No call was seen to start.", card = callCard(who.name, "Not seen yet", hangUp = true),
+                verified = false, unverifiedReason = "No call was seen to start.", card = callCard(who.name, "Not seen yet", going = true),
             )
 
             CallStep.NOTHING, CallStep.UNSUPPORTED -> ctx.result(this, ResultStatus.ERROR, "Your phone didn't take the call to ${who.name}. Nobody was called.")
@@ -218,7 +217,7 @@ class CallControlTool internal constructor(private val port: CallsPort) : Tool {
         return when (step) {
             CallStep.DONE -> ctx.result(
                 this, ResultStatus.OK, done, facts = facts, outsideWords = false,
-                card = if (action == "answer") callCard(who ?: "Call", "On the line", hangUp = true) else callCard(who ?: "Call", if (action == "decline") "Declined" else "Ended"),
+                card = if (action == "answer") callCard(who ?: "Call", "On the line", going = true, on = true) else callCard(who ?: "Call", if (action == "decline") "Declined" else "Ended"),
             )
 
             CallStep.UNSEEN -> ctx.result(this, ResultStatus.OK, unseen, facts = facts, verified = false, unverifiedReason = unseen, outsideWords = false)

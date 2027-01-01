@@ -73,10 +73,12 @@ class S23_KnobOnlyCarTest {
         Device.await("the apps have gone") { !appsShown() }
         Device.await("the focus is somewhere again") { focused() != null }
 
-        // The place that opens the apps closes them.
+        // The place that opens the apps closes them. The focus is on the set one is in meanwhile.
         turnTo(APPS)
         press()
-        Device.await("the apps again") { appsShown() && focused() == Device.string(R.string.edge_close) }
+        Device.await("the apps again, focus in them") { appsShown() && focused() != null && focused() != APPS }
+        Device.observe("S23", "the apps open on", focused())
+        turnTo(Device.string(R.string.edge_close))
         press()
         Device.await("the bare dashboard, focus still on Apps") { !appsShown() && focused() == APPS }
 

@@ -49,11 +49,14 @@ internal fun Modifier.focusRing(interaction: InteractionSource, color: Color, sh
     return border(3.dp, if (focused) color else Color.Transparent, shape)
 }
 
-/** For something that already handles touch and accessibility itself: the keyboard's focus, ring and press. */
-/** A press by touch or by an accessibility service. Keys have [keyboardPress] beside it: with a focus of its own too the knob would stop twice. */
+/**
+ * A press by touch or by an accessibility service. Keys have [keyboardPress] before it, which says whether the button has the focus. With a
+ * focus of its own too the knob would stop twice.
+ */
 internal fun Modifier.touchPress(source: MutableInteractionSource, enabled: Boolean = true, onPress: () -> Unit): Modifier =
     focusProperties { canFocus = false }.clickable(source, null, enabled, role = Role.Button, onClick = onPress)
 
+/** For something that already handles touch and accessibility itself: the keyboard's focus, ring and press. */
 @Composable
 internal fun Modifier.keyboardPress(shape: Shape, onPress: () -> Unit): Modifier {
     val interaction = remember { MutableInteractionSource() }

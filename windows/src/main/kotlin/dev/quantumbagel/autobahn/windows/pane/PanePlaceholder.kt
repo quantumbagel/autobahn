@@ -4,6 +4,7 @@ package dev.quantumbagel.autobahn.windows.pane
 import android.annotation.SuppressLint
 import android.content.Context
 import android.content.res.ColorStateList
+import android.graphics.Typeface
 import android.graphics.drawable.Drawable
 import android.graphics.drawable.GradientDrawable
 import android.graphics.drawable.RippleDrawable
@@ -91,23 +92,24 @@ internal class PanePlaceholder(context: Context, look: PaneLook) : ScrollView(co
         setBackgroundColor(l.background)
         column.setPadding(l.spacePx * 2, l.spacePx, l.spacePx * 2, l.spacePx)
         icon.layoutParams = LinearLayout.LayoutParams(l.iconPx, l.iconPx).apply { bottomMargin = l.spacePx }
-        style(name, l.titlePx, l.text)
-        style(message, l.textPx, l.text)
-        style(detail, l.textPx, l.mutedText)
+        style(name, l.titlePx, l.text, l.titleFont)
+        style(message, l.textPx, l.text, l.textFont)
+        style(detail, l.textPx, l.mutedText, l.textFont)
         (buttons.layoutParams as LinearLayout.LayoutParams).topMargin = l.spacePx
         style(first, l.button, l.buttonText)
         style(second, l.secondButton, l.secondButtonText)
         requestLayout()
     }
 
-    private fun style(view: TextView, px: Float, color: Int) {
+    private fun style(view: TextView, px: Float, color: Int, font: Typeface?) {
+        view.typeface = font ?: Typeface.DEFAULT
         view.setTextSize(TypedValue.COMPLEX_UNIT_PX, px)
         view.setTextColor(color)
     }
 
     private fun style(view: Button, ground: Int, ink: Int) {
         val l = look
-        style(view, l.buttonTextPx, ink)
+        style(view, l.buttonTextPx, ink, l.buttonFont)
         val shape = GradientDrawable().apply {
             setColor(ground)
             cornerRadius = l.cornerPx

@@ -98,7 +98,10 @@ couldn't confirm the date.
 - With apps allowed to go on behind the lock, the emulator got stuck at its lock screen until a restart. [That's why
   it's off](../DECISIONS.md#4-locked-phones). Without it, 60 car sessions ended behind the lock and the phone opened
   every time.
-- Most device tests were rewritten for the current look and haven't been run since.
+- The app's device tests ran on the emulator with Android 17 on 31 December 2026. 22 of the 31 test classes pass,
+  among them the car's knob, spoken names, sets, arranging windows and the car session. S1, S2, S2b, S3, S5a, S5b, S11,
+  S13 and S14 each have a test that fails, and the same ones failed before the new look. S1 and S11 still expect
+  no microphone on the edge while the assistant is off. Nobody has gone through the others yet.
 
 ## Adding a result
 

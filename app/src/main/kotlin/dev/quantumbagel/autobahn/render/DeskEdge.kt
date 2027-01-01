@@ -164,11 +164,12 @@ private fun Cell(
     Box(
         // A pull out of the edge starts where Android's back swipe does. Along the rest of the edge, and the whole other side, that one stays.
         Modifier.layoutId(at).then(if (vertical && (pulls || place == EdgePlace.NOW)) Modifier.systemGestureExclusion() else Modifier).graphicsLayer { alpha = shown }
-            .touchPress(source, enabled, onPress)
-            .semantics { contentDescription = label }
             // Where the knob begins when it has nowhere to go back to.
             .then(LocalKeyFocus.current?.home?.takeIf { home }?.let { Modifier.focusRequester(it) } ?: Modifier)
-            .keyboardPress(shape, onPress),
+            // Before the finger's: the first of the two says whether the button has the focus.
+            .keyboardPress(shape, onPress)
+            .touchPress(source, enabled, onPress)
+            .semantics { contentDescription = label },
         contentAlignment = Alignment.Center,
     ) {
         // An icon that is filled stands on a square, whatever the room around it.

@@ -1,27 +1,32 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package dev.quantumbagel.autobahn.panes
 
+import android.graphics.Typeface
 import androidx.annotation.StringRes
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalFontFamilyResolver
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import dev.quantumbagel.autobahn.R
 import dev.quantumbagel.autobahn.home.AppPaneAction
 import dev.quantumbagel.autobahn.theme.Dash
 import dev.quantumbagel.autobahn.theme.LocalPalette
+import dev.quantumbagel.autobahn.theme.RoadFont
 import dev.quantumbagel.autobahn.ui.DashSurface
 import dev.quantumbagel.autobahn.ui.LocalDashSurface
 import dev.quantumbagel.autobahn.ui.paneFailureText
 import dev.quantumbagel.autobahn.ui.targetSize
 import dev.quantumbagel.autobahn.windows.ModeState
+import dev.quantumbagel.autobahn.windows.R as WindowsR
 import dev.quantumbagel.autobahn.windows.pane.AppLeftReason
 import dev.quantumbagel.autobahn.windows.pane.PaneCover
 import dev.quantumbagel.autobahn.windows.pane.PaneFailure
 import dev.quantumbagel.autobahn.windows.pane.PaneLook
-import dev.quantumbagel.autobahn.windows.R as WindowsR
 
 /** A button in a window that does not show its app. [home] is what Home does for it; the others are the helper's. */
 enum class CoverAction(@get:StringRes val label: Int, val home: AppPaneAction? = null) {
@@ -141,14 +146,19 @@ internal fun paneLook(): PaneLook {
     val type = MaterialTheme.typography
     val car = LocalDashSurface.current == DashSurface.CAR
     val target = targetSize()
-    return remember(palette, density, type, car, target) {
+    val fonts = LocalFontFamilyResolver.current
+    fun font(weight: FontWeight) = fonts.resolve(RoadFont, weight)
+    val title by font(FontWeight.SemiBold)
+    val text by font(FontWeight.Normal)
+    val button by font(FontWeight.Bold)
+    return remember(palette, density, type, car, target, title, text, button) {
         with(density) {
             PaneLook(
                 background = palette.surface,
                 text = palette.onSurface,
                 mutedText = palette.onSurfaceMuted,
-                button = palette.accent,
-                buttonText = palette.onAccent,
+                button = palette.signal,
+                buttonText = palette.onSignal,
                 secondButton = palette.surfaceRaised,
                 secondButtonText = palette.onSurface,
                 titlePx = (if (car) type.titleLarge else type.titleMedium).fontSize.toPx(),
@@ -158,6 +168,7 @@ internal fun paneLook(): PaneLook {
                 iconPx = 48.dp.roundToPx(),
                 spacePx = Dash.space2.roundToPx(),
                 cornerPx = Dash.controlCorner.toPx(),
+                titleFont = title as? Typeface, textFont = text as? Typeface, buttonFont = button as? Typeface,
             )
         }
     }

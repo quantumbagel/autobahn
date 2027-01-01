@@ -26,12 +26,14 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.MotionDurationScale
 import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.layoutId
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
@@ -672,10 +674,15 @@ fun DeskSurface(
                         )
                         val taken = byKnob
                         val actions = remember(taken) { SetActions.of(taken) { latest } }
+                        // It stays composed out of sight, and the knob must not stay in there with it.
+                        var inside by remember { mutableStateOf(false) }
+                        val focus = LocalFocusManager.current
+                        LaunchedEffect(visible) { if (!visible && inside) focus.clearFocus(force = true) }
                         shown.sets?.let {
                             SetView(
                                 strip, it, environment.images, actions, if (car) Dash.CAR_TARGET.value.toDouble() else AppRun.SHUT,
-                                if (visible) Modifier else Modifier.clearAndSetSemantics { }.outOfReach().layout { measurable, constraints ->
+                                if (visible) Modifier.onFocusChanged { inside = it.hasFocus }
+                                else Modifier.onFocusChanged { inside = it.hasFocus }.clearAndSetSemantics { }.outOfReach().layout { measurable, constraints ->
                                     val view = measurable.measure(constraints)
                                     layout(view.width, view.height) { view.place(0, -2 * view.height) }
                                 },

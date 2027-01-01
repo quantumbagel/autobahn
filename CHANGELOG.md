@@ -9,7 +9,8 @@ What's in each version, for the people who install it. The [README](README.md) t
 - Autobahn has its own look now. The letters come from road signs, the green is the one from the logo, and each screen
   has one clear button for what comes next.
 - A road line shows how things are going: from your phone to your car while it connects, through the steps of a setup,
-  from what starts an automation to what it does, and word by word while you talk.
+  from what starts an automation to what it does, and word by word while you talk. When you call somebody, it runs from
+  your phone to them.
 - Settings start with your car and say what each page is set to. Setup shows how much is done.
 - In Display you see what you choose: a small picture of each theme, text size and button position.
 - Tap the line between two windows, and you can move them around: take one and drop it on any side of another, or on the
@@ -24,6 +25,7 @@ What's in each version, for the people who install it. The [README](README.md) t
 - Each notification is one short row, with Hear it and Reply as icons at its end.
 - The assistant's text field has no second microphone anymore. The one on the edge is right beside it.
 - Back from "Report a problem" takes you to the page you came from.
+- After you open an app with the car's knob, the next turn moves on from there. It used to get stuck.
 
 ## 0.1.0-rc1 (2026-12-31)
 

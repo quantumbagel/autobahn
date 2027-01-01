@@ -2,6 +2,7 @@
 package dev.quantumbagel.autobahn.windows.pane
 
 import android.graphics.Color
+import android.graphics.Typeface
 
 /**
  * What the host says over a pane instead of showing its app, and up to two things to do about it there. It covers the
@@ -34,6 +35,10 @@ data class PaneLook(
     val iconPx: Int,
     val spacePx: Int,
     val cornerPx: Float,
+    /** The host's letters, or Android's own where it gives none. */
+    val titleFont: Typeface? = null,
+    val textFont: Typeface? = null,
+    val buttonFont: Typeface? = null,
 ) {
     companion object {
         /** For a host that gives none: dark, at phone sizes. */
