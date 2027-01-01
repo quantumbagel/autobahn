@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package dev.quantumbagel.autobahn.it
 
+import android.os.SystemClock
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import dev.quantumbagel.autobahn.core.screen.PaneContent
 import dev.quantumbagel.autobahn.core.screen.ScreenLayout
@@ -53,6 +54,8 @@ class S2_EditRoundTripTest {
             val other = now.layout.panes.first { it.content !is PaneContent.App }.id
             Device.container.controller.onIntent(EditIntent.TakeOut(other, now.sets.current))
             Device.await("two windows") { Device.home.document!!.layout.let { it.hasClock && it.panes.size == now.layout.panes.size - 1 } }
+            // The two glide to their places, and the line between them with them.
+            SystemClock.sleep(800)
         }
 
         // Resize: drag the first line to the nearest other place it can rest at.

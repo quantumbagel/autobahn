@@ -427,7 +427,8 @@ class R_EnduranceTest {
         assertEquals("$label panes", 0, end.panes)
         assertEquals("$label tasks on displays", 0, end.tasksOnDisplays)
         assertEquals("$label tasks launched into panes that still exist", 0, end.launchedTasksAlive)
-        assertEquals("$label autobahn-pane-* displays back to the starting count", displaysAtStart, paneDisplays())
+        // They go one at a time, and only while no display changes (`DisplayPace`).
+        Harness.await("$label autobahn-pane-* displays back to the starting count", 10_000) { paneDisplays() == displaysAtStart }
     }
 
     private fun ownPss(): Int =
