@@ -99,10 +99,9 @@ couldn't confirm the date.
 - With apps allowed to go on behind the lock, the emulator got stuck at its lock screen until a restart. [That's why
   it's off](../DECISIONS.md#4-locked-phones). Without it, 60 car sessions ended behind the lock and the phone opened
   every time.
-- The app's device tests ran on the emulator with Android 17 on 31 December 2026. 22 of the 31 test classes pass,
-  among them the car's knob, spoken names, sets, arranging windows and the car session. S1, S2, S2b, S3, S5a, S5b, S11,
-  S13 and S14 each have a test that fails, and the same ones failed before the new look. S1 and S11 still expect
-  no microphone on the edge while the assistant is off. Nobody has gone through the others yet.
+- On 1 January 2027, all 31 classes of the app's device tests passed on the emulator with Android 17, and the 18 of the
+  App windows module that don't lock the phone passed on a tablet-sized one. The simulated car also refused us, hung up
+  and stayed black, and the Car page said so each time.
 - On 1 January 2027 we told Autobahn on a tablet with 12 GB that memory was low. The two apps out of sight closed within
   a second, and Autobahn went from 352 to 154 MB.
 - The same day it ran on a Motorola Moto G Pure with 3 GB and an unofficial LineageOS with Android 17. A map and a music

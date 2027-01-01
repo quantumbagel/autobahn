@@ -2,8 +2,6 @@
 
 # ![Autobahn](docs/autobahn-wordmark.svg)
 
-<!-- The picture goes here, above the first sentence. -->
-
 Autobahn is a solution to the lack of usability of Apple CarPlay and Android Auto. It runs on your Android phone or tablet, lets you
 split the screen between your apps and control them with your voice, and works seamlessly with or without your car supporting either.
 

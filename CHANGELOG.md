@@ -6,6 +6,10 @@ What's in each version, for the people who install it. The [README](README.md) t
 
 ## Unreleased
 
+Nothing yet.
+
+## 0.1.0-rc2 (2027-01-01)
+
 - Autobahn has its own look now. The letters come from road signs, the green is the one from the logo, and each screen
   has one clear button for what comes next.
 - A road line shows how things are going: from your phone to your car while it connects, through the steps of a setup,
