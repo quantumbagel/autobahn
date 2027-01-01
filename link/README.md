@@ -33,6 +33,9 @@ In [the main package](src/main/kotlin/dev/quantumbagel/autobahn/link/):
    come in. The car confirms pictures, and says how many may be on their way.
 6. In quiet moments we ping. Either side can say goodbye.
 
+A message that has been encrypted is always written to its end, even if whoever sent it is cancelled. The car can't read
+anything after a missing piece. Closing the link still ends a blocked write.
+
 A car may keep its own screen in front, for example for the reverse camera. The session then waits, however long it
 takes.
 

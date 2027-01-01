@@ -31,7 +31,10 @@ import dev.quantumbagel.autobahn.link.testing.TestingOnly
 import dev.quantumbagel.autobahn.link.testing.ThrowawayIdentity
 import dev.quantumbagel.autobahn.link.timeline.LinkTimeline
 import dev.quantumbagel.autobahn.link.timeline.Mark
+import dev.quantumbagel.autobahn.link.transport.LinkTransport
+import dev.quantumbagel.autobahn.link.transport.LinkTransportException
 import dev.quantumbagel.autobahn.link.transport.MemoryLink
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -49,6 +52,31 @@ object TestIds {
     fun fresh(name: String): ProjectionIdentity {
         val g = ThrowawayIdentity.generate(commonName = name)
         return ((IdentityImporter().fromPem(g.certificatePem(), g.privateKeyPem())) as IdentityResult.Ok).identity
+    }
+}
+
+/** The phone's end of a link whose writes can be made to wait, as over a cable the car does not read from. */
+class StallingLink(private val inner: LinkTransport) : LinkTransport by inner {
+    private var stall: CompletableDeferred<Unit>? = null
+
+    fun stall() {
+        stall = CompletableDeferred()
+    }
+
+    fun resume() {
+        stall?.complete(Unit)
+        stall = null
+    }
+
+    override suspend fun writeFrame(frame: ByteArray) {
+        stall?.await()
+        inner.writeFrame(frame)
+    }
+
+    /** Ends a waiting write, as closing the descriptor does. */
+    override fun close() {
+        inner.close()
+        stall?.completeExceptionally(LinkTransportException(LinkTransportException.Kind.CLOSED_LOCALLY, "closed"))
     }
 }
 
@@ -79,11 +107,13 @@ class Rig(
     identity: ProjectionIdentity? = TestIds.phone,
     val link: MemoryLink = MemoryLink.pair(),
     generation: Int = 1,
+    /** The phone's end, for a test that wants it to misbehave. */
+    phone: LinkTransport = link.phone,
 ) {
     val clock = MonotonicClock { scope.testScheduler.currentTime }
     val timeline = LinkTimeline(clock)
     val sim = SimulatedHeadUnit(link.headUnit, profile, faults, clock, TestIds.headUnit)
-    val session = CarSession(link.phone, identity, config, clock, timeline, generation)
+    val session = CarSession(phone, identity, config, clock, timeline, generation)
     lateinit var simJob: Job
     lateinit var sessionJob: Job
     lateinit var log: EventLog

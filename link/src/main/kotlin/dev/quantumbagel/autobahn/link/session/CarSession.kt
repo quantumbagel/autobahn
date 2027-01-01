@@ -76,6 +76,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.Flow
@@ -260,11 +261,20 @@ class CarSession(
         try {
             coroutineScope {
                 val reader = launch(CoroutineName("car-session-$generation-reader")) { readLoop() }
+                // A cancelled engine can be in a write, which only closing the link ends ([MessageIo.send]).
+                val closer = launch(CoroutineName("car-session-$generation-closer")) {
+                    try {
+                        awaitCancellation()
+                    } finally {
+                        io.close()
+                    }
+                }
                 try {
                     engine()
                 } finally {
                     io.close()
                     reader.cancel()
+                    closer.cancel()
                 }
             }
         } catch (e: CancellationException) {

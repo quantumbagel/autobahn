@@ -10,8 +10,10 @@ import dev.quantumbagel.autobahn.link.wire.FrameLimits
 import dev.quantumbagel.autobahn.link.wire.Fragmenter
 import dev.quantumbagel.autobahn.link.wire.RawMessage
 import dev.quantumbagel.autobahn.link.wire.Reassembler
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
 
 /**
  * Messages over a [LinkTransport]: fragmentation, per-frame encryption, reassembly. Used by both the phone session
@@ -19,7 +21,9 @@ import kotlinx.coroutines.sync.withLock
  *
  * Sending holds one mutex across sealing and writing a whole message, so (a) a message's frames go out contiguously,
  * never interleaved with another message's, and (b) TLS records are written in the order they were sealed, which the
- * record sequence numbers require. Receiving is single-consumer.
+ * record sequence numbers require. (c) A caller that is cancelled while its message waits for the lock sends nothing; once
+ * the message is sealed all of it is written, because a record or fragment left out makes everything after it unreadable.
+ * Closing the transport ends such a write, as does the transport's own limit. Receiving is single-consumer.
  */
 class MessageIo(private val transport: LinkTransport, limits: FrameLimits = FrameLimits.DEFAULT) {
     private val sendLock = Mutex()
@@ -37,14 +41,16 @@ class MessageIo(private val transport: LinkTransport, limits: FrameLimits = Fram
 
     suspend fun send(message: RawMessage, encrypt: Boolean = secure?.isEstablished == true) {
         sendLock.withLock {
-            val channel = if (encrypt) secure ?: error("no secure channel") else null
-            val frames = Fragmenter.frames(message, channel?.let { c -> { plain: ByteArray -> c.encrypt(plain) } })
-            for (f in frames) {
-                val bytes = f.encode()
-                check(bytes.size <= FrameLimits.MAX_SENT_FRAME_LEN) { "frame of ${bytes.size} bytes exceeds one transfer" }
-                transport.writeFrame(bytes)
+            withContext(NonCancellable) {
+                val channel = if (encrypt) secure ?: error("no secure channel") else null
+                val frames = Fragmenter.frames(message, channel?.let { c -> { plain: ByteArray -> c.encrypt(plain) } })
+                for (f in frames) {
+                    val bytes = f.encode()
+                    check(bytes.size <= FrameLimits.MAX_SENT_FRAME_LEN) { "frame of ${bytes.size} bytes exceeds one transfer" }
+                    transport.writeFrame(bytes)
+                }
+                onSent?.invoke(message.channel, message.id, message.body.size)
             }
-            onSent?.invoke(message.channel, message.id, message.body.size)
         }
     }
 
