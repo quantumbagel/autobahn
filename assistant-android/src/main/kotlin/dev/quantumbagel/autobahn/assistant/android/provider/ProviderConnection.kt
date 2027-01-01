@@ -32,6 +32,9 @@ sealed interface ConnectionTestResult {
 
     data class Unauthorized(val status: Int) : ConnectionTestResult
 
+    /** The key is right, but its account has nothing to pay with. [status] is the HTTP status. */
+    data class NoCredit(val status: Int) : ConnectionTestResult
+
     data class Unreachable(val why: dev.quantumbagel.autobahn.assistant.android.provider.Unreachable) :
         ConnectionTestResult
 
@@ -101,6 +104,7 @@ class ConnectionTester(private val http: HttpPort) {
         } catch (e: Exception) {
             return ConnectionTestResult.Unreachable(classify(e))
         }
+        if (ChatCompletionsProvider.noCredit(status, words.toString())) return ConnectionTestResult.NoCredit(status)
         return when (status) {
             in 200..299 -> if (streamed) ConnectionTestResult.Ok else ConnectionTestResult.Malformed
             401, 403 -> ConnectionTestResult.Unauthorized(status)

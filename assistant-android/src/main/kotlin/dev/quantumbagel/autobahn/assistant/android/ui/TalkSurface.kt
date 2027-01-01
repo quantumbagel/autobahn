@@ -189,7 +189,7 @@ fun failureAction(kind: FailureKind): TalkAction = when (kind) {
     FailureKind.NETWORK, FailureKind.TIMEOUT, FailureKind.RATE_LIMITED, FailureKind.CANCELLED,
     FailureKind.SERVER_ERROR, FailureKind.PROVIDER_ERROR -> TalkAction.TRY_AGAIN
 
-    FailureKind.AUTH, FailureKind.NOT_FOUND, FailureKind.HTTP_STATUS, FailureKind.MALFORMED_RESPONSE,
+    FailureKind.AUTH, FailureKind.NO_CREDIT, FailureKind.NOT_FOUND, FailureKind.HTTP_STATUS, FailureKind.MALFORMED_RESPONSE,
     FailureKind.NOT_CONFIGURED -> TalkAction.OPEN_SETTINGS
 
     FailureKind.TOO_LARGE, FailureKind.TRUNCATED, FailureKind.CONTENT_FILTERED, FailureKind.INTERNAL,
@@ -315,6 +315,7 @@ internal fun recognitionText(r: RecognitionMode): String = stringResource(
 /** The sentence for a provider failure, by kind: what failed, in plain words. Pure, so the mapping is tested on the JVM. */
 fun failureText(kind: FailureKind): Int = when (kind) {
     FailureKind.AUTH -> R.string.assistant_failure_auth
+    FailureKind.NO_CREDIT -> R.string.assistant_failure_no_credit
     FailureKind.NOT_FOUND -> R.string.assistant_failure_not_found
     FailureKind.RATE_LIMITED -> R.string.assistant_failure_rate_limited
     FailureKind.SERVER_ERROR -> R.string.assistant_failure_server

@@ -70,6 +70,7 @@
 
     <!-- Why a request failed, by kind. No codes: the settings page has the details. -->
     <string name="assistant_failure_auth">Your assistant key wasn\'t accepted.</string>
+    <string name="assistant_failure_no_credit">Your AI account has no credit left. Add some on your provider’s website.</string>
     <string name="assistant_failure_not_found">The assistant\'s address or model wasn\'t found. The model may have shut down.</string>
     <string name="assistant_failure_rate_limited">The assistant is busy. Try again in a moment.</string>
     <string name="assistant_failure_server">The assistant service has a problem.</string>
@@ -131,6 +132,7 @@
     <string name="assistant_testing">Testing</string>
     <string name="assistant_test_ok">Connected.</string>
     <string name="assistant_test_unauthorized">The provider didn\'t accept the key.</string>
+    <string name="assistant_test_no_credit">The provider knows your key, but the account has no credit. Add some on their website, then test again.</string>
     <string name="assistant_test_no_host">Couldn\'t find that address. Is your phone online?</string>
     <string name="assistant_test_refused">The address refused the connection.</string>
     <string name="assistant_test_timed_out">The address didn\'t answer in time.</string>

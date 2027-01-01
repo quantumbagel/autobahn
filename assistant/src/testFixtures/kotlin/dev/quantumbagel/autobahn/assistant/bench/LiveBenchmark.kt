@@ -299,7 +299,7 @@ class LiveBenchmark(
                 stop = when {
                     model.overLimit -> "The spending limit of ${dollars(limitUsd)} was reached."
                     model.failures.any { it in SETUP } || (!answered && FailureKind.HTTP_STATUS in model.failures) ->
-                        "The service refused the request (${model.failures.last().name.lowercase()}). Check the address, the model and the key."
+                        "The service refused the request (${model.failures.last().name.lowercase()}). Check the address, the model, the key and its credit."
                     // A list that can't be run is a mistake in the list, and would cost as much as one that can.
                     result.seen == null -> "${t.label}: ${result.failures.joinToString()}"
                     else -> null
@@ -357,7 +357,7 @@ class LiveBenchmark(
         private val SERVICE = setOf(FailureKind.RATE_LIMITED, FailureKind.SERVER_ERROR, FailureKind.NETWORK)
 
         /** Nothing will be different the next time. */
-        private val SETUP = setOf(FailureKind.AUTH, FailureKind.NOT_FOUND, FailureKind.NOT_CONFIGURED)
+        private val SETUP = setOf(FailureKind.AUTH, FailureKind.NO_CREDIT, FailureKind.NOT_FOUND, FailureKind.NOT_CONFIGURED)
 
         /** Turned away before the model read anything, so nothing is charged. */
         private val REFUSED = SETUP + setOf(FailureKind.RATE_LIMITED, FailureKind.SERVER_ERROR, FailureKind.HTTP_STATUS)

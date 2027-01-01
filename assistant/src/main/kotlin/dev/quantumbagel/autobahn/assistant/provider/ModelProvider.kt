@@ -69,6 +69,9 @@ enum class FailureKind {
     /** HTTP 401/403, or no usable key: the key is wrong, expired or missing. */
     AUTH,
 
+    /** The key is right, but nothing is left on its account (HTTP 402, or the service's own words for it). */
+    NO_CREDIT,
+
     /** HTTP 404: the endpoint path or the model id does not exist. */
     NOT_FOUND,
 

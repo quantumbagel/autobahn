@@ -216,6 +216,10 @@ class ProviderLoopbackTest {
         val cases = listOf(
             Full(401, """{"error":{"type":"invalid_api_key"}}""") to FailureKind.AUTH,
             Full(403, "{}") to FailureKind.AUTH,
+            // OpenRouter and Gemini, Claude, and OpenAI.
+            Full(402, "{}") to FailureKind.NO_CREDIT,
+            Full(400, """{"error":{"type":"invalid_request_error","message":"Your credit balance is too low to access the API."}}""") to FailureKind.NO_CREDIT,
+            Full(429, """{"error":{"type":"insufficient_quota","code":"insufficient_quota"}}""") to FailureKind.NO_CREDIT,
             Full(404, "{}") to FailureKind.NOT_FOUND,
             Full(429, "{}") to FailureKind.RATE_LIMITED,
             Full(500, "{}") to FailureKind.SERVER_ERROR,
@@ -325,7 +329,8 @@ class ProviderLoopbackTest {
                 Full(200, text("pong")), Full(401, "{}"), Full(404, "{}"), Full(200, """{"choices":[{"message":{"content":"in one piece"}}]}"""),
                 Full(400, """{"error":{"message":"tools are not supported by this model","param":"tools"}}"""),
                 Full(400, """{"error":{"message":"Unsupported value","param":"reasoning_effort"}}"""),
-                Full(404, """{"error":{"message":"No endpoints found that support tool use.","code":404}}"""), Silent,
+                Full(404, """{"error":{"message":"No endpoints found that support tool use.","code":404}}"""),
+                Full(429, """{"error":{"type":"insufficient_quota","code":"insufficient_quota"}}"""), Silent,
             )
             withTimeout(15_000) {
                 assertEquals(ConnectionTestResult.Ok, tester.test(target, vault(TEST_KEY)))
@@ -335,6 +340,7 @@ class ProviderLoopbackTest {
                 assertEquals(ConnectionTestResult.ToolsRefused(400), tester.test(target, vault(TEST_KEY)))
                 assertEquals(ConnectionTestResult.ToolsRefused(400), tester.test(target, vault(TEST_KEY)))
                 assertEquals(ConnectionTestResult.ToolsRefused(404), tester.test(target, vault(TEST_KEY)))
+                assertEquals(ConnectionTestResult.NoCredit(429), tester.test(target, vault(TEST_KEY)))
                 assertEquals(ConnectionTestResult.Unreachable(Unreachable.TIMED_OUT), tester.test(target, vault(TEST_KEY)))
             }
             assertTrue((server.requests.first().json["tools"] as JsonArray).isNotEmpty())

@@ -244,6 +244,9 @@ class ChatCompletionsProvider(private val http: HttpPort, private val config: Ch
         var any = false
         var foreign = false
 
+        /** The start of those other lines: how a refused request says why. */
+        val words = StringBuilder()
+
         /** The latest value of each count: servers repeat `usage` or send running totals, so chunks are never added up. */
         var usage: ModelUsage? = null
 
@@ -284,7 +287,10 @@ class ChatCompletionsProvider(private val http: HttpPort, private val config: Ch
                     s.any = true
                 }
 
-                else -> s.foreign = true
+                else -> {
+                    s.foreign = true
+                    if (s.words.length < MOST_ERROR_CHARS) s.words.appendLine(line)
+                }
                 }
             }
         } catch (e: java.io.IOException) {
@@ -300,7 +306,7 @@ class ChatCompletionsProvider(private val http: HttpPort, private val config: Ch
         if (status in 200..299) report(s.finalUsage, sink)
         val failure = s.failure
         when {
-            status !in 200..299 -> sink.emit(statusFailure(status))
+            status !in 200..299 -> sink.emit(statusFailure(status, s.words.toString()))
             failure != null -> sink.emit(failure)
             partialEnd(s.finish) != null -> sink.emit(partialEnd(s.finish)!!)
             s.finish != null || s.done -> {
@@ -408,8 +414,8 @@ class ChatCompletionsProvider(private val http: HttpPort, private val config: Ch
 
     private fun errorType(error: JsonElement): String = (error as? JsonObject)?.str("type") ?: "error"
 
-    private fun statusFailure(status: Int): ModelEvent.Failure =
-        ModelEvent.Failure(statusKind(status), "HTTP $status", status)
+    private fun statusFailure(status: Int, body: String): ModelEvent.Failure =
+        ModelEvent.Failure(if (noCredit(status, body)) FailureKind.NO_CREDIT else statusKind(status), "HTTP $status", status)
 
     companion object {
         internal const val MAX_SIGNATURE_CHARS = 64 * 1024
@@ -417,9 +423,34 @@ class ChatCompletionsProvider(private val http: HttpPort, private val config: Ch
         /** How services say that they don't take a picture. Some say that there is no such model. */
         private val REFUSES_A_PICTURE = setOf(400, 404, 413, 415, 422)
 
+        private const val MOST_ERROR_CHARS = 16_000
+
+        /**
+         * Whether a refused request says that its account has no credit. OpenRouter and Gemini answer 402 and Claude 402 or 400, OpenAI
+         * 429 as for a limit that passes, and Gemini did so too until September 2026. Only the error object's own words are read, never shown.
+         */
+        fun noCredit(status: Int, body: String): Boolean {
+            if (status == 402) return true
+            if (status !in 400..499) return false
+            // Gemini puts the object in a list.
+            val root = runCatching { AssistantJson.parseToJsonElement(body) }.getOrNull().let { if (it is JsonArray) it.firstOrNull() else it }
+            return (root as? JsonObject)?.get("error")?.let(::noCredit) == true
+        }
+
+        private fun noCredit(error: JsonElement): Boolean {
+            val o = error as? JsonObject ?: return false
+            val words = listOfNotNull(o.str("type"), (o["code"] as? JsonPrimitive)?.content, o.str("message")).joinToString(" ").lowercase()
+            return NO_CREDIT.any { it in words }
+        }
+
+        private val NO_CREDIT = listOf(
+            "insufficient_quota", "credit_balance_exhausted", "billing_error", "credit balance is too low", "credits are depleted",
+        )
+
         /** The failure kind of a non-2xx status. No automatic retry follows any of them. */
         fun statusKind(status: Int): FailureKind = when (status) {
             401, 403 -> FailureKind.AUTH
+            402 -> FailureKind.NO_CREDIT
             404 -> FailureKind.NOT_FOUND
             408, 504 -> FailureKind.TIMEOUT
             413 -> FailureKind.HTTP_STATUS
@@ -439,6 +470,7 @@ class ChatCompletionsProvider(private val http: HttpPort, private val config: Ch
                 .joinToString(" ").lowercase()
             val code = (o["code"] as? JsonPrimitive)?.intOrNull ?: (o["status"] as? JsonPrimitive)?.intOrNull
             return when {
+                noCredit(o) -> FailureKind.NO_CREDIT
                 code != null && code in 400..599 -> statusKind(code)
                 "rate" in words || "quota" in words -> FailureKind.RATE_LIMITED
                 "auth" in words || "invalid_api_key" in words || "permission" in words -> FailureKind.AUTH

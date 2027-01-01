@@ -609,6 +609,7 @@ internal fun TaskPreset.steps(): Int = when (this) {
 fun testResultText(r: ConnectionTestResult): Int = when (r) {
     ConnectionTestResult.Ok -> R.string.assistant_test_ok
     is ConnectionTestResult.Unauthorized -> R.string.assistant_test_unauthorized
+    is ConnectionTestResult.NoCredit -> R.string.assistant_test_no_credit
     is ConnectionTestResult.Unreachable -> when (r.why) {
         Unreachable.NO_SUCH_HOST -> R.string.assistant_test_no_host
         Unreachable.REFUSED -> R.string.assistant_test_refused
@@ -628,6 +629,7 @@ fun testResultText(r: ConnectionTestResult): Int = when (r) {
 /** The HTTP status behind a test's answer, for the details line under it; null when there is none. */
 fun testResultStatus(r: ConnectionTestResult): Int? = when (r) {
     is ConnectionTestResult.Unauthorized -> r.status
+    is ConnectionTestResult.NoCredit -> r.status
     is ConnectionTestResult.ToolsRefused -> r.status
     is ConnectionTestResult.UnexpectedStatus -> r.status
     else -> null
