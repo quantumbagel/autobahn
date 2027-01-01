@@ -229,6 +229,31 @@ class DeskTest {
         }
     }
 
+    /** With the edge at the right the run goes on where the sets stand. */
+    @Test
+    fun aFingerOnASetNeverTakesAnAppThatGoesOnBehindIt() {
+        val plan = FarPlan(RectDp(0.0, 0.0, 1051.0, 480.0), DockPosition.END)
+        val apps = (1..40).map { DeskApp(PaneContent.App("app.$it"), "Name $it") }
+        val run = AppRun(plan, apps, emptyList(), sets = true, HEAD_DP)
+        val glides = Glides().apply { scale = 0f }
+        val strip = Strip(glides).apply {
+            follow(listOf(1), 1, animate = false)
+            zoom.set(1.0)
+        }
+        val hands = Hands(
+            strip, plan, run, RectDp(1051.0, 0.0, 112.0, 480.0), apps to 1, { _, _ -> }, { _, _ -> }, { _, _, _, _ -> null }, {}, { _, _ -> },
+            { null }, { _, _, _ -> }, { false }, emptyMap(), emptyMap(), glides, {},
+        )
+        for (at in listOf(0.0, run.sets / 2)) {
+            strip.run.set(at)
+            val spot = strip.spot(1, plan)
+            val (x, y) = spot.x + 20 to run.view.y + 20
+            assertEquals("the set is there", 1, hands.setAt(x, y))
+            assertEquals("and no app over it", null, hands.appAt(x, y))
+            assertTrue("beside it there is one", hands.appAt(run.view.x + 20, y) != null)
+        }
+    }
+
     @Test
     fun theAppsStayInSightUntilThereIsAWindow() {
         val strip = Strip(Desk().glides)

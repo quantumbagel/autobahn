@@ -60,6 +60,7 @@ internal class Hands(
             if (x - v.x - column * wide > wide - AppRun.SHUT) return null
             return apps.getOrNull(((y - v.y + strip.rows.value) / run.listed).toInt() * columns + column)
         }
+        if (x > run.until(strip.run.value, plan)) return null
         val at = x - v.x + run.by(strip.run.value, plan)
         val down = y - v.y + if (run.grid) strip.rows.value else 0.0
         return run.cells.firstOrNull { at >= it.x && at < it.x + run.cellWidth && down >= it.y && down < it.y + it.height }?.app

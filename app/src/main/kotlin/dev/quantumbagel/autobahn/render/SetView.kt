@@ -48,7 +48,9 @@ import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.FilterQuality
+import androidx.compose.ui.graphics.Outline
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
@@ -71,8 +73,10 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import dev.quantumbagel.autobahn.R
 import dev.quantumbagel.autobahn.core.geometry.RectDp
@@ -484,11 +488,26 @@ private fun Modifier.beside(strip: Strip, plan: FarPlan, run: AppRun): Modifier 
 /** How far the run itself has moved. With the edge at the right the sets leave first, to their own side. */
 internal fun AppRun.by(at: Double, plan: FarPlan): Double = if (plan.dock == DockPosition.END && at > 0) maxOf(0.0, at - sets) else at
 
+/** Where the run ends on the display. With the edge at the right it would go on over the sets, so it ends beside them and follows them as they leave. */
+internal fun AppRun.until(at: Double, plan: FarPlan): Double =
+    if (plan.dock == DockPosition.END && sets > 0) view.right + 8 + at.coerceIn(0.0, sets) else plan.content.right
+
+private fun Modifier.clearOfSets(strip: Strip, plan: FarPlan, run: AppRun): Modifier = graphicsLayer {
+    clip = true
+    shape = UpTo(((run.until(strip.run.value, plan) - plan.content.x) * density).toFloat())
+}
+
+/** The part of something from its left side to [x], in pixels. */
+private data class UpTo(val x: Float) : Shape {
+    override fun createOutline(size: Size, layoutDirection: LayoutDirection, density: Density) =
+        Outline.Rectangle(Rect(0f, 0f, x.coerceIn(0f, size.width), size.height))
+}
+
 @Composable
 private fun Run(strip: Strip, plan: FarPlan, run: AppRun, images: DashboardImages, carry: Carry?, actions: SetActions) {
     val view = RectDp(plan.content.x, run.view.y, plan.content.width, run.view.height)
     val small = LocalDensity.current.let { run.cellWidth < 96 }
-    Box(Modifier.layoutId(view).then(Modifier.beside(strip, plan, run)).clipToBounds()) {
+    Box(Modifier.layoutId(view).then(Modifier.beside(strip, plan, run)).clearOfSets(strip, plan, run)) {
         Box(
             Modifier.fillMaxSize().graphicsLayer {
                 translationX = ((run.view.x - view.x - run.by(strip.run.value, plan)) * density).toFloat()
@@ -571,7 +590,7 @@ private fun OpenApps(strip: Strip, plan: FarPlan, run: AppRun, apps: List<DeskAp
 private fun Strip.follow(cell: AppRun.Cell, run: AppRun, plan: FarPlan) {
     if (run.grid) return rows.to(rows.target.coerceAtLeast(cell.y + cell.height - run.view.height).coerceAtMost(cell.y).coerceIn(0.0, run.tall))
     val x = run.view.x - plan.content.x + cell.x - run.by(this.run.target, plan)
-    if (x >= 0 && x + run.cellWidth <= plan.content.width) return
+    if (x >= 0 && plan.content.x + x + run.cellWidth <= run.until(this.run.target, plan)) return
     this.run.to(run.rest(cell.x + run.sets - plan.content.width / 2 + run.cellWidth / 2))
 }
 
