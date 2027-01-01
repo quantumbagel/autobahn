@@ -70,8 +70,7 @@ class S_InteractionGateTest {
     }
 
     private fun drag(sx: Float, sy: Float, flip: () -> Unit, afterFlip: Boolean) {
-        val down = SystemClock.uptimeMillis()
-        Harness.inject(MotionEvent.ACTION_DOWN, down, sx, sy)
+        val down = Harness.fingerDown(sx, sy)
         for (i in 1..3) {
             SystemClock.sleep(30)
             Harness.inject(MotionEvent.ACTION_MOVE, down, sx + 6f * i, sy)

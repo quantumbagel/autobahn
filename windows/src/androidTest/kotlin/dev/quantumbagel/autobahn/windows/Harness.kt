@@ -14,6 +14,7 @@ import android.os.ParcelFileDescriptor
 import android.os.SystemClock
 import android.util.Log
 import android.view.InputDevice
+import android.view.InputEvent
 import android.view.MotionEvent
 import android.view.PixelCopy
 import android.view.SurfaceView
@@ -23,11 +24,13 @@ import androidx.test.core.app.ActivityScenario
 import androidx.test.platform.app.InstrumentationRegistry
 import dev.quantumbagel.autobahn.windows.pane.AppPaneView
 import dev.quantumbagel.autobahn.windows.pane.PaneGeometry
+import dev.quantumbagel.autobahn.windows.pane.PaneNotice
 import dev.quantumbagel.autobahn.windows.pane.PaneState
 import dev.quantumbagel.autobahn.windows.pane.PixelStats
 import org.junit.Assert.assertTrue
 import org.junit.Assert.fail
 import java.io.File
+import java.lang.reflect.Method
 import java.util.Locale
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
@@ -77,6 +80,15 @@ object Harness {
         if (!condition()) fail("timed out after $timeoutMs ms waiting for: $what")
     }
 
+    /** [await], with [detail] looked up only once it has failed, so that asking never changes the timing of a test that passes. */
+    fun awaitOr(what: String, timeoutMs: Long = 10_000, detail: () -> String, condition: () -> Boolean) {
+        try {
+            await(what, timeoutMs, condition)
+        } catch (e: AssertionError) {
+            throw AssertionError("${e.message}; ${detail()}", e)
+        }
+    }
+
     fun <T> onMain(block: () -> T): T {
         val out = AtomicReference<T>()
         instrumentation.runOnMainSync { out.set(block()) }
@@ -122,10 +134,45 @@ object Harness {
 
     // ------------------------------------------------------------------------------------------------ input
 
+    /** How long the last [fingerDown] took from when it was made until our window had handled it. */
+    var downTookMs = 0L
+        private set
+
+    /** `UiAutomation`'s wait for window animations, and its injection without one: test APIs, null where this Android has or allows none. */
+    private val animationWait by lazy { testApi("syncInputTransactions") }
+    private val injectAtOnce by lazy {
+        testApi("injectInputEvent", InputEvent::class.java, Boolean::class.javaPrimitiveType!!, Boolean::class.javaPrimitiveType!!)
+    }
+
+    private fun testApi(name: String, vararg parameters: Class<*>): Method? = try {
+        UiAutomation::class.java.getMethod(name, *parameters)
+    } catch (_: NoSuchMethodException) {
+        Log.w(TAG, "UiAutomation.$name is missing: an injected touch-down can be as old as the animations it waited for")
+        null
+    }
+
+    /**
+     * Puts a finger down on the phone screen (display 0) and returns the gesture's down time.
+     *
+     * `UiAutomation` holds an injected touch-down until the window animations of every display have ended. An event made before that wait
+     * is as old as the wait was long, which no finger's is, and the companion rightly declines an old one. So the same wait comes first
+     * here, and the event is made after it.
+     */
+    fun fingerDown(x: Float, y: Float): Long {
+        animationWait?.invoke(ui)
+        val down = SystemClock.uptimeMillis()
+        val e = MotionEvent.obtain(down, down, MotionEvent.ACTION_DOWN, x, y, 0)
+        e.source = InputDevice.SOURCE_TOUCHSCREEN
+        val injected = injectAtOnce?.let { it.invoke(ui, e, true, false) as Boolean } ?: ui.injectInputEvent(e, true)
+        downTookMs = SystemClock.uptimeMillis() - down
+        check(injected) { "touch-down into our own window failed after $downTookMs ms" }
+        e.recycle()
+        return down
+    }
+
     /** A real touch on the phone screen (display 0), as a finger would give it: into our own window. */
     fun tapScreen(x: Float, y: Float) {
-        val down = SystemClock.uptimeMillis()
-        inject(MotionEvent.ACTION_DOWN, down, x, y)
+        val down = fingerDown(x, y)
         SystemClock.sleep(40)
         inject(MotionEvent.ACTION_UP, down, x, y)
     }
@@ -138,7 +185,7 @@ object Harness {
         (loc[0] + g.paneX(dx)) to (loc[1] + g.paneY(dy))
     }
 
-    /** One touch event on the phone screen (display 0), into our own window. */
+    /** What follows a [fingerDown]: one touch event on the phone screen (display 0), into our own window. */
     fun inject(action: Int, down: Long, x: Float, y: Float) {
         val e = MotionEvent.obtain(down, SystemClock.uptimeMillis(), action, x, y, 0)
         e.source = InputDevice.SOURCE_TOUCHSCREEN
@@ -159,6 +206,33 @@ object Harness {
     }
 
     fun geometry(view: AppPaneView): PaneGeometry = onMain { view.geometry }
+
+    /** How far the taps on one pane came, hop by hop: its view, the way to the companion, the companion. */
+    class Taps(val seen: Int, val forwarded: Int, val declined: Int, val droppedHere: Int, val companion: InputCounts) {
+        operator fun minus(before: Taps) = Taps(
+            seen - before.seen, forwarded - before.forwarded, declined - before.declined, droppedHere - before.droppedHere,
+            companion - before.companion,
+        )
+
+        override fun toString() = "view seen $seen forwarded $forwarded declined $declined; dropped on the way $droppedHere; companion $companion"
+    }
+
+    fun taps(view: AppPaneView, paneId: Int): Taps {
+        val counts = host.inputCounts(paneId) ?: error("companion not connected")
+        return onMain { Taps(view.gesturesSeen, view.gesturesForwarded, view.gesturesDeclined, host.gesturesDroppedHere, counts) }
+    }
+
+    /** Where a tap on [view] was lost: every hop since [before], what the pane was, and what Android lists on its display. */
+    fun lost(view: AppPaneView, paneId: Int, before: Taps, notices: List<PaneNotice>, variant: String = "embeddable"): String {
+        val now = taps(view, paneId) - before
+        val (state, display) = onMain { view.paneState to view.displayId }
+        val probe = probeState(variant)
+        val windows = shell("dumpsys input").lines().filter { it.contains("displayId=$display, inputConfig=") }
+            .joinToString(" | ") { it.substringAfter("name=").substringBefore(", ownerPid").take(200) }
+        return "$now; the touch-down took $downTookMs ms to our window; pane $state on display $display; " +
+            "first touch ${onMain { view.firstTouch }}; notices ${notices.takeLast(4)}; probe count ${probe.getInt("count")} " +
+            "last ${probe.getString("lastAction")} tap region at ${probe.getInt("tapCenterX")},${probe.getInt("tapCenterY")} lifecycle ${probe.getString("x.lifecycle")}; windows now $windows"
+    }
 
     // ------------------------------------------------------------------------------------------------ the probe
 

@@ -84,14 +84,6 @@ class Q_FirstTapStressTest {
         e.recycle()
     }
 
-    /** A finger on the phone screen (through our window), from the test thread. */
-    private fun inject(action: Int, down: Long, x: Float, y: Float) {
-        val e = MotionEvent.obtain(down, SystemClock.uptimeMillis(), action, x, y, 0)
-        e.source = InputDevice.SOURCE_TOUCHSCREEN
-        check(Harness.ui.injectInputEvent(e, true)) { "injection into our own window failed" }
-        e.recycle()
-    }
-
     @Test
     fun firstTapAtTheEarliestInstantLands() {
         val args = InstrumentationRegistry.getArguments()
@@ -159,11 +151,10 @@ class Q_FirstTapStressTest {
                 check(latch.await(30, TimeUnit.SECONDS)) { "launch $n never interactive: ${Harness.onMain { view()?.paneState }}" }
                 if (!viewRoute) {
                     if (wait > 0) SystemClock.sleep(wait)
-                    val down = SystemClock.uptimeMillis()
+                    val down = Harness.fingerDown(sx, sy)
                     downAt.set(down)
-                    inject(MotionEvent.ACTION_DOWN, down, sx, sy)
                     SystemClock.sleep(40)
-                    inject(MotionEvent.ACTION_UP, down, sx, sy)
+                    Harness.inject(MotionEvent.ACTION_UP, down, sx, sy)
                 }
                 val gap = downAt.get() - interactiveAt.get()
                 gaps += gap

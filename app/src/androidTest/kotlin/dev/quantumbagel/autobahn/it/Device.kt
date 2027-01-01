@@ -14,6 +14,7 @@ import android.os.SystemClock
 import android.util.Log
 import android.view.Display
 import android.view.InputDevice
+import android.view.InputEvent
 import android.view.MotionEvent
 import android.view.PixelCopy
 import android.view.SurfaceView
@@ -57,6 +58,7 @@ import dev.quantumbagel.autobahn.windows.wire.Wire
 import kotlinx.coroutines.launch
 import org.junit.Assert.fail
 import java.io.File
+import java.lang.reflect.Method
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicReference
@@ -256,8 +258,7 @@ object Device {
     }
 
     private fun press(x: Float, y: Float, whileDown: () -> Unit) {
-        val down = SystemClock.uptimeMillis()
-        inject(MotionEvent.ACTION_DOWN, down, x, y)
+        val down = fingerDown(x, y)
         try {
             whileDown()
         } finally {
@@ -268,8 +269,7 @@ object Device {
     }
 
     fun drag(x0: Float, y0: Float, x1: Float, y1: Float, steps: Int = 20) {
-        val down = SystemClock.uptimeMillis()
-        inject(MotionEvent.ACTION_DOWN, down, x0, y0)
+        val down = fingerDown(x0, y0)
         SystemClock.sleep(100)
         for (i in 1..steps) {
             inject(MotionEvent.ACTION_MOVE, down, x0 + (x1 - x0) * i / steps, y0 + (y1 - y0) * i / steps)
@@ -285,10 +285,9 @@ object Device {
      * let go where it was moved to last. A failure cancels the gesture instead, so a failed check never drops anything.
      */
     fun holdDrag(x0: Float, y0: Float, whileDown: (moveTo: (Float, Float) -> Unit) -> Unit) {
-        val down = SystemClock.uptimeMillis()
         var x = x0
         var y = y0
-        inject(MotionEvent.ACTION_DOWN, down, x, y)
+        val down = fingerDown(x, y)
         try {
             SystemClock.sleep(100)
             whileDown { toX, toY ->
@@ -311,6 +310,34 @@ object Device {
     }
 
     private const val HOLD_DRAG_STEPS = 12
+
+    /** `UiAutomation`'s wait for window animations, and its injection without one: test APIs, null where this Android has or allows none. */
+    private val animationWait by lazy { testApi("syncInputTransactions") }
+    private val injectAtOnce by lazy {
+        testApi("injectInputEvent", InputEvent::class.java, Boolean::class.javaPrimitiveType!!, Boolean::class.javaPrimitiveType!!)
+    }
+
+    private fun testApi(name: String, vararg parameters: Class<*>): Method? = try {
+        UiAutomation::class.java.getMethod(name, *parameters)
+    } catch (_: NoSuchMethodException) {
+        Log.w(TAG, "UiAutomation.$name is missing: an injected touch-down can be as old as the animations it waited for")
+        null
+    }
+
+    /**
+     * Puts a finger down and returns the gesture's down time. `UiAutomation` holds an injected touch-down until every window animation has
+     * ended. The same wait comes first here, so that the event is as new as a finger's when it goes in, not as old as the wait was long.
+     */
+    private fun fingerDown(x: Float, y: Float): Long {
+        animationWait?.invoke(ui)
+        val down = SystemClock.uptimeMillis()
+        val e = MotionEvent.obtain(down, down, MotionEvent.ACTION_DOWN, x, y, 0)
+        e.source = InputDevice.SOURCE_TOUCHSCREEN
+        val injected = injectAtOnce?.let { it.invoke(ui, e, true, false) as Boolean } ?: ui.injectInputEvent(e, true)
+        check(injected) { "touch-down into Autobahn's window failed after ${SystemClock.uptimeMillis() - down} ms" }
+        e.recycle()
+        return down
+    }
 
     private fun inject(action: Int, down: Long, x: Float, y: Float) {
         val e = MotionEvent.obtain(down, SystemClock.uptimeMillis(), action, x, y, 0)
@@ -469,9 +496,20 @@ object Device {
 
     private fun tapNotificationsPlace() = awaitNotificationsPlace().let { tap(it.exactCenterX(), it.exactCenterY()) }
 
-    /** Pushes a notification's row out to the side, which dismisses it. */
-    fun swipeAway(row: Rect) =
-        drag(row.left + row.width() * 0.85f, row.exactCenterY(), row.left + row.width() * 0.15f, row.exactCenterY())
+    /**
+     * Pushes the notification that says [message] out to the side, which dismisses it. How far it has to go is a part of its row's width,
+     * and the words can be much narrower, so the row is what can be pressed around them.
+     */
+    fun swipeAway(message: Rect) {
+        var row: Rect? = null
+        fun walk(n: AccessibilityNodeInfo) {
+            if (n.isClickable && n.bounds().contains(message)) row = n.bounds() // The innermost is the last.
+            for (i in 0 until n.childCount) n.getChild(i)?.let(::walk)
+        }
+        ownRoot()?.let(::walk)
+        val r = checkNotNull(row) { "nothing to press around the message at $message" }
+        drag(r.left + r.width() * 0.85f, message.exactCenterY(), r.left + r.width() * 0.15f, message.exactCenterY())
+    }
 
     /** Undo on the edge, a few seconds after windows opened, closed or changed place. A notice can have its own Undo. */
     fun tapUndo(activity: Activity) =

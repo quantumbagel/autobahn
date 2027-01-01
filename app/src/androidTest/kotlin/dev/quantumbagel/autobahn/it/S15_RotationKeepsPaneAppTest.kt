@@ -17,6 +17,7 @@ import dev.quantumbagel.autobahn.it.Device.observe
 import dev.quantumbagel.autobahn.prefs.SettingsPage
 import dev.quantumbagel.autobahn.windows.ModeState
 import dev.quantumbagel.autobahn.windows.pane.AppPaneView
+import dev.quantumbagel.autobahn.windows.pane.PaneState as AppState
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.FixMethodOrder
@@ -129,7 +130,11 @@ class S15_RotationKeepsPaneAppTest {
         assertEquals("$label: the probe's count survived", count, line?.count)
         // It still takes taps, once Android's picture of the change no longer covers the app: a tap on that is declined.
         SystemClock.sleep(1_000)
-        Device.await("$label: settled") { Device.home.appPanes[pane]?.state == PaneState.INTERACTIVE }
+        // Home knows the companion's side. The view also knows whether Autobahn's own cover still hides the app.
+        Device.await("$label: settled") {
+            Device.home.appPanes[pane]?.state == PaneState.INTERACTIVE &&
+                    paneView(activity).let { v -> Device.onMain { v.paneState } } is AppState.Interactive
+        }
         assertTrue(tapProbe(activity, 1) >= count + 1)
     }
 

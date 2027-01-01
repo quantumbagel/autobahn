@@ -30,6 +30,7 @@ import dev.quantumbagel.autobahn.windows.pane.PaneEvent
 import dev.quantumbagel.autobahn.windows.pane.PaneNotice
 import dev.quantumbagel.autobahn.windows.pane.PaneState
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.FixMethodOrder
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -56,6 +57,9 @@ import java.util.concurrent.atomic.AtomicBoolean
  * checkpoint (`FrameMetrics` of the presentation's window: median, p95, p99, janky frames = total longer than one
  * frame interval of the host display) and the input accounting (taps sent, taps the view forwarded and declined, taps
  * the probe counted). At the end: the displays and hosted tasks must be back at the starting count (asserted).
+ *
+ * Nothing changes size during a frame-pacing window, so every tap of it is one the app must get: sent, seen and forwarded by the
+ * view, received and delivered by the companion, and counted by the probe, once each and nothing declined or cancelled.
  */
 @RunWith(AndroidJUnit4::class)
 @FixMethodOrder(MethodSorters.NAME_ASCENDING)
@@ -215,6 +219,7 @@ class R_EnduranceTest {
         val x = left + g.paneX(s.getInt("tapCenterX").toFloat())
         val y = top + g.paneY(s.getInt("tapCenterY").toFloat())
         val before = s.getInt("count")
+        val sentBefore = Harness.taps(host.probe, PROBE_PANE)
         val main = Handler(Looper.getMainLooper())
         val taps = 30
         val done = CountDownLatch(taps)
@@ -225,19 +230,18 @@ class R_EnduranceTest {
         lastInput = Harness.shell("dumpsys input").lines().filter { it.contains("displayId=$did, inputConfig=") }
             .joinToString(" | ") { it.substringAfter("name=").substringBefore(", ownerPid").take(260) }
         val start = SystemClock.uptimeMillis() + 100 + settle
+        // Both ends of a tap have their own fixed time. With the end counted from when its start ran, a main thread that was busy for
+        // more than 70 ms let the next tap start before this one ended: two fingers down in one, which the companion rightly cancels.
         for (i in 0 until taps) {
-            main.postAtTime({
-                val decor = host.presentation.window!!.decorView
-                val down = SystemClock.uptimeMillis()
-                fun send(action: Int) {
-                    val e = MotionEvent.obtain(down, SystemClock.uptimeMillis(), action, x, y, 0)
-                    e.source = InputDevice.SOURCE_TOUCHSCREEN
-                    decor.dispatchTouchEvent(e)
-                    e.recycle()
-                }
-                send(MotionEvent.ACTION_DOWN)
-                main.postDelayed({ send(MotionEvent.ACTION_UP); done.countDown() }, 30)
-            }, start + i * 100L)
+            var down = 0L
+            fun send(action: Int) {
+                val e = MotionEvent.obtain(down, SystemClock.uptimeMillis(), action, x, y, 0)
+                e.source = InputDevice.SOURCE_TOUCHSCREEN
+                host.presentation.window!!.decorView.dispatchTouchEvent(e)
+                e.recycle()
+            }
+            main.postAtTime({ down = SystemClock.uptimeMillis(); send(MotionEvent.ACTION_DOWN) }, start + i * 100L)
+            main.postAtTime({ send(MotionEvent.ACTION_UP); done.countDown() }, start + i * 100L + 30)
         }
         // The probe's count over time (sampled off the main thread), to tell which tap did not land.
         val samples = ArrayList<Pair<Long, Int>>()
@@ -261,11 +265,15 @@ class R_EnduranceTest {
                 Harness.probeState().getInt("count") >= before + taps
             }
         } finally {
-            // What the view says it forwarded is only reported.
-            lastAccounting = "sent $taps, viewSeen ${Harness.onMain { host.probe.gesturesSeen }}, viewForwarded ${Harness.onMain { host.probe.gesturesForwarded }}, " +
-                "viewDeclined ${Harness.onMain { host.probe.gesturesDeclined }}, probeCounted ${Harness.probeState().getInt("count") - before}"
+            lastAccounting = "sent $taps, ${Harness.taps(host.probe, PROBE_PANE) - sentBefore}, probeCounted ${Harness.probeState().getInt("count") - before}"
         }
         val counted = Harness.probeState().getInt("count") - before
+        val went = Harness.taps(host.probe, PROBE_PANE) - sentBefore
+        assertTrue("accounting: $lastAccounting", went.companion.isConsistent)
+        assertEquals(
+            "seen, forwarded, received, delivered and counted, each tap once: $lastAccounting",
+            List(5) { taps }, listOf(went.seen, went.forwarded, went.companion.forwarded, went.companion.delivered, counted),
+        )
         return "frames ${times.size} gapMs median ${percentile(gaps, 0.5)} p95 ${
             percentile(
                 gaps,

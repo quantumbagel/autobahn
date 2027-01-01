@@ -16,6 +16,7 @@ import dev.quantumbagel.autobahn.vehicle.policy.DrivingDecision
 import dev.quantumbagel.autobahn.windows.ModeState
 import dev.quantumbagel.autobahn.windows.pane.AppPaneView
 import dev.quantumbagel.autobahn.windows.pane.PaneNotice
+import dev.quantumbagel.autobahn.windows.pane.PaneState as AppState
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -70,7 +71,11 @@ class S12_AppPaneGateTest {
         fun awaitInteractive() = Device.await(
             "probe interactive before the tap",
             15_000
-        ) { Device.home.appPanes[pane]?.state == PaneState.INTERACTIVE }
+        ) {
+            // Home knows the companion's side. The view also knows whether a picture still covers the app after a resize.
+            Device.home.appPanes[pane]?.state == PaneState.INTERACTIVE &&
+                    paneView(activity).let { v -> Device.onMain { v.paneState } } is AppState.Interactive
+        }
 
         // A tap may change what the probe shows; the next one waits until the pane is interactive again, so a refusal
         // below can only be the interaction gate.
@@ -80,6 +85,10 @@ class S12_AppPaneGateTest {
             Device.tap(r.left + r.width() * 0.5f, r.top + r.height() * 0.4f)
             val v = paneView(activity)
             val slot = Device.home.appPanes[pane]
+            observe(
+                name, "after tap: view state / seen / notices",
+                "${Device.onMain { "${v.paneState} / ${v.gesturesSeen}" }} / ${notices.takeLast(4)}",
+            )
             observe(
                 name,
                 "after tap: view / generation / forwarded / declined / decision",

@@ -53,12 +53,15 @@ class D_TwoPaneTest {
                 Harness.probeState("plain").getInt("displayId") == probeDisplay
             }
 
+            val sent = Harness.taps(probe()!!, PROBE_PANE)
             // Touching the probe's pane does not touch Clock, and the other way round.
             val clockTopBefore = Harness.onMain { clock()!!.topComponent }
             val (px, py) = center(activity, PROBE_PANE, "plain")
             val c0 = Harness.probeState("plain").getInt("count")
             Harness.tapDisplayPoint(probe()!!, px, py)
-            Harness.await("probe +1") { Harness.probeState("plain").getInt("count") == c0 + 1 }
+            Harness.awaitOr("probe +1", detail = { Harness.lost(probe()!!, PROBE_PANE, sent, activity.notices, "plain") }) {
+                Harness.probeState("plain").getInt("count") == c0 + 1
+            }
             assertEquals(clockTopBefore, Harness.onMain { clock()!!.topComponent })
             // A tap into the real Clock could toggle an owner's alarm: only with -e matrixTap true.
             if (ThirdParty.tapsAllowed()) {
@@ -106,14 +109,18 @@ class D_TwoPaneTest {
             val (sx, sy) = center(activity, PROBE_PANE, "plain")
             val c2 = Harness.probeState("plain").getInt("count")
             Harness.tapDisplayPoint(probe()!!, sx, sy)
-            Harness.await("probe +1 after swap") { Harness.probeState("plain").getInt("count") == c2 + 1 }
+            Harness.awaitOr("probe +1 after swap", detail = { Harness.lost(probe()!!, PROBE_PANE, sent, activity.notices, "plain") }) {
+                Harness.probeState("plain").getInt("count") == c2 + 1
+            }
 
             // Close Clock's pane; the probe keeps running and answering.
             Harness.onMain { activity.specs.removeAt(0) }
             Harness.await("one display left") { Harness.counts().displays == 1 }
             val c3 = Harness.probeState("plain").getInt("count")
             Harness.tapDisplayPoint(probe()!!, sx, sy)
-            Harness.await("probe +1 after Clock closed") { Harness.probeState("plain").getInt("count") == c3 + 1 }
+            Harness.awaitOr("probe +1 after Clock closed", detail = { Harness.lost(probe()!!, PROBE_PANE, sent, activity.notices, "plain") }) {
+                Harness.probeState("plain").getInt("count") == c3 + 1
+            }
             assertTrue(Harness.onMain { probe()!!.paneState } is PaneState.Interactive)
             observe(name, "afterCloseClock", Harness.counts())
         } finally {
@@ -161,9 +168,12 @@ class D_TwoPaneTest {
             )
 
             val (x, y) = center(activity, MOVE_TO, "embeddable")
+            val sent = Harness.taps(to()!!, MOVE_TO)
             val c = Harness.probeState().getInt("count")
             Harness.tapDisplayPoint(to()!!, x, y)
-            Harness.await("probe +1 in its new pane") { Harness.probeState().getInt("count") == c + 1 }
+            Harness.awaitOr("probe +1 in its new pane", detail = { Harness.lost(to()!!, MOVE_TO, sent, activity.notices) }) {
+                Harness.probeState().getInt("count") == c + 1
+            }
         } finally {
             Harness.onMain { activity.specs.clear() }
             Harness.await("all closed", 5000) { Harness.counts().displays == 0 }
