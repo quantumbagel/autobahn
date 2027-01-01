@@ -34,10 +34,8 @@ internal class ResizeCover(
     private var fade = false
     private var epoch = 0
 
-    /** The app as it was before, small, and how large its surface was then. */
+    /** The app as it was before, small. */
     private var before: IntArray? = null
-    private var oldWidth = 0
-    private var oldHeight = 0
     private val expire = Runnable { if (showing) reveal(++epoch) else clear() }
     var showing = false
         private set
@@ -71,8 +69,6 @@ internal class ResizeCover(
             left = 0f
             top = 0f
             before = null
-            oldWidth = source.width
-            oldHeight = source.height
             if (!protected() && host.paneState is PaneState.Interactive) {
                 val factor = minOf(1.0, 1536.0 / maxOf(source.width, source.height, 1))
                 val copy = withTimeoutOrNull(160) {
@@ -148,7 +144,7 @@ internal class ResizeCover(
     fun resized(event: PaneEvent.Resized) {
         if (!showing || source.width != event.width || source.height != event.height) return
         val mine = ++epoch
-        val rules = CoverRules(before, wider = event.width > oldWidth, higher = event.height > oldHeight)
+        val rules = CoverRules(before)
         fun probe() {
             if (mine != epoch) return
             if (host.paneState !is PaneState.Interactive || source.holder.surfaceFrame.width() != event.width ||

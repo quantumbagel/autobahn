@@ -7,10 +7,11 @@ import kotlin.math.abs
  * When an app has drawn itself at its new size, so that [ResizeCover] can go: one small copy of it at a time, [WIDE] by [HIGH]. Pure: the
  * caller passes the time.
  *
- * Until it has, the room a window gained is black at its end or its foot. Black there means that only where the app was not black
- * [before], and only on a side that gained room. Without a picture from before, any black side may be such room.
+ * Until it has, Android shows its old picture in the new window, with black beside, above or under it: in the room a window gained, and
+ * around a picture that was made smaller to fit a window that lost some. So a side that is black now and was not [before] is not the app's
+ * yet. Without a picture from before, any black side may be such room.
  */
-internal class CoverRules(before: IntArray?, private val wider: Boolean, private val higher: Boolean) {
+internal class CoverRules(before: IntArray?) {
     private val was = before?.let(::lit)
     private val wasEmpty = before != null && before.none { it > DARK }
     private var previous: IntArray? = null
@@ -23,7 +24,8 @@ internal class CoverRules(before: IntArray?, private val wider: Boolean, private
         previous = now
         val lit = lit(now)
         val empty = !wasEmpty && now.none { it > DARK }
-        val room = if (was == null) !lit.all else (wider && was.end && !lit.end) || (higher && was.foot && !lit.foot)
+        val room = if (was == null) !lit.all else
+            (was.start && !lit.start) || (was.top && !lit.top) || (was.end && !lit.end) || (was.foot && !lit.foot)
         if (empty || room) {
             matches = 0
             drawnSince = null

@@ -22,23 +22,25 @@ class CoverRulesTest {
 
     @Test
     fun anAppThatFillsItsWindowIsShownAsSoonAsItStandsStill() {
-        assertEquals(32L, CoverRules(light, wider = true, higher = false).goneAfter { light })
+        assertEquals(32L, CoverRules(light).goneAfter { light })
     }
 
     @Test
     fun aDarkAppAndOneThatNeverStandsStillAreNotHeldUntilTheDeadline() {
-        assertEquals(32L, CoverRules(darkApp, wider = true, higher = true).goneAfter { darkApp })
+        assertEquals(32L, CoverRules(darkApp).goneAfter { darkApp })
         val game = { i: Int -> picture { x, _ -> (x * 7 + i * 40) % 200 + 20 } }
-        assertEquals(32L, CoverRules(game(0), wider = true, higher = false).goneAfter(game))
+        assertEquals(32L, CoverRules(game(0)).goneAfter(game))
     }
 
     @Test
     fun roomTheAppHasNotDrawnInYetStaysCovered() {
         val band = picture { x, _ -> if (x < 40) 200 else 0 }
-        assertNull(CoverRules(light, wider = true, higher = false).goneAfter { band })
-        assertEquals(640L, CoverRules(light, wider = true, higher = false).goneAfter { if (it < 38) band else light })
-        assertNull("nothing at all", CoverRules(darkApp, wider = true, higher = false).goneAfter { picture { _, _ -> 0 } })
-        assertNull("no picture to tell by", CoverRules(null, wider = false, higher = false).goneAfter { band })
+        assertNull(CoverRules(light).goneAfter { band })
+        assertEquals(640L, CoverRules(light).goneAfter { if (it < 38) band else light })
+        assertNull("nothing at all", CoverRules(darkApp).goneAfter { picture { _, _ -> 0 } })
+        assertNull("no picture to tell by", CoverRules(null).goneAfter { band })
+        val smaller = picture { _, y -> if (y in 8..31) 200 else 0 }
+        assertEquals("a window that only got narrower", 640L, CoverRules(light).goneAfter { if (it < 38) smaller else light })
     }
 
     @Test

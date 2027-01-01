@@ -32,6 +32,7 @@ What's in each version, for the people who install it. The [README](README.md) t
 - Interrupting a spoken answer in the car no longer risks ending the connection.
 - If your car switches off its touch while you're holding something, that touch ends instead of getting stuck.
 - After a reconnect, your phone no longer says it's waiting for the car while your apps are already on its display.
+- When a window gets smaller, its app no longer shows with black above and below it for a moment.
 
 ## 0.1.0-rc1 (2026-12-31)
 
