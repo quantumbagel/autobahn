@@ -89,7 +89,7 @@ class RememberPreferenceTool(private val memory: LongTermMemory) : Tool, TakesBa
     private val replaced = Assessed<Preference>()
 
     override fun assess(args: ToolArgs, ctx: ToolContext): Assessment {
-        val words = "Remember ${args.string("key")}: ${args.string("value")}."
+        val words = "Remember ${args.string("key")?.replace('_', ' ')}: ${args.string("value")}."
         val old = memory.under(args)?.takeIf { it.value != args.string("value") }
         replaced.put(ctx, old)
         // What is kept counts as the person's wish in every later conversation, so a stranger must not be able to write it.

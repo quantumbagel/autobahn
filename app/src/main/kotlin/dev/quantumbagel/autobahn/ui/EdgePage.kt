@@ -64,6 +64,7 @@ import androidx.compose.ui.input.InputMode
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.onSizeChanged
@@ -168,6 +169,8 @@ internal fun EdgePage(
         val gap = with(LocalDensity.current) { FIELD.toPx() }
         // How far it goes to be out of sight. Read by the hand only.
         val way = remember { floatArrayOf(1f) }
+        // A focus that moves scrolls what it lands on into sight, and says so just as a finger would.
+        val finger = remember { booleanArrayOf(false) }
         fun push(by: Float) = scope.launch { slide.at.snapTo((slide.at.value + by * sign / way[0]).coerceIn(0f, 1f)) }
         val letGo by rememberUpdatedState { speed: Float ->
             val toward = speed * sign / way[0]
@@ -181,7 +184,7 @@ internal fun EdgePage(
                 override fun onPostScroll(consumed: Offset, available: Offset, source: NestedScrollSource): Offset = take(available, source, available.y * sign < 0)
                 override suspend fun onPreFling(available: Velocity): Velocity = if (side || slide.at.value == 1f) Velocity.Zero else available.also { letGo(it.y) }
                 private fun take(by: Offset, source: NestedScrollSource, ours: Boolean): Offset =
-                    if (side || !ours || source != NestedScrollSource.UserInput) Offset.Zero else Offset(0f, by.y).also { push(it.y) }
+                    if (side || !ours || !finger[0] || source != NestedScrollSource.UserInput) Offset.Zero else Offset(0f, by.y).also { push(it.y) }
             }
         }
         if (shown) Box(
@@ -223,7 +226,7 @@ internal fun EdgePage(
                 )
                 .clip(RoundedCornerShape(16.dp))
                 .background(palette.surface.toColor())
-                .pointerInput(Unit) { awaitPointerEventScope { while (true) awaitPointerEvent() } }
+                .pointerInput(Unit) { awaitPointerEventScope { while (true) finger[0] = awaitPointerEvent(PointerEventPass.Initial).changes.any { it.pressed } } }
                 .semantics { paneTitle = title }
                 .testTag(tag)
                 .onFocusChanged { inside = it.hasFocus }.focusRequester(focus).focusGroup()

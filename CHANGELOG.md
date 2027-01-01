@@ -56,6 +56,7 @@ What's in each version, for the people who install it. The [README](README.md) t
 - Apps has room for everything in split screen, works in languages that run from right to left, and shows each window's
   outline in high contrast. It no longer lists the few apps that Android won't let Autobahn open.
 - You can close a message that offers Undo.
+- On an upright phone, panels stay in place when you use a keyboard or a knob. Part of them used to slide out of view.
 - In large text, the distance to your next turn is no longer cut off.
 
 ### Fixed in the assistant
