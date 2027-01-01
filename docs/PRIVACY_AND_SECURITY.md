@@ -374,9 +374,10 @@ minutes.
 
 ## What's in a problem report
 
-**Report a problem** in Settings → About makes a text that you can read, change and share. Nothing is sent by itself.
-It names your phone, the Android and Autobahn versions, the make, model, year and head unit of your cars, the last
-connections, and recent crashes.
+**Report a problem**, in Settings → About and on the page that starts App windows, makes a text that you can read,
+change and share. Nothing is sent by itself. It names your phone, the Android and Autobahn versions, the make, model,
+year and head unit of your cars, the last connections, and recent crashes. If App windows didn't start, it also says
+at which step.
 
 It has no names, messages, places, addresses, keys, or IDs of a car. What you add yourself is up to you.
 

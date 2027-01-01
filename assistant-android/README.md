@@ -32,7 +32,8 @@ sentence by sentence.
 ## Setting it up
 
 In **Settings → Assistant**, pick a service and paste its key. **Save, test and turn on** sends one small request with
-a tool in it. That way a model that can't use tools fails right there. `settings/ModelChoices.kt` has the models we
+a tool in it. That way a model that can't use tools fails right there. Only a good test, or a first answer, counts as set up
+(`isSetUp`). `settings/ModelChoices.kt` has the models we
 suggest.
 
 Keys are encrypted with Android's Keystore (`provider/CredentialVault.kt`) and opened only for the moment of a
