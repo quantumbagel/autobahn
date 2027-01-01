@@ -544,8 +544,11 @@ class AssistantHost(
         if (!shown && (now[surface] ?: 0) == 0 && opened.value == surface) runtime.onTalkHidden()
     }
 
+    /** Whether [surface] can show Talk now. The car's can a little after its picture is up. */
+    internal fun isOnScreen(surface: TalkSurfaceKind): Boolean = (onScreen.value[surface] ?: 0) > 0
+
     /** Capture may open only while Talk is open on a surface that is on screen, so its indicator can be seen. */
-    private fun captureAllowed(): Boolean = opened.value?.let { (onScreen.value[it] ?: 0) > 0 } == true
+    private fun captureAllowed(): Boolean = opened.value?.let(::isOnScreen) == true
 
     fun onTalkIntent(intent: TalkIntent) {
         // The first request after a question that was answered on the other display.

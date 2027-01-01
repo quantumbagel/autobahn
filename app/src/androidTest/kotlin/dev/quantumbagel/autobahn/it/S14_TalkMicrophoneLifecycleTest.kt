@@ -303,6 +303,8 @@ class S14_TalkMicrophoneLifecycleTest {
             Device.container.car.state.value.profile != null && bench.host.state.value.surface.phase == SurfacePhase.SHOWING
         }
         val sim = bench.sim!!
+        // A voice key before this opens no microphone, because nobody could see that it's on. It isn't kept for later.
+        Device.await("the car can show Talk", 30_000) { assistant.isOnScreen(TalkSurfaceKind.CAR) }
         // The bench is simulated, so Talk on the car uses the phone's (here: the recording) microphone.
         runBlocking { sim.key(KeyCode.SEARCH) }
         Device.await("voice key opens Talk on the car") { assistant.openOn.value == TalkSurfaceKind.CAR }
