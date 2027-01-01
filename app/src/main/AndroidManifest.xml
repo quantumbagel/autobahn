@@ -4,8 +4,8 @@
   The app itself declares two permissions: to ask the clock app for a timer or an alarm, and to ask Android's own question about battery limits, from
   Settings, Setup, when the person taps Allow there. The libraries merge in what they need, each explained on the Privacy page:
   :car the connected-device foreground service, wake lock and optional notifications for a car session;
-  opt-in wireless uses Bluetooth, Wi-Fi, local network, INTERNET and, up to API 32, location permissions; the same location permissions are
-  asked for apart from it, for the weather and to save the place the person is at;
+  opt-in wireless uses Bluetooth, Wi-Fi, local network and INTERNET; location permissions are asked for apart from it, for the weather
+  and to save the place the person is at;
   :assistant-android INTERNET for configured providers and
   RECORD_AUDIO (asked on the first Talk) and the calendar (asked beforehand, or at the first question about it).
   The launcher query only lets Autobahn list the apps that can be opened, and open them; it is a visibility declaration,
