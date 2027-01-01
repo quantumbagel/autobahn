@@ -75,6 +75,11 @@ What's in each version, for the people who install it. The [README](README.md) t
 - If you pause, change or delete an automation while it runs, or the car leaves, it stops after the step it's on.
 - If you replace a route and the new one can't start, it says so.
 
+### Fixed in your automations
+
+- Automations from another version of Autobahn no longer make all of yours disappear. One that this version can't use
+  keeps its place in the list, and the others go on.
+
 ### Fixed in the car
 
 - Autobahn no longer turns away a car that asks for a newer version of the connection. It offers the one it knows.

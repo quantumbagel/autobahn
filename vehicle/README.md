@@ -78,6 +78,11 @@ the new one.
 A change to a rule is saved before it counts. If saving fails, a new or resumed rule doesn't start. Pausing and
 deleting work anyway, because somebody wants it to stop, and `hasUnsavedRules` says that it isn't on disk yet.
 
+`RuleBookJson` in `RuleBook.kt` reads each rule by itself. One with an action or a trigger that we don't know is kept as
+it is and written back with the next save. One with an unknown field runs only if the rest is exactly what was approved.
+If you add a field to a trigger, a condition or the definition, give it a default and
+`@EncodeDefault(EncodeDefault.Mode.NEVER)`. Otherwise every approval is gone after the update, and `RuleBookTest` fails.
+
 A run that was cut off is never tried again, since we can't know how far it got. If the ledger can't be used, no
 automation runs. A damaged file is moved aside as `.unreadable`. Don't "repair" a ledger by putting an older one in
 its place, or rules may run twice.

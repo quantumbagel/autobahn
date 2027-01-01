@@ -148,6 +148,9 @@ does, and "undo that" deletes it.
 "Whenever I park" needs real driving first, then Park for a moment. A stop at a light or a gap in the signal doesn't
 trigger it. If something it needs to know is unknown, the automation doesn't run.
 
+Automations outlive versions. If yours has a part that this version doesn't know, we don't guess: it's listed by name,
+doesn't run, and stays in the file for a version that knows it.
+
 If Autobahn crashes in the middle of a run, it skips the rest. We'd rather miss an action than do it twice.
 
 ## Assistant

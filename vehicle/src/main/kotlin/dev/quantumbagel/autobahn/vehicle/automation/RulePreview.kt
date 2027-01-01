@@ -137,9 +137,11 @@ object RuleReadings {
             is Trigger.SignalSwitched -> t.signal
             else -> null
         }
-        return (listOfNotNull(trigger) + rule.conditions.filterIsInstance<Condition.Level>().map { it.signal })
-            .mapNotNull { runCatching { SignalId(it) }.getOrNull() }.distinct()
+        return (listOfNotNull(trigger) + rule.conditions.filterIsInstance<Condition.Level>().map { it.signal }).mapNotNull(::idOf).distinct()
     }
+
+    /** Null for what can't be the id of a reading at all. */
+    fun idOf(signal: String): SignalId? = runCatching { SignalId(signal) }.getOrNull()
 }
 
 internal object ActionDescriber {

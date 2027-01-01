@@ -18,6 +18,10 @@ object RuleValidator {
     private val ID = Regex("[a-z0-9][a-z0-9_-]{0,39}")
     private val COMMAND = Regex("[a-z][a-z0-9_.]{0,39}")
 
+    internal fun isTime(minuteOfDay: Int): Boolean = minuteOfDay in 0 until Condition.Between.MIDNIGHT
+
+    internal fun areDays(days: List<Int>): Boolean = days.all { it in 1..7 }
+
     fun validate(rule: AutomationRule, registry: SignalRegistry): List<RuleProblem> {
         val problems = ArrayList<RuleProblem>()
         if (!ID.matches(rule.id)) problems += RuleProblem(
@@ -74,10 +78,10 @@ object RuleValidator {
                 trigger is Trigger.TimeOfDay ->
                     problems += RuleProblem(field, "It runs at a time of day already. Choose the time and the days there.")
 
-                condition.fromMinute !in 0 until Condition.Between.MIDNIGHT || condition.untilMinute !in 1..Condition.Between.MIDNIGHT ||
+                !isTime(condition.fromMinute) || condition.untilMinute !in 1..Condition.Between.MIDNIGHT ||
                         condition.fromMinute == condition.untilMinute -> problems += RuleProblem(field, "Set two different times of day.")
 
-                condition.days.any { it !in 1..7 } -> problems += RuleProblem(field, "Choose days of the week.")
+                !areDays(condition.days) -> problems += RuleProblem(field, "Choose days of the week.")
                 condition.allDay && condition.days.isEmpty() -> problems += RuleProblem(field, "Set a time or choose days.")
             }
 
@@ -118,8 +122,8 @@ object RuleValidator {
             }
 
             is Trigger.TimeOfDay -> {
-                if (trigger.minuteOfDay !in 0 until 24 * 60) problems += RuleProblem("trigger.minuteOfDay", "Set a time of day.")
-                if (trigger.days.any { it !in 1..7 }) problems += RuleProblem("trigger.days", "Choose days of the week.")
+                if (!isTime(trigger.minuteOfDay)) problems += RuleProblem("trigger.minuteOfDay", "Set a time of day.")
+                if (!areDays(trigger.days)) problems += RuleProblem("trigger.days", "Choose days of the week.")
             }
 
             Trigger.CarConnected, Trigger.CarDisconnected -> Unit

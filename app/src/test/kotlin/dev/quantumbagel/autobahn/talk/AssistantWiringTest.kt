@@ -738,6 +738,18 @@ class AssistantWiringTest {
         file.save(listOf(rule))
         assertEquals(listOf(rule), file.load().rules)
 
+        // One of a later version is named, kept by a save, and gone once somebody deletes it.
+        val path = dir.resolve("a/rules.json")
+        val later = String(java.nio.file.Files.readAllBytes(path)).replace("\"rules\": [", "\"rules\": [ {\"name\": \"Wash\", \"wax\": 1},")
+        java.nio.file.Files.write(path, later.toByteArray())
+        assertEquals(RuleLoad(listOf(rule)), file.load())
+        file.save(emptyList())
+        file.load()
+        assertEquals(listOf("Wash"), file.unusable.map { it.name })
+        file.forget(file.unusable.single(), listOf(rule))
+        assertEquals(RuleLoad(listOf(rule)), file.load())
+        assertTrue(file.unusable.isEmpty())
+
         java.nio.file.Files.write(dir.resolve("a/rules.json"), "{ nope".toByteArray())
         val (rules, problem) = file.load()
         assertTrue(rules.isEmpty())

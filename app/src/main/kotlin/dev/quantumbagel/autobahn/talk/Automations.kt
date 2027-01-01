@@ -11,6 +11,7 @@ import dev.quantumbagel.autobahn.vehicle.automation.NotArmedCause
 import dev.quantumbagel.autobahn.vehicle.automation.Outcome
 import dev.quantumbagel.autobahn.vehicle.automation.Reason
 import dev.quantumbagel.autobahn.vehicle.automation.RuleBookJson
+import dev.quantumbagel.autobahn.vehicle.automation.RuleBookRest
 import dev.quantumbagel.autobahn.vehicle.automation.RuleChange
 import dev.quantumbagel.autobahn.vehicle.automation.RuleExplanation
 import dev.quantumbagel.autobahn.vehicle.automation.RulePreview
@@ -18,6 +19,7 @@ import dev.quantumbagel.autobahn.vehicle.automation.StoreFailure
 import dev.quantumbagel.autobahn.vehicle.automation.StoreFiles
 import dev.quantumbagel.autobahn.vehicle.automation.Trigger
 import dev.quantumbagel.autobahn.vehicle.automation.UnreadableStoreException
+import dev.quantumbagel.autobahn.vehicle.automation.UnusableRule
 import dev.quantumbagel.autobahn.vehicle.automation.keepAside
 import dev.quantumbagel.autobahn.vehicle.automation.replace
 import dev.quantumbagel.autobahn.vehicle.automation.sentence
@@ -38,7 +40,7 @@ data class RuleFileProblem(val detail: String, val keptAside: Boolean)
  */
 data class RunHistoryProblem(val detail: String, val keptAs: String?)
 
-/** What [RuleFile.load] found: the rules, or none and why. */
+/** What [RuleFile.load] found: the rules, or none and why. Those it can't use are [RuleFile.unusable]. */
 data class RuleLoad(val rules: List<AutomationRule>, val problem: RuleFileProblem? = null)
 
 /**
@@ -46,11 +48,17 @@ data class RuleLoad(val rules: List<AutomationRule>, val problem: RuleFileProble
  * temporary file, forced to storage and renamed ([replace]), so a crash leaves the old file or the new one; a leftover
  * temporary file is never read. A file this build cannot read or decode is moved aside under a new name (never
  * deleted, never replacing an earlier one) and reported; no rules are loaded from it. If it cannot even be moved, every
- * [save] is refused ([UnreadableStoreException]) so nothing is written over it.
+ * [save] is refused ([UnreadableStoreException]) so nothing is written over it. A single rule it cannot read stays in the
+ * file as it is ([unusable]) until somebody deletes it ([forget]).
  */
 class RuleFile(private val path: Path, private val files: StoreFiles = StoreFiles.SYSTEM) {
     @Volatile
     private var refused: String? = null
+
+    /** What the file has besides the rules, for the next [save]. */
+    private var rest = RuleBookRest.NONE
+
+    val unusable: List<UnusableRule> get() = rest.unusable
 
     fun load(): RuleLoad {
         val bytes = try {
@@ -60,7 +68,10 @@ class RuleFile(private val path: Path, private val files: StoreFiles = StoreFile
             return RuleLoad(emptyList(), keepAsideOrRefuse(e.message ?: "unreadable"))
         }
         val problem = when (val d = RuleBookJson.decode(String(bytes, Charsets.UTF_8))) {
-            is Decoded.Ok -> return RuleLoad(d.value)
+            is Decoded.Ok -> {
+                rest = d.value.rest
+                return RuleLoad(d.value.rules)
+            }
             is Decoded.UnsupportedVersion -> "schema version ${d.found} is not supported (expected ${d.supported})"
             is Decoded.Malformed -> d.message.lineSequence().firstOrNull() ?: "malformed"
         }
@@ -76,9 +87,18 @@ class RuleFile(private val path: Path, private val files: StoreFiles = StoreFile
     }
 
     /** Stores [rules] or throws [IOException]; the file is unchanged after a failure. */
-    fun save(rules: List<AutomationRule>) {
+    fun save(rules: List<AutomationRule>) = write(rules, rest)
+
+    /** Stores [rules] without [rule], or throws [IOException] and keeps it. */
+    fun forget(rule: UnusableRule, rules: List<AutomationRule>) {
+        val less = rest.without(rule)
+        write(rules, less)
+        rest = less
+    }
+
+    private fun write(rules: List<AutomationRule>, with: RuleBookRest) {
         refused?.let { throw UnreadableStoreException("the saved automations could not be read ($it)") }
-        files.replace(path, RuleBookJson.encode(rules).toByteArray(Charsets.UTF_8))
+        files.replace(path, RuleBookJson.encode(rules, with).toByteArray(Charsets.UTF_8))
     }
 }
 

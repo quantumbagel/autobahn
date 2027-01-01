@@ -147,18 +147,22 @@ data class AutomationRule(
     fun approvedAs(approvedBy: String, atMs: Long): AutomationRule =
         copy(approval = Approval(fingerprint, atMs, approvedBy))
 
-    private companion object {
-        val canonical = Json { encodeDefaults = true }
+    companion object {
+        private val canonical = Json { encodeDefaults = true }
 
+        /**
+         * What an approval is for. A field that is added to this, to a [Trigger] or to a [Condition] needs a default and
+         * `@EncodeDefault(EncodeDefault.Mode.NEVER)`. Without it every rule reads as another one, and all approvals are gone.
+         */
         @Serializable
-        class Definition(
+        private class Definition(
             val trigger: Trigger,
             val conditions: List<Condition>,
             val actions: List<ActionSpec>,
             val once: Boolean,
         )
 
-        fun fingerprintOf(rule: AutomationRule): String {
+        private fun fingerprintOf(rule: AutomationRule): String {
             val definition = Definition(
                 rule.trigger,
                 rule.conditions,
@@ -179,23 +183,6 @@ sealed interface Decoded<out T> {
     data class UnsupportedVersion(val found: Int?, val supported: Int) : Decoded<Nothing>
 
     data class Malformed(val message: String) : Decoded<Nothing>
-}
-
-@Serializable
-private class RuleBookFile(val schemaVersion: Int, val rules: List<AutomationRule>)
-
-/** Reads and writes the rules as JSON with a `schemaVersion`. Approvals are part of it, so a restart keeps them. */
-object RuleBookJson {
-    const val SCHEMA_VERSION: Int = 1
-
-    private val json = Json { encodeDefaults = true; prettyPrint = true }
-
-    fun encode(rules: List<AutomationRule>): String =
-        json.encodeToString(RuleBookFile.serializer(), RuleBookFile(SCHEMA_VERSION, rules))
-
-    fun decode(text: String): Decoded<List<AutomationRule>> = decodeVersioned(text, SCHEMA_VERSION, json) {
-        json.decodeFromString(RuleBookFile.serializer(), text).rules
-    }
 }
 
 internal fun <T> decodeVersioned(text: String, supported: Int, json: Json, read: () -> T): Decoded<T> {
