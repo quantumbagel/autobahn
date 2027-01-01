@@ -389,7 +389,8 @@ object Device {
         // The view ids are Compose's test tags, where a screen exports them.
         val flags =
             AccessibilityServiceInfo.FLAG_RETRIEVE_INTERACTIVE_WINDOWS or AccessibilityServiceInfo.FLAG_REPORT_VIEW_IDS
-        if (info.flags and flags != flags) {
+        // Before Android 14 nothing else clears the cache that is spoken of below: setting this again does.
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.UPSIDE_DOWN_CAKE || info.flags and flags != flags) {
             info.flags = info.flags or flags
             ui.serviceInfo = info
         }
