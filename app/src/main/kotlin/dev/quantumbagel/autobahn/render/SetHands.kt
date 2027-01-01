@@ -162,6 +162,7 @@ internal fun Modifier.setHands(hands: Hands): Modifier {
                     }
                     latest = change.uptimeMillis
                     if (change.id != down.id) continue
+                    if (change.cancelled) break
                     x = (change.position.x / density).toDouble()
                     y = (change.position.y / density).toDouble()
                     pace.add(change.uptimeMillis, change.position.x, change.position.y)
@@ -263,6 +264,9 @@ internal fun Modifier.setHands(hands: Hands): Modifier {
         }
     }
 }
+
+/** Android took the gesture away. Compose says so with a finger that goes up and is spoken for already. */
+internal val PointerInputChange.cancelled: Boolean get() = !pressed && isConsumed
 
 private suspend fun AwaitPointerEventScope.next(id: PointerId): PointerInputChange? =
     awaitPointerEvent(PointerEventPass.Initial).changes.let { all -> all.firstOrNull { it.id == id } ?: all.firstOrNull() }

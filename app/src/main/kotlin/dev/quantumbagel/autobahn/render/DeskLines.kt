@@ -121,6 +121,7 @@ internal fun DeskLine(
             try {
                 while (true) {
                     val change = awaitPointerEvent().changes.firstOrNull { it.id == first.id } ?: break
+                    if (change.cancelled) break
                     // Both ends of a movement are measured in the moving line, so it is summed.
                     by += change.positionChange()
                     change.consume()

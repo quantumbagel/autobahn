@@ -297,6 +297,7 @@ private fun Modifier.hand(corner: () -> Pair<Double, Double>, take: (Double, Dou
             try {
                 while (true) {
                     val change = awaitPointerEvent().changes.firstOrNull { it.id == first.id } ?: break
+                    if (change.cancelled) break
                     by += change.positionChange()
                     change.consume()
                     val x = x0 + by.x / density
