@@ -352,6 +352,8 @@ class AppPaneTracker(
                     current[pane]?.let { runtime.request(pane, it.content) }
                 }
 
+                AppLeftReason.PHONE_HIDES -> if (runtime.status(pane)?.generation == gen) interrupted[pane] = gen.value
+
                 AppLeftReason.COVERED, AppLeftReason.DENIED_SURFACE ->
                     if (runtime.status(pane)?.generation == gen) covered[pane] = gen.value to event.reason
             }

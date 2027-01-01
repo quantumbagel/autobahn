@@ -51,6 +51,9 @@ enum class AppLeftReason {
      * input into it is refused; Back is let through and returns to the app.
      */
     DENIED_SURFACE,
+
+    /** The phone sleeps or is locked, or woke a moment ago, and Android shows no app in a pane then. The app is still there. */
+    PHONE_HIDES,
 }
 
 sealed interface PaneEvent {
@@ -207,6 +210,8 @@ class PaneMachine(
         topDenied: Boolean = false,
         /** Not ready only because the display's size changed and the window is settling (companion 1.4.0+). */
         settling: Boolean = false,
+        /** Not visible only because the phone sleeps or is locked, or has not shown the app again since. */
+        phoneHides: Boolean = false,
     ): List<PaneEvent> {
         if (state.isTerminal) return emptyList()
         if (confirmed) wasThere = true
@@ -220,7 +225,7 @@ class PaneMachine(
         val away = when {
             confirmed -> null
             component == null || !intendedTaskPresent -> AppLeftReason.CLOSED
-            !visible -> if (outOfSight) saidAway else AppLeftReason.CLOSED
+            !visible -> if (outOfSight) saidAway else if (phoneHides) AppLeftReason.PHONE_HIDES else AppLeftReason.CLOSED
             topDenied -> AppLeftReason.DENIED_SURFACE
             else -> AppLeftReason.COVERED
         }

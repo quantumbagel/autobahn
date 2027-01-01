@@ -95,7 +95,8 @@ About touch:
 About windows:
 
 - `PaneEvent.AppLeft` has a reason. Only `CLOSED` means that the app is gone. With the others it's still there, and
-  starting it again would lose its state.
+  starting it again would lose its state. The companion says itself when only the phone's sleep or lock hides an app,
+  because the phone may be awake again by the time we hear of it.
 - When the phone turns, Android recreates the activity. The pane waits a few seconds for its new view, and the app
   doesn't notice. Keep the same pane number and generation.
 - A size nobody announced, like when the phone turns, is covered in the same frame by `ResizeCover`, with the app's last

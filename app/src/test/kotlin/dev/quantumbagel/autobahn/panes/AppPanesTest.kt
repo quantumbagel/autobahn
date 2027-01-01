@@ -356,6 +356,24 @@ class AppPanesTest {
         assertNull(f.slot().covered)
     }
 
+    /** Heard only after the phone woke, it must not pass for an app that closed: that one is started again and loses its place. */
+    @Test
+    fun anAppThePhoneHidesIsNotStartedAgain() = runTest {
+        val f = home()
+        f.send(EditIntent.ChooseContent(clock, music))
+        runCurrent()
+        val s = f.slot()
+        f.event(HostState.FrameSeen(3), s)
+        f.event(HostState.Interactive(3, "com.example.music/.Main"), s)
+        f.send(AppPaneIntent.Event(PaneEvent.AppLeft(s.number, s.generation, null, AppLeftReason.PHONE_HIDES)))
+        runCurrent()
+        assertEquals(PaneState.INTERACTIVE to s.generation, f.slot().state to f.slot().generation)
+        f.event(HostState.Interactive(3, "com.example.music/.Main"), s)
+        f.send(AppPaneIntent.PhoneOpened(settled = true))
+        runCurrent()
+        assertEquals("it came back by itself", s.generation, f.slot().generation)
+    }
+
     @Test
     fun anAppCoveredByItsOwnOrAnotherScreenKeepsItsAttemptAndOffersBack() =
         coveredKeepsTheAttempt(AppLeftReason.COVERED)

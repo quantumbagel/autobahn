@@ -175,6 +175,9 @@ object Wire {
     /** With [EV_TOP]: what is on top belongs to a surface the target policy denies (Settings, the permission dialog). */
     const val KEY_TOP_DENIED = "topDenied"
 
+    /** With [EV_TOP]: the app is out of sight because the phone sleeps or is locked, or has not come back since. */
+    const val KEY_PHONE_HIDES = "phoneHides"
+
     /** With a refusal of input ([ERR_REFUSED]): which input, `touch`, `focus` or `move`. */
     const val KEY_INPUT = "input"
 

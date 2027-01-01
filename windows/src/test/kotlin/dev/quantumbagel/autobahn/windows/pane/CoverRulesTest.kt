@@ -67,7 +67,18 @@ class CoverRulesTest {
         pane.frameSeen()
         assertEquals(PaneSays.NOTHING, says())
 
+        // Asleep it is out of sight, which is no exit, however late that is heard. Without its task it has gone.
+        fun left(hides: Boolean, task: Boolean = true) = pane.topReported("a.map/.Main", visible = false, phoneHides = hides, intendedTaskPresent = task)
+            .filterIsInstance<PaneEvent.AppLeft>().map { it.reason }
+        assertEquals(listOf(AppLeftReason.PHONE_HIDES), left(hides = true))
+        assertEquals(listOf(AppLeftReason.CLOSED), left(hides = true, task = false))
+        pane.topReported("a.map/.Main", visible = true)
+        assertEquals(listOf(AppLeftReason.CLOSED), left(hides = false))
+        pane.topReported("a.map/.Main", visible = true)
+
+        // One that nobody sees has nothing to lose by the lock, and is not started again after it.
         pane.suspended()
+        assertEquals(emptyList<AppLeftReason>(), left(hides = true))
         pane.failed("no picture")
         assertEquals(PaneSays.FAILED, says())
     }

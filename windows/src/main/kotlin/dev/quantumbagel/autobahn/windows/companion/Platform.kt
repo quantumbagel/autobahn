@@ -370,6 +370,9 @@ internal class Platform private constructor(val context: Context) : PaneTouchscr
     /** The same for what must not be refused on a phone that can't say. */
     fun surelyLocked(): Boolean = keyguardLocked != null && isLocked()
 
+    /** The phone sleeps or shows its lock screen: Android then shows no app on an ordinary display of ours. */
+    fun hidesApps(): Boolean = !isAwake() || surelyLocked()
+
     /** `dumpsys trust` and `dumpsys display`, read as this (shell) process for [LockRule]; null when they can't be. */
     fun dumpsysTrust(): String? = dumpOrNull("trust")
     fun dumpsysDisplay(): String? = dumpOrNull(Context.DISPLAY_SERVICE)

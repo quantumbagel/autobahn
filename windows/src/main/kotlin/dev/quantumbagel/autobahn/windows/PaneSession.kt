@@ -269,6 +269,7 @@ internal class PaneSession(
                         intendedTaskPresent = data.getBoolean(Wire.KEY_INTENDED_TASK, true),
                         topDenied = data.getBoolean(Wire.KEY_TOP_DENIED, false),
                         settling = data.getBoolean(Wire.KEY_SETTLING, false),
+                        phoneHides = data.getBoolean(Wire.KEY_PHONE_HIDES, false),
                     )
                 )
                 asks(machine.asksFirst)

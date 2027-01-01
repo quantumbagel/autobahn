@@ -188,6 +188,9 @@ internal class CompanionServer(
         /** Wanted looks at `dumpsys input` at the last poll (the monitor then polls faster). */
         @Volatile
         var wantsLooks = false
+
+        /** The phone put the app out of sight, and it has not been seen since (monitor thread). */
+        var phoneHides = false
         var diagnosed = false
         var unknownDiagnosed = false
 
@@ -1360,7 +1363,10 @@ internal class CompanionServer(
                     ?: t.topActivity)?.packageName == intendedPkg || t.topActivity?.packageName == intendedPkg
             }
             val topDenied = policy.isDenied(pkg)
-            val key = "$component|$visible|${top?.taskId}|$inputReady|$settling|$intendedTask|$topDenied"
+            // Said with the look itself: by the time the app hears of it the phone may be awake again.
+            pane.phoneHides = !visible && (pane.phoneHides || platform.hidesApps())
+            val phoneHides = pane.phoneHides
+            val key = "$component|$visible|${top?.taskId}|$inputReady|$settling|$intendedTask|$topDenied|$phoneHides"
             val changed = synchronized(lock) {
                 // A resize during this look: its own EV_RESIZED said settling; this older picture is not reported.
                 if (panes[pane.id] !== pane || pane.lastTop == key || pane.readiness.epoch != epochAtStart) false else {
@@ -1375,6 +1381,7 @@ internal class CompanionServer(
                         putBoolean(Wire.KEY_SETTLING, settling)
                         putBoolean(Wire.KEY_INTENDED_TASK, intendedTask)
                         putBoolean(Wire.KEY_TOP_DENIED, topDenied)
+                        putBoolean(Wire.KEY_PHONE_HIDES, phoneHides)
                     }
                     true
                 }
