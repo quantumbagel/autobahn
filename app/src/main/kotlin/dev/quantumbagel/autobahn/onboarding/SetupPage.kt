@@ -31,6 +31,7 @@ import dev.quantumbagel.autobahn.assistant.android.settings.SettingsIntent
 import dev.quantumbagel.autobahn.assistant.android.settings.isSetUp
 import dev.quantumbagel.autobahn.assistant.android.settings.needsWaiting
 import dev.quantumbagel.autobahn.car.identity.IdentityStatus
+import dev.quantumbagel.autobahn.prefs.AppPrefs
 import dev.quantumbagel.autobahn.prefs.SettingsPage
 import dev.quantumbagel.autobahn.settings.GroupRow
 import dev.quantumbagel.autobahn.settings.Note
@@ -57,15 +58,16 @@ internal fun SetupPage(container: AppContainer, onOpen: (SettingsPage) -> Unit) 
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { runtime.onSettingsIntent(SettingsIntent.Refresh) }
     LaunchedEffect(certificate) { runtime.onSettingsIntent(SettingsIntent.Refresh) }
     val ask = rememberPermissionQuestions { runtime.onSettingsIntent(SettingsIntent.PermissionsAnswered(it)) }
-    val car = certificate != null && certificate !is IdentityStatus.Ready
+    val prefs by container.prefs.state.collectAsState()
+    val car = carSetup(certificate, prefs)
     val assistant = !state.isSetUp
     // Music comes with the notifications, so nobody who allows those is asked for it as well.
     val waiting = state.needsWaiting.sortedBy { it.need.id == "music" }
     val done = state.needs.filter { it.step == NeedStep.READY }
-    val left = listOf(car, assistant).count { it } + waiting.size
+    val left = listOf(car == CarSetup.MISSING, assistant).count { it } + waiting.size
     // App windows is always done here: without it there is nothing but its own page.
-    val all = 3 + state.needs.size
-    if (certificate != null) Column(Modifier.padding(horizontal = Dash.space1), Arrangement.spacedBy(Dash.space2)) {
+    val all = 2 + state.needs.size + if (car == CarSetup.MISSING || car == CarSetup.DONE) 1 else 0
+    if (car != null) Column(Modifier.padding(horizontal = Dash.space1), Arrangement.spacedBy(Dash.space2)) {
         Text(
             if (left == 0) stringResource(R.string.setup_all_ready) else stringResource(R.string.setup_progress, all - left, all),
             Modifier.semantics { liveRegion = LiveRegionMode.Polite }, LocalPalette.current.onSurface.toColor(), style = MaterialTheme.typography.titleLarge,
@@ -74,22 +76,30 @@ internal fun SetupPage(container: AppContainer, onOpen: (SettingsPage) -> Unit) 
     }
     if (left > 0) SettingsGroup {
         val setUp = stringResource(R.string.setup_do_set_up)
-        if (car) SettingRow(stringResource(R.string.setup_car), detail = stringResource(R.string.setup_car_why), action = setUp, next = true) { onOpen(SettingsPage.CAR_SCREEN) }
-        if (assistant) SettingRow(stringResource(R.string.settings_assistant), detail = stringResource(R.string.setup_assistant_why), action = setUp, next = !car) {
+        if (car == CarSetup.MISSING) SettingRow(stringResource(R.string.setup_car), detail = stringResource(R.string.setup_car_why), action = setUp, next = true) { onOpen(SettingsPage.CAR_SCREEN) }
+        if (assistant) SettingRow(stringResource(R.string.settings_assistant), detail = stringResource(R.string.setup_assistant_why), action = setUp, next = car != CarSetup.MISSING) {
             onOpen(SettingsPage.ASSISTANT)
         }
         for (row in waiting) key(row.need.id) {
             SettingRow(
                 stringResource(row.need.title), Modifier.semantics { liveRegion = LiveRegionMode.Polite },
-                detail = stringResource(row.says), action = stringResource(row.step.button), next = !car && !assistant && row == waiting.first(),
+                detail = stringResource(row.says), action = stringResource(row.step.button), next = car != CarSetup.MISSING && !assistant && row == waiting.first(),
                 warning = row.step == NeedStep.RESTRICTED || row.step == NeedStep.STUCK,
             ) { if (row.step == NeedStep.ASK) ask(row.missing) else runtime.onSettingsIntent(SettingsIntent.OpenNeed(row.need.id)) }
         }
     }
     if (waiting.any { it.step == NeedStep.SWITCH }) Note(stringResource(R.string.setup_switch))
+    if (car == CarSetup.OFFERED) {
+        SectionTitle(stringResource(R.string.setup_if_you_like))
+        SettingsGroup {
+            SettingRow(stringResource(R.string.setup_car), detail = stringResource(R.string.setup_car_why), action = stringResource(R.string.setup_do_set_up)) {
+                onOpen(SettingsPage.CAR_SCREEN)
+            }
+        }
+    }
     SectionTitle(stringResource(R.string.setup_done))
     SettingsGroup {
-        if (certificate != null && !car) GroupRow(stringResource(R.string.setup_car), end = { DoneMark() })
+        if (car == CarSetup.DONE) GroupRow(stringResource(R.string.setup_car), end = { DoneMark() })
         if (!assistant) GroupRow(stringResource(R.string.settings_assistant), end = { DoneMark() })
         for (row in done) key(row.need.id) { GroupRow(stringResource(row.need.title), end = { DoneMark() }) }
         val mode by container.windows.mode.collectAsState()
@@ -98,6 +108,21 @@ internal fun SetupPage(container: AppContainer, onOpen: (SettingsPage) -> Unit) 
             detail = stringResource(R.string.apps_windows_detail), end = { DoneMark() },
         ) { onOpen(SettingsPage.APP_WINDOWS) }
     }
+}
+
+/** What Setup says about the car. */
+internal enum class CarSetup { DONE, MISSING, OFFERED, HIDDEN }
+
+/**
+ * Autobahn is complete without a car, so it is offered until somebody starts with it, and no longer once its line on Home was put away.
+ * A certificate that was there and can't be used is missing. Null until both are known.
+ */
+internal fun carSetup(certificate: IdentityStatus?, prefs: AppPrefs?): CarSetup? = when {
+    certificate == null || prefs == null -> null
+    certificate is IdentityStatus.Ready -> CarSetup.DONE
+    certificate != IdentityStatus.None -> CarSetup.MISSING
+    prefs.carLineClosed -> CarSetup.HIDDEN
+    else -> CarSetup.OFFERED
 }
 
 @Composable
@@ -111,8 +136,9 @@ internal fun setupLeft(container: AppContainer): Int? {
     // What Android allows may have changed since anybody looked.
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { container.assistant.runtime.onSettingsIntent(SettingsIntent.Refresh) }
     LaunchedEffect(certificate) { container.assistant.runtime.onSettingsIntent(SettingsIntent.Refresh) }
-    val known = certificate ?: return null
-    return listOf(known !is IdentityStatus.Ready, !state.isSetUp).count { it } + state.needsWaiting.size
+    val prefs by container.prefs.state.collectAsState()
+    val car = carSetup(certificate, prefs) ?: return null
+    return listOf(car == CarSetup.MISSING, !state.isSetUp).count { it } + state.needsWaiting.size
 }
 
 @get:StringRes
