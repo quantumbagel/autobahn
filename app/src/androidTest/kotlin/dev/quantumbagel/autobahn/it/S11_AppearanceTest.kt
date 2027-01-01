@@ -125,7 +125,8 @@ class S11_AppearanceTest {
         val scenario = Device.launch()
         val activity = Device.activity(scenario)
         Device.await("Home ready") { Device.home.ready && Device.home.document != null }
-        c.onIntent(EditIntent.Reset)
+        // Windows that are the default ones already would not be waited for, and a late reset takes the theme back.
+        Device.reset()
         Device.await("default") { Device.home.document!!.layout.panes.any { it.content == PaneContent.Tile(TestTiles.COUNTER) } }
         val counter = Device.paneOf(PaneContent.Tile(TestTiles.COUNTER))
         val results = mutableListOf<String>()
