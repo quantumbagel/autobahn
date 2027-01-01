@@ -93,6 +93,9 @@ internal class Errand(
     /** The changes that were made, by tool and arguments. */
     val done = HashSet<String>()
 
+    /** Those that never answered, by the same. They may have worked. */
+    val unsure = HashSet<String>()
+
     /** Words the person agreed to send off the phone. */
     val agreed = HashSet<String>()
 
@@ -299,6 +302,10 @@ internal class ToolRunner(
             metrics.count(Counter.DUPLICATES_SUPPRESSED)
             return call.ended(ResultStatus.DUPLICATE, "That was already done, so I didn't repeat it.")
         }
+        if (key in errand.unsure) {
+            metrics.count(Counter.DUPLICATES_SUPPRESSED)
+            return call.ended(ResultStatus.REJECTED, "I can't tell whether that worked the first time, so I didn't repeat it.")
+        }
         if (gate.availability(tool) is Availability.Available) prepared(call, tool, chosen)?.let { early ->
             record(errand.selection, early)
             return ToolExecution(call.callId, tool.name, raw, early, definition = tool, onPhone = onPhone.keeps(tool))
@@ -306,7 +313,7 @@ internal class ToolRunner(
         val (args, stopped) = asked(call, tool, chosen)
         if (stopped != null) return stopped
         if (!errand.isCurrent()) throw CancellationException("task replaced before execution")
-        val result = execute(call, tool, args)
+        val result = execute(call, tool, args, key)
         if (tool.sensitivity != Sensitivity.READ) {
             if (result.status.succeeded) errand.done += key
             val took = result.status == ResultStatus.OK || result.status == ResultStatus.PARTIAL
@@ -432,7 +439,7 @@ internal class ToolRunner(
     private fun Consequence.guarded(call: Call): Consequence =
         if (askedFor || call.read.isEmpty() || !kind.takesTheirWish) this else copy(always = true)
 
-    private suspend fun execute(call: Call, tool: Tool, args: ToolArgs): ToolResult {
+    private suspend fun execute(call: Call, tool: Tool, args: ToolArgs, key: String): ToolResult {
         val errand = call.errand
         val startedAt = clock.nowMillis()
 
@@ -446,7 +453,7 @@ internal class ToolRunner(
 
         val result = try {
             errand.withinWorkingTime(tool.mostMs ?: limits.toolTimeoutMs) { run() }
-                ?: call.plain(ResultStatus.ERROR, "That took too long. Nothing more will be done.")
+                ?: outOfTime(call, tool, key)
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
@@ -456,6 +463,17 @@ internal class ToolRunner(
         if (!errand.isCurrent()) throw CancellationException("the task ended while the tool ran")
         measure(tool, result, clock.nowMillis() - startedAt)
         return result
+    }
+
+    /** Its time is up, and it may have worked all the same. So it isn't tried again, and what it had said to be in effect is told. */
+    private fun outOfTime(call: Call, tool: Tool, key: String): ToolResult {
+        val (_, message, facts) = call.errand.committed[call.callId] ?: run {
+            // A repeatable one is a step that looks again before it goes on.
+            if (tool.sensitivity != Sensitivity.READ && !tool.repeatable) call.errand.unsure += key
+            return call.plain(ResultStatus.ERROR, "That took too long. Nothing more will be done.")
+        }
+        call.errand.done += key
+        return call.plain(ResultStatus.PARTIAL, "$message It took too long to see how it turned out.", facts = facts, outsideWords = true)
     }
 
     private fun measure(tool: Tool, result: ToolResult, elapsedMs: Long) {

@@ -32,7 +32,7 @@ When the model calls a tool, `ToolRunner` goes through these steps:
 
 1. Read the arguments. An unknown tool or broken JSON ends it here.
 2. Find out what "that one" or "the second one" means. If it isn't clear, you get a question.
-3. Skip a change that was already made for the same request.
+3. Skip a change that was already made for the same request, or that never answered and may have worked.
 4. Ask the gate: does it work now, may we use that app, do you have to say yes?
 5. Run it, with a time limit.
 6. Drop the result if you've pressed Stop meanwhile.

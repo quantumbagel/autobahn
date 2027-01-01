@@ -51,6 +51,7 @@ import dev.quantumbagel.autobahn.core.screen.PaneId
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitCancellation
 import dev.quantumbagel.autobahn.assistant.support.settle
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
@@ -613,6 +614,45 @@ class RecoveryTest {
         assertEquals(ResultStatus.DUPLICATE, out.executions[1].result.status)
         assertEquals(1, r.editor.live.layout.panes.count { (it.content as? PaneContent.Tile)?.tileId == "trip" })
         assertEquals(1L, r.metrics.snapshot().counter(Counter.DUPLICATES_SUPPRESSED))
+    }
+
+    /** Sends something, or changes something and says so, and then never comes back. */
+    private class HangingTool(override val name: String, private val commits: Boolean) : Tool {
+        var runs = 0
+        override val description = "An action that never answers (test only)."
+        override val params = emptyList<Param>()
+        override val capability = ToolCapability("test_hanging")
+        override val sensitivity = Sensitivity.CHANGE
+
+        override suspend fun execute(args: ToolArgs, ctx: ToolContext): ToolResult {
+            runs++
+            if (commits) ctx.committed("The sign is on.", mapOf("revision" to JsonPrimitive(7)))
+            awaitCancellation()
+        }
+    }
+
+    @Test
+    fun anActionThatNeverAnswersIsNotRepeatedAndWhatItChangedIsSaid() = runTest {
+        val silent = HangingTool("send_signal", commits = false)
+        val changed = HangingTool("switch_sign", commits = true)
+        val provider = ScriptedProvider(
+            listOf(
+                step(call("send_signal")), step(call("send_signal")), say("I can't tell."),
+                step(call("switch_sign")), step(call("switch_sign")), say("It should be on."),
+            ),
+        )
+        val r = rig(provider = provider, extraTools = listOf(silent, changed))
+
+        val sent = r.session.submit(UserInput.Typed("send the signal"))
+        assertEquals("nobody knows whether the first one arrived", 1, silent.runs)
+        assertEquals(listOf(ResultStatus.ERROR, ResultStatus.REJECTED), sent.executions.map { it.result.status })
+
+        val sign = r.session.submit(UserInput.Typed("switch the sign on"))
+        assertEquals(1, changed.runs)
+        assertEquals(listOf(ResultStatus.PARTIAL, ResultStatus.DUPLICATE), sign.executions.map { it.result.status })
+        val first = sign.executions.first().result
+        assertEquals(JsonPrimitive(7), first.facts["revision"])
+        assertTrue(first.message, first.message.startsWith("The sign is on."))
     }
 
     @Test
