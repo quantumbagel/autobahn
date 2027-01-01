@@ -61,6 +61,7 @@ What's in each version, for the people who install it. The [README](README.md) t
 - Closing Talk right after you opened it can no longer leave the microphone on. That could happen where the phone's own
   speech recognition lacks your language.
 - A reply isn't cut off anymore when it follows right after one you stopped.
+- If you pause, change or delete an automation while it runs, or the car leaves, it stops after the step it's on.
 
 ## 0.1.0-rc1 (2026-12-31)
 

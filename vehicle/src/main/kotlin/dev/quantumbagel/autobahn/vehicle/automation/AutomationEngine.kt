@@ -412,8 +412,8 @@ class AutomationEngine(
     /**
      * Runs a firing that [step] produced. Immediately before acting it checks, in order: the key is still only
      * claimed (a second call never runs again), the rule is unchanged and still active, the car session is the same,
-     * and the car, by the driving policy re-evaluated now, is parked or driving as the rule asks. That is checked again
-     * before each action. Nothing is thrown for an expected outcome; the ledger record says what happened.
+     * and the car, by the driving policy re-evaluated now, is parked or driving as the rule asks. All but the first is checked
+     * again before each action. Nothing is thrown for an expected outcome; the ledger record says what happened.
      */
     suspend fun execute(run: PendingRun): RunOutcome {
         val key = run.key
@@ -442,13 +442,18 @@ class AutomationEngine(
         val results = ArrayList<String>()
         var ran = 0
         val reduced = ArrayList<String>()
-        var stopped: Pair<RunStatus, String>? = null
+        var stopped: Pair<HoldReason?, String>? = null
         for ((index, action) in rule.actions.withIndex()) {
             val view = monitor.recheck()
-            val notAsAsked = carNotAsAsked(rule, asked(rule, key, view), key)
-            if (notAsAsked != null) {
-                stopped = RunStatus.HELD_BACK to notAsAsked
-                results += "${action.command}: not run. $notAsAsked"
+            // The one before can have taken a while, and the person or the car did something meanwhile.
+            val held = when {
+                !goesOn(rule) -> HoldReason.RULE_CHANGED to "The rule was changed or turned off."
+                run.needsSession && view.link.sessionId != key.sessionId -> HoldReason.SESSION_ENDED to "The car disconnected."
+                else -> carNotAsAsked(rule, asked(rule, key, view), key)?.let { HoldReason.POLICY_RESTRICTED to it }
+            }
+            if (held != null) {
+                stopped = held
+                results += "${action.command}: not run. ${held.second}"
                 break
             }
             var thrown: String? = null
@@ -479,7 +484,7 @@ class AutomationEngine(
 
                 is ActionResult.Failed -> {
                     results += "${action.command}: failed, ${thrown ?: result.reason}"
-                    stopped = RunStatus.FAILED to result.reason
+                    stopped = null to result.reason
                     break
                 }
             }
@@ -500,20 +505,9 @@ class AutomationEngine(
             }
 
             else -> {
-                val (kind, detail) = s
-                when {
-                    ran > 0 -> ledger.finish(key, RunStatus.PARTIAL, now, holdReasonOf(kind), detail, results)
-                    kind == RunStatus.HELD_BACK -> ledger.finish(
-                        key,
-                        RunStatus.HELD_BACK,
-                        now,
-                        HoldReason.POLICY_RESTRICTED,
-                        detail,
-                        results
-                    )
-
-                    else -> ledger.finish(key, RunStatus.FAILED, now, null, detail, results)
-                }
+                val (reason, detail) = s
+                val status = if (ran > 0) RunStatus.PARTIAL else if (reason != null) RunStatus.HELD_BACK else RunStatus.FAILED
+                ledger.finish(key, status, now, reason, detail, results)
             }
         }
         return when (finished) {
@@ -526,8 +520,9 @@ class AutomationEngine(
     /** A rule for one time has had it. It is paused and not deleted, so that the person sees what became of it and can use it again. */
     private fun spend(rule: AutomationRule) = setPaused(rule.id, true)
 
-    private fun holdReasonOf(kind: RunStatus): HoldReason? =
-        if (kind == RunStatus.HELD_BACK) HoldReason.POLICY_RESTRICTED else null
+    /** Nobody changed, paused or deleted [rule] since it began to run. One that runs once has paused itself ([spend]). */
+    private fun goesOn(rule: AutomationRule): Boolean =
+        rules[rule.id]?.let { it.fingerprint == rule.fingerprint && it.isApproved && (rule.once || !it.paused) } == true
 
     private fun hold(key: RunKey, reason: HoldReason, detail: String): RunOutcome =
         when (val done = ledger.finish(key, RunStatus.HELD_BACK, clock.nowMs(), reason, detail)) {

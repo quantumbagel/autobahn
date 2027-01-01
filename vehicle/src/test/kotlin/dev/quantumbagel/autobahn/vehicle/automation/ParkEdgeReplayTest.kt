@@ -5,6 +5,7 @@ import dev.quantumbagel.autobahn.vehicle.fixture
 import dev.quantumbagel.autobahn.vehicle.parkRule
 import dev.quantumbagel.autobahn.vehicle.policy.DrivingDecision
 import dev.quantumbagel.autobahn.vehicle.policy.DrivingReason
+import dev.quantumbagel.autobahn.vehicle.policy.LinkEvent
 import dev.quantumbagel.autobahn.vehicle.policy.ParkBasis
 import dev.quantumbagel.autobahn.vehicle.policy.UnknownCause
 import dev.quantumbagel.autobahn.vehicle.replay.ReplaySession
@@ -264,6 +265,29 @@ class ParkEdgeReplayTest {
             assertEquals(Outcome.HELD_BACK, it.outcome)
             assertEquals(HoldReason.POLICY_RESTRICTED, it.lastRun!!.holdReason)
         }
+    }
+
+    @Test
+    fun aRuleThatIsPausedOrWhoseCarLeftStopsAfterTheActionThatWasRunning() = runTest {
+        suspend fun run(once: Boolean = false, meanwhile: (ReplaySession) -> Unit): Pair<Int, RunRecord> {
+            lateinit var session: ReplaySession
+            var calls = 0
+            val executor = object : ActionExecutor {
+                override suspend fun execute(action: ActionSpec, context: ActionContext, position: ActionPosition): ActionResult {
+                    if (++calls == 1) meanwhile(session)
+                    return ActionResult.Done()
+                }
+            }
+            session = ReplaySession(fixture("moving-between-trigger-and-execution"), executor = executor, autoExecute = false)
+            val rule = parkRule(conditions = emptyList())
+            session.install(rule.copy(actions = rule.actions + rule.actions, once = once))
+            session.runTo("edge")
+            return calls to (session.engine.execute(session.pending.single()) as RunOutcome.Finished).record.also { assertEquals(it.status == RunStatus.PARTIAL, calls == 1) }
+        }
+        assertEquals(HoldReason.RULE_CHANGED, run { it.engine.pause("on-park") }.second.holdReason)
+        assertEquals(HoldReason.RULE_CHANGED, run { it.engine.delete("on-park") }.second.holdReason)
+        assertEquals(HoldReason.SESSION_ENDED, run { it.monitor.onLink(LinkEvent.SurfaceReleased("s1")) }.second.holdReason)
+        assertEquals("one that runs once pauses itself and still does all of it", RunStatus.EXECUTED, run(once = true) { }.second.status)
     }
 
     @Test
