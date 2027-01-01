@@ -107,6 +107,8 @@ private fun outcome(r: ConnectionRecord): String {
     return when {
         r.code == null -> stringResource(R.string.history_setup, after, sentence)
         r.expectedEnd -> stringResource(R.string.history_ended, after, sentence)
+        // The person, the car or the cable ended it, which was no fault, and until then nothing had been shown.
+        r.code?.failure == false -> stringResource(R.string.history_failed, r.code!!.code, after, stringResource(R.string.history_no_picture, sentence))
         else -> stringResource(R.string.history_failed, r.code!!.code, after, sentence)
     }
 }

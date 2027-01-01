@@ -14,6 +14,7 @@
     <string name="own_connected_cable">Your car is connected with a cable.</string>
     <string name="own_connected_wireless">Your car is connected without a cable.</string>
     <string name="own_connected_hidden">Your car is connected, but it shows its own screen now.</string>
+    <string name="own_connected_black">Your car is connected, but it hasn’t shown a picture yet.</string>
     <string name="own_connecting">Your car is just connecting.</string>
     <string name="own_reconnecting">The connection to your car dropped, and Autobahn is bringing it back.</string>
     <string name="own_not_connected">Your car isn’t connected.</string>

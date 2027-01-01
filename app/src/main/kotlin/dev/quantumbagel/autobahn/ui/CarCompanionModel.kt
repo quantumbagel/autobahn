@@ -5,6 +5,8 @@ import androidx.annotation.StringRes
 import dev.quantumbagel.autobahn.R
 import dev.quantumbagel.autobahn.car.service.Phase
 import dev.quantumbagel.autobahn.car.service.ProjectionState
+import dev.quantumbagel.autobahn.car.service.brokenAt
+import dev.quantumbagel.autobahn.car.service.stillBlack
 import dev.quantumbagel.autobahn.car.wireless.WirelessStage
 import dev.quantumbagel.autobahn.car.wireless.WirelessStatus
 import dev.quantumbagel.autobahn.carlink.CarScreenPresenter
@@ -35,12 +37,14 @@ internal data class CompanionSession(
     val fixes: List<String>,
     /** The car shows the picture and never turned touch on. */
     val touchOff: Boolean = false,
+    /** Connected, and the car hasn't shown a picture yet. */
+    val black: Boolean = false,
 )
 
 internal fun companionSession(state: ProjectionState): CompanionSession {
     val view = CarScreenPresenter.status(state)
     val gaveUp = (state.link as? LinkState.Ended)?.let { it.attempts > 0 } == true
-    val expected = !gaveUp && CarScreenPresenter.diagnosis(state)?.code in EXPECTED_ENDS
+    val expected = !gaveUp && state.brokenAt == null && CarScreenPresenter.diagnosis(state)?.code in EXPECTED_ENDS
     val touchOff = touchIsOff(state)
     // A drive can pass without a touch: that none came yet is no news.
     val silent = expected || (state.phase == Phase.PROJECTING && !touchOff)
@@ -50,6 +54,7 @@ internal fun companionSession(state: ProjectionState): CompanionSession {
         view.reason.takeUnless { silent },
         if (silent) emptyList() else view.fixes,
         touchOff,
+        state.stillBlack,
     )
 }
 
@@ -84,14 +89,14 @@ internal fun companionStatus(link: CompanionLink, phase: Phase, transport: Compa
 
 /** What is happening while the car shows no picture of ours, or null when the status line says it all. */
 @StringRes
-internal fun companionDetail(link: CompanionLink, phase: Phase, wireless: WirelessStatus): Int? = when (link) {
-    CompanionLink.CONNECTING -> if (wireless.active) wirelessDetail(wireless, phase) else when (phase) {
+internal fun companionDetail(link: CompanionLink, phase: Phase, wireless: WirelessStatus, black: Boolean = false): Int? = when (link) {
+    CompanionLink.CONNECTING -> if (wireless.active) wirelessDetail(wireless, phase, black) else when (phase) {
         Phase.WAITING_FOR_CAR -> R.string.car_phase_waiting_detail
         Phase.ASKING_PERMISSION -> R.string.projection_usb_wait
         else -> R.string.car_phase_connecting_detail
     }
 
-    CompanionLink.WAITING -> R.string.car_phase_car_screen_detail
+    CompanionLink.WAITING -> if (black) R.string.car_black_next else R.string.car_phase_car_screen_detail
     CompanionLink.STOPPING -> R.string.car_phase_stopping_detail
     CompanionLink.NONE, CompanionLink.CONNECTED, CompanionLink.RECONNECTING -> null
 }
@@ -101,12 +106,15 @@ internal data class CompanionWords(@param:StringRes val status: Int, @param:Stri
 
 /**
  * What the page says about the connection, once. [companionStatus] and [companionDetail] say it in two lines, for a panel
- * that has no other sign of it. While stopping, the microphone line stays until the microphone is really closed.
+ * that has no other sign of it. [black]: connected without a picture so far, and [lasts]: for longer than a car needs for its first. While stopping, the microphone line stays until the microphone is really closed.
  */
 internal fun companionWords(
-    link: CompanionLink, phase: Phase, transport: CompanionTransport, wireless: WirelessStatus,
+    link: CompanionLink, phase: Phase, transport: CompanionTransport, wireless: WirelessStatus, black: Boolean = false, lasts: Boolean = black,
 ): CompanionWords = when {
     link == CompanionLink.NONE -> CompanionWords(R.string.car_companion_none)
+    black && !lasts -> CompanionWords(R.string.car_phase_connecting)
+    black && link == CompanionLink.WAITING -> CompanionWords(R.string.car_black, R.string.car_black_next)
+    black && link == CompanionLink.CONNECTED -> CompanionWords(R.string.car_black, R.string.car_black_stays)
     link == CompanionLink.WAITING -> CompanionWords(R.string.car_phase_car_screen_detail)
     link != CompanionLink.CONNECTING -> CompanionWords(companionStatus(link, phase, transport))
     // Android may ask here, so it is more than a step to wait for.

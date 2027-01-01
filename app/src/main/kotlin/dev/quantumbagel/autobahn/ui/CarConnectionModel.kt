@@ -3,9 +3,11 @@ package dev.quantumbagel.autobahn.ui
 
 import androidx.annotation.StringRes
 import dev.quantumbagel.autobahn.R
+import dev.quantumbagel.autobahn.car.service.ConnectionStep
 import dev.quantumbagel.autobahn.car.service.ForegroundRefusal
 import dev.quantumbagel.autobahn.car.service.Phase
 import dev.quantumbagel.autobahn.car.service.ProjectionState
+import dev.quantumbagel.autobahn.car.service.brokenAt
 import dev.quantumbagel.autobahn.car.usb.PreflightFacts
 import dev.quantumbagel.autobahn.car.usb.UsbExplainer
 import dev.quantumbagel.autobahn.car.usb.UsbObservation
@@ -15,6 +17,7 @@ import dev.quantumbagel.autobahn.carlink.CarStatus
 import dev.quantumbagel.autobahn.link.state.Cause
 import dev.quantumbagel.autobahn.link.state.DiagnosisCode
 import dev.quantumbagel.autobahn.link.state.LinkState
+import dev.quantumbagel.autobahn.link.state.SessionStage
 
 /** What USB shows while no car is connected. */
 internal enum class Cable {
@@ -86,13 +89,13 @@ internal fun foundNoCar(state: ProjectionState): Boolean {
 private fun startRefused(state: ProjectionState): Boolean =
     state.explanation != null && ForegroundRefusal.entries.any { UsbExplainer.foregroundRefused(it) == state.explanation }
 
-/** The person or the car ended it, or the cable was pulled: nothing failed. */
+/** The person or the car ended it, or the cable was pulled, after a picture or before the car was reached: nothing failed. */
 internal fun endedAsExpected(state: ProjectionState): Boolean {
     val end = state.link as? LinkState.Ended ?: return false
     val code = end.diagnosis.code
     // A start that Android refused afterwards explains itself with a code of its own.
     val said = state.explanation?.code
-    return !code.failure && end.attempts == 0 && state.outputProblem == null && (said == null || said == code.code)
+    return !code.failure && end.attempts == 0 && state.brokenAt == null && (said == null || said == code.code)
 }
 
 /**
@@ -111,8 +114,41 @@ internal fun ownStep(code: String?, noCar: Boolean, cable: Cable?): Int? = when 
     noCar -> R.string.car_usb_no_car_step
     // Access was refused before the connection was opened, so it can be asked for again without a fresh plug-in.
     code == DiagnosisCode.PERMISSION_DENIED.code && cable == Cable.ASKS -> R.string.car_usb_allow
-    code == DiagnosisCode.FRAMES_NOT_ACKNOWLEDGED.code && cable == Cable.USED -> R.string.car_usb_used
     else -> null
+}
+
+/**
+ * The stream ended without a word and no car is plugged in anymore. It may have hung up, or somebody pulled the cable: both look the
+ * same from here, so neither is blamed. A black screen is told as one whatever ended it.
+ */
+internal fun hungUpOrUnplugged(state: ProjectionState, cable: Cable?): Boolean {
+    val end = (state.link as? LinkState.Ended)?.diagnosis ?: return false
+    val before = end.stage?.let { it < SessionStage.DISPLAY } == true
+    return end.code == DiagnosisCode.DETACHED && before && state.brokenAt != null && cable == Cable.NONE
+}
+
+/** What the connection's card offers to press. */
+internal enum class Way { CONNECT, TRY_AGAIN, CERTIFICATE, REPORT }
+
+/** [main] is the one green button of the page; null when something below the card has it. */
+internal data class Ways(val main: Way? = null, val other: Way? = null)
+
+/**
+ * The way on without a connection. [broken]: where the last one stopped. [refused]: over the certificate. [certificate]: there is one
+ * that can be used. [retry]: trying again can lead somewhere without plugging in anew. [wireless]: it was tried over wireless, which has
+ * its own Try again below.
+ */
+internal fun waysOn(broken: ConnectionStep?, refused: Boolean, certificate: Boolean, cable: Cable?, retry: Boolean, wireless: Boolean, noCar: Boolean): Ways {
+    val report = Way.REPORT.takeUnless { noCar }
+    return when {
+        broken == null -> Ways(Way.CONNECT.takeIf { certificate && cable?.connects == true && !wireless })
+        refused -> Ways(Way.CERTIFICATE, report)
+        wireless || !certificate -> Ways(other = report)
+        // The car has to be plugged in anew, and the card says so.
+        broken == ConnectionStep.CABLE && cable == Cable.USED -> Ways(other = report)
+        broken == ConnectionStep.CABLE || broken == ConnectionStep.HELLO && retry -> Ways(Way.TRY_AGAIN, report)
+        else -> Ways(report, Way.TRY_AGAIN.takeIf { retry })
+    }
 }
 
 /** The key the connected car's settings are kept under, also for a car that gave no name; null while neither is known. */

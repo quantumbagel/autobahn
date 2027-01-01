@@ -33,6 +33,9 @@ What's in each version, for the people who install it. The [README](README.md) t
 - The assistant's text field has no second microphone anymore. The one on the edge is right beside it.
 - Back from "Report a problem" takes you to the page you came from.
 - After you open an app with the car's knob, the next turn moves on from there. It used to get stuck.
+- When a car connection fails, the line on the Car page stays green up to the step that stopped it. It says what worked
+  and what to do next, also when the car just hangs up or its screen stays black.
+- Report a problem has the details of every failed connection now. Autobahn remembers the last 50.
 - When your phone runs out of memory, Autobahn closes the apps you can't see and keeps the ones you can. A phone with
   3 GB never runs hidden ones, except for what guides you or plays. They load again when you go back to them.
 
@@ -66,6 +69,8 @@ What's in each version, for the people who install it. The [README](README.md) t
 
 ### Fixed in the car
 
+- Autobahn no longer turns away a car that asks for a newer version of the connection. It offers the one it knows.
+- If your car says that your certificate has expired, Autobahn tells you so.
 - You now hear answers in cars that pause their own sound but won't lower it.
 - Interrupting an answer no longer risks ending the connection, and the next answer isn't cut off.
 - If your car switches off its touch while you're holding something, that touch ends instead of getting stuck.

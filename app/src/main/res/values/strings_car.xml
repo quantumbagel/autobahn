@@ -20,7 +20,7 @@
     <string name="car_usb_no_car">No car found</string>
     <string name="car_usb_no_car_detail">Android doesn\'t see a car on USB.</string>
     <string name="car_usb_no_car_step">Try your car\'s phone projection port. Some ports only charge.</string>
-    <string name="car_usb_allow">Tap Connect via USB, then Allow.</string>
+    <string name="car_usb_allow">Tap Try again, then Allow.</string>
     <string name="car_touch_off">Your car hasn\'t turned on touch. Stop, then connect again.</string>
     <string name="car_phase_waiting">Looking for your car</string>
     <string name="car_phase_waiting_detail">Waiting for Android to share the USB connection.</string>
@@ -29,6 +29,23 @@
     <string name="car_phase_connecting_detail">Setting up your car display.</string>
     <string name="car_phase_car_screen">Connected. Waiting for your car to switch back.</string>
     <string name="car_phase_car_screen_detail">Your car is showing its own screen, such as the camera or radio.</string>
+    <!-- Connected, and the car's screen has stayed black since. The last one is for a car that did switch to us. -->
+    <string name="car_black">Connected, but no picture yet</string>
+    <string name="car_black_worked">Your car took the certificate.</string>
+    <string name="car_black_next">Open Android Auto on your car\'s screen.</string>
+    <string name="car_black_stays">If it stays black, stop it and send us the report.</string>
+    <string name="car_broke_off">The connection broke off</string>
+    <string name="car_broke_off_detail">Your car hung up, or the cable came out.</string>
+    <!-- The steps under the line from phone to car, as short as can be. Then what a screen reader says for one. -->
+    <string name="car_step_cable">Cable</string>
+    <string name="car_step_wireless">Wireless</string>
+    <string name="car_step_hello">Hello</string>
+    <string name="car_step_certificate">Certificate</string>
+    <string name="car_step_picture">Picture</string>
+    <string name="car_step_worked">%1$s: worked</string>
+    <string name="car_step_broke">%1$s: stopped here</string>
+    <string name="car_step_ahead">%1$s: not reached</string>
+    <string name="car_try_certificate">Try another certificate</string>
     <string name="car_phase_reconnecting">Reconnecting</string>
     <string name="car_phase_stopping">Disconnecting</string>
     <string name="car_phase_stopping_detail">Closing the car display, microphone and audio.</string>

@@ -236,11 +236,11 @@ private fun CarRow(container: AppContainer, onOpen: () -> Unit) {
             .clickable(role = Role.Button, onClick = onOpen).padding(Dash.space4),
         Arrangement.spacedBy(Dash.space3), Alignment.CenterHorizontally,
     ) {
-        CarLink(link.done, link.there, Modifier.padding(top = Dash.space1))
+        CarLink(link.done, link.there, Modifier.padding(top = Dash.space1), broken = link.broken != null)
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
             Text(stringResource(SettingsLabels.title(SettingsPage.CAR_SCREEN)), color = palette.onSurface.toColor(), style = MaterialTheme.typography.titleLarge)
             Text(
-                stringResource(if (link.done >= 1f) R.string.car_connected_now else if (link.done > 0f) R.string.car_phase_connecting else R.string.car_phase_idle),
+                stringResource(if (link.done >= 1f) R.string.car_connected_now else if (link.done > 0f && link.broken == null) R.string.car_phase_connecting else R.string.car_phase_idle),
                 color = palette.onSurfaceMuted.toColor(), style = MaterialTheme.typography.bodyMedium,
             )
         }

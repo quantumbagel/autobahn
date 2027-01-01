@@ -97,7 +97,7 @@ fun CarCompanion(
     val stoppable = link != CompanionLink.NONE && (transport != CompanionTransport.SIMULATED || onStopSimulated != null)
     val stop = rememberStopCheck(link)
     val title = stringResource(R.string.car_companion_title)
-    val words = companionWords(link, session.phase, transport, wireless)
+    val words = companionWords(link, session.phase, transport, wireless, session.black, lasting(session.black))
     val lines = listOfNotNull(words.step, R.string.car_touch_off.takeIf { session.touchOff }).map { stringResource(it) }
     val find: () -> Unit = {
         val idle = !container.carSources.value.state.value.link.isLive && !WirelessProjection.state.value.active

@@ -37,6 +37,8 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
@@ -193,9 +195,31 @@ internal fun FromTo(@DrawableRes from: Int, @DrawableRes to: Int, modifier: Modi
     }
 }
 
-/** The phone and the car's display, and the line between them: [done] from 0 (only dashes) to 1 (one solid line). [there]: there is a car to draw in ink. */
+/** How a [Milestone] went. */
+internal enum class Went { WORKED, BROKE, AHEAD }
+
+/** One named step under a [CarLink]: a check where it worked and a cross where it broke, so the color only underlines it. [said] is for a screen reader. */
 @Composable
-internal fun CarLink(done: Float, there: Boolean, modifier: Modifier = Modifier) {
+internal fun Milestone(name: String, went: Went, said: String) {
+    val p = LocalPalette.current
+    val mark = when (went) {
+        Went.WORKED -> R.drawable.ic_check to p.accent
+        Went.BROKE -> R.drawable.ic_close to p.warning
+        Went.AHEAD -> null
+    }
+    Row(Modifier.clearAndSetSemantics { contentDescription = said }, Arrangement.spacedBy(Dash.space1), Alignment.CenterVertically) {
+        mark?.let { (icon, ink) -> Icon(painterResource(icon), contentDescription = null, Modifier.size(18.dp), ink.toColor()) }
+        val ink = if (went == Went.WORKED) p.onSurface else if (went == Went.BROKE) p.warning else p.onSurfaceMuted
+        Text(name, color = ink.toColor(), style = MaterialTheme.typography.labelLarge)
+    }
+}
+
+/**
+ * The phone and the car's display, and the line between them: [done] from 0 (only dashes) to 1 (one solid line). [there]: there is a car
+ * to draw in ink. [broken]: it came as far as [done] and stopped there, which a cross says too.
+ */
+@Composable
+internal fun CarLink(done: Float, there: Boolean, modifier: Modifier = Modifier, broken: Boolean = false) {
     val p = LocalPalette.current
     val ink = p.onSurface.toColor()
     val car = (if (there) p.onSurface else p.control).toColor()
@@ -204,7 +228,13 @@ internal fun CarLink(done: Float, there: Boolean, modifier: Modifier = Modifier)
             Box(Modifier.fillMaxWidth().height(4.dp).clip(RoundedCornerShape(2.dp)).background(ink))
         }
         Spacer(Modifier.width(Dash.space3))
-        RoadLine(done, Modifier.weight(1f, fill = false).widthIn(max = 150.dp), if (there) ink else p.lane.toColor())
+        if (broken) Row(Modifier.weight(1f, fill = false).widthIn(max = 150.dp), Arrangement.spacedBy(Dash.space2), Alignment.CenterVertically) {
+            if (done > 0f) RoadLine(1f, Modifier.weight(done))
+            Box(Modifier.size(30.dp).clip(RoundedCornerShape(10.dp)).background(p.warning.toColor()), Alignment.Center) {
+                Icon(painterResource(R.drawable.ic_close), contentDescription = null, Modifier.size(20.dp), p.surface.toColor())
+            }
+            if (done < 1f) RoadLine(0f, Modifier.weight(1f - done))
+        } else RoadLine(done, Modifier.weight(1f, fill = false).widthIn(max = 150.dp), if (there) ink else p.lane.toColor())
         Spacer(Modifier.width(Dash.space3))
         Row(Modifier.size(128.dp, 70.dp).border(3.dp, car, RoundedCornerShape(11.dp)).padding(7.dp), Arrangement.spacedBy(4.dp)) {
             Box(Modifier.width(4.dp).fillMaxHeight().clip(RoundedCornerShape(2.dp)).background(car))

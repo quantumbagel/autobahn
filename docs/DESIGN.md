@@ -22,7 +22,8 @@ the knob's ring use a darker green by day, because the bright one can't be read 
 The road line is our own sign. Dashes are what's still ahead, and green is what's done. Use it only where things are
 joined or follow each other:
 
-- your phone and your car, on the Car page and at the top of Settings
+- your phone and your car, on the Car page and at the top of Settings. If a connection fails, what worked stays green and
+  a cross stands where it stopped, until the next try
 - the steps of a setup, and how much of Setup is done
 - what starts an automation, and what it does
 - the words Talk has heard so far

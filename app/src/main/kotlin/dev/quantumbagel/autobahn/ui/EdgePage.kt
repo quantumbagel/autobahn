@@ -280,7 +280,7 @@ internal fun ConnectionLine(container: AppContainer) {
     val phase: Phase = projection.phase
     val session = companionSession(projection)
     val link = companionLink(phase, wireless.active)
-    val detail = connectionDetail(link, phase, wireless, session.reason)?.let { stringResource(it) } ?: session.reason
+    val detail = connectionDetail(link, phase, wireless, session.reason, session.black)?.let { stringResource(it) } ?: session.reason
     for (line in listOfNotNull(load?.let { stringResource(it) }, detail)) Text(
         line, Modifier.padding(horizontal = Dash.space4, vertical = Dash.space2), style = MaterialTheme.typography.bodyMedium,
         color = LocalPalette.current.onSurfaceMuted.toColor(),
@@ -358,8 +358,8 @@ internal fun bannerAvailability(enabled: Boolean, granted: Boolean): BannerAvail
  * session's own explanation, is the one to show, if there is one. "Connecting" is not explained: the status line says it.
  */
 @StringRes
-internal fun connectionDetail(link: CompanionLink, phase: Phase, wireless: WirelessStatus, reason: String?): Int? = when {
-    link != CompanionLink.NONE -> companionDetail(link, phase, wireless)
+internal fun connectionDetail(link: CompanionLink, phase: Phase, wireless: WirelessStatus, reason: String?, black: Boolean = false): Int? = when {
+    link != CompanionLink.NONE -> companionDetail(link, phase, wireless, black)
     wireless.failure == WirelessStage.SESSION && wireless.problem == null && reason != null -> null
     else -> wirelessDetail(wireless, phase)
 }.takeUnless { it == R.string.car_phase_connecting_detail }

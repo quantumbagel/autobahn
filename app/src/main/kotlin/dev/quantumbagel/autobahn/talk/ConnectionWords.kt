@@ -12,7 +12,7 @@ import dev.quantumbagel.autobahn.link.state.DiagnosisCode
 /** The car connection as somebody would say it: what happened and what helps, without a code or a word of the protocol. */
 internal object ConnectionWords {
     @StringRes
-    fun now(phase: Phase, wireless: Boolean): Int = when (phase) {
+    fun now(phase: Phase, wireless: Boolean, black: Boolean = false): Int = if (black) R.string.own_connected_black else when (phase) {
         Phase.PROJECTING -> if (wireless) R.string.own_connected_wireless else R.string.own_connected_cable
         Phase.WAITING_FOR_CAR_SCREEN -> R.string.own_connected_hidden
         Phase.RECONNECTING -> R.string.own_reconnecting

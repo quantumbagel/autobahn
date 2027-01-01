@@ -17,6 +17,7 @@ import dev.quantumbagel.autobahn.car.history.ConnectionHistory
 import dev.quantumbagel.autobahn.car.history.Reached
 import dev.quantumbagel.autobahn.car.output.Load
 import dev.quantumbagel.autobahn.car.service.Phase
+import dev.quantumbagel.autobahn.car.service.stillBlack
 import dev.quantumbagel.autobahn.car.wireless.WirelessProjection
 import dev.quantumbagel.autobahn.carlink.CarSource
 import dev.quantumbagel.autobahn.carlink.loadLine
@@ -134,7 +135,8 @@ internal class OwnAutobahn(
     // ------------------------------------------------------------------ the connection
 
     override suspend fun status(): OwnStatus {
-        val phase = source().state.value.phase
+        val now = source().state.value
+        val phase = now.phase
         val last = withContext(Dispatchers.IO) { ConnectionHistory.of(context).let { it.load(); it.records.value.firstOrNull() } }
         val age = last?.let { now() - it.startedAt - it.durationMs }
         val end = if (last == null || age !in 0..LATELY_MS) null else context.getString(
@@ -142,7 +144,7 @@ internal class OwnAutobahn(
         )
         return OwnStatus(
             connected = phase == Phase.PROJECTING || phase == Phase.WAITING_FOR_CAR_SCREEN,
-            connection = context.getString(ConnectionWords.now(phase, WirelessProjection.state.value.active)),
+            connection = context.getString(ConnectionWords.now(phase, WirelessProjection.state.value.active, now.stillBlack)),
             // What is held back is known only while there is a car. How warm the phone is, Android says at any time.
             lastEnd = end, load = (loadLine(load()) ?: R.string.own_warm.takeIf { warm() })?.let(context::getString),
         )

@@ -15,6 +15,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -60,8 +61,10 @@ import dev.quantumbagel.autobahn.R
 import dev.quantumbagel.autobahn.app.AppContainer
 import dev.quantumbagel.autobahn.car.CarProjection
 import dev.quantumbagel.autobahn.car.identity.IdentityStatus
+import dev.quantumbagel.autobahn.car.service.ConnectionStep
 import dev.quantumbagel.autobahn.car.service.Phase
 import dev.quantumbagel.autobahn.car.service.ProjectionState
+import dev.quantumbagel.autobahn.car.service.stillBlack
 import dev.quantumbagel.autobahn.car.usb.CarPreflight
 import dev.quantumbagel.autobahn.car.usb.PreflightFacts
 import dev.quantumbagel.autobahn.car.usb.PreflightLine
@@ -84,6 +87,7 @@ import dev.quantumbagel.autobahn.drive.CarDataLine
 import dev.quantumbagel.autobahn.drive.CarDataPresenter
 import dev.quantumbagel.autobahn.drive.GearDeliveryView
 import dev.quantumbagel.autobahn.home.CarScreenIntent
+import dev.quantumbagel.autobahn.link.state.Cause
 import dev.quantumbagel.autobahn.link.state.DiagnosisCode
 import dev.quantumbagel.autobahn.link.state.LinkState
 import dev.quantumbagel.autobahn.onboarding.rememberNotificationPermission
@@ -140,7 +144,7 @@ fun CarScreenContent(container: AppContainer, onReport: () -> Unit, onOpenAppWin
     val known by remember(context) { WirelessProjection.known(context) }.cars.collectAsState()
 
     // USB checks and advice do not apply while choosing a wireless car or bringing up its link.
-    val usb = if (!live && wirelessStatus == null && !picking) usbNow(phase) else null
+    val usb = if (!live && wirelessStatus == null && !picking && !source.simulated) usbNow(phase) else null
     val cable = usb?.let { Cable.of(it.facts, used = carriedASession(projection.usb) && !it.fresh) }
 
     // How this car's gear is treated, re-read on every vehicle frame (once a second): the hold changes with time. Kept
@@ -161,9 +165,17 @@ fun CarScreenContent(container: AppContainer, onReport: () -> Unit, onOpenAppWin
     val told = wirelessStatus == null || wirelessStatus.failure == WirelessStage.SESSION
     var replaced by remember(projection.generation) { mutableStateOf(false) }
     val refused = told && !connecting && !replaced &&
-            CarScreenPresenter.diagnosis(projection)?.code == DiagnosisCode.IDENTITY_REJECTED.code
-    // One main action on the page: a certificate that is missing or was refused, else the cable that is in, else a wireless car.
-    val usbMain = certificate == true && !refused && cable?.connects == true
+            (projection.link as? LinkState.Ended)?.diagnosis?.let {
+                // Without an encryption both know, nobody looked at the certificate.
+                it.code == DiagnosisCode.IDENTITY_REJECTED && it.cause?.what != Cause.What.TLS_FAILED_HERE
+            } == true
+    val noCar = foundNoCar(projection)
+    // One main action on the page: what the last connection stopped at, else the cable that is in, else a wireless car.
+    val ways = if (connecting) Ways() else waysOn(
+        brokenAt(projection, wirelessStatus).takeUnless { replaced }, refused, certificate == true, cable,
+        retry = cable?.connects == true || source.simulated, wireless = wirelessStatus != null, noCar,
+    )
+    val choosing = remember { mutableStateOf(false) }
     val find = {
         notifications.askThen {
             if (picker.value == null && !WirelessProjection.state.value.active && !source.state.value.link.isLive) {
@@ -174,13 +186,22 @@ fun CarScreenContent(container: AppContainer, onReport: () -> Unit, onOpenAppWin
 
     SectionTitle(stringResource(R.string.car_link_title))
     if (!picking) {
-        ConnectionStatus(projection, wirelessStatus, source.simulated, certificate, cable, wirelessCar = known.isNotEmpty()) {
+        ConnectionStatus(projection, wirelessStatus, source.simulated, certificate, cable, wirelessCar = known.isNotEmpty(), replaced) {
             if (connecting) StopButton(phase, wireless.active) {
                 // Read now: a cable can replace a simulated session at any moment.
                 if (container.carSources.value.simulated) container.developer?.stopSimulated?.invoke()
                 else CarProjection.stop(context)
-            } else if (usbMain) {
-                PrimaryButton(stringResource(R.string.car_find), onClick = find, modifier = Modifier.fillMaxWidth(), icon = R.drawable.ic_cable)
+            } else if (ways != Ways()) Column(verticalArrangement = Arrangement.spacedBy(Dash.space2)) {
+                val go: (Way) -> Unit = {
+                    when (it) {
+                        Way.CONNECT, Way.TRY_AGAIN -> find()
+                        Way.CERTIFICATE -> choosing.value = true
+                        Way.REPORT -> onReport()
+                    }
+                }
+                // While a certificate is picked below, the green button is there.
+                ways.main?.let { WayButton(it, main = !choosing.value, go) }
+                ways.other?.let { WayButton(it, main = false, go) }
             }
         }
         if (connecting && wireless.active) CableOffer()
@@ -197,16 +218,17 @@ fun CarScreenContent(container: AppContainer, onReport: () -> Unit, onOpenAppWin
     }
     if (canChoose) {
         WirelessSetup(
-            container, picker, retry = wirelessStatus != null && !refused, main = !usbMain && !refused,
+            container, picker, retry = wirelessStatus != null && !refused, main = ways.main == null && certificate == true,
             problem = wirelessStatus?.problem, tried = tried,
         )
     }
     if (certificate == true && !connecting && !picking) {
         ConnectionHelp(
-            usb?.lines.orEmpty(), if (told) otherSteps(projection, cable) else emptyList(), onFind = find.takeUnless { usbMain },
+            usb?.lines.orEmpty(), if (told && !replaced) otherSteps(projection, cable) else emptyList(),
+            onFind = find.takeUnless { ways.main == Way.CONNECT || Way.TRY_AGAIN in listOf(ways.main, ways.other) },
         )
     }
-    CertificateSetup(container, refused = refused, onStored = { replaced = true })
+    CertificateSetup(container, choosing, onStored = { replaced = true })
 
     val appWindows by container.windows.mode.collectAsState()
     if (appWindows !is ModeState.On) AppWindowsRow(appWindows, onOpenAppWindows)
@@ -252,16 +274,62 @@ private fun usbNow(phase: Phase): UsbNow? {
     return now
 }
 
-/** The phone, the car and the line between them, with a headline and at most two sentences a screen reader says when they change, and what to press. */
 @Composable
-private fun ConnectionCard(link: LinkLook, title: String, lines: List<String>, warning: Boolean = false, action: @Composable () -> Unit = {}) {
+private fun WayButton(way: Way, main: Boolean, onPress: (Way) -> Unit) {
+    val (text, icon) = when (way) {
+        Way.CONNECT -> R.string.car_find to R.drawable.ic_cable
+        Way.TRY_AGAIN -> R.string.projection_retry to null
+        Way.CERTIFICATE -> R.string.car_try_certificate to null
+        Way.REPORT -> R.string.report_title to null
+    }
+    if (main) PrimaryButton(stringResource(text), { onPress(way) }, Modifier.fillMaxWidth(), icon = icon)
+    else SecondaryButton(stringResource(text), { onPress(way) }, Modifier.fillMaxWidth(), icon = icon)
+}
+
+/**
+ * The steps of the connection under the line. What lies before [open] worked, and [open] itself is where it broke, or what is still to
+ * come. Null: all of it worked.
+ */
+@Composable
+private fun Milestones(open: ConnectionStep?, broken: Boolean, wireless: Boolean) {
+    FlowRow(Modifier.fillMaxWidth(), Arrangement.SpaceBetween, Arrangement.spacedBy(Dash.space1)) {
+        ConnectionStep.entries.forEach { step ->
+            val name = stringResource(
+                when (step) {
+                    ConnectionStep.CABLE -> if (wireless) R.string.car_step_wireless else R.string.car_step_cable
+                    ConnectionStep.HELLO -> R.string.car_step_hello
+                    ConnectionStep.CERTIFICATE -> R.string.car_step_certificate
+                    ConnectionStep.PICTURE -> R.string.car_step_picture
+                },
+            )
+            val went = if (open == null || step < open) Went.WORKED else if (step == open && broken) Went.BROKE else Went.AHEAD
+            val said = when (went) {
+                Went.WORKED -> R.string.car_step_worked
+                Went.BROKE -> R.string.car_step_broke
+                Went.AHEAD -> R.string.car_step_ahead
+            }
+            Milestone(name, went, stringResource(said, name))
+        }
+    }
+}
+
+/**
+ * The phone, the car and the line between them, with a headline and at most two sentences a screen reader says when they change, and what
+ * to press. [next]: what the person can do, after what happened in [lines]. [steps] stand right under the line.
+ */
+@Composable
+private fun ConnectionCard(
+    link: LinkLook, title: String, lines: List<String>, warning: Boolean = false, next: String? = null, steps: (@Composable () -> Unit)? = null,
+    action: @Composable () -> Unit = {},
+) {
     val palette = LocalPalette.current
     CompositionLocalProvider(LocalOnPaper provides true) {
         Column(
             Modifier.fillMaxWidth().clip(Dash.group).background(palette.surface.toColor()).edged(Dash.group).padding(Dash.space4),
             verticalArrangement = Arrangement.spacedBy(Dash.space4), horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            CarLink(link.done, link.there, Modifier.padding(top = Dash.space1))
+            CarLink(link.done, link.there, Modifier.padding(top = Dash.space1), broken = link.broken != null)
+            steps?.invoke()
             Column(
                 Modifier.semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Polite },
                 verticalArrangement = Arrangement.spacedBy(Dash.space1), horizontalAlignment = Alignment.CenterHorizontally,
@@ -273,6 +341,7 @@ private fun ConnectionCard(link: LinkLook, title: String, lines: List<String>, w
                     Text(title, color = palette.onSurface.toColor(), textAlign = TextAlign.Center, style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold))
                 }
                 lines.forEach { Text(it, textAlign = TextAlign.Center, style = MaterialTheme.typography.bodyMedium, color = palette.onSurfaceMuted.toColor()) }
+                next?.let { Text(it, Modifier.padding(top = Dash.space1), palette.onSurface.toColor(), textAlign = TextAlign.Center, style = MaterialTheme.typography.bodyLarge) }
             }
             action()
         }
@@ -281,7 +350,8 @@ private fun ConnectionCard(link: LinkLook, title: String, lines: List<String>, w
 
 /**
  * What the connection is doing, or what went wrong with the one thing to do next. [cable] is null while it is not looked
- * at. [wirelessCar]: a car can be connected to over wireless with one tap.
+ * at. [wirelessCar]: a car can be connected to over wireless with one tap. [replaced]: there is another certificate since the last
+ * connection ended, so what that one stopped at is over.
  */
 @Composable
 private fun ConnectionStatus(
@@ -291,19 +361,32 @@ private fun ConnectionStatus(
     certificate: Boolean?,
     cable: Cable?,
     wirelessCar: Boolean,
+    replaced: Boolean,
     action: @Composable () -> Unit,
 ) {
-    val link = linkLook(projection, wireless, certificate)
+    val link = linkLook(projection, wireless, certificate).let { if (replaced && it.broken != null) it.copy(done = 0f, broken = null) else it }
     val view = CarScreenPresenter.status(projection)
     val failure = CarScreenPresenter.diagnosis(projection)
     val setup = wireless?.let { wirelessDetail(it, projection.phase) }
     // A session that failed explains itself better than the setup step it was.
     val session = wireless?.active == false && wireless.failure == WirelessStage.SESSION && wireless.problem == null && view.reason != null
     val live = projection.link.isLive
+    val black = projection.stillBlack
+    val stays = lasting(black)
+    val steps: (@Composable () -> Unit)? = link.broken?.let { { Milestones(it, broken = true, wireless != null) } }
     when {
+        stays -> ConnectionCard(
+            link.copy(done = upTo(ConnectionStep.PICTURE)), stringResource(R.string.car_black), listOf(stringResource(R.string.car_black_worked)),
+            next = stringResource(if (projection.phase == Phase.PROJECTING) R.string.car_black_stays else R.string.car_black_next),
+            steps = { Milestones(ConnectionStep.PICTURE, broken = false, wireless != null) }, action = action,
+        )
+
+        // The car is about to switch to us. It usually takes a moment.
+        black -> ConnectionCard(link, stringResource(R.string.car_phase_connecting), emptyList(), action = action)
+
         wireless != null && setup != null && !session -> ConnectionCard(
             link, stringResource(if (wireless.active) R.string.car_phase_connecting else R.string.car_wireless_failed),
-            listOf(stringResource(setup)), warning = !wireless.active, action = action,
+            listOf(stringResource(setup)), steps = steps, action = action,
         )
 
         live || wireless?.active == true -> {
@@ -321,17 +404,29 @@ private fun ConnectionStatus(
                 view.headline == CarHeadline.DISCONNECTING -> R.string.car_phase_stopping_detail
                 else -> null
             }
-            ConnectionCard(link, stringResource(title), listOfNotNull(line?.let { stringResource(it) }), warning = touchOff, action = action)
+            ConnectionCard(
+                link, stringResource(title), listOfNotNull(line?.let { stringResource(it) }), warning = touchOff,
+                steps = if (projection.phase == Phase.PROJECTING) { { Milestones(null, broken = false, wireless != null) } } else null, action = action,
+            )
         }
 
-        view.reason != null && !endedAsExpected(projection) -> {
+        view.reason != null && !endedAsExpected(projection) && !replaced -> {
             val noCar = foundNoCar(projection)
             val step = ownStep(failure?.code, noCar, cable)?.let { stringResource(it) }
                 ?: view.fixes.firstOrNull() ?: cable?.let { stringResource(cableStep(it)) }
-            ConnectionCard(
-                link, if (noCar) stringResource(R.string.car_usb_no_car) else failure?.title ?: stringResource(R.string.car_phase_ended),
-                listOfNotNull(if (noCar) stringResource(R.string.car_usb_no_car_detail) else view.reason, step), warning = true, action = action,
-            )
+            // The car's own words for a stream that ended hold only while the car is still plugged in.
+            val either = hungUpOrUnplugged(projection, cable)
+            val title = when {
+                noCar -> stringResource(R.string.car_usb_no_car)
+                either -> stringResource(R.string.car_broke_off)
+                else -> failure?.title ?: stringResource(R.string.car_phase_ended)
+            }
+            val reason = when {
+                noCar -> stringResource(R.string.car_usb_no_car_detail)
+                either -> stringResource(R.string.car_broke_off_detail)
+                else -> failure?.worked ?: view.reason
+            }
+            ConnectionCard(link, title, listOfNotNull(reason), warning = link.broken == null, next = step, steps = steps, action = action)
         }
 
         else -> {
@@ -383,7 +478,7 @@ private fun carDataProblem(g: GearExplanation): CarDataLine? =
 
 /**
  * Why nothing may happen when a car is plugged in: other apps, ports and Android's question, with what [more] a failure
- * advised. [onFind] null: Connect via USB is already the page's main action.
+ * advised. [onFind] null: the connection's card already offers to look for the car.
  */
 @Composable
 private fun ConnectionHelp(lines: List<PreflightLine>, more: List<String>, onFind: (() -> Unit)?) {

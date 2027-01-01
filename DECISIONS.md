@@ -116,6 +116,12 @@ Somebody who can run code inside Autobahn could use the key, though not copy it 
 Wireless never starts by itself. You choose the car and approve the network. If you plug in a cable while wireless is
 running, Autobahn asks before it switches.
 
+A car that asks for a newer protocol than we know gets the newest we do, and can say no itself. We used to refuse it
+before it could.
+
+A connection that showed no picture counts as failed, even if you stopped it or the car just hung up. A first try in a
+car is hard to repeat, so the report has the details of each one.
+
 The picture starts when the car asks for it, and pauses while the car shows something else. There's no time limit for
 that, because a car may show its camera or radio for as long as it likes.
 

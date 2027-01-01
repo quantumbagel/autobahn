@@ -7,6 +7,8 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
@@ -20,6 +22,8 @@ import androidx.compose.material3.OutlinedSecureTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -66,11 +70,11 @@ private enum class ImportWay { PKCS12, PEM }
  * or replace one and a quiet Remove. A certificate that is ready keeps all of that folded. A warning about it does not fold
  * away, and without a usable one all of it is open. Emits its rows into the caller's column.
  *
- * [refused]: the car just turned this one down, so
- * replacing it is what to do next. [onStored] is called once another one is stored.
+ * [choosing] is true while the person picks one to import. A page that offers that elsewhere sets it, and this comes into sight.
+ * [onStored] is called once another one is stored.
  */
 @Composable
-fun CertificateSetup(container: AppContainer, refused: Boolean = false, onStored: () -> Unit = {}) {
+fun CertificateSetup(container: AppContainer, choosing: MutableState<Boolean> = remember { mutableStateOf(false) }, onStored: () -> Unit = {}) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val vault by produceState<IdentityVault?>(null) { value = withContext(Dispatchers.IO) { container.identityVault } }
@@ -82,10 +86,10 @@ fun CertificateSetup(container: AppContainer, refused: Boolean = false, onStored
     val status by v.status.collectAsState()
     var note by remember { mutableStateOf<CertificateNote?>(null) }
     var busy by remember { mutableStateOf(false) }
-    var importing by remember { mutableStateOf(false) }
+    var importing by choosing
     var way by remember { mutableStateOf<ImportWay?>(null) }
     // Null until the person opens or closes it: then the state decides.
-    var opened by rememberSaveable(refused) { mutableStateOf<Boolean?>(null) }
+    var opened by rememberSaveable { mutableStateOf<Boolean?>(null) }
     var pkcs12 by remember { mutableStateOf<Uri?>(null) }
     // The PKCS#12 passphrase. `remember`, never `rememberSaveable`: it is not put in saved instance
     // state. It never becomes a `String` in this code: it is copied out of the field's buffer into a `CharArray` for
@@ -165,8 +169,10 @@ fun CertificateSetup(container: AppContainer, refused: Boolean = false, onStored
 
     val replacing = status !is IdentityStatus.None
     val ready = status is IdentityStatus.Ready
-    val open = opened ?: (busy || refused || !ready)
-    Paper {
+    val open = importing || opened ?: (busy || !ready)
+    val place = remember { BringIntoViewRequester() }
+    LaunchedEffect(importing) { if (importing) place.bringIntoView() }
+    Paper(Modifier.bringIntoViewRequester(place)) {
         CertificateRow(status, open) {
             opened = it
             // What was typed or chosen does not wait out of sight.
@@ -190,7 +196,7 @@ fun CertificateSetup(container: AppContainer, refused: Boolean = false, onStored
                 }
                 val tagged = Modifier.fillMaxWidth().testTag(SetupTags.CERTIFICATE_IMPORT)
                 // A certificate that works needs no main action here.
-                if (!ready || refused) PrimaryButton(label, start, tagged, icon = R.drawable.ic_key)
+                if (!ready) PrimaryButton(label, start, tagged, icon = R.drawable.ic_key)
                 else SecondaryButton(label, start, tagged, icon = R.drawable.ic_key)
                 SecondaryButton(
                     stringResource(R.string.certificate_own_create), { confirmCreate = true },

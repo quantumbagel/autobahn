@@ -47,8 +47,8 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
-/** Overrides the USB prompt during setup. A session can be negotiating video or still waiting for the car screen. */
-internal fun wirelessDetail(status: WirelessStatus, phase: Phase): Int? = when (status.stage) {
+/** Overrides the USB prompt during setup. A session can be negotiating video or still waiting for the car screen. [black]: it has shown nothing yet. */
+internal fun wirelessDetail(status: WirelessStatus, phase: Phase, black: Boolean = false): Int? = when (status.stage) {
     WirelessStage.IDLE -> when (status.problem) {
         WirelessProblem.START_REFUSED -> R.string.projection_refused
         WirelessProblem.PERMISSION -> R.string.car_wireless_denied
@@ -64,7 +64,7 @@ internal fun wirelessDetail(status: WirelessStatus, phase: Phase): Int? = when (
     WirelessStage.TCP -> R.string.car_wireless_tcp
     WirelessStage.SESSION -> when (phase) {
         Phase.PROJECTING, Phase.RECONNECTING, Phase.STOPPING -> null
-        Phase.WAITING_FOR_CAR_SCREEN -> R.string.car_phase_car_screen_detail
+        Phase.WAITING_FOR_CAR_SCREEN -> if (black) R.string.car_black_next else R.string.car_phase_car_screen_detail
         else -> R.string.car_phase_connecting_detail
     }
 }

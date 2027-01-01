@@ -7,9 +7,9 @@ import dev.quantumbagel.autobahn.link.state.LinkState
 
 /**
  * The diagnosis line: a stable code (`L05`), a short title when `:car` gives one, its sentence and what to do. The
- * Car page shows the sentence and the actions in its status, and the code only among a car's technical details.
+ * Car page shows the sentence (or, after the title, how far it came: [worked]) and the actions in its status, and the code only among a car's technical details.
  */
-data class DiagnosisLine(val code: String, val title: String?, val sentence: String, val actions: List<String>)
+data class DiagnosisLine(val code: String, val title: String?, val sentence: String, val actions: List<String>, val worked: String? = null)
 
 /** The one headline of the Car page's status: one state for one fact. */
 enum class CarHeadline {
@@ -73,7 +73,7 @@ object CarScreenPresenter {
      * picture is up but no touches came back). Null while nothing needs explaining.
      */
     fun diagnosis(state: ProjectionState): DiagnosisLine? {
-        state.explanation?.let { return DiagnosisLine(it.code, it.title, it.sentence, it.actions) }
+        state.explanation?.let { return DiagnosisLine(it.code, it.title, it.sentence, it.actions, it.worked) }
         val hint = when (val l = state.link) {
             is LinkState.Streaming -> l.hint
             is LinkState.Stopping -> l.hint

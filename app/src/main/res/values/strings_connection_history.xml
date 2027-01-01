@@ -7,6 +7,8 @@
     <string name="history_wireless">%1$s, wireless</string>
     <string name="history_ended">Lasted %1$s. %2$s</string>
     <string name="history_failed">%1$s after %2$s. %3$s</string>
+    <!-- %1$s: who or what ended it -->
+    <string name="history_no_picture">No picture came. %1$s</string>
     <string name="history_setup">Setup, %1$s. %2$s</string>
     <string name="history_all">Show all %1$d</string>
 
