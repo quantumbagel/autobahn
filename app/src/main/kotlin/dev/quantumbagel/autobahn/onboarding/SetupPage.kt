@@ -142,7 +142,7 @@ internal fun setupLeft(container: AppContainer): Int? {
 }
 
 @get:StringRes
-private val NeedStep.button: Int
+internal val NeedStep.button: Int
     get() = when (this) {
         NeedStep.READY, NeedStep.ASK, NeedStep.SWITCH -> R.string.setup_do_allow
         NeedStep.REFUSED, NeedStep.RESTRICTED, NeedStep.STUCK -> R.string.setup_do_open
@@ -150,7 +150,7 @@ private val NeedStep.button: Int
 
 /** What it is for, or what the person does where the button leads, once they were there without it. */
 @get:StringRes
-private val NeedRow.says: Int
+internal val NeedRow.says: Int
     get() = when (step) {
         NeedStep.READY, NeedStep.ASK -> need.reason
         NeedStep.SWITCH -> need.switch?.how ?: need.reason

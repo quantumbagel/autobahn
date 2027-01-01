@@ -102,8 +102,8 @@ class RuleFile(private val path: Path, private val files: StoreFiles = StoreFile
     }
 }
 
-/** The last firing: when (wall clock; null where the ledger has none), and what came of it. */
-data class PastRun(val atMs: Long?, val text: String)
+/** The last firing: when (wall clock; null where the ledger has none), and what came of it. [ran]: it did its work. */
+data class PastRun(val atMs: Long?, val text: String, val ran: Boolean)
 
 /** One rule as the Automations page lists it. */
 data class RuleRow(
@@ -121,8 +121,8 @@ data class RuleRow(
 )
 
 /**
- * A change that did not reach the disk, for the page to say so with Retry. [inEffect] false: nothing changed (approve,
- * resume), and [retry] is the same request. [inEffect] true: a pause or delete holds until the app restarts but is not
+ * A change that did not reach the disk, for the page to say so with Retry. [inEffect] false: nothing changed (turning
+ * on), and [retry] is the same request. [inEffect] true: a pause or delete holds until the app restarts but is not
  * saved, and [retry] saves the rules as they are now ([AutomationIntent.SaveAgain]).
  */
 data class SaveProblem(
@@ -137,6 +137,8 @@ data class AutomationsUi(
     /** True until the automation stores were read for the first time: no rules are shown yet, and none is missing. */
     val loading: Boolean = true,
     val rules: List<RuleRow> = emptyList(),
+    /** What the file has that this version can't use, shown by name. */
+    val unusable: List<UnusableRule> = emptyList(),
     val message: String? = null,
     /** The rule [message] and [saveProblem] are about, or null for one that is not stored. */
     val about: String? = null,
@@ -165,12 +167,13 @@ sealed interface PageChange {
 }
 
 /**
- * What the Automations page does, over `:vehicle`'s [AutomationEngine]: list rules with their preview, approval
- * state and explanation, and approve exactly the reviewed preview, pause, resume and delete. Call from the engine's thread.
+ * What the Automations page does, over `:vehicle`'s [AutomationEngine]: list rules with their preview, state and
+ * explanation, and turn them on, for exactly the preview that is shown, off, and delete them. Call from the engine's thread.
  */
 class AutomationsModel(
     private val engine: AutomationEngine,
     private val registry: SignalRegistry,
+    private val file: RuleFile,
     /** The app's own, for what an action does and whether it can run here. */
     executor: ActionExecutor,
     /** How the person reads speeds, distances and temperatures. The rules keep the units they were made in. */
@@ -184,6 +187,7 @@ class AutomationsModel(
 
     fun snapshot(previous: AutomationsUi = AutomationsUi()): AutomationsUi = previous.copy(
         loading = false,
+        unusable = file.unusable,
         unsaved = engine.hasUnsavedRules,
         // A pause or delete that a later write saved (from the assistant, say) is no longer a problem.
         saveProblem = previous.saveProblem?.takeUnless { it.inEffect && !engine.hasUnsavedRules },
@@ -201,7 +205,7 @@ class AutomationsModel(
                 preview = preview,
                 rule = rule,
                 now = explanation?.let { waitingFor(rule, it) }.orEmpty().map(units::say),
-                lastRun = last?.let { PastRun(it.wallMs, units.say(it.sentence)) },
+                lastRun = last?.let { PastRun(it.wallMs, units.say(it.sentence), it.status.carriedOut) },
                 trouble = preview.problems.firstOrNull() ?: last?.takeIf {
                     explanation.outcome == Outcome.FAILED && rule.isActive && it.ruleRevision == rule.revision
                 }?.let { units.say(it.sentence) },
@@ -215,9 +219,8 @@ class AutomationsModel(
      */
     fun onIntent(intent: AutomationIntent, previous: AutomationsUi): AutomationsUi {
         return when (intent) {
-            is AutomationIntent.Approve -> changed(previous, approve(intent.id, intent.fingerprint), intent.id)
+            is AutomationIntent.TurnOn -> changed(previous, turnOn(intent.id, intent.fingerprint), intent.id)
             is AutomationIntent.Pause -> changed(previous, pause(intent.id), intent.id)
-            is AutomationIntent.Resume -> changed(previous, resume(intent.id), intent.id)
             is AutomationIntent.Delete -> changed(previous, delete(intent.id), intent.id)
 
             is AutomationIntent.SaveAgain -> changed(previous, saveAgain(previous.saveProblem?.ruleName), previous.about)
@@ -228,13 +231,14 @@ class AutomationsModel(
 
             is AutomationIntent.SaveDraft -> {
                 val open = previous.editor ?: return snapshot(previous)
-                val saved = editor.save(open, intent.fingerprint, intent.turnOn)
+                val saved = editor.save(open, intent.fingerprint)
                 val next = saved.editor?.let { previous.copy(editor = it) }
                     ?: previous.copy(editor = null).copy(editorDone = previous.editorDone + 1)
                 changed(next, saved.change, about = (saved.editor ?: open).draft.ruleId)
             }
 
             AutomationIntent.DiscardDraft -> snapshot(previous.copy(editor = null).withoutResult())
+            is AutomationIntent.Forget -> changed(previous, forget(intent), about = null)
         }
     }
 
@@ -250,18 +254,23 @@ class AutomationsModel(
         if (opened != null) snapshot(previous.withoutResult().copy(editor = opened))
         else snapshot(previous.copy(message = GONE, about = null))
 
-    /** Approves the definition the person saw, by its fingerprint, and turns it on; a rule edited since is not approved. */
-    fun approve(id: String, reviewedFingerprint: String): PageChange =
-        turnOn(engine, id, reviewedFingerprint, AutomationIntent.Approve(id, reviewedFingerprint))
+    /** Turns on the definition the person saw, by its fingerprint; a rule edited since stays as it is. */
+    private fun turnOn(id: String, fingerprint: String): PageChange = turnOn(engine, id, fingerprint, AutomationIntent.TurnOn(id, fingerprint))
 
-    fun pause(id: String): PageChange = outcome(engine.pause(id), AutomationIntent.Pause(id))
+    private fun pause(id: String): PageChange = outcome(engine.pause(id), AutomationIntent.Pause(id))
 
-    fun resume(id: String): PageChange = outcome(engine.resume(id), AutomationIntent.Resume(id))
+    private fun delete(id: String): PageChange = outcome(engine.delete(id), AutomationIntent.Delete(id))
 
-    fun delete(id: String): PageChange = outcome(engine.delete(id), AutomationIntent.Delete(id))
+    /** Deletes one that can't be used, which only the file knows. */
+    private fun forget(intent: AutomationIntent.Forget): PageChange = try {
+        file.forget(intent.rule, engine.rules())
+        PageChange.Done
+    } catch (e: IOException) {
+        PageChange.NotSaved(SaveProblem(intent.rule.name.orEmpty(), StoreFailure.of(e), inEffect = false, intent))
+    }
 
     /** Retry for a pause or delete in effect but not saved: stores the rules as they are now. */
-    fun saveAgain(ruleName: String?): PageChange {
+    private fun saveAgain(ruleName: String?): PageChange {
         val failure = engine.saveRules() ?: return PageChange.Done
         return PageChange.NotSaved(SaveProblem(ruleName.orEmpty(), failure, inEffect = true, AutomationIntent.SaveAgain))
     }
@@ -294,12 +303,6 @@ class AutomationsModel(
     companion object {
         private const val GONE = "This automation no longer exists."
 
-        internal fun stateOf(rule: AutomationRule): ApprovalState = when {
-            !rule.isApproved -> ApprovalState.UNAPPROVED
-            rule.paused -> ApprovalState.PAUSED
-            else -> ApprovalState.APPROVED
-        }
-
         /**
          * Turns a stored rule on for [fingerprint], the preview the person saw: approved if it is not approved as it stands,
          * then resumed if it was paused. If only the second is not stored it stays off, and [retry] does the rest.
@@ -319,7 +322,7 @@ class AutomationsModel(
             is RuleChange.DuplicateId -> PageChange.Refused("An automation with this name already exists.")
             is RuleChange.Invalid -> PageChange.Refused(change.problems.joinToString(" ") { it.message })
             is RuleChange.StaleReview ->
-                PageChange.Refused("This automation has changed. Check it again before you approve it.")
+                PageChange.Refused("This automation has changed. Look at it again before you turn it on.")
 
             is RuleChange.NotSaved -> PageChange.NotSaved(
                 SaveProblem(

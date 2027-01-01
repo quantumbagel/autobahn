@@ -161,6 +161,9 @@ class AutomationEngine(
 
     fun preview(id: String): RulePreview? = rules[id]?.let(::preview)
 
+    /** Whether the car reading [id] can arrive here, as a preview says it of a whole rule. */
+    fun check(id: SignalId): ActionCheck = reading(id)
+
     /** The preview of any rule, stored or not, with what this device and the connected car have to say about it. */
     fun preview(rule: AutomationRule): RulePreview = RulePreviewer.preview(rule, registry, executor, reading)
 

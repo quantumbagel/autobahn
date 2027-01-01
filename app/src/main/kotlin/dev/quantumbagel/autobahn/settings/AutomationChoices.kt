@@ -7,9 +7,7 @@ import dev.quantumbagel.autobahn.R
 import dev.quantumbagel.autobahn.assistant.bridge.ScreenEditorActionExecutor
 import dev.quantumbagel.autobahn.drive.ReadingSupport
 import dev.quantumbagel.autobahn.talk.AutomationActions
-import dev.quantumbagel.autobahn.talk.EditorAction
 import dev.quantumbagel.autobahn.vehicle.automation.ActionSpec
-import dev.quantumbagel.autobahn.vehicle.automation.ApprovalState
 import dev.quantumbagel.autobahn.vehicle.automation.CarState
 import dev.quantumbagel.autobahn.vehicle.automation.Condition
 import dev.quantumbagel.autobahn.vehicle.automation.RuleDraft
@@ -120,24 +118,6 @@ enum class ActionChoice(val command: String, @param:StringRes val title: Int, @p
 class RuleTemplate(@param:StringRes val title: Int, @param:DrawableRes val icon: Int, @param:DrawableRes val does: Int, val draft: RuleDraft)
 
 object AutomationChoices {
-    /** A rule's state in a word. */
-    @StringRes
-    fun stateLabel(state: ApprovalState): Int = when (state) {
-        ApprovalState.UNAPPROVED -> R.string.automations_unapproved
-        ApprovalState.APPROVED -> R.string.automations_approved
-        ApprovalState.PAUSED -> R.string.automations_paused
-    }
-
-    @StringRes
-    fun actionLabel(action: EditorAction): Int = when (action) {
-        EditorAction.APPROVE -> R.string.automations_approve
-        EditorAction.APPROVE_CHANGES -> R.string.automation_approve_changes
-        EditorAction.RESUME -> R.string.automations_resume
-        EditorAction.SAVE -> R.string.automation_save
-        EditorAction.SAVE_OFF -> R.string.automation_save_off
-        EditorAction.SAVE_AND_TURN_OFF -> R.string.automation_save_turn_off
-    }
-
     val templates: List<RuleTemplate> = listOf(
         template(R.string.template_park_app, TriggerChoice.PARKED, ActionChoice.OPEN_APP),
         template(R.string.template_connect_music, TriggerChoice.CONNECTED, ActionChoice.PLAY),

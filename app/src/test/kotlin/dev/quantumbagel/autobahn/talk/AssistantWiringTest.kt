@@ -537,7 +537,7 @@ class AssistantWiringTest {
         player.advanceBy(8_000)
         assertTrue(s.home.localMonitor.decision.value is DrivingDecision.Driving)
         fun approve(fingerprint: String) {
-            s.host.onAutomationIntent(AutomationIntent.Approve(rule.id, fingerprint))
+            s.host.onAutomationIntent(AutomationIntent.TurnOn(rule.id, fingerprint))
             testScheduler.runCurrent()
         }
         assertEquals("proposed is not approved", false, engine.rule(rule.id)!!.isApproved)
@@ -556,9 +556,9 @@ class AssistantWiringTest {
         val editor = AutomationEditor(engine, SignalRegistry.standard(), ScreenEditorActionExecutor(CapabilityCheck.ANY) { error("nothing runs here") }) { units }
         val open = editor.edit(rule.id)!!.let { editor.change(it, it.draft.copy(name = "At seven", trigger = Trigger.TimeOfDay(420))) }
         assertEquals(rule.fingerprint, engine.rules().single().approval?.fingerprint)
-        editor.save(open, open.preview!!.fingerprint, turnOn = false)
+        editor.save(open, open.preview!!.fingerprint)
         assertEquals(listOf(rule.id to "At seven"), engine.rules().map { it.id to it.name })
-        assertFalse("saved and not approved, it is off", engine.rules().single().isActive)
+        assertTrue("whoever saves it wants it", engine.rules().single().isActive)
     }
 
     @Test
@@ -599,7 +599,7 @@ class AssistantWiringTest {
         s.host.refreshAutomations()
         runCurrent()
         val preview = s.host.automations.value.rules.single().preview
-        s.host.onAutomationIntent(AutomationIntent.Approve("on-park", preview.fingerprint))
+        s.host.onAutomationIntent(AutomationIntent.TurnOn("on-park", preview.fingerprint))
         runCurrent()
         assertEquals(
             dev.quantumbagel.autobahn.vehicle.automation.ApprovalState.APPROVED,

@@ -46,6 +46,7 @@ import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import dev.quantumbagel.autobahn.R
@@ -54,8 +55,8 @@ import dev.quantumbagel.autobahn.display.DisplayPreferences
 import dev.quantumbagel.autobahn.drive.signalLabel
 import dev.quantumbagel.autobahn.home.LaunchableApp
 import dev.quantumbagel.autobahn.talk.AutomationIntent
-import dev.quantumbagel.autobahn.talk.EditorAction
 import dev.quantumbagel.autobahn.talk.EditorUi
+import dev.quantumbagel.autobahn.talk.PartHint
 import dev.quantumbagel.autobahn.theme.Dash
 import dev.quantumbagel.autobahn.theme.LocalPalette
 import dev.quantumbagel.autobahn.theme.toColor
@@ -64,12 +65,9 @@ import dev.quantumbagel.autobahn.ui.Field
 import dev.quantumbagel.autobahn.ui.IconAction
 import dev.quantumbagel.autobahn.ui.PrimaryButton
 import dev.quantumbagel.autobahn.ui.Route
-import dev.quantumbagel.autobahn.ui.SecondaryButton
-import dev.quantumbagel.autobahn.ui.SectionTitle
 import dev.quantumbagel.autobahn.ui.Stop
 import dev.quantumbagel.autobahn.ui.StopState
 import dev.quantumbagel.autobahn.ui.controlTone
-import dev.quantumbagel.autobahn.ui.edged
 import dev.quantumbagel.autobahn.vehicle.automation.ActionSpec
 import dev.quantumbagel.autobahn.vehicle.automation.Condition
 import dev.quantumbagel.autobahn.vehicle.automation.RuleDraft
@@ -93,14 +91,14 @@ internal class EditorOptions(
     val apps: List<LaunchableApp>?,
     /** The places kept in Autobahn. */
     val places: List<String>? = emptyList(),
+    val music: MusicAccess? = null,
 ) {
     val words = RuleWords(signals)
 }
 
 /**
- * One automation as When, Only if and Do, with what it will do below in the same sentences the engine approves. The
- * buttons are for the state the stored rule is in ([EditorUi.actions]). The draft lives in the host: leaving the page
- * keeps it for the list to offer again.
+ * One automation as When, Only if and Do, and one Save, which also turns it on. What a part still needs stands at that part.
+ * The draft lives in the host: leaving the page keeps it for the list, which offers to go on with it or to throw it away.
  */
 @Composable
 fun AutomationEditorPage(container: AppContainer, onDone: () -> Unit) {
@@ -129,21 +127,18 @@ fun AutomationEditorPage(container: AppContainer, onDone: () -> Unit) {
         withContext(Dispatchers.IO) { container.apps.list() }
     }
     val hour24 = DateFormat.is24HourFormat(context)
-    val options = remember(choice, locale, apps, places, hour24) {
+    val music = musicAccess(container)
+    val options = remember(choice, locale, apps, places, hour24, music) {
         EditorOptions(
             container.signalRegistry, choice.units(locale).copy(hour24 = hour24), apps,
-            places?.places?.map { it.label },
+            places?.places?.map { it.label }, music,
         )
     }
     val here = ui.about == editor.draft.ruleId
     EditorContent(
         editor, options,
         onChange = { host.onAutomationIntent(AutomationIntent.ChangeDraft(it)) },
-        onSave = { fingerprint, on -> host.onAutomationIntent(AutomationIntent.SaveDraft(fingerprint, on)) },
-        onDiscard = {
-            host.onAutomationIntent(AutomationIntent.DiscardDraft)
-            onDone()
-        },
+        onSave = { host.onAutomationIntent(AutomationIntent.SaveDraft(it)) },
     ) { ChangeResult(ui.message.takeIf { here }, ui.saveProblem.takeIf { here }, host::onAutomationIntent) }
 }
 
@@ -152,14 +147,11 @@ internal fun EditorContent(
     editor: EditorUi,
     options: EditorOptions,
     onChange: (RuleDraft) -> Unit,
-    onSave: (fingerprint: String, turnOn: Boolean) -> Unit,
-    onDiscard: () -> Unit,
-    /** What became of the last press on one of the buttons, drawn beside them. */
+    onSave: (fingerprint: String) -> Unit,
+    /** What became of the last press on Save, drawn above it. */
     result: @Composable () -> Unit = {},
 ) {
     val draft = editor.draft
-    var discarding by remember { mutableStateOf(false) }
-
     val starts = draft.trigger?.let(TriggerChoice::of)
     val does = draft.actions.firstOrNull()
     Route {
@@ -189,32 +181,26 @@ internal fun EditorContent(
         }
     }
 
-    SectionTitle(stringResource(R.string.automation_preview))
-    Preview(editor)
-    if (EditorAction.APPROVE_CHANGES in editor.actions) {
-        Note(stringResource(R.string.automation_changes_wait))
-    }
     result()
-    FlowRow(
-        horizontalArrangement = Arrangement.spacedBy(Dash.space2), verticalArrangement = Arrangement.spacedBy(Dash.space2),
-    ) {
-        editor.actions.forEachIndexed { i, action ->
-            val label = stringResource(AutomationChoices.actionLabel(action))
-            val press = { editor.preview?.let { onSave(it.fingerprint, action.turnsOn) } ?: Unit }
-            if (i == 0) PrimaryButton(label, press, enabled = editor.can(action))
-            else SecondaryButton(label, press, enabled = editor.can(action))
-        }
-        if (editor.changed) SecondaryButton(stringResource(R.string.automation_discard), onClick = { discarding = true })
-    }
-    if (discarding) DiscardQuestion(
-        editor.title(),
-        onDiscard = {
-            discarding = false
-            onDiscard()
-        },
-        onKeep = { discarding = false },
+    val lacks = lacks(editor)
+    PrimaryButton(
+        stringResource(R.string.automation_save), { editor.preview?.let { onSave(it.fingerprint) } },
+        Modifier.fillMaxWidth().semantics { if (lacks != null) stateDescription = lacks }, enabled = editor.ready,
     )
 }
+
+/** Why it can't be saved yet, for somebody who doesn't see the part where it stands. */
+@Composable
+private fun lacks(editor: EditorUi): String? = when (editor.draft.missing) {
+    RuleDraft.Missing.TRIGGER -> stringResource(R.string.automation_missing_trigger)
+    RuleDraft.Missing.ACTION -> stringResource(R.string.automation_missing_action)
+    RuleDraft.Missing.LEVEL -> stringResource(R.string.automation_level_missing)
+    null -> editor.preview?.problems?.firstOrNull()
+}
+
+/** What is wrong with a part, or good to know about it, right under it. */
+@Composable
+private fun Hints(hints: List<PartHint>) = hints.forEach { if (it.blocks) Notice(it.text) else Note(it.text) }
 
 // ------------------------------------------------------------------------------------------------ when
 
@@ -252,6 +238,7 @@ private fun WhenPart(editor: EditorUi, options: EditorOptions, onChange: (RuleDr
         is Trigger.TimeOfDay -> TimePart(t, options, editor.opened) { onChange(draft.copy(trigger = it)) }
         else -> Unit
     }
+    Hints(editor.hints("trigger"))
 }
 
 /** The time of day on the person's own clock, and the days; none chosen means every day. */
@@ -371,8 +358,10 @@ private fun OnlyIfPart(editor: EditorUi, options: EditorOptions, onChange: (Rule
                     R.string.automation_is_above, R.string.automation_is_below,
                 ) { direction, level -> replace(i, Condition.Level(condition.signal, direction, level)) }
             }
+            Hints(editor.hints("conditions[$i]"))
         }
     }
+    Hints(editor.hints("conditions"))
     val offered = ConditionChoice.offered(draft)
     if (offered.isNotEmpty()) SettingsGroup {
         Chooser(
@@ -415,7 +404,7 @@ private fun DoPart(editor: EditorUi, options: EditorOptions, onChange: (RuleDraf
     )
     draft.actions.forEachIndexed { i, action ->
         key(editor.opened, i, draft.actions.size) {
-            ActionPart(action, options, onRemove = { replace(i, null) }) { replace(i, it) }
+            ActionPart(action, options, editor.hints("actions[$i]"), onRemove = { replace(i, null) }) { replace(i, it) }
         }
     }
     if (draft.actions.size < RuleValidator.MAX_ACTIONS) SettingsGroup {
@@ -433,7 +422,7 @@ private fun DoPart(editor: EditorUi, options: EditorOptions, onChange: (RuleDraf
 
 /** One action in one row, with what was chosen for it. A press opens the choices below it. */
 @Composable
-private fun ActionPart(action: ActionSpec, options: EditorOptions, onRemove: () -> Unit, onChange: (ActionSpec) -> Unit) {
+private fun ActionPart(action: ActionSpec, options: EditorOptions, hints: List<PartHint>, onRemove: () -> Unit, onChange: (ActionSpec) -> Unit) {
     fun with(vararg set: Pair<String, String>) = onChange(action.copy(parameters = action.parameters + set))
     val choice = ActionChoice.of(action)
     val title = choice?.let { stringResource(it.title) } ?: action.command
@@ -454,8 +443,19 @@ private fun ActionPart(action: ActionSpec, options: EditorOptions, onRemove: () 
             }
         }
 
-        ActionChoice.PLAY, ActionChoice.PAUSE, null -> SettingsGroup { GroupRow(title, icon = choice?.icon) { RemoveButton(title, onRemove) } }
+        ActionChoice.PLAY, ActionChoice.PAUSE, null -> SettingsGroup {
+            GroupRow(title, icon = choice?.icon) { RemoveButton(title, onRemove) }
+            if (choice != null) options.music?.Row()
+        }
     }
+    // What is missing for an app or a place, and for music, is in its row already.
+    val said = when (choice) {
+        ActionChoice.OPEN_APP -> action.parameters["package"] == null
+        ActionChoice.NAVIGATE -> action.parameters["place"] == null
+        ActionChoice.PLAY, ActionChoice.PAUSE -> options.music != null
+        null -> false
+    }
+    Hints(if (said) hints.filterNot { it.blocks } else hints)
 }
 
 @Composable
@@ -500,39 +500,6 @@ private fun AppAction(title: String, chosen: Map<String, String>, apps: List<Lau
 }
 
 // ------------------------------------------------------------------------------------------------ preview
-
-/** The rule in the engine's own sentences, the ones approval is given for, or the first thing it still lacks. */
-@Composable
-private fun Preview(editor: EditorUi) {
-    val palette = LocalPalette.current
-    Column(
-        Modifier
-            .fillMaxWidth()
-            .clip(Dash.group)
-            .background(palette.surface.toColor()).edged(Dash.group)
-            .padding(Dash.space4),
-        verticalArrangement = Arrangement.spacedBy(Dash.space1),
-    ) {
-        val preview = editor.preview
-        if (preview == null) {
-            Body(
-                stringResource(
-                    when (editor.draft.missing) {
-                        RuleDraft.Missing.ACTION -> R.string.automation_missing_action
-                        RuleDraft.Missing.LEVEL -> R.string.automation_level_missing
-                        else -> R.string.automation_missing_trigger
-                    },
-                ),
-                // Only what is missing is announced: the whole preview after every letter could not be followed.
-                Modifier.semantics { liveRegion = LiveRegionMode.Polite },
-                muted = true,
-            )
-            return@Column
-        }
-        PreviewLines(preview)
-        preview.problems.forEach { Notice(it) }
-    }
-}
 
 /** Each line is a whole sentence from `:vehicle`, so none needs a label. */
 @Composable

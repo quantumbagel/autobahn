@@ -67,6 +67,7 @@ import dev.quantumbagel.autobahn.vehicle.automation.RuleDraft
 import dev.quantumbagel.autobahn.vehicle.automation.RunLedger
 import dev.quantumbagel.autobahn.vehicle.automation.StoreFiles
 import dev.quantumbagel.autobahn.vehicle.automation.Trigger
+import dev.quantumbagel.autobahn.vehicle.automation.UnusableRule
 import dev.quantumbagel.autobahn.vehicle.policy.DrivingMonitor
 import dev.quantumbagel.autobahn.drive.ReadingSupport
 import dev.quantumbagel.autobahn.vehicle.signals.SignalRegistry
@@ -333,7 +334,7 @@ class AssistantHost(
         }
     }
 
-    private val automationModel by lazy { AutomationsModel(engine, signals, executor, units) }
+    private val automationModel by lazy { AutomationsModel(engine, signals, rules, executor, units) }
 
     /** Created on first use: [start]'s policy collector does that on the editor's worker, after Home is published. */
     val runtime: AssistantRuntime by lazy { newRuntime() }
@@ -605,11 +606,10 @@ class AssistantHost(
 }
 
 sealed interface AutomationIntent {
-    data class Approve(val id: String, val fingerprint: String) : AutomationIntent
+    /** The switch of a rule that is off. [fingerprint] is of the preview beside it, and only that is turned on. */
+    data class TurnOn(val id: String, val fingerprint: String) : AutomationIntent
 
     data class Pause(val id: String) : AutomationIntent
-
-    data class Resume(val id: String) : AutomationIntent
 
     data class Delete(val id: String) : AutomationIntent
 
@@ -620,10 +620,13 @@ sealed interface AutomationIntent {
 
     data class ChangeDraft(val draft: RuleDraft) : AutomationIntent
 
-    /** Stores what the editor shows and, with [turnOn], approves exactly the preview with [fingerprint]. */
-    data class SaveDraft(val fingerprint: String, val turnOn: Boolean) : AutomationIntent
+    /** Stores what the editor shows and turns it on, exactly as it is with [fingerprint]. */
+    data class SaveDraft(val fingerprint: String) : AutomationIntent
 
     data object DiscardDraft : AutomationIntent
+
+    /** Deletes an automation that this version can't use. */
+    data class Forget(val rule: UnusableRule) : AutomationIntent
 
     /** Retry after a pause or delete that is in effect but was not saved: store the rules as they are now. */
     data object SaveAgain : AutomationIntent

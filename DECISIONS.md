@@ -142,8 +142,13 @@ source. [The full rule](vehicle/README.md#the-park-rule).
 Automations are simple on purpose: one trigger, a few conditions that all have to be true, and a few things to do.
 Everybody can read back what one does. They run on the phone, without AI, at most once a minute.
 
-If you ask the assistant for one, it's on right away. You've just said what you want. It tells you what the automation
-does, and "undo that" deletes it.
+If you make one yourself, Save turns it on. You've just chosen every part of it, so we don't ask you to approve it as
+well. The switch in the list turns it off. Save only works once Android allows what the automation needs, and the
+button for that is right beside it.
+
+If you ask the assistant for one, it's on right away too. You've just said what you want. It tells you what the
+automation does, and "undo that" deletes it. If you didn't ask for it, or you chose to be asked, nothing is saved before
+your yes.
 
 "Whenever I park" needs real driving first, then Park for a moment. A stop at a light or a gap in the signal doesn't
 trigger it. If something it needs to know is unknown, the automation doesn't run.

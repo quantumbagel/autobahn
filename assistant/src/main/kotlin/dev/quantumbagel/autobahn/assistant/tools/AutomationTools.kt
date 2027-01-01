@@ -556,7 +556,7 @@ class AutomationListTool(private val host: AutomationHost) : Tool {
             val waits = when (p.state) {
                 ApprovalState.APPROVED -> null
                 ApprovalState.PAUSED -> "Paused"
-                ApprovalState.UNAPPROVED -> "Not approved"
+                ApprovalState.UNAPPROVED -> "Off"
             }
             rows += Row(r.name, listOfNotNull(waits, p.trigger).joinToString(" \u00b7 "), r.id)
             ResultItem(

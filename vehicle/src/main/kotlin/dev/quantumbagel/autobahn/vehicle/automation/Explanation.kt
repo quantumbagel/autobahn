@@ -38,7 +38,7 @@ sealed interface Reason {
 
     /** Never approved, or edited since it was approved. Nothing else matters until a person approves it. */
     data object Unapproved : Reason {
-        override val text: String get() = "Not approved yet."
+        override val text: String get() = "It's off."
     }
 
     data object Paused : Reason {

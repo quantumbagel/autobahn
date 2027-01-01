@@ -60,8 +60,9 @@ a car.
 
 A rule is one trigger, up to four conditions and up to five actions. All conditions have to be true. There's no "or".
 
-Nothing runs before the user has approved it, and approval is for exactly what they saw: pass `approve` the
-fingerprint of that preview. Change the trigger, a condition or an action and the rule needs a new yes.
+Nothing runs before the user has said yes to it, and that yes is for exactly what they saw: pass `approve` the
+fingerprint of that preview. For a rule somebody makes by hand, Save is that yes. Change the trigger, a condition or an
+action and the rule needs a new one.
 
 Triggers fire when something *becomes* true. Connecting to a parked car isn't parking, and "whenever I park" fires
 only after we've seen the car drive. A rule that was just approved waits for the next time too. At least a minute lies

@@ -39,6 +39,7 @@ data class RulePreview(
         actions.forEach { appendLine(it) }
         if (once) appendLine(ONCE)
         notes.forEach { appendLine(it) }
+        if (state == ApprovalState.UNAPPROVED) appendLine("Nothing happens until you approve it.")
     }.trimEnd()
 
     companion object {
@@ -103,7 +104,7 @@ object RulePreviewer {
             conditions = rule.conditions.map { c -> words.condition(c).replaceFirstChar { it.uppercase() } },
             actions = actions,
             once = rule.once,
-            notes = notes.distinct() + if (rule.isApproved) emptyList() else listOf("Nothing happens until you approve it."),
+            notes = notes.distinct(),
             problems = problems.distinct(),
         )
     }

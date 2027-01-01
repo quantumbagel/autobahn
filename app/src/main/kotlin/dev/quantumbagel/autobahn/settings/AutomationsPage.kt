@@ -5,11 +5,13 @@ import androidx.annotation.DrawableRes
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.Text
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -19,12 +21,15 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalLocale
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import dev.quantumbagel.autobahn.R
 import dev.quantumbagel.autobahn.app.AppContainer
 import dev.quantumbagel.autobahn.talk.AutomationIntent
@@ -38,12 +43,15 @@ import dev.quantumbagel.autobahn.theme.LocalPalette
 import dev.quantumbagel.autobahn.theme.toColor
 import dev.quantumbagel.autobahn.ui.Body
 import dev.quantumbagel.autobahn.ui.FromTo
+import dev.quantumbagel.autobahn.ui.IconAction
 import dev.quantumbagel.autobahn.ui.PrimaryButton
 import dev.quantumbagel.autobahn.ui.Question
 import dev.quantumbagel.autobahn.ui.SecondaryButton
 import dev.quantumbagel.autobahn.ui.SectionTitle
+import dev.quantumbagel.autobahn.ui.Toggle
 import dev.quantumbagel.autobahn.vehicle.automation.ApprovalState
 import dev.quantumbagel.autobahn.vehicle.automation.StoreFailure
+import dev.quantumbagel.autobahn.vehicle.automation.UnusableRule
 import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
@@ -51,9 +59,8 @@ import java.time.format.FormatStyle
 import java.util.Locale
 
 /**
- * The automations, a row each: its name, its state in a word, and when it runs or what is wrong with it. A row opens in
- * place to the whole preview and what can be done with it; one is open at a time. Turning one on approves exactly the
- * preview shown there, so a closed row never offers it.
+ * The automations, a row each: its name, how it went the last time or what is wrong with it, and its switch. A row opens in
+ * place to all it does and what can be done with it; one is open at a time.
  */
 @Composable
 fun AutomationsPage(container: AppContainer, onOpenEditor: () -> Unit) {
@@ -110,14 +117,15 @@ fun AutomationsPage(container: AppContainer, onOpenEditor: () -> Unit) {
         SectionTitle(stringResource(R.string.automation_examples))
         SettingsGroup(inset = FROM_TO_ROWS, content = examples)
     }
-    val (toReview, reviewed) = ui.rules.sortedBy { it.name.lowercase() }.partition { it.state == ApprovalState.UNAPPROVED }
-    val item: @Composable (RuleRow) -> Unit = { row ->
+    val music = musicAccess(container)
+    if (ui.rules.isNotEmpty() || ui.unusable.isNotEmpty()) SectionTitle(stringResource(R.string.automations_yours))
+    ui.rules.sortedBy { it.name.lowercase() }.forEach { row ->
         key(row.id) {
             RuleItem(
-                row, open = openRule == row.id,
+                row, open = openRule == row.id, music,
                 message = ui.message.takeIf { besideRule }, saveProblem = ui.saveProblem.takeIf { besideRule },
-                onToggle = {
-                    openRule = row.id.takeIf { it != openRule }
+                onOpen = {
+                    openRule = row.id.takeIf { _ -> it }
                     // In a car nothing else brings what it waits for up to date.
                     host.refreshAutomations()
                 },
@@ -126,12 +134,7 @@ fun AutomationsPage(container: AppContainer, onOpenEditor: () -> Unit) {
             )
         }
     }
-    if (toReview.isNotEmpty()) {
-        SectionTitle(stringResource(R.string.automations_to_review))
-        toReview.forEach { item(it) }
-    }
-    if (toReview.isNotEmpty() && reviewed.isNotEmpty()) SectionTitle(stringResource(R.string.automations_yours))
-    reviewed.forEach { item(it) }
+    ui.unusable.forEachIndexed { i, rule -> key(i, rule.name) { UnusableItem(rule) { host.onAutomationIntent(AutomationIntent.Forget(rule)) } } }
     if (ui.rules.isNotEmpty()) SettingsGroup { FoldRow(stringResource(R.string.automation_examples), icon = R.drawable.ic_bolt, content = examples) }
     Note(stringResource(R.string.automations_about))
     if (talkEnabled) Note(stringResource(R.string.automations_ask))
@@ -237,60 +240,95 @@ internal fun DiscardQuestion(name: String, onDiscard: () -> Unit, onKeep: () -> 
 private fun RuleItem(
     row: RuleRow,
     open: Boolean,
+    music: MusicAccess?,
     message: String?,
     saveProblem: SaveProblem?,
-    onToggle: () -> Unit,
+    onOpen: (Boolean) -> Unit,
     onIntent: (AutomationIntent) -> Unit,
     onEdit: (AutomationIntent) -> Unit,
 ) {
+    val on = row.state == ApprovalState.APPROVED
+    val locale = LocalLocale.current.platformLocale
+    val said = stringResource(if (open) R.string.row_open else R.string.row_closed)
     SettingsGroup {
         SettingRow(
-            row.name, value = stringResource(AutomationChoices.stateLabel(row.state)),
-            detail = if (open) null else row.trouble ?: row.preview.trigger, warning = row.trouble != null, leading = {
+            row.name, Modifier.semantics { stateDescription = said }, detail = if (open) null else row.trouble ?: row.said(locale), warning = row.trouble != null, leading = {
                 val does = row.rule.actions.firstOrNull()?.let(ActionChoice::of)?.icon ?: R.drawable.ic_bolt
                 FromTo(TriggerChoice.of(row.rule.trigger).icon, does)
             },
-            end = { ExpandMark(open) }, onClick = onToggle,
+            end = {
+                RuleSwitch(row.name, on) { turnOn ->
+                    onIntent(if (turnOn) AutomationIntent.TurnOn(row.id, row.preview.fingerprint) else AutomationIntent.Pause(row.id))
+                    // What keeps it off is in the open row, with what to do about it.
+                    if (turnOn && row.preview.problems.isNotEmpty()) onOpen(true)
+                }
+            },
+            onClick = { onOpen(!open) },
         )
-        if (open) RuleDetails(row, message, saveProblem, onIntent, onEdit)
+        if (open) RuleDetails(row, music, message, saveProblem, onIntent, onEdit)
     }
 }
 
-/** An open rule: all it does and what stands in its way, its switch or its approval, and how it went the last time. */
+/** How it went the last time. One that was never turned on says what it does instead, because its switch is the yes to that. */
+@Composable
+private fun RuleRow.said(locale: Locale): String {
+    if (state == ApprovalState.UNAPPROVED) return preview.run { listOf(trigger) + conditions + actions }.joinToString(". ", postfix = ".")
+    val last = lastRun ?: return stringResource(R.string.automations_never_ran)
+    val at = last.atMs?.let { dated(it, locale) }
+    return if (last.ran && at != null) stringResource(R.string.automations_last_ran, at) else last.said(locale)
+}
+
+/** The switch of the rule called [name], a target of its own beside the row that opens it. */
+@Composable
+private fun RuleSwitch(name: String, on: Boolean, onChange: (Boolean) -> Unit) = Box(
+    Modifier.defaultMinSize(Dash.TARGET, Dash.TARGET).clip(Dash.control).toggleable(on, role = Role.Switch, onValueChange = onChange)
+        .semantics { contentDescription = name },
+    contentAlignment = Alignment.Center,
+) { Toggle(on) }
+
+/** One from the file that this version can't use: kept for one that can, or deleted. */
+@Composable
+private fun UnusableItem(rule: UnusableRule, onDelete: () -> Unit) {
+    var confirmDelete by remember { mutableStateOf(false) }
+    val name = rule.name ?: stringResource(R.string.automations_nameless)
+    val delete = stringResource(R.string.automations_action_on, stringResource(R.string.automations_delete), name)
+    SettingsGroup {
+        GroupRow(name, icon = R.drawable.ic_bolt, detail = stringResource(R.string.automations_unusable), warning = true) {
+            IconAction(R.drawable.ic_trash, delete) { confirmDelete = true }
+        }
+    }
+    if (confirmDelete) DeleteQuestion(name, { confirmDelete = false }, onDelete)
+}
+
+@Composable
+private fun DeleteQuestion(name: String, close: () -> Unit, onDelete: () -> Unit) = Question(
+    stringResource(R.string.automations_delete_title, name), stringResource(R.string.automations_delete_body),
+    confirm = stringResource(R.string.automations_delete), dismiss = stringResource(R.string.action_cancel),
+    onConfirm = {
+        close()
+        onDelete()
+    },
+    onDismiss = close, deletes = true,
+)
+
+/** An open rule: all it does and what stands in its way, and how it went the last time. */
 @Composable
 private fun RuleDetails(
     row: RuleRow,
+    music: MusicAccess?,
     message: String?,
     saveProblem: SaveProblem?,
     onIntent: (AutomationIntent) -> Unit,
     onEdit: (AutomationIntent) -> Unit,
 ) {
     var confirmDelete by remember { mutableStateOf(false) }
-    val unapproved = row.state == ApprovalState.UNAPPROVED
     Panel {
         PreviewLines(row.preview)
-        row.preview.problems.forEach { Notice(it) }
-        ChangeResult(message, saveProblem, onIntent)
-        if (unapproved) {
-            val approve = stringResource(R.string.automations_approve)
-            val spoken = stringResource(R.string.automations_action_on, approve, row.name)
-            PrimaryButton(
-                approve,
-                onClick = { onIntent(AutomationIntent.Approve(row.id, row.preview.fingerprint)) },
-                modifier = Modifier.semantics { contentDescription = spoken },
-                enabled = row.preview.problems.isEmpty(),
-                icon = R.drawable.ic_check,
-            )
-        }
+        // Turning it on was refused for the same reason.
+        (row.preview.problems + listOfNotNull(message)).distinct().forEach { Notice(it) }
+        ChangeResult(null, saveProblem, onIntent)
     }
-    if (!unapproved) {
-        val on = row.state == ApprovalState.APPROVED
-        SwitchRow(
-            stringResource(R.string.automations_run), on,
-            detail = if (on) null else stringResource(R.string.automations_paused_detail),
-        ) { onIntent(if (it) AutomationIntent.Resume(row.id) else AutomationIntent.Pause(row.id)) }
-    }
-
+    if (row.rule.actions.any { ActionChoice.of(it).let { does -> does == ActionChoice.PLAY || does == ActionChoice.PAUSE } }) music?.Row()
     val locale = LocalLocale.current.platformLocale
     Panel {
         row.now.forEach { Body(it) }
@@ -299,17 +337,7 @@ private fun RuleDetails(
     RuleAction(stringResource(R.string.automation_edit), row.name, R.drawable.ic_edit) { onEdit(AutomationIntent.Edit(row.id)) }
     RuleAction(stringResource(R.string.automations_delete), row.name, R.drawable.ic_trash, deletes = true) { confirmDelete = true }
 
-    if (confirmDelete) {
-        Question(
-            stringResource(R.string.automations_delete_title, row.name), stringResource(R.string.automations_delete_body),
-            confirm = stringResource(R.string.automations_delete), dismiss = stringResource(R.string.action_cancel),
-            onConfirm = {
-                confirmDelete = false
-                onIntent(AutomationIntent.Delete(row.id))
-            },
-            onDismiss = { confirmDelete = false }, deletes = true,
-        )
-    }
+    if (confirmDelete) DeleteQuestion(row.name, { confirmDelete = false }) { onIntent(AutomationIntent.Delete(row.id)) }
 }
 
 /** "24 Dec 2026, 08:00 · Ran when you parked." */
