@@ -95,6 +95,10 @@ internal object Secrets {
 internal object VaultFormat {
     private val MAGIC = byteArrayOf('D'.code.toByte(), 'R'.code.toByte(), 'C'.code.toByte(), 'V'.code.toByte())
     const val VERSION: Int = 1
+
+    /** What replaces a removed vault, in case its file cannot be deleted: version 0, no identity. */
+    val REMOVED: ByteArray = MAGIC + 0
+
     private const val KIND_PKCS12 = 1
     private const val KIND_PEM = 2
 

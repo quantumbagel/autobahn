@@ -28,6 +28,7 @@ What's in each version, for the people who install it. The [README](README.md) t
 - After you open an app with the car's knob, the next turn moves on from there. It used to get stuck.
 - When your phone runs out of memory, Autobahn closes the apps you can't see and keeps the ones you can. A phone with
   3 GB never runs hidden ones, except for what guides you or plays. They load again when you go back to them.
+- If Autobahn can't confirm that your car certificate was removed, it no longer uses what's left of it.
 
 ## 0.1.0-rc1 (2026-12-31)
 

@@ -324,6 +324,10 @@ The certificate and every API key are encrypted with AES-256-GCM. Each has its o
 be exported. They can be used while the phone is locked, because a car session has to start then. So code running
 inside Autobahn could use them.
 
+When you remove the certificate, Autobahn overwrites and deletes its file, deletes the key, and checks that both are
+gone. If it can't confirm that, it tells you and stops using what's left. Only if it couldn't change either of them can
+a restart bring the certificate back.
+
 An API key goes only to the address you entered it for, over HTTPS. Settings show at most its last four characters. If
 you remove a key, Autobahn checks that it's gone and tells you if it couldn't. The address isn't encrypted, so don't
 put a key into it. While you type the password of a certificate file, parts of it can stay in memory until Android

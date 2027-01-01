@@ -61,6 +61,7 @@ class FakeCipher : VaultCipher {
 class MemoryStorage : VaultStorage {
     var bytes: ByteArray? = null
     var failWrites = false
+    var refuseDelete = false
 
     override fun read(): ByteArray? = bytes?.copyOf()
 
@@ -70,8 +71,8 @@ class MemoryStorage : VaultStorage {
     }
 
     override fun delete(): Boolean {
-        bytes = null
-        return true
+        if (!refuseDelete) bytes = null
+        return bytes == null
     }
 
     override fun exists(): Boolean = bytes != null
@@ -290,6 +291,31 @@ class IdentityVaultTest {
         assertFalse(half.verified)
         assertTrue(half.fileGone)
         assertEquals(UnreadableReason.REMOVAL_UNVERIFIED, (v.status.value as IdentityStatus.Unreadable).reason)
+    }
+
+    @Test
+    fun anIdentityWhoseRemovalFailedIsNeverUsedAgain() {
+        val v = vault()
+        v.import(pem(generate()))
+        cipher.refuseDelete = true
+        storage.refuseDelete = true
+        assertEquals(RemoveOutcome(fileGone = false, keyGone = false), v.remove())
+        assertEquals(IdentityLookup.Unreadable(UnreadableReason.REMOVAL_UNVERIFIED), v.loadForSession())
+        assertEquals("nor after a restart", IdentityLookup.None, vault().loadForSession())
+
+        val g = generate(name = "second")
+        assertTrue(v.import(pem(g)) is ImportOutcome.Stored)
+        assertEquals("a new import counts", fingerprint(g), (v.loadForSession() as IdentityLookup.Ok).metadata.sha256Fingerprint)
+
+        // Nothing can be written either: refused as long as this process knows, and removing again settles it.
+        storage.failWrites = true
+        assertFalse(v.remove().verified)
+        assertTrue(v.import(pem(generate())) is ImportOutcome.StorageFailed)
+        assertEquals(IdentityLookup.Unreadable(UnreadableReason.REMOVAL_UNVERIFIED), v.loadForSession())
+        cipher.refuseDelete = false
+        storage.refuseDelete = false
+        assertTrue(v.remove().verified)
+        assertEquals(IdentityLookup.None, v.loadForSession())
     }
 
     @Test

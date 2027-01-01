@@ -106,6 +106,9 @@ class IdentityVault(
     private val expiringSoon: Duration = Duration.ofDays(30),
 ) {
     private val importer = IdentityImporter(clock, expiringSoon)
+
+    /** Set by [remove] until both are verified gone, cleared by a new import: whatever is left is never used again. */
+    private var removalPending = false
     private val _status = MutableStateFlow<IdentityStatus>(IdentityStatus.None)
     val status: StateFlow<IdentityStatus> = _status.asStateFlow()
 
@@ -162,6 +165,7 @@ class IdentityVault(
                 val aad = VaultFormat.aad(VaultFormat.header(meta))
                 val sealed = cipher.seal(payload, aad)
                 storage.writeAtomically(VaultFormat.encode(aad, sealed))
+                removalPending = false
             } catch (e: Exception) {
                 return ImportOutcome.StorageFailed(e.javaClass.simpleName)
             } finally {
@@ -178,13 +182,18 @@ class IdentityVault(
     /** Same as [import]: atomic, and the current identity stays if the new one is rejected or cannot be stored. */
     fun replace(material: IdentityMaterial): ImportOutcome = import(material)
 
-    /** Deletes the ciphertext and the Keystore key, then checks both are gone. */
+    /**
+     * Deletes the ciphertext and the Keystore key, then checks both are gone. The file is overwritten first, so one that
+     * cannot be deleted holds no identity after a restart either.
+     */
     @Synchronized
     fun remove(): RemoveOutcome {
+        runCatching { if (storage.exists()) storage.writeAtomically(VaultFormat.REMOVED) }
         val fileGone = runCatching { storage.delete() }.getOrDefault(false)
         runCatching { cipher.deleteKey() }
         val keyGone = runCatching { !cipher.keyExists() }.getOrDefault(false)
         val outcome = RemoveOutcome(fileGone, keyGone)
+        removalPending = !outcome.verified
         _status.value =
             if (outcome.verified) IdentityStatus.None else IdentityStatus.Unreadable(UnreadableReason.REMOVAL_UNVERIFIED)
         return outcome
@@ -264,11 +273,13 @@ class IdentityVault(
     }
 
     private fun computeStatus(): IdentityStatus {
+        if (removalPending) return IdentityStatus.Unreadable(UnreadableReason.REMOVAL_UNVERIFIED)
         val bytes = try {
             storage.read()
         } catch (e: IOException) {
             return IdentityStatus.Unreadable(UnreadableReason.STORAGE_ERROR)
         } ?: return IdentityStatus.None
+        if (bytes.contentEquals(VaultFormat.REMOVED)) return IdentityStatus.None
         val parsed = try {
             VaultFormat.parse(bytes)
         } catch (e: VaultFormat.Damaged) {
