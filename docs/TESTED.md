@@ -103,7 +103,12 @@ couldn't confirm the date.
   S13 and S14 each have a test that fails, and the same ones failed before the new look. S1 and S11 still expect
   no microphone on the edge while the assistant is off. Nobody has gone through the others yet.
 - On 1 January 2027 we told Autobahn on a tablet with 12 GB that memory was low. The two apps out of sight closed within
-  a second, and Autobahn went from 352 to 154 MB. Nobody has tried a phone with 3 GB yet.
+  a second, and Autobahn went from 352 to 154 MB.
+- The same day it ran on a Motorola Moto G Pure with 3 GB and an unofficial LineageOS with Android 17. A map and a music
+  app ran side by side, a game ran alone, and Android never closed Autobahn. Apps out of sight closed when we switched
+  sets, so they load again when you go back. Heavy ones were still loading after 12 seconds.
+- If you switch sets while an app is still starting, its window closes, but the app can go on and open over Autobahn on
+  the phone. Amazon Music did that twice on the Moto G, with and without the changes for little memory.
 
 ## Adding a result
 
