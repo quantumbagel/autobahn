@@ -401,6 +401,7 @@ class HomeController(
             is SurfaceIntent.AppPaneButton -> when (intent.action) {
                 AppPaneAction.OPEN_ON_PHONE -> phoneSlot(intent.pane)?.let {
                     if (appPanes.leftToPhone(intent.pane)) publishApps()
+                    openedFull[intent.pane] = it.content.packageName
                     effectFlow.tryEmit(HomeEffect.LaunchApp(it.content.packageName, it.label))
                 }
 
@@ -455,6 +456,14 @@ class HomeController(
                 val layout = editorOf(display) ?: return@forEach
                 if (appPanes.hasFailed(pane, display)) retryApp(layout, pane)
                 else if (appPanes.again(pane, display)) publishApps()
+            }
+
+            AppPaneIntent.CameBack -> {
+                val phone = editorOf(AppDisplay.PHONE)
+                if (phone != null) for ((pane, app) in openedFull) {
+                    if (appPanes.slots(AppDisplay.PHONE)[pane]?.content?.packageName == app) retryApp(phone, pane)
+                }
+                openedFull.clear()
             }
 
             is ShellIntent.ProfileChanged -> {
@@ -653,6 +662,9 @@ class HomeController(
     private class Closing(val panes: List<Pane>, val wait: Job)
 
     private val closing = HashMap<AppDisplay, Closing>()
+
+    /** The phone's windows whose app was opened full screen because its window couldn't show it, with that app. */
+    private val openedFull = HashMap<PaneId, String>()
 
     /** The open apps that were touched on each display, the latest last. */
     private val touched = HashMap<AppDisplay, List<PaneId>>()

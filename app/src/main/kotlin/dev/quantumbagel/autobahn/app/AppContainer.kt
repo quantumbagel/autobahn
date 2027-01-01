@@ -469,6 +469,7 @@ class AppContainer(
     fun onInFront() {
         locationAccess.refresh()
         CarProjection.onInUse()
+        controller.onIntent(AppPaneIntent.CameBack)
     }
 
     /** The map app Android would give a route to; else one that guides. */

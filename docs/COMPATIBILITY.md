@@ -26,12 +26,12 @@ a simulated car and back without a restart.
 ## Apps that won't work, or only partly
 
 - Apps that protect their screen, as many banking apps do, should stay black in a window. Autobahn then says "This app
-  can't be shown in a window" and offers **Open on phone**. If a player protects only its video, the video stays black
+  can't be shown in a window" and offers **Open full screen**. If a player protects only its video, the video stays black
   and Autobahn doesn't notice. We haven't tried either.
 - Android's own system screens, such as Settings, permission questions and the installer. [The helper refuses
   them](PRIVACY_AND_SECURITY.md#app-windows-mode-trust-model-and-how-to-turn-it-off). If an app opens one, you can
   only go back.
-- Apps that ask for a permission first. Answer on the phone, then tap **Try again**.
+- Apps that ask for a permission first. Tap **Open full screen**, answer there and come back.
 - Any app while the phone is locked. It stops and comes back when you unlock.
 - Apps with their own controls, such as many games, can't be used with a car's knob.
 

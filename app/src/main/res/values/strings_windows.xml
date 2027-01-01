@@ -5,7 +5,7 @@
     <string name="window_failed">Couldn\'t start this app</string>
     <!-- The app marked its screen as not to be shown on other displays. -->
     <string name="window_asks">This app asks for permission first</string>
-    <string name="window_asks_detail">Answer it on your phone, then try again.</string>
+    <string name="window_asks_detail">Open it full screen and answer there, then come back.</string>
     <!-- On the car display. -->
     <string name="window_asks_later">You can allow it later on your phone.</string>
     <string name="window_protected">This app can\'t be shown in a window</string>

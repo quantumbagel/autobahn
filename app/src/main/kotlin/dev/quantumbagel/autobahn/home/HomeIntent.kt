@@ -58,6 +58,9 @@ sealed interface AppPaneIntent : HomeIntent {
      * whose app has not come back into sight. [onCarOnly]: it is still locked, but the car's windows go on.
      */
     data class PhoneOpened(val settled: Boolean, val onCarOnly: Boolean = false) : AppPaneIntent
+
+    /** Autobahn is in front on the phone again: what was opened full screen from its window is tried there again. */
+    data object CameBack : AppPaneIntent
 }
 
 /** What is asked over the windows, one at a time. */

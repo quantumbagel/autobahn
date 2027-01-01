@@ -64,8 +64,8 @@ Command Prompt, use the command that Autobahn shows you instead.
   window.
 - Under Settings → Automations, have your music open whenever you park.
 
-Some apps ask for a permission first. You can't answer that inside a window, so tap **Open on phone**, answer there,
-then come back and tap **Try again**.
+Some apps ask for a permission first. You can't answer that inside a window, so tap **Open full screen**, answer there
+and come back.
 
 ## The assistant
 

@@ -434,6 +434,24 @@ class AppPanesTest {
         runCurrent()
         assertEquals("not started again", s.generation, f.slot().generation)
         assertEquals("says why, with Try again", PaneFailure.ASKS_FIRST, f.slot().failure)
+        val cover = WindowCovers.of(
+            AppPanePresenter.render(clock, music.packageName, "Music", f.state.appContext(onPhone = true), boundHere = true),
+            WindowSituation(ModeState.On("test", emptySet())),
+        )!!
+        assertEquals(
+            "it can be closed as well", listOf(CoverAction.OPEN_ON_PHONE, CoverAction.TRY_AGAIN, CoverAction.CLOSE),
+            listOf(cover.action, cover.secondAction, cover.thirdAction),
+        )
+
+        // Back in Autobahn it is tried again without a press, and only once.
+        f.send(AppPaneIntent.CameBack)
+        runCurrent()
+        val again = f.slot().generation
+        assertTrue(again > s.generation)
+        f.event(HostState.Failed("it still asks"), f.slot())
+        f.send(AppPaneIntent.CameBack)
+        runCurrent()
+        assertEquals(again, f.slot().generation)
     }
 
     @Test
