@@ -309,7 +309,7 @@ internal class ResizeCover(
         faceless = false
     }
 
-    /** What the app shows now, no wider or higher than [longest], or null when it may not or cannot be copied. */
+    /** What the app shows now, no wider or higher than [longest], or null when it may not or cannot be copied, or shows nothing. */
     suspend fun picture(longest: Int): Bitmap? {
         if (protected() || host.settledState !is PaneState.Interactive || host.cover != null) return null
         val factor = minOf(1.0, longest.toDouble() / maxOf(source.width, source.height, 1))
@@ -319,7 +319,7 @@ internal class ResizeCover(
                     if (continuation.isActive) continuation.resume(it) else it?.recycle()
                 }
             }
-        }?.takeUnless { protected() }
+        }?.takeUnless { protected() || CoverRules.plain(small(it)) }
     }
 
     private fun copy(w: Int, h: Int, result: (Bitmap?) -> Unit) {

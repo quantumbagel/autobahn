@@ -44,6 +44,12 @@ class CoverRulesTest {
     }
 
     @Test
+    fun anAppThatIsBlackAsThePhoneGoesToSleepHasNoPictureToShowAfterwards() {
+        assertTrue(CoverRules.plain(picture { _, _ -> 0 }))
+        assertFalse(CoverRules.plain(darkApp))
+    }
+
+    @Test
     fun anAppThatComesBackIsCoveredUntilItHasDrawnItselfAgain() {
         val pane = PaneMachine(1, 1, "a.map")
         fun says() = PaneSays.of(elsewhere = false, covered = false, on = true, failed = pane.state is PaneState.Failed, pane.state, pane.wasEverConfirmed)
