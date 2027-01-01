@@ -43,10 +43,12 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import dev.quantumbagel.autobahn.R
+import dev.quantumbagel.autobahn.core.arrange.Arranger
 import dev.quantumbagel.autobahn.core.arrange.Line
 import dev.quantumbagel.autobahn.core.arrange.Outcome
 import dev.quantumbagel.autobahn.core.arrange.Rest
 import dev.quantumbagel.autobahn.core.arrange.Seat
+import dev.quantumbagel.autobahn.core.arrange.Standing
 import dev.quantumbagel.autobahn.core.geometry.DisplayProfile
 import dev.quantumbagel.autobahn.core.geometry.RectDp
 import dev.quantumbagel.autobahn.core.screen.AppSet
@@ -101,7 +103,7 @@ fun DeskSurface(
     onOwn: (String) -> Boolean = { false },
     onEdge: (EdgePlace) -> Unit = {},
     onPage: (EdgePlace) -> Boolean = { false },
-    /** The set view opened or closed, whoever did it. */
+    /** Something of the desk's own that Back closes opened or went: the set view, or the handles for arranging the windows. */
     onFar: (Boolean) -> Unit = {},
     /** Talk, the notifications or a question lies over all of this, so Back is for that first. */
     covered: Boolean = false,
@@ -151,6 +153,8 @@ fun DeskSurface(
         desk.glides.run()
     }
     val places = remember(model) { model.panes.associate { it.id to it.bounds } }
+    val arranging = desk.arranging
+    val standsNow by rememberUpdatedState(places)
     // Before the first frame that has the new document, so nothing is ever drawn where it no longer belongs.
     var pull by remember(desk) { mutableStateOf<Pull?>(null) }
     remember(desk, doc.revision, places) {
@@ -191,9 +195,9 @@ fun DeskSurface(
             fun name(id: PaneId) = content[id]?.let(::named).orEmpty()
 
             /** The apps on screen, and those that [come], get another size behind a picture of the old one, which stays until they are ready. */
-            suspend fun hold(come: Collection<PaneId> = emptyList()) = coroutineScope {
+            suspend fun hold(come: Collection<PaneId> = emptyList(), remembered: Boolean = true) = coroutineScope {
                 // What leaves now is seen again as it looked, when something brings it back.
-                launch { pictures.take(views) { places[it]?.width } }
+                if (remembered) launch { pictures.take(views) { places[it]?.width } }
                 views.toMap().map { (id, view) ->
                     // A picture that covers it already stays the one there is.
                     if (!view.isCovered) places[id]?.let { desk.pictured[id] = it } ?: desk.pictured.remove(id)
@@ -225,7 +229,7 @@ fun DeskSurface(
             /** To an app wherever it is: here, in the set that has it, or, if none has, beside what is here. */
             fun open(app: PaneContent) {
                 if (strip.picking) {
-                    val alone = sets.firstOrNull { set -> set.layout.panes.singleOrNull()?.id == doc.paneIdFor(app) }
+                    val alone = sets.firstOrNull { set -> set.members.singleOrNull()?.id == doc.paneIdFor(app) }
                     strip.picking = false
                     if (alone != null) return visit(alone.id)
                     scope.launch {
@@ -293,50 +297,154 @@ fun DeskSurface(
                 strip.afar(plan)
                 scope.launch { pictures.take(views) { places[it]?.width } }
             }
-            LaunchedEffect(ask) { ask?.let { see(it.open) } }
-            val far by rememberUpdatedState(onFar)
-            LaunchedEffect(strip) { snapshotFlow { strip.open && !strip.bare }.collect { far(it) } }
-            
-            var asked by remember(desk) { mutableStateOf<Asked?>(null) }
-            asked?.let { if (it.revision != doc.revision || strip.away || edge.open) SideEffect { it.leaving = true } }
 
-            /** A line that was pressed: again, and it is let go of. */
-            fun ask(line: Line) {
-                val from = standing ?: return
-                asked?.takeIf { !it.leaving }?.let {
-                    it.leaving = true
-                    if (it.line.ref == line.ref) return
-                }
-                val choices = sizeChoices(rules, from, line, { outcome, mostly -> outcome.words(resources, mostly, ::name) }, resources.getString(R.string.desk_swap_two))
-                val target = if (car) Dash.CAR_TARGET.value.toDouble() else AppRun.SHUT
-                asked = Asked(line, sizesAt(choices.size, places.values, plan, target), choices, doc.revision)
+            /** Where the windows stand in [next]. A window by itself has all of the room, also where the line at the edge lies over it. */
+            fun placesIn(next: Standing): Map<PaneId, RectDp> = (next.tree as? LayoutNode.Leaf)?.let { mapOf(it.pane to model.content) } ?: rules.places(next)
+
+            fun show(id: PaneId, move: Move?) {
+                val into = move?.takeIf { it.drop == null }?.let { id to model.rail.beyond(places.getValue(id)) }
+                desk.show(if (move == null) places else placesIn(move.next), into)
             }
 
-            fun choose(choice: SizeChoice) {
-                asked?.leaving = true
-                if (choice.on) return
-                desk.remember(current, choice.next)
+            /** Window [id] to where [move] has it. It is on its way at once, and the document follows. */
+            fun put(id: PaneId, move: Move) {
+                if (arranging.sent != null || desk.pending != null || id !in places) return
+                arranging.sent = move
+                show(id, move)
+                arranging.taken?.let { hand ->
+                    hand.held = false
+                    val to = if (move.drop == null) model.rail.bounds else placesIn(move.next).getValue(hand.id)
+                    hand.x.to(to.x + to.width / 2)
+                    hand.y.to(to.y + to.height / 2)
+                }
+                desk.remember(current, move.next)
                 scope.launch {
-                    hold(choice.next.tree.leaves())
-                    send(plans.arrange(doc, choice.next, emptyMap(), null))
+                    hold(move.next.tree.leaves())
+                    send(plans.arrange(doc, move.next, emptyMap(), null))
+                    delay(REFUSED_MS)
+                    if (arranging.sent !== move) return@launch
+                    arranging.sent = null
+                    desk.show(standsNow)
                 }
             }
 
-            if (!car) BackHandler(!covered && asked?.leaving == false) { asked?.leaving = true }
+            /** The one that is taken up goes back to where it stands. */
+            fun leave(hand: Taken) {
+                hand.held = false
+                hand.aim = null
+                val at = places[hand.id] ?: return
+                hand.x.to(at.x + at.width / 2)
+                hand.y.to(at.y + at.height / 2)
+                if (arranging.sent == null) desk.show(places)
+            }
+
+            fun aim(hand: Taken, to: Move?) {
+                if (to === hand.aim) return
+                hand.aim = to
+                show(hand.id, to)
+                haptics?.performHapticFeedback(HapticFeedbackType.SegmentTick)
+                scope.launch { hold(remembered = false) }
+            }
+
+            /** A finger has a window, and no other finger does anything meanwhile. */
+            fun inHand() = arranging.taken?.let { it.held && it.byHand } == true
+
+            fun takeUp(id: PaneId, x: Double, y: Double, byHand: Boolean): Boolean {
+                val from = standing
+                // A change that is on its way would take the windows from under the hand.
+                if (from == null || arranging.sent != null || desk.pending != null || id !in places || inHand()) return false
+                desk.arrive(places)
+                arranging.taken?.let { old ->
+                    if (old.held) leave(old)
+                    if (old.id != id) arranging.swinging[old.id] = old
+                }
+                val (x0, y0) = arranging.handle(id) ?: (desk.pose(id) ?: places.getValue(id)).let { it.x + it.width / 2 to it.y + it.height / 2 }
+                arranging.swinging.remove(id)
+                arranging.taken = Taken(desk.glides, id, from, rules, doc.revision, x0, y0, byHand).also { it.x.to(x); it.y.to(y) }
+                haptics?.performHapticFeedback(HapticFeedbackType.GestureThresholdActivate)
+                // The apps are covered by pictures of themselves while anything moves, at the size they have.
+                scope.launch { hold() }
+                return true
+            }
+
+            /** One step back while the windows are arranged: what is taken up, and then the handles. */
+            fun stepOut() = arranging.taken?.takeIf { it.held }?.let(::leave) ?: arranging.end()
+
+            LaunchedEffect(ask) { ask?.let { if (!it.open && arranging.on && !strip.open) stepOut() else see(it.open) } }
+            val far by rememberUpdatedState(onFar)
+            LaunchedEffect(strip, arranging) { snapshotFlow { strip.open && !strip.bare || arranging.on }.collect { far(it) } }
+            if (arranging.on && (strip.away || covered || standing?.tree !is LayoutNode.Split)) SideEffect { arranging.end() }
+            arranging.taken?.let { hand ->
+                if (hand.held && (!arranging.on || hand.revision != doc.revision)) SideEffect { leave(hand) }
+                if (!hand.held && !hand.x.moving && !hand.y.moving && arranging.sent == null) SideEffect { if (arranging.taken === hand) arranging.taken = null }
+            }
+            arranging.swinging.filterValues { !it.x.moving && !it.y.moving }.keys.let { if (it.isNotEmpty()) SideEffect { it.forEach(arranging.swinging::remove) } }
+            desk.leaving.filterValues { !it.moving }.keys.let { if (it.isNotEmpty()) SideEffect { it.forEach(desk.leaving::remove) } }
+
+            fun resize(next: Standing) {
+                desk.remember(current, next)
+                scope.launch {
+                    hold(next.tree.leaves())
+                    send(plans.arrange(doc, next, emptyMap(), null))
+                }
+            }
+
+            /** A press on a line: the windows can be arranged, and after that it stands at its next place. The one at the edge brings back what is tucked. */
+            fun press(line: Line) {
+                val from = standing ?: return
+                if (arranging.loose || desk.pending != null) return
+                when {
+                    line.ref == null -> rules.broughtBack(from)?.let(::resize)
+                    !arranging.on -> {
+                        desk.arrive(places)
+                        arranging.begin()
+                    }
+                    else -> rules.further(from, line)?.let { resize(it.next) }
+                }
+            }
+
+            val handles = HandleActions(
+                take = { id, x, y -> takeUp(id, x, y, byHand = true) },
+                move = { x, y ->
+                    arranging.taken?.takeIf { it.held && it.byHand }?.let { hand ->
+                        if (hand.x.moving) hand.x.to(x) else hand.x.set(x)
+                        if (hand.y.moving) hand.y.to(y) else hand.y.set(y)
+                        aim(hand, hand.over(x, y))
+                    }
+                },
+                drop = { cancelled -> arranging.taken?.takeIf { it.held && it.byHand }?.let { hand -> hand.aim?.takeUnless { cancelled }?.let { put(hand.id, it) } ?: leave(hand) } },
+                press = { id ->
+                    val hand = arranging.taken?.takeIf { it.held }
+                    val at = places[id]
+                    when {
+                        at == null || inHand() -> Unit
+                        hand == null -> (at.x + at.width / 2 to at.y + at.height / 2).let { (x, y) -> takeUp(id, x, y, byHand = false) }
+                        hand.id == id -> hand.aim?.let { put(id, it) } ?: leave(hand)
+                        else -> hand.ways.firstOrNull { (it.drop?.outcome as? Outcome.Swap)?.with == id }?.let { put(hand.id, it) }
+                    }
+                },
+                tap = { x, y -> if (!inHand()) arranging.taken?.takeIf { it.held }?.let { hand -> hand.over(x, y)?.let { put(hand.id, it) } ?: leave(hand) } ?: arranging.end() },
+                turn = { by -> arranging.taken?.takeIf { it.held }?.let { hand -> aim(hand, hand.turned(by)) } },
+                put = { id, move -> if (!inHand()) put(id, move) },
+                done = { if (!inHand()) stepOut() },
+            )
+
+            if (!car) BackHandler(!covered && arranging.on) { stepOut() }
 
             var carry by remember(desk) { mutableStateOf<Carry?>(null) }
             // From taking an app up until its windows stand still, the set on screen is a picture too.
             var pictured by remember(desk) { mutableStateOf(false) }
             val plates = remember(desk) { mutableStateMapOf<Int, Plate>() }
 
-            fun take(app: DeskApp, x: Double, y: Double): Carry? {
+            /** [from]: out of this set, by its icon there. */
+            fun take(app: DeskApp, x: Double, y: Double, from: Int? = null): Carry? {
                 if (app.own || strip.bare) return null
                 val pane = app.content
                 scope.launch { pictures.take(views) { places[it]?.width } }
                 val far = strip.run.target > 0 && plan.upright
                 if (far) strip.run.to(0.0)
                 pictured = true
-                return Carry(desk.glides, pane, doc.paneIdFor(pane), rules, standings, x, y, far).also {
+                return Carry(desk.glides, pane, doc.paneIdFor(pane), rules, standings, x, y, far, from, alone = from != null && sets.size < 2 && sets.first().members.size < 2).also {
                     it.x.to(x - Carry.ASIDE)
                     it.y.to(y - Carry.ABOVE)
                     carry = it
@@ -361,26 +469,54 @@ fun DeskSurface(
             if (!car) BackHandler(!covered && strip.open && !strip.bare) { if (byKnob != null) byKnob = null else see(false) }
             if (byKnob != null && !strip.open) SideEffect { byKnob = null }
 
+            /** [id] out of set [key], tucked there or not. It goes on, and rests. */
+            fun takeOut(key: Int, id: PaneId) {
+                standings[key]?.takeIf { id in it.tree.leaves() }?.let { rules.without(it, id) }?.let { plates[key]?.settle(rules.places(it), !still) }
+                scope.launch {
+                    if (key == current) hold()
+                    send(EditIntent.TakeOut(id, key))
+                }
+            }
+
+            /** What is tucked in set [key] beside the others there again. */
+            fun bringBack(key: Int, id: PaneId) {
+                val next = standings[key]?.let { rules.broughtBack(it, id) } ?: return
+                desk.remember(key, next)
+                plates[key]?.settle(rules.places(next), !still)
+                scope.launch {
+                    if (key == current) hold(listOf(id))
+                    send(plans.arrange(doc, next, emptyMap(), key))
+                }
+            }
+
             fun drop(hand: Carry, cancelled: Boolean) {
                 hand.held = false
                 val aim = hand.aim.takeUnless { cancelled }
                 hand.aim = null
                 hand.on.to(0.0)
                 val next = aim?.next
+                if (aim != null && aim.out) {
+                    takeOut(aim.set!!, hand.id)
+                    scope.launch {
+                        delay(if (aim.set == current && !still) SETTLED_MS else 0)
+                        pictured = false
+                    }
+                    return
+                }
                 if (aim == null || (aim.set != null && next == null)) {
                     pictured = false
                     return
                 }
                 if (next == null) {
                     pictured = false
-                    send(EditIntent.NewSet(hand.content, shown = false))
+                    send(EditIntent.NewSet(hand.content, shown = false, from = hand.from))
                     return strip.roll.to(strip.most(plan) + if ((sets.size + 1) * plan.pitch > plan.cross) plan.pitch else 0.0)
                 }
                 aim.set?.let { desk.remember(it, next) }
                 plates[aim.set]?.settle(rules.places(next), !still)
                 scope.launch {
                     if (aim.set == current) hold(listOf(hand.id))
-                    send(plans.arrange(doc, next, mapOf(hand.id to hand.content), aim.set))
+                    send(plans.arrange(doc, next, mapOf(hand.id to hand.content), aim.set).copy(moved = hand.id.takeIf { hand.from != null }, from = hand.from))
                     // Its windows get their new size under the picture, which goes when they are ready.
                     delay(if (aim.set == current && !still) SETTLED_MS else 0)
                     pictured = false
@@ -397,7 +533,7 @@ fun DeskSurface(
                         visit = ::visit, reordered = { key, to -> send(EditIntent.MoveSet(key, to)) }, take = ::take,
                         carried = { hand -> hand.over(strip, plan, listOf(newSetAt(plan, run))).let { if (!(it?.sameAs(hand.aim) ?: (hand.aim == null))) { hand.aim = it; haptics?.performHapticFeedback(HapticFeedbackType.SegmentTick) } else hand.aim = it } },
                         pull = ::pullOut, pulled = ::pulled, out = onPage, places = remember(model) { edgePlaces(model.rail.bounds, model.rail.vertical) },
-                        drop = ::drop, glides = desk.glides, tick = { haptics?.performHapticFeedback(HapticFeedbackType.GestureThresholdActivate) },
+                        drop = ::drop, members = sets.associate { it.id to membersOf(it) }, glides = desk.glides, tick = { haptics?.performHapticFeedback(HapticFeedbackType.GestureThresholdActivate) },
                     )
                     val hand = carry
                     val aim = hand?.aim
@@ -414,7 +550,7 @@ fun DeskSurface(
                         val busy = listOfNotNull(edge.turn?.packageName, edge.playing?.packageName)
                         val parked = remember(model, standing, busy) {
                             model.panes.forEach { seen[it.id] = it }
-                            val near = doc.openPanes.filter { it.content.key in busy }.map { it.id } + doc.layout.ids + doc.lastSet?.layout?.ids.orEmpty() + standing?.back?.leaves().orEmpty() + listOfNotNull(doc.sets.resting.lastOrNull()?.id)
+                            val near = doc.openPanes.filter { it.content.key in busy }.map { it.id } + doc.layout.ids + doc.lastSet?.layout?.ids.orEmpty() + standing?.tucked?.lastOrNull()?.ids.orEmpty() + listOfNotNull(doc.sets.resting.lastOrNull()?.id)
                             environment.mapper.outOfSight(doc, profile, seen).filter { it.id in near }
                         }
                         (parked + if (bare) emptyList() else model.panes).forEach { pane ->
@@ -425,28 +561,45 @@ fun DeskSurface(
                                 )
                             }
                         }
-                        asked?.let { page ->
-                            if (!page.leaving) Box(Modifier.layoutId(model.content).pointerInput(page) { detectTapGestures { page.leaving = true } })
-                            key(page) {
-                                SizesPage(
-                                    page.at, page.choices, plan, if (car) Dash.CAR_TARGET.value.toDouble() else AppRun.SHUT, page.leaving,
-                                    onGone = { if (asked === page) asked = null }, { choose(it) },
-                                )
-                            }
+                        for (id in desk.leaving.keys) if (id !in places) key(id.value, "leaving") { ComingWindow(id, content[id], desk, model.content, pictures[id], environment.images) }
+                        val arranged = arranging.on || arranging.out.moving || arranging.out.value > 0
+                        if (arranged && !away) {
+                            val ways = remember(standing, rules) { HashMap<PaneId, List<Move>>() }
+                            Handles(
+                                desk, places, model.content, { content[it] }, { id -> ways.getOrPut(id) { standing?.let { waysOf(rules, it, id) }.orEmpty() } },
+                                { _, way -> way.drop?.outcome?.words(resources, name = ::name) ?: resources.getString(R.string.desk_away) },
+                                environment.images, if (car) Dash.CAR_TARGET.value.toDouble() else Dash.TARGET.value.toDouble(), handles,
+                            )
                         }
                         desk.run?.coming?.forEach { id ->
                             if (id !in places) key(id.value, "coming") { ComingWindow(id, content[id], desk, model.content, pictures[id], environment.images) }
                         }
                         if (standing != null && !away) {
                             val target = if (car) Dash.CAR_TARGET else LINE_TARGET
+                            val back = standing.tucked.lastOrNull()?.ids.orEmpty().joinToString(transform = ::name)
                             rules.lines(standing).forEach { line ->
                                 key(line.ref ?: "edge") {
                                     DeskLine(
-                                        line, rules, standing, desk, target, stringResource(R.string.edge_size), enabled = true, haptics,
-                                        onRest = { run, to -> rest(run, to) }, onTap = { ask(line) }, asked = asked?.let { !it.leaving && it.line.ref == line.ref } == true,
+                                        line, rules, standing, desk, target,
+                                        when {
+                                            line.ref == null -> stringResource(R.string.desk_back, back)
+                                            arranging.on -> stringResource(R.string.desk_size)
+                                            else -> stringResource(R.string.desk_arrange)
+                                        },
+                                        enabled = !arranging.loose, haptics, onRest = { run, to -> rest(run, to) }, onTap = { press(line) }, arranging = arranging.on && line.ref != null,
+                                        state = if (arranging.on && line.ref != null) remember(line, standing) { sizeOf(rules, standing, line)?.words(resources, name = ::name) } else null,
                                     )
                                 }
                             }
+                        }
+                        arranging.taken?.takeIf { it.held && !away }?.let { hand ->
+                            val to = hand.aim
+                            val words = when {
+                                to == null -> resources.getString(R.string.desk_place, name(hand.id)).takeUnless { hand.byHand }?.let { it to null }
+                                to.drop == null -> resources.getString(R.string.desk_away) to null
+                                else -> to.drop.outcome.words(resources, name = ::name) to to.drop.lack?.words(resources, ::name)
+                            }
+                            if (words != null) HandleWords(desk, hand, words, model.content)
                         }
                         if (away) {
                             // One that is not on screen is its last picture. The one in the hand lies over the others.
@@ -483,14 +636,17 @@ fun DeskSurface(
                         val visible = strip.seen
                         if (visible || (calm === version && shown.version !== version)) {
                             val plates = remember(sets, aim, hand, content) { sets.associate { set -> set.id to seenIn(set, aim, hand, content) } }
+                            val stands = remember(standings, rules) { standings.mapNotNull { (key, now) -> now?.let { key to placesIn(it) } }.toMap() }
                             shown.version = version
-                            shown.sets = remember(plan, run, apps, alone, sets, current, plates, hand, way) { SetsSeen(plan, run, apps, if (alone) emptyList() else sets, current, plates, hand, way.takeIf { alone }) }
+                            shown.sets = remember(plan, run, apps, alone, sets, current, plates, hand, way, stands) { SetsSeen(plan, run, apps, if (alone) emptyList() else sets, current, plates, hand, way.takeIf { alone }, stands) }
                         }
                         val latest by rememberUpdatedState(
                             SetActions(
                                 visit = { key -> byKnob?.let { put(it, key) } ?: visit(key) },
                                 closeSet = { send(EditIntent.CloseSet(it)) },
                                 app = { if (!onOwn(it.key)) open(it.content) },
+                                takeOut = { key, id -> takeOut(key, id) },
+                                bringBack = { key, id -> bringBack(key, id) },
                                 closeApp = { app -> send(EditIntent.CloseApp(doc.paneIdFor(app.content))) },
                                 newSet = {
                                     byKnob?.let { return@SetActions put(it, null) }
@@ -557,13 +713,22 @@ fun DeskSurface(
 class DeskAsk(val open: Boolean)
 
 /** The apps of [set] as its icons show them: with the one in the hand once it is over it. */
-private fun seenIn(set: AppSet, aim: Aim?, hand: Carry?, content: Map<PaneId, PaneContent>): List<PaneContent> {
-    val next = aim?.takeIf { it.set == set.id }?.next ?: return set.layout.panes.map { it.content }.filter { it != PaneContent.Empty }
-    return next.tree.leaves().mapNotNull { if (it == hand?.id) hand.content else content[it] }
+private fun seenIn(set: AppSet, aim: Aim?, hand: Carry?, content: Map<PaneId, PaneContent>): List<Member> {
+    val here = aim?.takeIf { it.set == set.id } ?: return membersOf(set)
+    if (here.out) return membersOf(set).filter { it.id != hand?.id }
+    val next = here.next ?: return membersOf(set)
+    return next.tree.leaves().mapNotNull { id -> (if (id == hand?.id) hand.content else content[id])?.let { Member(id, it) } } +
+            next.tucked.flatMap { it.ids }.mapNotNull { id -> content[id]?.let { Member(id, it, tucked = true) } }
 }
+
+private fun membersOf(set: AppSet): List<Member> = set.layout.ids.toSet().let { shown -> set.members.filter { it.content != PaneContent.Empty }.map { Member(it.id, it.content, it.id !in shown) } }
+
+/** What [line] stands at now. */
+private fun sizeOf(rules: Arranger, standing: Standing, line: Line): Outcome? = rules.rests(standing, line).firstOrNull { it.brink == null && kotlin.math.abs(it.at - line.at) < 1 }?.outcome
 
 private fun wordsOf(aim: Aim?, res: android.content.res.Resources, name: (PaneId) -> String): Pair<String, String?>? = when {
     aim == null -> null
+    aim.out -> res.getString(R.string.sets_out) to null
     aim.set == null -> res.getString(R.string.sets_new) to null
     aim.outcome == null -> res.getString(R.string.sets_already) to null
     else -> aim.outcome.words(res, name = name) to aim.lack?.words(res, name)

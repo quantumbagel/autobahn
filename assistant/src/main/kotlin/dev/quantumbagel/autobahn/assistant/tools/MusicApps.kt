@@ -27,7 +27,7 @@ internal class MusicApps(private val apps: AppCatalogPort?, private val player: 
         val one = now?.takeIf { it.playing }?.let { player(it.packageName) } ?: player(apps?.usual(AppKind.MUSIC)) ?: player(now?.packageName)
             ?: only(view?.panes.orEmpty().filter { it.visible }.map { it.content })
             ?: music.singleOrNull()
-            ?: view?.let { v -> only((v.sets.flatMap { it.apps } + v.putAway).map { it.content }) }
+            ?: view?.let { v -> only((v.sets.flatMap { it.members } + v.putAway).map { it.content }) }
         return Meant(one, music)
     }
 }

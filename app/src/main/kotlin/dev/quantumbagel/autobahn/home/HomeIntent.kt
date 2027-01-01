@@ -117,7 +117,7 @@ sealed interface EditIntent : HomeIntent {
 
     /**
      * The windows of [root], and only those, in [set], or in the one on screen: what a line, a hand or a tap came to. [new] is what is not
-     * open yet. Refused when the layout is not the one of [shownRevision] any more.
+     * open yet, [tuck] what stays of the set out of sight. [moved] comes out of set [from], and with [visit] the set is on screen then. Refused when the layout is not the one of [shownRevision] any more.
      */
     data class Arrange(
         val root: dev.quantumbagel.autobahn.core.screen.LayoutNode,
@@ -125,11 +125,18 @@ sealed interface EditIntent : HomeIntent {
         val ground: PaneId? = null,
         val set: Int? = null,
         val shownRevision: Long,
+        val tuck: List<PaneId> = emptyList(),
+        val moved: PaneId? = null,
+        val from: Int? = null,
+        val visit: Boolean = false,
     ) : ArrangeIntent
+
+    /** An app out of one set, which goes with the last of them. It stays open. */
+    data class TakeOut(val pane: PaneId, val set: Int) : ArrangeIntent
 
     data class VisitSet(val set: Int) : ArrangeIntent
 
-    data class NewSet(val content: PaneContent, val shown: Boolean = true) : ArrangeIntent
+    data class NewSet(val content: PaneContent, val shown: Boolean = true, val from: Int? = null) : ArrangeIntent
 
     /** Its apps stay open. */
     data class CloseSet(val set: Int) : ArrangeIntent

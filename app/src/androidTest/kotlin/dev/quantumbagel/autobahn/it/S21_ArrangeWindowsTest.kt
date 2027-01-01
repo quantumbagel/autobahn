@@ -114,18 +114,19 @@ class S21_ArrangeWindowsTest {
     }
 
     @Test
-    fun swappingFromALinesSizesIsOneChangeAndUndoTakesItBack() {
+    fun swappingByTheHandlesIsOneChangeAndUndoTakesItBack() {
         val before = document
         val places = Device.solved().panes.associate { it.id to it.boundsPx }
         val line = Device.line(activity).at
         Device.tap(line.exactCenterX(), line.exactCenterY())
-        val swap = Device.awaitStill(Device.string(R.string.desk_swap_two))
-        assertEquals("the drawings alone change nothing", before, document)
-        Device.tap(swap.exactCenterX(), swap.exactCenterY())
-        Device.await("swapped") { document.layout != before.layout }
+        Device.awaitStill(Device.string(R.string.desk_done))
+        assertEquals("the handles alone change nothing", before, document)
+        Device.ui.performGlobalAction(android.accessibilityservice.AccessibilityService.GLOBAL_ACTION_BACK)
+        Device.await("the handles are gone") { Device.node(Device.string(R.string.desk_done)) == null }
+        val (first, second) = before.layout.panes.map { it.id }
+        Device.swapByHandles(line, first, second)
         assertEquals("the same windows in other places", places.keys, Device.solved().panes.map { it.id }.toSet())
         assertSavedOnce(before)
-        assertNull("the drawings are gone", Device.node(Device.string(R.string.desk_swap_two)))
         undoOnce(before)
     }
 

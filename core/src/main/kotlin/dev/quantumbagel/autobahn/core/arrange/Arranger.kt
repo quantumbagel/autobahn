@@ -41,22 +41,23 @@ data class ArrangeRoom(val area: RectDp, val edge: Side, val stops: List<Double>
     }
 }
 
+/** Windows that went into the edge together. [was] is how all of them stood before; null when nobody knows. */
+data class Tuck(val ids: List<PaneId>, val was: LayoutNode? = null)
+
 /**
  * The windows of one set, as they stand on one display.
  *
  * @param ground the one that stays put while others come and go.
  * @param order who came first, and so makes room first.
  * @param work how far from the edge the first neighbour comes.
- * @param back what the line at the edge brings back, when a window was put away there.
- * @param open every app that is open, on screen or not, the latest last.
+ * @param tucked what the line at the edge brings back, the latest last.
  */
 data class Standing(
     val tree: LayoutNode,
     val ground: PaneId,
     val work: Double,
     val order: List<PaneId> = tree.leaves(),
-    val back: LayoutNode? = null,
-    val open: List<PaneId> = tree.leaves(),
+    val tucked: List<Tuck> = emptyList(),
 )
 
 /** What a change comes down to, for the words beside the finger. */
@@ -174,22 +175,20 @@ class Arranger(val room: ArrangeRoom, private val least: (PaneId) -> DpSize = { 
     fun fits(s: Standing): Boolean = s.tree.leaves().size <= room.most && s.tree.fitsIn(areaOf(s.tree), least)
 
     /** [tree] on this display. The lengths, the order and the ground follow from it. */
-    fun standing(tree: LayoutNode, ground: PaneId? = null, open: List<PaneId> = tree.leaves()): Standing =
-        Standing(tree, ground ?: tree.leaves().first(), room.home, open = open).with(tree)
+    fun standing(tree: LayoutNode, ground: PaneId? = null, tucked: List<Tuck> = emptyList()): Standing =
+        Standing(tree, ground ?: tree.leaves().first(), room.home, tucked = tucked).with(tree)
 
     private fun Standing.with(
-        tree: LayoutNode, ground: PaneId = this.ground, work: Double = this.work, back: LayoutNode? = this.back,
+        tree: LayoutNode, ground: PaneId = this.ground, work: Double = this.work, tucked: List<Tuck> = this.tucked,
     ): Standing {
         val ids = tree.leaves()
         val solved = solve(tree)
-        val nowOpen = open + ids.filter { it !in open }
         return Standing(
             tree = solved.tree,
             ground = if (ground in ids) ground else solved.at.entries.reduce { a, b -> if (b.value.size() > a.value.size()) b else a }.key,
             work = work,
             order = order.filter { it in ids } + ids.filter { it !in order },
-            back = back?.takeIf { b -> b.leaves().all { it !in ids && it in nowOpen } },
-            open = nowOpen,
+            tucked = tucked.map { t -> if (t.ids.none { it in ids }) t else t.copy(ids = t.ids - ids.toSet()) }.filter { it.ids.isNotEmpty() },
         )
     }
 
@@ -247,23 +246,31 @@ class Arranger(val room: ArrangeRoom, private val least: (PaneId) -> DpSize = { 
         return Seat(s.with(t.replacing(old, id), ground = if (old == g) id else g), Outcome.Instead(old))
     }
 
-    /** [s] without [id], or null when it was the only one. */
+    /** [s] without [id], which leaves the set, or null when it was the only one. */
     fun without(s: Standing, id: PaneId): Standing? = s.tree.leaving(id)?.let { s.with(it) }
 
-    /** [id] alone. What stood there comes back from the edge. */
-    fun alone(s: Standing, id: PaneId): Standing {
-        if (s.tree is Leaf && s.tree.leaves().single() == id) return s
-        val last = if (s.ground == id) s.tree.leaves().firstOrNull { it != id } else s.ground
-        return s.with(Leaf(id), ground = id, back = last?.let { Leaf(it, s.work) })
+    /** Without [id], which goes into the edge: the line there brings it back. Null when it was the only one. */
+    fun putAway(s: Standing, id: PaneId): Standing? = s.tree.leaving(id)?.let { s.with(it, tucked = s.tucked + Tuck(listOf(id), s.tree)) }
+
+    /**
+     * What was tucked last, or [id] of it, at the place and size it had. If the others stand differently by now, it gets a place as anything
+     * new, and the window that makes room for it in a full set is tucked instead. Null when there is nothing.
+     */
+    fun broughtBack(s: Standing, id: PaneId? = null): Standing? {
+        val t = s.tucked.lastOrNull { id == null || id in it.ids } ?: return null
+        val ids = if (id == null) t.ids else listOf(id)
+        asItWas(s, t, ids)?.let { return it }
+        return ids.fold(s) { now, one ->
+            val seat = seat(now, one)
+            val gone = (seat.outcome as? Outcome.Instead)?.of ?: return@fold seat.next
+            seat.next.copy(tucked = seat.next.tucked + Tuck(listOf(gone), now.tree))
+        }
     }
 
-    /** Without [id], which goes into the edge: with one window left, the line there brings it back. Null when it was the only one. */
-    fun putAway(s: Standing, id: PaneId): Standing? =
-        without(s, id)?.let { if (it.tree is Leaf) it.copy(back = Leaf(id)) else it }
-
-    /** What was put away beside a window that stands alone, back beside it. Null when there is nothing, or no room. */
-    fun broughtBack(s: Standing): Standing? = if (s.tree is Split) null else
-        edgeRests(s).filter { it.brink == null && it.next.tree is Split }.minByOrNull { abs(it.at - s.work) }?.next
+    private fun asItWas(s: Standing, t: Tuck, ids: List<PaneId>): Standing? {
+        val was = t.was?.keeping(s.tree.leaves() + ids) ?: return null
+        return s.with(was).takeIf { was.leaves().size == s.tree.leaves().size + ids.size && was.keeping(s.tree.leaves())?.sameShapeAs(s.tree) == true && fits(it) }
+    }
 
     // ---- Sizes that are asked for in words -----------------------------------------------------------------------------
 
@@ -298,12 +305,12 @@ class Arranger(val room: ArrangeRoom, private val least: (PaneId) -> DpSize = { 
 
     // ---- Lines ---------------------------------------------------------------------------------------------------------
 
-    /** Every line there is. With a single window that is the one at the edge, if there is something to bring back. */
+    /** Every line there is: those between windows, and the one at the edge if something is tucked there. */
     fun lines(s: Standing): List<Line> {
         val solved = solve(s.tree)
-        if (s.tree !is Split) return if (bringable(s) == null) emptyList() else listOf(edgeLine(s))
         val main = solved.gaps.firstOrNull { it.axis == inwards && (s.ground in it.before || s.ground in it.after) }
-        return solved.gaps.map { Line(it.ref, it.axis, it.bounds, it.before, it.after, position(it), it == main) }
+        return solved.gaps.map { Line(it.ref, it.axis, it.bounds, it.before, it.after, position(it), it == main) } +
+                if (s.tucked.isEmpty()) emptyList() else listOf(edgeLine(s))
     }
 
     private fun position(gap: Gap): Double {
@@ -318,13 +325,12 @@ class Arranger(val room: ArrangeRoom, private val least: (PaneId) -> DpSize = { 
             Side.END -> area.copy(x = area.right - GAP_DP, width = GAP_DP)
             Side.BOTTOM -> area.copy(y = area.bottom - GAP_DP, height = GAP_DP)
         }
-        return Line(null, inwards, at, emptyList(), s.tree.leaves(), 0.0, main = true)
+        return Line(null, inwards, at, emptyList(), s.tree.leaves(), 0.0, main = s.tree !is Split)
     }
 
-    /** With one window, what was there last comes back from the edge. */
-    fun bringable(s: Standing): LayoutNode? {
-        s.back?.takeIf { b -> b.leaves().all { it in s.open && it !in s.tree } }?.let { return it }
-        return s.open.lastOrNull { it !in s.tree }?.let { Leaf(it) }
+    /** What comes back from the edge next, as it stood among itself. */
+    private fun bringable(s: Standing): LayoutNode? = s.tucked.lastOrNull()?.let { t ->
+        t.was?.keeping(t.ids) ?: t.ids.map { Leaf(it) }.let { it.singleOrNull() ?: Split(Axis.COLUMN, it) }
     }
 
     /** Every place [line] can rest, from the least [Rest.at] to the most. The hand, the drawings and the knob all use this list. */
@@ -357,9 +363,8 @@ class Arranger(val room: ArrangeRoom, private val least: (PaneId) -> DpSize = { 
             val out = n.children[i]
             val kept = n.children.mapIndexed { x, k -> if (x == j) k.withWeight(all + GAP_DP) else k }.filterIndexed { x, _ -> x != i }
             val left = tree.replaceAt(ref.splitPath, n.copy(children = kept)).tidy()
-            val toEdge = near && i == (if (flipped) ref.index + 1 else ref.index) && left is Leaf
             val rest = left.leaves()
-            return s.with(left, back = if (toEdge) out else s.back) to
+            return s.with(left, tucked = s.tucked + Tuck(out.leaves(), tree)) to
                     if (rest.size == 1) Outcome.Only(rest) else Outcome.Without(out.leaves())
         }
         fun end(lowest: Boolean): Rest {
@@ -379,7 +384,10 @@ class Arranger(val room: ArrangeRoom, private val least: (PaneId) -> DpSize = { 
         val node = bringable(s) ?: return emptyList()
         val g = s.ground
         val ids = node.leaves()
-        val between = room.stops.map { m ->
+        val latest = s.tucked.last()
+        val back = asItWas(s, latest, ids) ?: broughtBack(s).takeIf { s.tree is Split }
+        // A wide one need not be pulled out all the way: from the narrowest place it goes on by itself.
+        val between = if (back != null) reach(back, ids).let { listOf(minOf(it, room.stops.first()), it) }.distinct().map { Rest(it, Outcome.Beside(edge, s.tree.leaves()), back) } else room.stops.map { m ->
             val share = when {
                 m < length * 0.45 -> Outcome.More(listOf(g))
                 m > length * 0.55 -> Outcome.Less(g)
@@ -387,15 +395,30 @@ class Arranger(val room: ArrangeRoom, private val least: (PaneId) -> DpSize = { 
             }
             Rest(m, share, s.with(s.tree.outer(edge, node, m, length), work = m))
         }.filter { fits(it.next) }
+        val stay = Rest(0.0, Outcome.Only(s.tree.leaves()), s)
+        if (s.tree is Split) return listOf(stay) + between
         val min = least(g).let { if (inwards == Axis.ROW) it.width else it.height }
-        return listOf(Rest(0.0, Outcome.Only(listOf(g)), s)) + between + Rest(
+        return listOf(stay) + between + Rest(
             length - GAP_DP, if (ids.size > 1) Outcome.Without(listOf(g)) else Outcome.Only(ids),
-            s.with(node, ground = ids.first(), back = null), brink = length - GAP_DP - min,
+            s.with(node, ground = ids.first(), tucked = s.tucked + Tuck(listOf(g), (back ?: between.firstOrNull()?.next)?.tree)), brink = length - GAP_DP - min,
         )
     }
 
-    /** The two sides of [line] in each other's place. */
-    fun traded(s: Standing, line: Line): Standing = line.ref?.let { s.with(solve(s.tree).tree.traded(it)) } ?: s
+    /** How long [ids] are away from the edge in [s], if they stand at it. Else as long as something new is at first. */
+    private fun reach(s: Standing, ids: List<PaneId>): Double {
+        val at = places(s).filterKeys { it in ids }.values.map { r ->
+            val size = if (inwards == Axis.ROW) r.width else r.height
+            room.inward(if (inwards == Axis.ROW) r.x else r.y, size).let { it to it + size }
+        }
+        return if (at.minOf { it.first } < 1) at.maxOf { it.second } else room.home
+    }
+
+    /** Where [line] rests next, for a press on it: one place further from the edge, and after the last the first. Null when it has only one. Nobody goes. */
+    fun further(s: Standing, line: Line): Rest? {
+        val rests = rests(s, line).filter { it.brink == null }
+        val now = rests.indexOfFirst { abs(it.at - line.at) < 1 }
+        return rests.getOrNull((now + 1) % rests.size.coerceAtLeast(1))?.takeIf { rests.size > 1 }
+    }
 
     /**
      * Between sizes, the nearest to where the speed was aimed. An app goes only when less than half of the least it needs would be left
@@ -461,24 +484,28 @@ class Arranger(val room: ArrangeRoom, private val least: (PaneId) -> DpSize = { 
 
     // ---- A window in the hand ------------------------------------------------------------------------------------------
 
-    /** [id] taken up. It may be one of the windows or not. Null when it is the only window, which has nowhere else to go. */
-    fun take(s: Standing, id: PaneId): Hand? {
+    /**
+     * [id] taken up. It may be one of the windows or not. Null when it is the only window, which has nowhere else to go. [inPlace]: the windows
+     * are seen as they stand with it, so that is what the finger aims at, and over its own place it stays.
+     */
+    fun take(s: Standing, id: PaneId, inPlace: Boolean = false): Hand? {
         val inside = id in s.tree
         val base = if (inside) without(s, id) ?: return null else s
-        return Hand(s, id, base, inside)
+        return Hand(s, id, base, inside, if (inPlace) s else base)
     }
 
     /**
-     * A window in the hand over the others. Everything is judged against the windows as they stand at rest without it, so what gives way
+     * A window in the hand over the others. Everything is judged against the windows as they stand at rest, in [seen], so what gives way
      * for the preview never changes what the finger is over.
      */
-    inner class Hand internal constructor(val from: Standing, val id: PaneId, val base: Standing, val moved: Boolean) {
-        private val at = places(base)
+    inner class Hand internal constructor(val from: Standing, val id: PaneId, val base: Standing, val moved: Boolean, seen: Standing) {
+        private val at = places(seen)
 
         /** What letting go at ([x], [y]) would do. [last] is what it was a moment ago, whose place is a little larger than the others. */
         fun over(x: Double, y: Double, last: Drop? = null): Drop {
             fun far(r: RectDp) = hypot(maxOf(r.x - x, 0.0, x - r.right), maxOf(r.y - y, 0.0, y - r.bottom))
             val (on, r) = at.entries.minBy { (pane, r) -> far(r) - if (last?.on == pane) 12 else 0 }
+            if (on == id) return Drop(from, Outcome.Here, on, null)
             val fx = ((x - r.x) / r.width).coerceIn(0.0, 1.0)
             val fy = ((y - r.y) / r.height).coerceIn(0.0, 1.0)
             val depth = linkedMapOf(Side.START to fx, Side.TOP to fy, Side.BOTTOM to 1 - fy, Side.END to 1 - fx)
@@ -492,10 +519,18 @@ class Arranger(val room: ArrangeRoom, private val least: (PaneId) -> DpSize = { 
 
         /** Every place there is, one after another, for a tap and for the knob. */
         fun all(): List<Drop> = buildList {
-            for (on in at.keys) for (want in listOf(Side.START, Side.TOP, null, Side.BOTTOM, Side.END)) {
+            for (on in base.tree.leaves()) for (want in listOf(Side.START, Side.TOP, null, Side.BOTTOM, Side.END)) {
                 val drop = if (want == null) instead(on, null) else beside(on, want, Side.START, Side.TOP)
                 if (drop.lack == null && none { it.sameAs(drop) }) add(drop)
             }
+        }
+
+        /** Whether [drop] puts it anywhere else than where it stands. Beside the same neighbours on the same side nothing is taken from anybody's size. */
+        fun changes(drop: Drop): Boolean = !drop.next.tree.sameShapeAs(from.tree)
+
+        /** The places a window that is on screen can go to, each arrangement once, for the knob and for a screen reader. */
+        fun elsewhere(): List<Drop> = all().filter(::changes).fold(emptyList()) { some, drop ->
+            if (some.any { it.next.tree.sameShapeAs(drop.next.tree) }) some else some + drop
         }
 
         /** Instead of a window, which goes on out of sight. An app that was on screen itself trades places with it. */

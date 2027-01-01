@@ -99,8 +99,8 @@ class ReferenceResolver(
             return sets.getOrNull(i)?.let(::ok) ?: Resolution.Invalid(if (sets.size == 1) "There's only one set." else "There are only ${sets.size} sets.")
         }
         val app = which.removePrefix("one ").removePrefix("with ").removePrefix("the ").removePrefix("app:")
-        val exact = sets.filter { set -> set.apps.any { normalize(it.label) == app || it.descriptor == "app:$app" || it.descriptor == app } }
-        val found = exact.ifEmpty { sets.filter { set -> set.apps.any { normalize(it.label).contains(app) } } }
+        val exact = sets.filter { set -> set.members.any { normalize(it.label) == app || it.descriptor == "app:$app" || it.descriptor == app } }
+        val found = exact.ifEmpty { sets.filter { set -> set.members.any { normalize(it.label).contains(app) } } }
         // Somebody who asks for the set with an app doesn't mean the one in front of them.
         val meant = if (found.size > 1) found.filterNot { it.current } else found
         return when (meant.size) {
@@ -280,7 +280,7 @@ class ReferenceResolver(
     /** The one open app called [n] that is not on screen, and where it is. */
     private fun unseen(v: ScreenView, n: String): Pair<OpenApp, String>? {
         val away = v.putAway.map { it to "It's put away." }
-        val others = v.sets.filterNot { it.current }.flatMap { set -> set.apps.map { it to "It's in set ${set.number}." } }
+        val others = v.sets.filterNot { it.current }.flatMap { set -> set.members.map { it to "It's in set ${set.number}." } }
         val all = (away + others).filter { (app, _) -> v.panes.none { it.id == app.id } }.distinctBy { it.first.id }
         fun by(matches: (OpenApp) -> Boolean) = all.filter { matches(it.first) }.takeIf { it.isNotEmpty() }
         return (by { it.descriptor == n || it.descriptor.substringAfter(':') == n } ?: by { normalize(it.label) == n }
@@ -296,7 +296,7 @@ class ReferenceResolver(
         return if (there is Resolution.Invalid) here else if (shown != null) Resolution.Ok(Resolved.Pane(shown)) else there
     }
 
-    private fun ScreenView.everythingOpen(): List<OpenApp> = (sets.flatMap { it.apps } + putAway).distinctBy { it.id }
+    private fun ScreenView.everythingOpen(): List<OpenApp> = (sets.flatMap { it.members } + putAway).distinctBy { it.id }
 
     private fun named(panes: List<PaneView>, n: String): List<PaneView> =
         panes.filter { it.descriptor == n || it.descriptor == "app:$n" || it.descriptor == "tile:$n" }

@@ -63,8 +63,12 @@ data class PaneView(
 /** An app that is open, wherever it is. */
 data class OpenApp(val id: PaneId, val content: PaneContent, val descriptor: String, val label: String)
 
-/** One set, by its place among them, from 1. [last]: the one that "last set" goes to. */
-data class SetView(val id: Int, val number: Int, val apps: List<OpenApp>, val current: Boolean, val last: Boolean)
+/** One set, by its place among them, from 1. [last]: the one that "last set" goes to. [tucked] is of this set too, out of sight behind the edge. */
+data class SetView(
+    val id: Int, val number: Int, val apps: List<OpenApp>, val current: Boolean, val last: Boolean, val tucked: List<OpenApp> = emptyList(),
+) {
+    val members: List<OpenApp> get() = apps + tucked
+}
 
 /** The live screen: what is where, which pane has focus, and the revision the view was taken at. */
 data class ScreenView(
@@ -81,7 +85,7 @@ data class ScreenView(
     val shape: DisplayShape = if (sizeClass == SizeClass.COMPACT) DisplayShape.COMPACT_LANDSCAPE else DisplayShape.WIDE,
     /** Every set in its order, the one on screen among them. */
     val sets: List<SetView> = emptyList(),
-    /** Open, but in no set: what the edge brings back, the latest last. */
+    /** Open and out of sight, the latest last: in no set, and then what the edge of the set on screen brings back. */
     val putAway: List<OpenApp> = emptyList(),
 ) {
     fun pane(id: PaneId): PaneView? = panes.firstOrNull { it.id == id }
@@ -175,7 +179,7 @@ class DashboardHost(
 
     /**
      * The windows on screen put as [how] says, by the rules that lines and hands go by: null when nothing is open there or [how]
-     * finds nothing to do. What the edge brings back is remembered, as after a hand. [whole]: also those behind a full-screen window.
+     * finds nothing to do. [whole]: also those behind a full-screen window.
      */
     fun rearrange(whole: Boolean = false, how: (Arranger, Standing) -> Standing?): EditOp.Arrange? {
         val doc = editor.live.let { if (whole) it.copy(fullscreen = null) else it }
@@ -237,9 +241,9 @@ class DashboardHost(
             doc.fullscreen, p.shape,
             sets = doc.allSets.mapIndexed { i, set ->
                 val apps = set.layout.panes.filter { it.content != PaneContent.Empty }.map(::open)
-                SetView(set.id, i + 1, apps, current = set.id == doc.sets.current, last = set.id == doc.lastSet?.id)
+                SetView(set.id, i + 1, apps, current = set.id == doc.sets.current, last = set.id == doc.lastSet?.id, set.tucked.flatMap { it.panes }.map(::open))
             },
-            putAway = doc.sets.resting.map(::open),
+            putAway = (doc.sets.resting + doc.sets.tucked.flatMap { it.panes }).map(::open),
         )
     }
 

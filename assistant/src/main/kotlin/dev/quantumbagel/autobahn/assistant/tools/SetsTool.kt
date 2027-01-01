@@ -104,7 +104,7 @@ class SetsTool(host: DashboardHost, log: EditLog) : EditTool(host, log) {
         fun into(app: Int): (ScreenDocument) -> EditOp? = { host.going(apps[app], here = true)?.op }
         val names = apps.map(host::label)
         // One that has a set of its own already is that set.
-        val own = doc.allSets.firstOrNull { set -> set.layout.panes.singleOrNull()?.id == doc.paneIdFor(apps[0]) }
+        val own = doc.allSets.firstOrNull { set -> set.members.singleOrNull()?.id == doc.paneIdFor(apps[0]) }
         val here = own != null && own.id == doc.sets.current
         if (here && apps.size == 1) return ctx.no(ResultStatus.EMPTY, "${names[0]} has this set to itself already.", outsideWords = true)
         val rest = apps.indices.drop(1).map(::into)

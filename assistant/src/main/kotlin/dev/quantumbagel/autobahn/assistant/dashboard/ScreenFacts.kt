@@ -22,13 +22,13 @@ fun PaneView.facts(): Map<String, JsonElement> = mapOf(
     "visible" to JsonPrimitive(visible),
 )
 
-/** The sets, once there are several, and what is open in none. */
+/** The sets, once there are several, and what is open and out of sight here or in none. */
 fun ScreenView.setFacts(): Map<String, JsonElement> = buildMap {
     if (sets.size > 1) put("sets", toJson(sets.map { set ->
         buildMap<String, Any> {
             put("set", set.number)
             put("apps", set.apps.map { it.label })
-            if (set.current) put("on_screen", true)
+            if (set.current) put("on_screen", true) else if (set.tucked.isNotEmpty()) put("put_away", set.tucked.map { it.label })
             if (set.last) put("last", true)
         }
     }))

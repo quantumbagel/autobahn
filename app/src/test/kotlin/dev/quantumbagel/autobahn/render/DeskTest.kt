@@ -4,6 +4,7 @@ package dev.quantumbagel.autobahn.render
 import androidx.compose.runtime.BroadcastFrameClock
 import dev.quantumbagel.autobahn.core.arrange.ArrangeRoom
 import dev.quantumbagel.autobahn.core.arrange.Arranger
+import dev.quantumbagel.autobahn.core.arrange.Outcome
 import dev.quantumbagel.autobahn.core.geometry.DisplayProfiles
 import dev.quantumbagel.autobahn.core.geometry.LayoutSolver
 import dev.quantumbagel.autobahn.core.geometry.RectDp
@@ -141,7 +142,56 @@ class DeskTest {
         assertTrue("it leaves into the edge instead of being squeezed", desk.pose(music)!!.width >= 279.9)
         val gone = desk.release(0.0)!!
         assertEquals(listOf(maps), gone.next.tree.leaves())
-        assertEquals("and the edge brings it back", listOf(music), gone.next.back!!.leaves())
+        assertEquals("and the edge brings it back", listOf(music), gone.next.tucked.single().ids)
+    }
+
+    /** Three beside each other, and a hand on the first: the others make room as it goes along, and let go of or not, nothing ever jumps. */
+    @Test
+    fun aWindowInTheHandMovesTheOthersWithoutAJumpAlsoWhenItChangesItsMind() = runTest {
+        val clock = BroadcastFrameClock()
+        val desk = Desk()
+        backgroundScope.launch(clock) { desk.glides.run() }
+        val mail = PaneId("mail")
+        val all = listOf(music, maps, mail)
+        val three = rules.evened(rules.standing(LayoutNode.Split(Axis.ROW, all.map { LayoutNode.Leaf(it) })))
+        desk.settle(rules.places(three), animate = false)
+        var time = 0L
+        var last = all.associateWith { desk.pose(it)!! }
+        fun frames(count: Int) = repeat(count) {
+            runCurrent()
+            time += 16_000_000
+            clock.sendFrame(time)
+            runCurrent()
+            val now = all.mapNotNull { id -> desk.pose(id)?.let { id to it } }.toMap()
+            for ((id, r) in now) last[id]?.let { was -> assertTrue("$id jumped from $was to $r", abs(r.x - was.x) + abs(r.y - was.y) < 160) }
+            last = now
+        }
+        val hand = Taken(desk.glides, music, three, rules, 1, 280.0, 240.0, byHand = true)
+        assertEquals("taken up it is still in its place", null, hand.over(290.0, 240.0))
+        val under = hand.over(1050.0, 440.0)!!
+        assertEquals(Side.BOTTOM, (under.drop!!.outcome as Outcome.Beside).side)
+        desk.show(rules.places(under.next))
+        frames(5)
+        // Into the edge instead, and out of it again before it is there.
+        val away = hand.over(60.0, 240.0)!!
+        assertEquals("the edge has it", null to listOf(music), away.drop to away.next.tucked.single().ids)
+        val out = rules.places(three).getValue(music).let { it.copy(x = 112 - it.width - 8) }
+        desk.show(rules.places(away.next), music to out)
+        frames(4)
+        desk.show(rules.places(three))
+        frames(3)
+        desk.show(rules.places(away.next), music to out)
+        frames(3)
+        // The document has put it away: it goes on from where it is until nobody sees it.
+        desk.settle(rules.places(away.next), animate = true)
+        assertTrue("still on its way", music in desk.leaving)
+        frames(3)
+        // Undo, at once.
+        desk.settle(rules.places(three), animate = true)
+        assertTrue(desk.leaving.isEmpty())
+        frames(60)
+        assertTrue(desk.still)
+        for ((id, r) in rules.places(three)) assertTrue("$id", r.approximately(desk.pose(id)!!, 0.5))
     }
 
     /** "Music full screen", said to the assistant: the edge has to bring the other one back, as when a hand made it so. */

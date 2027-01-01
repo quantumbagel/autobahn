@@ -3,6 +3,8 @@ package dev.quantumbagel.autobahn.core.store
 
 import dev.quantumbagel.autobahn.core.FakeClock
 import dev.quantumbagel.autobahn.core.app
+import dev.quantumbagel.autobahn.core.edit.ANY
+import dev.quantumbagel.autobahn.core.edit.CapabilityCheck
 import dev.quantumbagel.autobahn.core.edit.EditOp
 import dev.quantumbagel.autobahn.core.edit.EditRequest
 import dev.quantumbagel.autobahn.core.edit.EditResult
@@ -13,6 +15,7 @@ import dev.quantumbagel.autobahn.core.geometry.DisplayProfiles
 import dev.quantumbagel.autobahn.core.id
 import dev.quantumbagel.autobahn.core.rowDoc
 import dev.quantumbagel.autobahn.core.screen.DefaultScreens
+import dev.quantumbagel.autobahn.core.screen.LayoutNode
 import dev.quantumbagel.autobahn.core.screen.ScreenCodec
 import dev.quantumbagel.autobahn.core.screen.ScreenLayout
 import dev.quantumbagel.autobahn.core.screen.ThemeRef
@@ -97,6 +100,30 @@ class FileScreenStoreTest {
         assertTrue(again.run(EditOp.Undo) is EditResult.Committed)
         assertFalse("Weekend" in String(Files.readAllBytes(main())))
         assertEquals(again.live, editor(open()).live)
+    }
+
+    /** 0.1.0-rc1 knew nothing tucked: an app that was put away was open in no set. */
+    @Test
+    fun aFileOfTheFirstReleaseOpensWithEverythingInIt() {
+        fun editor(store: ScreenStore) = ScreenEditor(store, TestTiles.registry(), clock, { DisplayProfiles.WIDE_CAR }, capability = CapabilityCheck.ANY)
+        val e = editor(open())
+        e.run(EditOp.AddPane(app("com.example.maps")))
+        e.run(EditOp.NewSet(app("com.example.music")))
+        e.run(EditOp.AddPane(app("com.example.mail"), beside = e.live.layout.ids.single()))
+        e.run(EditOp.Arrange(LayoutNode.Leaf(e.live.layout.ids.first())))
+        val written = String(Files.readAllBytes(main()))
+        val old = Regex(",?\"tucked\":\\[]").replace(written, "")
+        assertTrue("tucked" in written && "tucked" !in old)
+        Files.write(main(), old.toByteArray())
+
+        val store = open()
+        assertEquals(LoadReport.Loaded, store.loadReport)
+        val again = editor(store)
+        assertEquals(e.live, again.live)
+        assertEquals(listOf(app("com.example.mail")), again.live.sets.resting.map { it.content })
+        assertEquals(2, again.live.allSets.size)
+        assertTrue("and its Undo", again.run(EditOp.Undo) is EditResult.Committed)
+        assertEquals(2, again.live.layout.panes.size)
     }
 
     @Test

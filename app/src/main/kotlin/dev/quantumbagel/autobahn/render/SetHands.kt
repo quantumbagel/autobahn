@@ -27,7 +27,8 @@ internal class Hands(
     val rows: Pair<List<DeskApp>, Int>,
     val visit: (Int, speed: Double) -> Unit,
     val reordered: (key: Int, to: Int) -> Unit,
-    val take: (DeskApp, x: Double, y: Double) -> Carry?,
+    /** An app, or one of a set by its icon there. */
+    val take: (DeskApp, x: Double, y: Double, from: Int?) -> Carry?,
     val carried: (Carry) -> Unit,
     val drop: (Carry, cancelled: Boolean) -> Unit,
     /** What the edge says at a place can be taken hold of and pulled out. */
@@ -36,6 +37,8 @@ internal class Hands(
     /** A page of ours that comes out of the edge there. True when there is one. */
     val out: (EdgePlace) -> Boolean,
     val places: Map<EdgePlace, RectDp>,
+    /** What each set has, as its icons are. */
+    val members: Map<Int, List<Member>>,
     val glides: Glides,
     val tick: () -> Unit,
 ) {
@@ -60,6 +63,16 @@ internal class Hands(
         val at = x - v.x + run.by(strip.run.value, plan)
         val down = y - v.y + if (run.grid) strip.rows.value else 0.0
         return run.cells.firstOrNull { at >= it.x && at < it.x + run.cellWidth && down >= it.y && down < it.y + it.height }?.app
+    }
+
+    /** The icon under a finger beside a set's picture, and which set that is. */
+    fun iconAt(x: Double, y: Double): Pair<Int, Member>? {
+        for (key in strip.order) {
+            val spot = strip.spot(key, plan)
+            val all = members[key].orEmpty()
+            plan.iconCells(all.size, strip.order.size > 1).forEachIndexed { i, r -> if (x - spot.x in r.x..r.right && y - spot.y in r.y..r.bottom) return key to all[i] }
+        }
+        return null
     }
 
     fun setAt(x: Double, y: Double): Int? = strip.order.firstOrNull { key ->
@@ -112,8 +125,9 @@ internal fun Modifier.setHands(hands: Hands): Modifier {
             if (hold != null) down.consume()
             val inRows = y0 >= hands.run.view.y - HEAD_DP && y0 < hands.run.view.bottom
             val app = if (strip.open && !onEdge && !strip.picking) hands.appAt(x0, y0) else null
-            val set = if (strip.open && !onEdge && app == null) hands.setAt(x0, y0) else null
-            var lifts = hold == null && (app != null || (set != null && strip.order.size > 1))
+            val icon = if (strip.open && !onEdge && app == null && !strip.picking) hands.iconAt(x0, y0) else null
+            val set = if (strip.open && !onEdge && app == null && icon == null) hands.setAt(x0, y0) else null
+            var lifts = hold == null && (app != null || icon != null || (set != null && strip.order.size > 1))
             var from = 0.0
             var startX = x0
             var startY = y0
@@ -121,7 +135,7 @@ internal fun Modifier.setHands(hands: Hands): Modifier {
             var y = y0
             var carry: Carry? = null
             var pull: Pull? = null
-            val patience = if (app != null) HOLD_APP_MS else HOLD_SET_MS
+            val patience = if (app != null || icon != null) HOLD_APP_MS else HOLD_SET_MS
             var latest = down.uptimeMillis
             var done = false
             try {
@@ -132,7 +146,9 @@ internal fun Modifier.setHands(hands: Hands): Modifier {
                         // It has been held still long enough.
                         lifts = false
                         if (app != null) {
-                            carry = hands.take(app, x, y)?.also { hold = Hold.APP }
+                            carry = hands.take(app, x, y, null)?.also { hold = Hold.APP }
+                        } else if (icon != null) {
+                            carry = hands.take(DeskApp(icon.second.content, "", open = true), x, y, icon.first)?.also { hold = Hold.APP }
                         } else if (set != null) {
                             strip.lifted = Lifted(hands.glides, set, strip.order).also { it.up.to(1.0) }
                             from = strip.slot(set, plan)

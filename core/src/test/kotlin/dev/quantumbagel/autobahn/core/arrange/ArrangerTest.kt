@@ -43,7 +43,8 @@ class ArrangerTest {
             for (case in d["cases"]!!.jsonArray.map { it.jsonObject }) {
                 val written = case["now"]!!.text
                 val (tree, ground) = written.split(' ')
-                val now = rules.standing(parse(tree), PaneId(ground), apps)
+                // In the design any app that is open and not on screen was behind the edge, and only beside a window by itself.
+                val now = parse(tree).let { t -> rules.standing(t, PaneId(ground), if (t is LayoutNode.Leaf) apps.filter { it != t.pane }.map { Tuck(listOf(it)) } else emptyList()) }
                 val where = "${d["display"]!!.text} ${d["edge"]!!.text} $written"
                 fun same(what: String, expected: String, actual: String) {
                     answers++
@@ -131,6 +132,54 @@ class ArrangerTest {
         val three = rules.evened(rules.standing(LayoutNode.Split(Axis.ROW, listOf(a, b, c).map { LayoutNode.Leaf(it) })))
         assertEquals(1, listOf(a, b, c).map { Math.round(width(three, it)) }.distinct().size)
         assertTrue("both of its lines count", width(rules.sized(three, b, WindowSize.BIGGEST)!!, b) > width(three, b))
+    }
+
+    /** A tablet on its side with three beside each other: any of them can be taken by hand, go under another, or into the edge and back. */
+    @Test
+    fun anyWindowCanBePutUnderAnotherOrTuckedAndComesBackWhereItWas() {
+        val profile = DisplayProfile("d", 2560, 1600, 340)
+        val rules = Arranger(ArrangeRooms.of(profile, DockPosition.START, RectDp(112.0, 0.0, 1092.7, 752.9)))
+        val (a, b, c) = listOf("a", "b", "c").map(::PaneId)
+        val three = rules.evened(rules.standing(LayoutNode.Split(Axis.ROW, listOf(a, b, c).map { LayoutNode.Leaf(it) })))
+
+        val hand = rules.take(three, a, inPlace = true)!!
+        val under = hand.over(950.0, 700.0)
+        assertEquals(Outcome.Beside(Side.BOTTOM, listOf(c)), under.outcome)
+        assertEquals("b|(c/a)", under.next.tree.shape())
+        assertTrue("taken up it is over its own place, which changes nothing", !hand.changes(hand.over(130.0, 380.0)) && hand.changes(under))
+        assertEquals("beside the next, on the side that was aimed at", "b|a|c", hand.over(780.0, 380.0).next.tree.shape())
+        assertEquals(Outcome.Swap(b), hand.over(650.0, 380.0).outcome)
+        val places = hand.elsewhere().map { it.next.tree.shape() }
+        assertTrue("$places", "b|(c/a)" in places && "a|b|c" !in places && places.size == places.toSet().size)
+
+        val two = rules.putAway(three, b)!!
+        assertEquals("a|c", two.tree.shape())
+        val edge = rules.lines(two).single { it.ref == null }
+        assertEquals("pulled, it is there or not", listOf("a|c", "a|b|c"), rules.rests(two, edge).map { it.next.tree.shape() }.distinct())
+        assertEquals("a short pull is enough", three.tree, rules.choose(rules.rests(two, edge), 200.0, 0.0).next.tree)
+        val one = rules.putAway(two, a)!!
+        assertEquals("the latest first", two.tree, rules.broughtBack(one)!!.tree)
+        assertEquals("and then the one before", three.tree, rules.broughtBack(rules.broughtBack(one)!!)!!.tree)
+        assertEquals("the other one, where it was beside what is there", "b|c", rules.broughtBack(one, b)!!.tree.shape())
+        assertEquals(listOf(a), rules.broughtBack(one, b)!!.tucked.single().ids)
+
+        // Full without it: it comes back all the same, and nobody is lost.
+        val full = listOf("d", "e", "f").fold(two) { now, id -> rules.seat(now, PaneId(id)).next }
+        val again = rules.broughtBack(full)!!
+        assertEquals(6, again.tree.leaves().size + again.tucked.sumOf { it.ids.size })
+        assertTrue(b in again.tree.leaves() && rules.fits(again))
+
+        // A press on a line takes it from one place to the next and round, and nobody goes.
+        var now = rules.standing(LayoutNode.Split(Axis.ROW, listOf(a, b).map { LayoutNode.Leaf(it) }))
+        val start = now.tree
+        val seen = (1..3).map { now = rules.further(now, rules.lines(now).single())!!.next; Math.round(rules.places(now).getValue(a).width) }
+        assertEquals(3, seen.distinct().size)
+        assertTrue("$seen", start.leaves() == now.tree.leaves() && Math.round(rules.places(rules.standing(start)).getValue(a).width) == seen.last())
+    }
+
+    private fun LayoutNode.shape(top: Boolean = true): String = when (this) {
+        is LayoutNode.Leaf -> pane.value
+        is LayoutNode.Split -> children.joinToString(if (axis == Axis.ROW) "|" else "/") { it.shape(false) }.let { if (top) it else "($it)" }
     }
 
     private fun room(d: JsonObject): ArrangeRoom {

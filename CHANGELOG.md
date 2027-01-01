@@ -6,6 +6,10 @@ What's in each version, for the people who install it. The [README](README.md) t
 
 ## Unreleased
 
+- Tap the line between two windows, and you can move them around: take one and drop it on any side of another, or on the
+  edge to put it away. The page with all the sizes is gone. Drag the line for those.
+- An app you put away stays in its set now, and the line at the edge brings back the one from this set, where it was.
+- You can take an app out of any set: tap Apps, then the cross on its window.
 - The keyboard no longer starts over when you tap around in an app on a Samsung tablet with Android 17.
 - You can ask for more at once. "Open 15 apps" used to stop at 11.
 - Answers are shorter. What worked isn't listed again below them, and notes meant for the AI don't show up anymore.

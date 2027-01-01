@@ -81,14 +81,14 @@ class RenderModelMapper(private val solver: LayoutSolver) {
     fun build(doc: ScreenDocument, profile: DisplayProfile): SurfaceModel = map(doc, solver.solve(doc, profile))
 
     /**
-     * Every app that is open and not on screen, as it is laid out in the set that has it, or as it was [seen] last. One that rests in no set
-     * keeps its size too: an app that isn't looked at has no reason to be laid out again.
+     * Every app that is open and not on screen, as it is laid out in the set that has it, or as it was [seen] last. One that is tucked or rests
+     * in no set keeps its size too: an app that isn't looked at has no reason to be laid out again.
      */
     internal fun outOfSight(doc: ScreenDocument, profile: DisplayProfile, seen: Map<PaneId, PaneModel> = emptyMap()): List<PaneModel> {
         val shown = build(doc, profile).panes.map { it.id }.toMutableSet()
         val sets = listOf(doc.layout) + (listOfNotNull(doc.lastSet) + doc.sets.others).map { it.layout }.distinct()
         val inSets = sets.flatMap { build(doc.copy(layout = it, fullscreen = null), profile).panes }
-        val resting = doc.sets.resting.mapNotNull { pane ->
+        val resting = (doc.sets.tucked + doc.sets.others.flatMap { it.tucked }).flatMap { it.panes }.plus(doc.sets.resting).mapNotNull { pane ->
             seen[pane.id] ?: build(doc.copy(layout = ScreenLayout.single(pane), fullscreen = null), profile).panes.singleOrNull()
         }
         return (inSets + resting).filter { it.kind is PaneKind.App && shown.add(it.id) }

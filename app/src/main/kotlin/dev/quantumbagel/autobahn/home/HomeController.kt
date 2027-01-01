@@ -501,7 +501,7 @@ class HomeController(
 
         // You see these happen, and the edge has their Undo.
         is EditIntent.Arrange, is EditIntent.VisitSet, is EditIntent.NewSet, is EditIntent.CloseSet, is EditIntent.MoveSet,
-        is EditIntent.CloseApp, is EditIntent.TakeBack -> null
+        is EditIntent.TakeOut, is EditIntent.CloseApp, is EditIntent.TakeBack -> null
 
         is EditIntent.UseLayout -> NoticeKind.CHANGED.takeIf { intent.announce }
 
@@ -665,8 +665,8 @@ class HomeController(
         val now = editor.live
         val shape = (if (on == AppDisplay.CAR) carProfile() else profile).shape
         closing.remove(on)?.wait?.cancel()
-        val changed = undoable && before.allSets.map { it.id to it.layout.arrangementFor(shape).places() } !=
-                now.allSets.map { it.id to it.layout.arrangementFor(shape).places() }
+        fun ScreenDocument.places() = allSets.map { set -> Triple(set.id, set.layout.arrangementFor(shape).places(), set.tucked.map { it.ids }) }
+        val changed = undoable && before.places() != now.places()
         val offer = if (changed) UndoOffer(before.revision, now.revision) else null
         (if (on == AppDisplay.CAR) carUi else phoneUi).update { it.copy(offer = offer) }
         if (offer == null) return

@@ -144,7 +144,8 @@ private fun deskApps(own: String, container: AppContainer, doc: ScreenDocument, 
             if (pkg == playing) return resources.getString(R.string.where_playing)
             if (pkg == guiding) return resources.getString(R.string.where_guiding)
             if (doc.layout.panes.any { it.id == id }) return resources.getString(R.string.where_on_screen)
-            val home = doc.sets.others.firstOrNull { id in it.layout.ids } ?: return resources.getString(R.string.where_resting)
+            if (doc.sets.tucked.any { id in it.ids }) return resources.getString(R.string.where_tucked)
+            val home = doc.sets.others.firstOrNull { set -> set.members.any { it.id == id } } ?: return resources.getString(R.string.where_resting)
             val with = home.layout.panes.filter { it.id != id }
             return when (with.size) {
                 0 -> resources.getString(R.string.where_alone)

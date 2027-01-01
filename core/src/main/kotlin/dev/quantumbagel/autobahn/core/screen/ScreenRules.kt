@@ -18,6 +18,9 @@ object ScreenLimits {
     /** Open apps in no set that are remembered. */
     const val MAX_RESTING: Int = 12
 
+    /** Times that windows of one set were tucked and haven't come back. */
+    const val MAX_TUCKED: Int = 16
+
     const val MIN_TEXT_SCALE: Double = 1.0
     const val MAX_TEXT_SCALE: Double = 1.5
 
@@ -107,7 +110,7 @@ object ScreenRules {
 
     private fun MutableList<ScreenProblem>.setProblems(doc: ScreenDocument) {
         val sets = doc.sets
-        if (sets.others.isEmpty() && sets.resting.isEmpty()) return
+        if (sets.others.isEmpty() && sets.resting.isEmpty() && sets.tucked.isEmpty()) return
         val ids = doc.allSets.map { it.id }
         if (ids.size > ScreenLimits.MAX_SETS) {
             add(ScreenProblem(ProblemCode.VALUE, "There can be at most ${ScreenLimits.MAX_SETS} sets. Close one first."))
@@ -116,6 +119,14 @@ object ScreenRules {
         // Each has to stand by itself, as it is on screen when it is visited.
         sets.others.forEach { addAll(check(doc.copy(layout = it.layout, fullscreen = null, sets = SetShelf()))) }
         sets.resting.forEach { contentProblems(it) }
+        for (set in doc.allSets) {
+            val away = set.tucked.flatMap { it.ids }
+            if (set.tucked.size > ScreenLimits.MAX_TUCKED) add(ScreenProblem(ProblemCode.VALUE, "Too many windows are put away in one set."))
+            if (away.size != away.toSet().size || away.any { it in set.layout.ids } || set.tucked.any { t -> t.ids.isEmpty() || t.ids.any { it !in t.was.ids } }) {
+                add(ScreenProblem(ProblemCode.STRUCTURE, "A window that was put away is in the wrong place."))
+            }
+            set.tucked.forEach { addAll(check(doc.copy(layout = it.was, fullscreen = null, sets = SetShelf()))) }
+        }
     }
 
     private fun MutableList<ScreenProblem>.arrangementProblems(which: String, root: LayoutNode, ids: List<PaneId>) {

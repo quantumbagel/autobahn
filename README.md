@@ -55,10 +55,11 @@ Command Prompt, use the command that Autobahn shows you instead.
 
 - Tap the grid at the end of the edge, the narrow strip beside your windows, and choose an app. Do it again, and the
   second app opens beside the first.
-- Drag the line between two windows to resize them, or tap it to see every size. Push a window into the edge to put it
-  away. Pull the line at the edge to get it back.
+- Drag the line between two windows to resize them. Tap it to rearrange them: take a window and drop it on a side of
+  another one.
+- Drop a window on the edge to put it away. It stays in its set, and pulling the line at the edge gets it back.
 - Apps that stand together are a set, and Autobahn remembers it. Swipe along the edge to go to another one, or tap the
-  grid and then **New set** to start one.
+  grid and then **New set** to start one. There, the cross on a window takes its app out of the set.
 - If something on the edge has a short line beside it, such as a message or the next turn, you can pull it out as a
   window.
 - Under Settings → Automations, have your music open whenever you park.

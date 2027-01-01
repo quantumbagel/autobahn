@@ -278,7 +278,7 @@ abstract class EditTool(protected val host: DashboardHost, protected val log: Ed
         val outcome = going.outcome
         val is_ = if (wasOpen) "is back" else "is open"
         return when {
-            going.op is EditOp.VisitSet -> Said("$label was already open in another set") { "That set is on screen now." } to
+            going.op is EditOp.VisitSet || (going.op as? EditOp.Arrange)?.visit == true -> Said("$label was already open in another set") { "That set is on screen now." } to
                     mapOf("went" to JsonPrimitive("other_set"))
 
             outcome is Outcome.Instead -> Said("$label took the place of ${name(outcome.of)}") { "The set was full. ${name(outcome.of)} is still open, out of sight." } to
@@ -429,7 +429,7 @@ class WindowPlaceTool(host: DashboardHost, log: EditLog) : EditTool(host, log) {
         val other = args.content("beside")?.let { host.asOpen(it.content) }
         val instead = args.pane("instead_of")
         val shown = app.existingPane?.let(v::pane)
-        val open = (v.sets.flatMap { it.apps } + v.putAway).any { it.descriptor == descriptor }
+        val open = (v.sets.flatMap { it.members } + v.putAway).any { it.descriptor == descriptor }
         fun name(id: PaneId) = v.pane(id)?.label ?: "that window"
         return when {
             instead != null -> edit(ctx, args, EditOp.ReplaceContent(instead, content), facts, Said("$label took the place of ${name(instead)}"))
@@ -610,7 +610,7 @@ class WindowChangeTool(host: DashboardHost, log: EditLog) : EditTool(host, log) 
     private suspend fun othersBack(ctx: ToolContext, args: ToolArgs, v: ScreenView, facts: Map<String, JsonElement>): ToolResult {
         if (v.fullscreen != null) return edit(ctx, args, EditOp.ExitFullscreen, facts, Said("The other windows are back", outsideWords = false))
         if (v.panes.size > 1) return ctx.no(ResultStatus.EMPTY, "No window is full screen.")
-        val op = beside(v) ?: return ctx.no(ResultStatus.EMPTY, "That's the only window in this set.")
+        val op = beside() ?: return ctx.no(ResultStatus.EMPTY, "That's the only window in this set.")
         return edit(ctx, args, op, facts, Said("${brought(op, v)} back beside it"))
     }
 
@@ -621,9 +621,9 @@ class WindowChangeTool(host: DashboardHost, log: EditLog) : EditTool(host, log) 
         if (pane != null && pane.visible) return ctx.no(ResultStatus.EMPTY, "${pane.label} is already on screen.", outsideWords = true)
         if (v.fullscreen != null && (named == null || pane != null)) return othersBack(ctx, args, v, facts)
         if (named == null) {
-            beside(v)?.let { return edit(ctx, args, it, facts, Said("${brought(it, v)} back")) }
+            beside()?.let { return edit(ctx, args, it, facts, Said("${brought(it, v)} back")) }
         }
-        val app = if (named == null) v.putAway.lastOrNull() else (v.putAway + v.sets.flatMap { it.apps }).firstOrNull { it.id == named }
+        val app = if (named == null) v.putAway.lastOrNull() else (v.putAway + v.sets.flatMap { it.members }).firstOrNull { it.id == named }
         if (app == null) return ctx.no(ResultStatus.EMPTY, "Nothing is put away.")
         val about = facts + ("window" to JsonPrimitive(app.id.value))
         val going = host.asked(app.content) ?: return ctx.no(ResultStatus.EMPTY, "${app.label} is already on screen.", outsideWords = true)
@@ -631,14 +631,8 @@ class WindowChangeTool(host: DashboardHost, log: EditLog) : EditTool(host, log) 
         return edit(ctx, args, going.op, about + more, said, then = larger(going, app.content))
     }
 
-    /** What the line at the edge brings back beside a single window, only if something was put away: not an app of another set. */
-    private fun beside(v: ScreenView): EditOp.Arrange? {
-        if (v.panes.size != 1) return null
-        val away = v.putAway.map { it.id }.toSet()
-        return host.rearrange { rules, now ->
-            rules.broughtBack(now)?.takeIf { next -> next.tree.leaves().all { it in now.tree.leaves() || it in away || now.back?.leaves()?.contains(it) == true } }
-        }
-    }
+    /** What the line at the edge brings back: what was put away in this set last. */
+    private fun beside(): EditOp.Arrange? = host.rearrange { rules, now -> rules.broughtBack(now) }
 
     /** "Tunes is", "Tunes and Notes are": the windows that [op] adds to [v]. */
     private fun brought(op: EditOp.Arrange, v: ScreenView): String {

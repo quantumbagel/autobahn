@@ -28,7 +28,7 @@ DISPLAYS = {
     "wide": (1744, 720, 240),
 }
 # Two windows have a line between them, which is there on Home only. New set is there in the set view only.
-HOME = "Window sizes"
+HOME = "Arrange windows"
 SETS = "New set"
 # The list of settings: no other page has this row.
 SETTINGS = "Setup"
@@ -456,8 +456,12 @@ def layout(j):
     j.step("resize", HOME, HOME, hold=450, end=(x + (w - x) // 3, y))
     if j.point(HOME)[0] <= x:
         raise RuntimeError("The line did not move right")
-    j.step("sizes", HOME, "Even")
-    j.step("even", "Even", HOME)
+    j.step("arrange", HOME, "Done arranging")
+    j.step("size", "Next size", "Next size")
+    # One window onto the lower part of the other, and back with Undo.
+    j.step("under", "Move Files", "Undo", hold=450, end=(j.point("Move Clock")[0], round(j.info["size"][1] * 0.9)))
+    j.step("undo", "Undo", "Next size")
+    j.step("done", "KEY_BACK", HOME)
 
 
 def car(j):

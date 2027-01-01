@@ -74,7 +74,8 @@ The [device tests](src/androidTest/) work on the app's real data and some delete
 
 ## Things that cost us hours
 
-- While windows move, the apps in them aren't laid out again. We only draw them elsewhere and crop them. An app gets
+- While windows move, also when somebody rearranges them by hand (`render/Arranging.kt`), the apps in them aren't laid
+  out again. We only draw them elsewhere and crop them. An app gets
   its new size once, at the end, behind a picture of itself. Some apps restart when their size changes.
 - In `DeskSurface`, pass its local functions on as lambdas and not as `::references`. Compose thinks that two
   references to the same function are equal, and keeps the old one with the old document.

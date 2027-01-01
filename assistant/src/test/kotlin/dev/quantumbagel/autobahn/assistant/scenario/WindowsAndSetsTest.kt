@@ -63,6 +63,7 @@ class WindowsAndSetsTest {
     private val AssistantRig.shown get() = names(editor.live)[editor.live.sets.at]
     private val AssistantRig.sets get() = names(editor.live)
     private val AssistantRig.resting get() = editor.live.sets.resting.map { DashboardHost.descriptor(it.content).removePrefix("app:com.example.") }
+    private val AssistantRig.tucked get() = editor.live.sets.tucked.flatMap { it.panes }.map { DashboardHost.descriptor(it.content).removePrefix("app:com.example.") }
     private fun AssistantRig.widths() = dashboard.view().panes.associate { it.label to Math.round(it.boundsDp.width) }
     private fun AssistantRig.touch(op: EditOp) =
         assertTrue("$op", editor.submit(EditRequest("t${editor.live.revision}", EditSource.TOUCH, editor.live.revision, op)) is EditResult.Committed)
@@ -101,7 +102,7 @@ class WindowsAndSetsTest {
         assertEquals(listOf(setOf("waymark")), r.sets)
         r.ask(call("sets", "action" to "new", "apps" to "Notely"))
         assertEquals("The set with Notely is closed. Its apps are still open. Your set with Waymark Maps is on screen now.", r.ask(call("sets", "action" to "close")).message)
-        assertEquals(listOf("tunes", "notes"), r.resting)
+        assertEquals("Tunes is still of the set it was put away in", listOf("notes") to listOf("tunes"), r.resting to r.tucked)
         assertEquals("It's the only set, so it stays. You can close its apps.", r.ask(call("sets", "action" to "close")).message)
         assertTrue("nothing was asked", r.confirmations.asked.isEmpty())
     }
@@ -288,7 +289,7 @@ class WindowsAndSetsTest {
         val before = r.widths()
 
         assertEquals("Tunes is put away. It's still open.", r.ask(call("window_change", "action" to "put_away", "window" to "Tunes")).message)
-        assertEquals("it rests, as after a push into the edge", listOf("tunes"), r.resting)
+        assertEquals("it stays in its set, as after a push into the edge", listOf("tunes") to emptyList<String>(), r.tucked to r.resting)
         // Alone however it came to that, "exit full screen" brings back what stood beside it.
         assertEquals("Tunes is back beside it.", r.ask(call("window_change", "action" to "exit_full_screen")).message)
         assertEquals(setOf("waymark", "tunes"), r.shown)
@@ -301,6 +302,24 @@ class WindowsAndSetsTest {
             ask(call("sets", "action" to "new", "apps" to "Notely"))
             ask(call("window_change", "action" to "swap", "window" to "Notely", "with" to "Waymark Maps")).message
         })
+    }
+
+    /** What was put away comes back from the edge of its own set, and to the place it had, from wherever it is asked for. */
+    @Test
+    fun whatIsPutAwayComesBackInItsOwnSetAndNoOther() = runTest {
+        val r = windows("waymark", "tunes", "podcatch")
+        val before = r.widths()
+        r.ask(call("window_change", "action" to "put_away", "window" to "Tunes"))
+        r.ask(call("window_change", "action" to "put_away", "window" to "PodCatch"))
+        r.ask(call("sets", "action" to "new", "apps" to "Notely, Moonfin"))
+        assertEquals("Nothing is put away.", r.ask(call("window_change", "action" to "bring_back")).message)
+        val there = (model.requests.last().context["screen"] as JsonObject)["sets"].toString()
+        assertTrue(there, """"apps":["Waymark Maps"],"put_away":["Tunes","PodCatch"]""" in there)
+        r.ask(call("window_place", "app" to "PodCatch"))
+        assertEquals("its set is on screen, and it with it", setOf("waymark", "podcatch"), r.shown)
+        assertEquals("Tunes is back.", r.ask(call("window_change", "action" to "bring_back")).message)
+        assertEquals("as they were", before, r.widths())
+        assertTrue(r.tucked.isEmpty() && r.resting.isEmpty())
     }
 
     /** Going to another set is no step for the editor's Undo, so that one would take back an older change first. */

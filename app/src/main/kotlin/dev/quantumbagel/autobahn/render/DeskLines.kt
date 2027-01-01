@@ -30,6 +30,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import dev.quantumbagel.autobahn.core.arrange.Arranger
@@ -77,8 +78,10 @@ internal fun DeskLine(
     haptics: HapticFeedback?,
     onRest: (LineRun, Rest) -> Unit,
     onTap: () -> Unit,
-    /** Its drawings are out, so it says which one it is. */
-    asked: Boolean = false,
+    /** The windows are being arranged, so all of it can be seen. */
+    arranging: Boolean = false,
+    /** What a screen reader says of where it stands. */
+    state: String? = null,
 ) {
     val palette = LocalPalette.current
     val row = line.axis == Axis.ROW
@@ -89,7 +92,7 @@ internal fun DeskLine(
     var pressed by remember { mutableStateOf(false) }
     val held = desk.run?.line?.ref == line.ref && desk.run?.held == true
     val others = desk.run != null && !held
-    val hot by animateFloatAsState(if (held || pressed || asked) 1f else 0f, tween(120), label = "line")
+    val hot by animateFloatAsState(if (held || pressed || arranging) 1f else 0f, tween(120), label = "line")
     val shown by animateFloatAsState(if (!enabled) 0f else if (others) 0.35f else if (line.main) 1f else 0.8f, tween(120), label = "others")
     val b = line.bounds
     val wide = target.value.toDouble()
@@ -146,6 +149,7 @@ internal fun DeskLine(
         Modifier.layoutId(grip).then(moved).then(hand)
             .semantics {
                 contentDescription = label
+                state?.let { stateDescription = it }
                 role = Role.Button
                 onClick { tap(); true }
             }
@@ -154,7 +158,7 @@ internal fun DeskLine(
                 if (shown <= 0.01f) return@drawBehind
                 val long = if (row) b.height else b.width
                 val rested = if (line.main) 56.0 else 32.0
-                val length = (rested + (maxOf(56.0, long - 32) - rested) * hot * (if (held || asked) 1f else 0.4f)).toFloat() * density
+                val length = (rested + (maxOf(56.0, long - 32) - rested) * hot * (if (held || arranging) 1f else 0.4f)).toFloat() * density
                 val thick = (if (line.main || hot > 0.5f) 4f else 3f) * density
                 val size = if (row) Size(thick, length) else Size(length, thick)
                 drawRoundRect(

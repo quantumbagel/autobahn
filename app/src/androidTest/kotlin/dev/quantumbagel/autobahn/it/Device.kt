@@ -731,6 +731,19 @@ object Device {
         }
     }
 
+    /** Two windows trade places by their handles: a press on [line], on the handle of [first] and on that of [second]. Then the handles go. */
+    fun swapByHandles(line: Rect, first: PaneId, second: PaneId) {
+        val before = home.document!!
+        tap(line.exactCenterX(), line.exactCenterY())
+        for (id in listOf(first, second)) {
+            val name = container.contentName(before.layout.content(id)!!, instrumentation.targetContext.resources)
+            awaitStill(string(R.string.desk_move, name)).let { tap(it.exactCenterX(), it.exactCenterY()) }
+        }
+        await("swapped") { home.document!!.layout != before.layout }
+        ui.performGlobalAction(android.accessibilityservice.AccessibilityService.GLOBAL_ACTION_BACK)
+        await("the handles are gone") { node(string(R.string.desk_done)) == null }
+    }
+
     /** Back to what this suite starts with: three windows of our own, one of them the counter, in the only set. */
     fun reset() {
         val before = home.document!!.revision

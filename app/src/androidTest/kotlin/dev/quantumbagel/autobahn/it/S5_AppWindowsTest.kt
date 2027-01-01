@@ -195,12 +195,10 @@ class S5b_AppWindowsOnTest {
         }
         observe(name, "app surface after drag", "$surface -> $resized")
 
-        // A tap on the line shows its sizes, and among them the swap.
+        // A tap on the line shows a handle on each window, and two of those trade places.
         val destination = Device.solved().pane(counter)!!.boundsPx
         val between = Device.line(activity, beside = target).at
-        Device.tap(between.exactCenterX(), between.exactCenterY())
-        val swap = Device.awaitStill(Device.string(R.string.desk_swap_two))
-        Device.tap(swap.exactCenterX(), swap.exactCenterY())
+        Device.swapByHandles(between, target, counter)
         Device.await("app moved into the counter's place") { Device.solved().pane(target)!!.boundsPx == destination }
         Device.await("Clock interactive after the swap", 30_000) { interactive(target) }
         observe(name, "after swap", Device.solved().pane(target)!!.boundsPx)

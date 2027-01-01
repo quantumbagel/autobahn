@@ -41,6 +41,10 @@ Windows that stand together are a set. An app exists once: it has the same `Pane
 closes it everywhere. Opening an app that's in another set takes you there, unless you asked for it beside something
 here.
 
+A window that's put away stays in its set as `Tucked`, with the arrangement it came from, so `Arranger.broughtBack` can
+restore it. `EditOp.Arrange` says in `tuck` which of the windows that go are tucked. The others leave the set and rest,
+as after `EditOp.TakeOut`. A set always has one window that isn't tucked.
+
 The phone and each car have an editor, a history and an Undo of their own (`DisplayScreens`), so plugging in a car
 leaves the phone as it was. Only the theme is shared. A document can hold a different arrangement for upright, small
 and wide displays. Leave choosing between them to `LayoutSolver`, or drawing and touch will disagree.

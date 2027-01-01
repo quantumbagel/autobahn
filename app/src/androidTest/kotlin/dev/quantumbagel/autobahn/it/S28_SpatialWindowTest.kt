@@ -96,9 +96,7 @@ class S28_SpatialWindowTest {
                 }
                 val other = Device.paneRect(activity, second)
                 val between = Device.line(activity).at
-                Device.tap(between.exactCenterX(), between.exactCenterY())
-                val swap = Device.awaitStill(Device.string(R.string.desk_swap_two))
-                Device.tap(swap.exactCenterX(), swap.exactCenterY())
+                Device.swapByHandles(between, id, second)
                 Device.await("swapped into the other place on the same display") {
                     Device.paneRect(activity, id) == other && ready() && display() == originalDisplay &&
                         blueAt(other.centerX()) && !blueAt(inside)

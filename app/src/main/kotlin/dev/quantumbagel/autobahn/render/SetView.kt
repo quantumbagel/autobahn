@@ -12,7 +12,6 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
@@ -58,7 +57,9 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.isTraversalGroup
 import androidx.compose.ui.semantics.paneTitle
@@ -93,6 +94,9 @@ data class DeskApps(val all: List<DeskApp> = emptyList(), val first: List<String
 internal class SetActions(
     val visit: (Int) -> Unit,
     val closeSet: (Int) -> Unit,
+    /** An app out of one set, and one that is tucked there back among the others. */
+    val takeOut: (Int, PaneId) -> Unit,
+    val bringBack: (Int, PaneId) -> Unit,
     val app: (DeskApp) -> Unit,
     val closeApp: (DeskApp) -> Unit,
     val newSet: () -> Unit,
@@ -107,18 +111,23 @@ internal class SetActions(
     companion object {
         /** Does what [latest] does by then, and stays the same meanwhile: nothing in the set view is composed again for it. */
         fun of(taken: DeskApp?, latest: () -> SetActions) = SetActions(
-            visit = { latest().visit(it) }, closeSet = { latest().closeSet(it) }, app = { latest().app(it) }, closeApp = { latest().closeApp(it) },
+            visit = { latest().visit(it) }, closeSet = { latest().closeSet(it) }, takeOut = { set, id -> latest().takeOut(set, id) },
+            bringBack = { set, id -> latest().bringBack(set, id) }, app = { latest().app(it) }, closeApp = { latest().closeApp(it) },
             newSet = { latest().newSet() }, list = { latest().list(it) }, sets = { latest().sets() }, holdApp = { latest().holdApp(it) },
             holdSet = { latest().holdSet(it) }, taken = taken,
         )
     }
 }
 
-/** What the set view shows. [current] is the set on screen: closed, the view must not follow that while the sets move. */
+/** An app of a set. [tucked]: out of sight behind the edge there. */
+@Immutable
+internal class Member(val id: PaneId, val content: PaneContent, val tucked: Boolean = false)
+
+/** What the set view shows. [stands] is where the windows of each set are. [current] is the set on screen: closed, the view must not follow that while the sets move. */
 @Immutable
 internal class SetsSeen(
-    val plan: FarPlan, val run: AppRun, val apps: DeskApps, val sets: List<AppSet>, val current: Int, val plates: Map<Int, List<PaneContent>>, val carry: Carry?,
-    val way: HomeWay? = null,
+    val plan: FarPlan, val run: AppRun, val apps: DeskApps, val sets: List<AppSet>, val current: Int, val plates: Map<Int, List<Member>>, val carry: Carry?,
+    val way: HomeWay? = null, val stands: Map<Int, Map<PaneId, RectDp>> = emptyMap(),
 )
 
 /** One line under the apps while nothing is open: something that isn't set up yet, and the way there. [close]: what the person doesn't want can go. */
@@ -219,7 +228,7 @@ internal fun SetView(strip: Strip, shown: SetsSeen, images: DashboardImages, act
     val inside = remember { FocusRequester() }
     if (strip.open && strip.seen) FocusSurface(here, inside)
     Desktop(modifier.semantics { paneTitle = title; isTraversalGroup = true }.focusRequester(inside).focusGroup()) {
-        for (set in sets) key(set.id) { SetMarks(set, set.id == shown.current, shown.plates[set.id].orEmpty(), strip, plan, images, sets.size > 1, actions, target, here) }
+        for (set in sets) key(set.id) { SetMarks(set, set.id == shown.current, shown.plates[set.id].orEmpty(), shown.stands[set.id].orEmpty(), strip, plan, images, sets.size > 1, actions, target, here, calm = carry == null && actions.taken == null) }
         Head(strip, plan, run, actions, carry?.held == true && carry.aim == Aim(null), several = !(strip.bare || strip.leaving) || strip.bare && shown.apps.all.any { it.open })
         if (strip.listing) OpenApps(strip, plan, run, shown.apps.all.filter { it.open }, images, carry, actions)
         else Run(strip, plan, run, images, carry, actions)
@@ -246,14 +255,17 @@ internal fun SetView(strip: Strip, shown: SetsSeen, images: DashboardImages, act
     }
 }
 
-/** The outline of the set you are in, what a press on a picture does, and beside it the icons and the button that closes it. */
+/**
+ * The outline of the set you are in, what a press on a picture does, the crosses that take an app out of the set, and beside it the icons and the
+ * button that closes it. [calm]: nothing is in the hand.
+ */
 @Composable
 private fun SetMarks(
-    set: AppSet, here: Boolean, contents: List<PaneContent>, strip: Strip, plan: FarPlan, images: DashboardImages, several: Boolean, actions: SetActions, target: Double,
-    focus: FocusRequester,
+    set: AppSet, here: Boolean, members: List<Member>, stands: Map<PaneId, RectDp>, strip: Strip, plan: FarPlan, images: DashboardImages, several: Boolean, actions: SetActions, target: Double,
+    focus: FocusRequester, calm: Boolean,
 ) {
     val palette = LocalPalette.current
-    val title = setTitle(set, contents)
+    val title = setTitle(set, members.map { it.content })
     val w = plan.content.width * plan.small
     val h = plan.content.height * plan.small
     val outline = palette.onSurface.toColor()
@@ -281,18 +293,54 @@ private fun SetMarks(
     ) {
         if (here) Box(Modifier.matchParentSize().padding(0.dp).border(3.dp, outline, RoundedCornerShape((WINDOW_CORNER.value * plan.small).dp + 3.dp)))
     }
-    val room = when (plan.dock) {
-        DockPosition.START -> RectDp(w + 8, 0.0, AppRun.ICONS, h)
-        DockPosition.END -> RectDp(-8 - AppRun.ICONS, 0.0, AppRun.ICONS, h)
-        DockPosition.BOTTOM -> RectDp(0.0, -62.0, w - AppRun.SHUT, 56.0)
+    val tucked = members.count { it.tucked }
+    val sliver = palette.control.toColor()
+    // What is tucked looks out from behind the edge.
+    if (tucked > 0) Box(
+        Modifier.layoutId(plan.at(-11.0, 0.0, 5.0, h.takeIf { plan.upright } ?: w).let { it.copy(x = it.x - plan.content.x + if (plan.dock == DockPosition.END) w - plan.content.width else 0.0, y = it.y - plan.content.y + if (plan.dock == DockPosition.BOTTOM) h - plan.content.height else 0.0) })
+            .then(Modifier.follow(true)).drawBehind {
+                val long = maxOf(size.width, size.height)
+                val gap = 4.dp.toPx()
+                val each = minOf(long * 0.3f, (long * 0.8f - gap * (tucked - 1)) / tucked)
+                val from = (long - each * tucked - gap * (tucked - 1)) / 2
+                repeat(tucked) { i ->
+                    val at = from + i * (each + gap)
+                    val round = androidx.compose.ui.geometry.CornerRadius(minOf(size.width, size.height) / 2)
+                    if (plan.upright) drawRoundRect(sliver, Offset(0f, at), Size(size.width, each), round) else drawRoundRect(sliver, Offset(at, 0f), Size(each, size.height), round)
+                }
+            },
+    )
+    // With one app the cross for the set does the same.
+    if (calm && members.size > 1) Box(Modifier.layoutId(RectDp(0.0, 0.0, w, h)).then(Modifier.follow(false))) {
+        for (member in members) stands[member.id]?.takeIf { !member.tucked }?.let { r ->
+            val side = minOf(target, r.width * plan.small, r.height * plan.small)
+            val x = (r.right - plan.content.x) * plan.small - side
+            val y = (r.y - plan.content.y) * plan.small
+            key(member.id.value) {
+                PressBox(
+                    Modifier.offset(x.dp, y.dp).size(side.dp), stringResource(R.string.sets_take_out, nameOf(member.content)), { actions.takeOut(set.id, member.id) }, null,
+                    "out_${set.id}_${member.content.key}", quiet = true, keys = false,
+                ) {
+                    Box(Modifier.align(Alignment.TopEnd).padding(5.dp).size(26.dp).clip(CircleShape).background(palette.background.toColor()), contentAlignment = Alignment.Center) {
+                        Icon(painterResource(R.drawable.ic_close), null, Modifier.size(16.dp), outline)
+                    }
+                }
+            }
+        }
     }
-    Box(Modifier.layoutId(room).then(Modifier.follow(true)).clearAndSetSemantics { }, contentAlignment = Alignment.Center) {
-        val size = if (plan.upright) 36.dp else 24.dp
-        val gap = if (plan.upright) 6.dp else 4.dp
-        FlowRow(
-            maxItemsInEachRow = 2, horizontalArrangement = Arrangement.spacedBy(gap, if (plan.upright) Alignment.Start else Alignment.CenterHorizontally),
-            verticalArrangement = Arrangement.spacedBy(gap, Alignment.CenterVertically),
-        ) { contents.take(4).forEach { ContentIcon(it, images, size) } }
+    val cells = plan.iconCells(members.size, several)
+    members.zip(cells).forEach { (member, cell) ->
+        key(member.id.value, "icon") {
+            val size = (cell.width - 6).coerceIn(12.0, if (plan.upright) 36.0 else 30.0).dp
+            if (!member.tucked) Box(Modifier.layoutId(cell).then(Modifier.follow(true)).clearAndSetSemantics { }, contentAlignment = Alignment.Center) { ContentIcon(member.content, images, size) }
+            else {
+                val leave = stringResource(R.string.sets_take_out, nameOf(member.content))
+                Pressed(
+                    cell, Modifier.follow(true).semantics { customActions = listOf(CustomAccessibilityAction(leave) { actions.takeOut(set.id, member.id); true }) },
+                    stringResource(R.string.desk_back, nameOf(member.content)), { actions.bringBack(set.id, member.id) }, tag = "back_${set.id}_${member.content.key}",
+                ) { Box(Modifier.graphicsLayer { alpha = 0.4f }) { ContentIcon(member.content, images, size) } }
+            }
+        }
     }
     if (several) {
         val shut = when (plan.dock) {
@@ -522,11 +570,12 @@ private fun Modifier.whenFocused(action: () -> Unit): Modifier = onFocusChanged 
 @Composable
 private fun Pressed(
     at: RectDp, modifier: Modifier, label: String, onPress: () -> Unit, onHold: (() -> Unit)? = null, tag: String, quiet: Boolean = false, content: @Composable BoxScope.() -> Unit,
-) = PressBox(Modifier.layoutId(at).then(modifier), label, onPress, onHold, tag, quiet, content)
+) = PressBox(Modifier.layoutId(at).then(modifier), label, onPress, onHold, tag, quiet, content = content)
 
 @Composable
 private fun PressBox(
-    modifier: Modifier, label: String, onPress: () -> Unit, onHold: (() -> Unit)?, tag: String, quiet: Boolean = false, content: @Composable BoxScope.() -> Unit,
+    modifier: Modifier, label: String, onPress: () -> Unit, onHold: (() -> Unit)?, tag: String, quiet: Boolean = false, keys: Boolean = true,
+    content: @Composable BoxScope.() -> Unit,
 ) {
     val source = remember { MutableInteractionSource() }
     val pressed by source.collectIsPressedAsState()
@@ -536,7 +585,7 @@ private fun PressBox(
             .touchPress(source, onPress = onPress)
             .testTag(tag)
             .semantics { contentDescription = label }
-            .then(if (onHold == null) Modifier.keyboardPress(shape, onPress) else Modifier.keyboardPress(shape, onHold, onPress)),
+            .then(if (!keys) Modifier else if (onHold == null) Modifier.keyboardPress(shape, onPress) else Modifier.keyboardPress(shape, onHold, onPress)),
         contentAlignment = Alignment.Center,
     ) {
         if (pressed && !quiet) Box(Modifier.matchParentSize().padding(2.dp).clip(shape).background(LocalPalette.current.surfaceRaised.toColor()))

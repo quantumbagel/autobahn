@@ -8,12 +8,14 @@ import dev.quantumbagel.autobahn.core.geometry.DisplayProfiles
 import dev.quantumbagel.autobahn.core.leaf
 import dev.quantumbagel.autobahn.core.row
 import dev.quantumbagel.autobahn.core.rowDoc
+import dev.quantumbagel.autobahn.core.screen.Pane
 import dev.quantumbagel.autobahn.core.screen.PaneContent
 import dev.quantumbagel.autobahn.core.screen.allSets
 import dev.quantumbagel.autobahn.core.screen.isBare
 import dev.quantumbagel.autobahn.core.screen.lastSet
 import dev.quantumbagel.autobahn.core.screen.openPanes
 import dev.quantumbagel.autobahn.core.screen.paneIdFor
+import dev.quantumbagel.autobahn.core.screen.without
 import dev.quantumbagel.autobahn.core.store.FileScreenStore
 import dev.quantumbagel.autobahn.core.tile.TestTiles
 import org.junit.Assert.assertEquals
@@ -116,6 +118,65 @@ class SetsTest {
         e.run(EditOp.CloseApp(e.live.paneIdFor(maps)))
         assertTrue(e.live.layout.isBare)
         assertEquals("music still rests", setOf("music"), e.open())
+    }
+
+    /** Pushed into the edge an app is still of its set. Taken out of one it only rests. Each is one step of Undo, and all of it is there after a restart. */
+    @Test
+    fun whatIsTuckedStaysInItsSetAndWhatIsTakenOutLeavesIt() {
+        val e = editor()
+        fun tuck(app: PaneContent) = e.live.paneIdFor(app).let { id -> e.run(EditOp.Arrange(e.live.layout.wide.without(id)!!, tuck = listOf(id))) }
+        fun names(panes: List<Pane>) = panes.map { (it.content as PaneContent.App).packageName.substringAfterLast('.') }
+        fun members(set: Int) = names(e.live.allSets.first { it.id == set }.members)
+        fun resting() = names(e.live.sets.resting)
+        e.run(EditOp.NewSet(maps))
+        e.add(music)
+        val first = e.live.sets.current
+        val both = e.live.layout
+        tuck(music)
+        assertEquals(listOf("maps"), e.shown())
+        assertEquals(listOf("maps", "music"), members(first))
+        assertEquals("it doesn't rest", emptyList<String>(), resting())
+        assertEquals(both, e.live.sets.tucked.single().was)
+
+        e.run(EditOp.NewSet(mail))
+        e.add(notes)
+        val second = e.live.sets.current
+        assertEquals("another set has nothing tucked", emptyList<Any>(), e.live.sets.tucked)
+        val again = editor()
+        assertEquals(e.live, again.live)
+        e.run(EditOp.VisitSet(first))
+        assertEquals("remembered with its set", both, e.live.sets.tucked.single().was)
+        e.run(EditOp.Arrange(both.wide))
+        assertEquals(both.wide, e.live.layout.wide)
+        assertEquals(emptyList<Any>(), e.live.sets.tucked)
+
+        // Out of a set that isn't on screen, and back.
+        val before = e.live
+        e.run(EditOp.TakeOut(e.live.paneIdFor(notes), second))
+        assertEquals(listOf("mail"), members(second))
+        assertEquals(listOf("notes"), resting())
+        assertEquals("the set on screen is as it was", before.layout, e.live.layout)
+        e.run(EditOp.RestoreRevision(before.revision))
+        assertTrue(e.live.sameContentAs(before))
+        // The last window goes by itself, so what was tucked is there instead. With the last app goes the set.
+        tuck(maps)
+        e.run(EditOp.TakeOut(e.live.paneIdFor(music), first))
+        assertEquals(listOf("maps"), e.shown())
+        tuck(maps.also { e.add(music) })
+        e.run(EditOp.CloseApp(e.live.paneIdFor(music)))
+        assertEquals("closing does the same", listOf("maps"), e.shown())
+        e.run(EditOp.TakeOut(e.live.paneIdFor(maps), first))
+        assertEquals(listOf(second), e.live.allSets.map { it.id })
+        assertEquals(listOf("maps"), resting())
+
+        // From one set into another it moves, in one step.
+        e.run(EditOp.NewSet(maps))
+        val third = e.live.sets.current
+        val id = e.live.paneIdFor(notes)
+        e.run(EditOp.Arrange(row(leaf(id.value), e.live.layout.wide), moved = id, from = second))
+        assertEquals(listOf("notes", "maps") to listOf("mail"), members(third) to members(second))
+        e.run(EditOp.Undo)
+        assertEquals(listOf("maps") to setOf("mail", "notes"), members(third) to members(second).toSet())
     }
 
     /** The assistant and automations say what to show, not where every window goes. An app stays one app for them too. */

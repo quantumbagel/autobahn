@@ -12,6 +12,7 @@ import dev.quantumbagel.autobahn.core.arrange.Arranger
 import dev.quantumbagel.autobahn.core.geometry.RectDp
 import dev.quantumbagel.autobahn.core.screen.DockPosition
 import kotlin.math.abs
+import kotlin.math.ceil
 import kotlin.math.roundToInt
 import kotlin.math.sign
 
@@ -55,6 +56,25 @@ internal data class FarPlan(val content: RectDp, val dock: DockPosition) {
     }
 
     fun along(dx: Double, dy: Double): Double = if (upright) dy else dx
+
+    /** Where the icons of a set with [count] apps are, from the corner of its picture, as large as they can be. [shut]: the cross for the set is beside them. */
+    fun iconCells(count: Int, shut: Boolean): List<RectDp> {
+        if (count == 0) return emptyList()
+        val (w, h) = content.width * small to content.height * small
+        val room = when (dock) {
+            DockPosition.START -> RectDp(w + 8, 0.0, AppRun.ICONS, h)
+            DockPosition.END -> RectDp(-8 - AppRun.ICONS, 0.0, AppRun.ICONS, h)
+            DockPosition.BOTTOM -> RectDp(0.0, -62.0, w - if (shut) AppRun.SHUT else 0.0, 56.0)
+        }
+        fun side(columns: Int) = minOf(room.width / columns, room.height / ceil(count / columns.toDouble()), if (upright) 60.0 else 56.0)
+        // Along the foot they begin where the picture does, and beside the sets two stand next to each other rather than in a long column.
+        val columns = (1..count).maxBy { side(it) + if (upright && it == 2) 4.0 else 0.0 }
+        val rows = ceil(count / columns.toDouble()).toInt()
+        val size = side(columns)
+        val x = if (upright) room.x + (room.width - size * columns) / 2 else room.x
+        val y = room.y + (room.height - size * rows) / 2
+        return List(count) { RectDp(x + it % columns * size, y + it / columns * size, size, size) }
+    }
 
     internal companion object {
         /** Between the edge and a set's picture, and between two of them. */

@@ -71,7 +71,6 @@
     <string name="edge_talk">Talk</string>
     <string name="edge_apps">Apps</string>
     <string name="edge_close">Close</string>
-    <string name="edge_size">Window sizes</string>
     <string name="page_exit">Exit</string>
     <!-- Sets of windows, seen from afar -->
     <string name="sets_view">Sets and apps</string>
@@ -86,11 +85,14 @@
     <string name="sets_more">%1$s +%2$d</string>
     <string name="sets_app_open">%1$s, open</string>
     <string name="sets_app_close">Close %1$s</string>
+    <string name="sets_take_out">Take %1$s out of this set</string>
+    <string name="sets_out">Out of this set</string>
     <string name="sets_already">Already here</string>
     <string name="where_on_screen">On screen</string>
     <string name="where_playing">Playing</string>
     <string name="where_guiding">Guiding</string>
     <string name="where_resting">Resting</string>
+    <string name="where_tucked">Put away</string>
     <string name="where_alone">Full size</string>
     <string name="where_with">With %1$s</string>
     <plurals name="where_with_more">
@@ -101,20 +103,26 @@
     <string name="home_assistant">Set up the assistant</string>
 
 
+    <!-- Arranging the windows on screen -->
+    <string name="desk_arrange">Arrange windows</string>
+    <string name="desk_done">Done arranging</string>
+    <string name="desk_size">Next size</string>
+    <string name="desk_move">Move %1$s</string>
+    <string name="desk_place">Choose a place for %1$s</string>
+    <string name="desk_put_away">Put %1$s away</string>
+    <string name="desk_back">Bring back %1$s</string>
     <!-- What letting go of a window or a line would do -->
+    <string name="desk_away">Put away</string>
     <string name="desk_both">%1$s and %2$s</string>
     <string name="desk_left_of">Left of %1$s</string>
     <string name="desk_right_of">Right of %1$s</string>
     <string name="desk_above">Above %1$s</string>
     <string name="desk_under">Under %1$s</string>
     <string name="desk_instead">Instead of %1$s</string>
-    <string name="desk_swap_two">Swap</string>
     <string name="desk_swap">Swap with %1$s</string>
     <string name="desk_only">Only %1$s</string>
     <string name="desk_without">Without %1$s</string>
     <string name="desk_more">More %1$s</string>
-    <!-- The larger one, where two sizes give %1$s more room than the other window. -->
-    <string name="desk_mostly">Mostly %1$s</string>
     <string name="desk_less">Less %1$s</string>
     <string name="desk_even">Even</string>
     <string name="desk_here">On screen</string>

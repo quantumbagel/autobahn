@@ -94,10 +94,16 @@ internal class Desk(val glides: Glides = Glides(), private val memory: DeskMemor
     var pending by mutableStateOf<Rest?>(null)
         private set
 
+    val arranging = Arranging(glides)
+
+    /** Windows on their way into the edge that the document has put away already. */
+    val leaving = mutableStateMapOf<PaneId, WindowPose>()
+    private var gone: PaneId? = null
+
     /** Where each window was laid out when the picture was taken that covers its app now. */
     val pictured = HashMap<PaneId, RectDp>()
 
-    fun pose(id: PaneId): RectDp? = run?.poses()?.get(id) ?: poses[id]?.rect
+    fun pose(id: PaneId): RectDp? = run?.poses()?.get(id) ?: poses[id]?.rect ?: leaving[id]?.rect
 
     fun moving(id: PaneId): Boolean = run != null || poses[id]?.moving == true
 
@@ -115,10 +121,11 @@ internal class Desk(val glides: Glides = Glides(), private val memory: DeskMemor
 
     /** The windows of the document are at [places]. Those that were there move, and new ones come in from [start]. */
     fun settle(places: Map<PaneId, RectDp>, animate: Boolean, start: (PaneId, RectDp) -> RectDp = { _, r -> r }) {
-        poses.keys.toList().filter { it !in places }.forEach(poses::remove)
+        for (id in poses.keys.filter { it !in places }) poses.remove(id)?.let { if (id == gone && animate && it.moving) leaving[id] = it }
+        gone = null
         val live = run
         for ((id, r) in places) {
-            val pose = poses.getOrPut(id) { WindowPose(glides, if (animate) start(id, r) else r) }
+            val pose = poses.getOrPut(id) { leaving.remove(id) ?: WindowPose(glides, if (animate) start(id, r) else r) }
             when {
                 // The line carries them. They take over from it when it has arrived.
                 live != null -> Unit
@@ -127,7 +134,18 @@ internal class Desk(val glides: Glides = Glides(), private val memory: DeskMemor
             }
         }
         if (pending != null) pending = null
+        arranging.sent = null
         ready = true
+    }
+
+    /**
+     * The windows are drawn at [places] before the document has them there, or instead. [into]: one that goes into the edge, and where that
+     * ends. No app gets another size for it.
+     */
+    fun show(places: Map<PaneId, RectDp>, into: Pair<PaneId, RectDp>? = null) {
+        arrive()
+        gone = into?.first
+        for ((id, r) in places + listOfNotNull(into)) poses[id]?.takeIf { !it.target.approximately(r, 0.01) }?.to(r)
     }
 
     /** Taken by a finger. Taken again on its way, it stops there and goes on from there. */

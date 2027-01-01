@@ -20,11 +20,11 @@ import dev.quantumbagel.autobahn.core.screen.Side
 import dev.quantumbagel.autobahn.core.screen.leaves
 import kotlin.math.hypot
 
-/** Where an app in the hand would go. [set] null is a new set, and [next] null means nothing would change. */
+/** Where an app in the hand would go. [set] null is a new set, and [next] null means nothing would change, unless it goes [out] of that set. */
 internal data class Aim(
-    val set: Int?, val next: Standing? = null, val outcome: Outcome? = null, val lack: Lack? = null, val drop: Drop? = null,
+    val set: Int?, val next: Standing? = null, val outcome: Outcome? = null, val lack: Lack? = null, val drop: Drop? = null, val out: Boolean = false,
 ) {
-    fun sameAs(other: Aim?): Boolean = other != null && set == other.set && (next == null) == (other.next == null) &&
+    fun sameAs(other: Aim?): Boolean = other != null && set == other.set && out == other.out && (next == null) == (other.next == null) &&
             (next == null || (next.tree == other.next?.tree && outcome == other.outcome))
 }
 
@@ -36,6 +36,8 @@ internal data class Aim(
 internal class Carry(
     glides: Glides, val content: PaneContent, val id: PaneId, private val rules: Arranger, private val standings: Map<Int, Standing?>,
     x: Double, y: Double, /** It was taken from further along, so the sets came to it, not it to them. */ private val far: Boolean,
+    /** The set it is taken out of, and whether it is all there is anywhere, so that it can't leave. */
+    val from: Int? = null, private val alone: Boolean = false,
 ) {
     private val fromX = x
     private val fromY = y
@@ -71,9 +73,9 @@ internal class Carry(
     /** What letting go here would do. [spots] are the sets in sight, [fresh] where a new one starts. */
     fun over(strip: Strip, plan: FarPlan, fresh: List<RectDp>): Aim? {
         val moved = hypot(fingerX - fromX, fingerY - fromY)
-        if (far && !armed && moved < 40) return null
+        if ((far || from != null) && !armed && moved < if (far) 40 else 24) return null
         armed = true
-        if (fresh.any { fingerX in it.x..it.right && fingerY in it.y..it.bottom }) return Aim(null)
+        if (!alone && fresh.any { fingerX in it.x..it.right && fingerY in it.y..it.bottom }) return Aim(null)
         val beside = if (plan.upright) AppRun.ICONS + AppRun.SHUT + 24 else 64.0
         for (key in strip.order) {
             val spot = strip.spot(key, plan)
@@ -82,7 +84,8 @@ internal class Carry(
             val here = within.getOrPut(key) { standings[key]?.let(::Within) } ?: return Aim(key)
             val base = here.base ?: return Aim(key)
             if (!picture.out(8.0).holds(fingerX, fingerY)) {
-                // On the icons beside it: wherever there is room.
+                // On the icons beside it: wherever there is room. Back among those it came from, it stays.
+                if (key == from) return null
                 val seat = rules.seat(base, id)
                 return Aim(key, seat.next, seat.outcome)
             }
@@ -94,7 +97,8 @@ internal class Carry(
             )
             return Aim(key, drop.next, drop.outcome, drop.lack, drop)
         }
-        return null
+        // Out of its set, and into none.
+        return if (from == null || alone) null else Aim(from, standings[from]?.let { if (id in it.tree.leaves()) rules.without(it, id) else it }, out = true)
     }
 
     private fun RectDp.holds(px: Double, py: Double) = px in x..right && py in y..bottom
@@ -113,8 +117,8 @@ internal class Carry(
     }
 }
 
-/** In words what a change comes down to. [name] is what a window is called. [mostly]: a smaller size is called "More" already. */
-internal fun Outcome.words(res: Resources, mostly: Boolean = false, name: (PaneId) -> String): String {
+/** In words what a change comes down to. [name] is what a window is called. */
+internal fun Outcome.words(res: Resources, name: (PaneId) -> String): String {
     fun all(ids: List<PaneId>) = if (ids.size == 2) res.getString(R.string.desk_both, name(ids[0]), name(ids[1])) else ids.joinToString { name(it) }
     return when (this) {
         is Outcome.Beside -> res.getString(
@@ -131,7 +135,7 @@ internal fun Outcome.words(res: Resources, mostly: Boolean = false, name: (PaneI
         is Outcome.Swap -> res.getString(R.string.desk_swap, name(with))
         is Outcome.Only -> res.getString(R.string.desk_only, all(left))
         is Outcome.Without -> res.getString(R.string.desk_without, all(gone))
-        is Outcome.More -> res.getString(if (mostly) R.string.desk_mostly else R.string.desk_more, all(of))
+        is Outcome.More -> res.getString(R.string.desk_more, all(of))
         is Outcome.Less -> res.getString(R.string.desk_less, name(of))
         Outcome.Even -> res.getString(R.string.desk_even)
         Outcome.Here -> res.getString(R.string.desk_here)

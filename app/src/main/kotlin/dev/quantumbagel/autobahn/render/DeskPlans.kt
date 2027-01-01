@@ -38,5 +38,5 @@ class DeskPlans(solver: LayoutSolver, fit: FitValidator?) {
     fun arrange(doc: ScreenDocument, next: Standing, new: Map<PaneId, PaneContent>, set: Int?): EditIntent.Arrange =
         plans.arrange(doc, next, new, set).intent(doc)
 
-    private fun EditOp.Arrange.intent(doc: ScreenDocument) = EditIntent.Arrange(root, new, ground, set, doc.revision)
+    private fun EditOp.Arrange.intent(doc: ScreenDocument) = EditIntent.Arrange(root, new, ground, set, doc.revision, tuck, moved, from, visit)
 }

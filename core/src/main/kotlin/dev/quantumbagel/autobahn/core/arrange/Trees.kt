@@ -40,9 +40,12 @@ internal fun LayoutNode.tidy(): LayoutNode {
     return if (flat.size == 1) flat[0].withWeight(weight) else copy(children = flat)
 }
 
-internal fun LayoutNode.leaving(id: PaneId): LayoutNode? {
+internal fun LayoutNode.leaving(id: PaneId): LayoutNode? = keeping(leaves() - id)
+
+/** What is left with only [ids], or null for nothing. */
+internal fun LayoutNode.keeping(ids: Collection<PaneId>): LayoutNode? {
     fun cut(n: LayoutNode): LayoutNode? = when (n) {
-        is Leaf -> n.takeIf { it.pane != id }
+        is Leaf -> n.takeIf { it.pane in ids }
         is Split -> n.children.mapNotNull(::cut).takeIf { it.isNotEmpty() }?.let { n.copy(children = it) }
     }
     return cut(this)?.tidy()
@@ -192,17 +195,6 @@ internal fun LayoutNode.pulled(line: DividerRef, length: Double): LayoutNode {
             i + 1 -> k.stretched(s.axis, false, rest).withWeight(rest)
             else -> k
         }
-    }))
-}
-
-/** The two sides of a line in each other's place, which keep their sizes. */
-internal fun LayoutNode.traded(line: DividerRef): LayoutNode {
-    val s = nodeAt(line.splitPath) as Split
-    val i = line.index
-    val (p, q) = s.children[i] to s.children[i + 1]
-    return replaceAt(line.splitPath, s.copy(children = s.children.toMutableList().also {
-        it[i] = q.withWeight(p.weight)
-        it[i + 1] = p.withWeight(q.weight)
     }))
 }
 

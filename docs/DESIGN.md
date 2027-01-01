@@ -25,6 +25,7 @@ accent, a green that marks what's chosen and where the knob is. Amber is for war
 ## Rules that hold everywhere
 
 - Every drag or hold has a button, a press on a line or a key that does the same.
+- A cross takes something away from where you see it. Only under Apps → Open does it close the app.
 - Back goes one step at a time, and what's on top goes first.
 - A page or message belongs on the display where you asked for it.
 - In the car the phone is away. Nothing there opens something on the phone, waits for it or shows a settings page. If
@@ -74,6 +75,19 @@ Build a page from these, and it will fit in:
 A line between two windows rests at a few places: narrow, even or wide. Push it further, and the window goes into the
 edge. While you drag, the apps keep their size. They get the new one once the line rests, so an app is resized once.
 One gesture is one step of Undo.
+
+A press on a line doesn't open a page. The windows stay where they are, a little dimmed, and each shows its app's icon
+with a cross beside it. Take a window anywhere and drop it on a side of another one, on its middle to swap, or on the
+edge to put it away. The others make room as you go, so you see what you'll get. Another press on a line moves it to its
+next size. A press beside the handles or Back ends it. With the knob, press a handle, turn through the places, and press
+again.
+
+Two things look alike and aren't:
+
+- **Put away** means into the edge. The app stays in its set: its icon there is faint, a sliver looks out at the side,
+  and it comes back to the place and size it had. The last window can't go.
+- **Taken out** means out of the set, by the cross on its window in the set view or by dragging its icon away. The app
+  rests under Apps → Open, and a set goes with its last app.
 
 A set holds up to four windows, more on a large display. Sets save themselves. Phone and car have their own, and an
 app runs on one display at a time. The apps of the last set keep running out of sight, as does whatever guides or

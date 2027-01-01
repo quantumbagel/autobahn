@@ -54,6 +54,14 @@ too, but that was a second idea for the same thing.
 An app can be in several sets, but it runs once. If you close it, it's closed in all of them. Closing a set closes no
 app.
 
+An app you push into the edge stays in its set. It used to leave it, and then the line brought back whatever was put away
+last, from any set. Now each set remembers what's behind its edge and how it stood, also after a restart. An app leaves a
+set only when you take it out in the set view. Full screen is still a thing of its own, because Back ends it, but the
+windows behind it count as put away as soon as you change something.
+
+Windows are arranged where they stand. We had a page with a drawing for every size, which covered a window and still
+couldn't put one under another. Dragging a line sets the sizes, so there's no list of them either.
+
 Every gesture has a button or a key that does the same, because a car may have only a knob.
 
 Phone and car have their own sets and Undo. A car opens the way you left it, and connecting one changes nothing on the

@@ -28,6 +28,7 @@ import androidx.compose.ui.graphics.PathFillType
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.drawscope.ContentDrawScope
 import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.layoutId
@@ -41,6 +42,7 @@ import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.zIndex
 import dev.quantumbagel.autobahn.R
 import dev.quantumbagel.autobahn.core.geometry.RectDp
 import dev.quantumbagel.autobahn.core.screen.PaneId
@@ -142,8 +144,11 @@ internal fun DeskWindow(
             last?.crop(part?.let { PixelRect(0, 0, (it.width * density).roundToInt(), (it.height * density).roundToInt()) })
         }
     }
+    val held = !parked && desk.arranging.taken?.let { it.id == pane.id && it.held } == true
     Box(
         Modifier
+            // The one in the hand is over the others, and all of them under what is ours.
+            .zIndex(if (held) -0.5f else -1f)
             .layoutId(if (parked) ParkedAt(pane.bounds) else pane.bounds)
             .graphicsLayer {
                 val d = drawn()
@@ -162,7 +167,7 @@ internal fun DeskWindow(
                 }
             }
             .then(
-                if (parked || far != null) Modifier.clearAndSetSemantics { }.outOfReach()
+                if (parked || far != null || desk.arranging.on) Modifier.clearAndSetSemantics { }.outOfReach()
                 else Modifier.semantics {
                     contentDescription = title
                     isTraversalGroup = true
@@ -171,7 +176,7 @@ internal fun DeskWindow(
             .drawWithContent {
                 val d = drawn()
                 keepPicture(d)
-                window(d, density, paper, if (desk.run == null) field else paper, field, desk.shade(pane.id), model.widthDp, model.heightDp, round = far != null) {
+                window(d, density, paper, if (desk.run == null && !desk.arranging.loose) field else paper, field, desk.shade(pane.id), model.widthDp, model.heightDp, round = far != null, palette.onSurface.toColor().takeIf { held && far == null }) {
                     val left = if (wakes()) 1f else asleep.value
                     if (left > 0f) last()?.let { still(Rect(Offset.Zero, size), it, left) }
                 }
@@ -220,7 +225,7 @@ private fun TileWindow(pane: PaneModel, title: String, enabled: Boolean, send: (
 /** The `layoutId` of a window that is open but not shown: measured as at [rect], placed far outside. */
 internal data class ParkedAt(val rect: RectDp)
 
-private fun ContentDrawScope.window(d: Drawn, density: Float, paper: Color, room: Color, field: Color, shade: Float, width: Double, height: Double, round: Boolean, over: DrawScope.() -> Unit) {
+private fun ContentDrawScope.window(d: Drawn, density: Float, paper: Color, room: Color, field: Color, shade: Float, width: Double, height: Double, round: Boolean, mark: Color?, over: DrawScope.() -> Unit) {
     val left = (-d.insetX * density).toFloat()
     val top = (-d.insetY * density).toFloat()
     val w = (d.now.width * density).toFloat()
@@ -242,10 +247,16 @@ private fun ContentDrawScope.window(d: Drawn, density: Float, paper: Color, room
             addRoundRect(shape.copy(left = left, top = top, right = left + w, bottom = top + h))
         }
         drawPath(hole, field)
+        if (mark != null) 3.dp.toPx().let { drawRoundRect(mark, Offset(left + it / 2, top + it / 2), Size(w - it, h - it), CornerRadius(radius.x - it / 2), Stroke(it)) }
     }
 }
 
 internal val WINDOW_CORNER = 16.dp
 
-/** How much of the field lies over a window that would go if the line were let go now. */
-internal fun Desk.shade(id: PaneId): Float = (run?.leaving()?.get(id) ?: 0f) * 0.66f
+/** How much of the field lies over a window: while the windows are arranged, and more if it would go if it were let go now. */
+internal fun Desk.shade(id: PaneId): Float {
+    val going = if (arranging.taken?.let { it.id == id && it.aim?.drop == null && it.aim != null } == true) 1f else run?.leaving()?.get(id) ?: 0f
+    return maxOf(going * 0.66f, arranging.out.value.toFloat() * DIMMED)
+}
+
+private const val DIMMED = 0.6f
