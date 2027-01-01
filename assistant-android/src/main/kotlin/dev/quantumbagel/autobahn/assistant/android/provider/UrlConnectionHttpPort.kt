@@ -165,7 +165,7 @@ class UrlConnectionHttpPort(
         return coroutineScope {
             // Disconnecting is the only way to unblock a socket read; this child does it when the call is cancelled or
             // fails. An exchange that completed (its body read and closed) keeps the connection, so the platform's
-            // keep-alive pool can reuse it for the next round instead of a new TLS handshake (F-27).
+            // keep-alive pool can reuse it for the next round instead of a new TLS handshake.
             val completed = java.util.concurrent.atomic.AtomicBoolean(false)
             val watcher = launch {
                 try {

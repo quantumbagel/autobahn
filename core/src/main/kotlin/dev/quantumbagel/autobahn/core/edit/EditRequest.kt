@@ -5,7 +5,6 @@ import dev.quantumbagel.autobahn.core.screen.DockPosition
 import dev.quantumbagel.autobahn.core.screen.LayoutNode
 import dev.quantumbagel.autobahn.core.screen.PaneContent
 import dev.quantumbagel.autobahn.core.screen.PaneId
-import dev.quantumbagel.autobahn.core.screen.RailConfig
 import dev.quantumbagel.autobahn.core.screen.ScreenLayout
 import dev.quantumbagel.autobahn.core.screen.ScreenProblem
 import dev.quantumbagel.autobahn.core.screen.Side
@@ -37,12 +36,11 @@ sealed interface EditOp {
 
     data class ReplaceContent(val pane: PaneId, val content: PaneContent) : EditOp
 
-    /** A new pane on [side] of [beside] (of the whole screen when null); [newPane] chooses its id. */
+    /** A new pane on [side] of [beside] (of the whole screen when null). */
     data class AddPane(
         val content: PaneContent,
         val beside: PaneId? = null,
         val side: Side = Side.END,
-        val newPane: PaneId? = null
     ) : EditOp
 
     /**
@@ -100,12 +98,8 @@ sealed interface EditOp {
 
     data class SetTheme(val theme: ThemeRef) : EditOp
 
-    /** Replaces the whole layout (and optionally rail and theme). */
-    data class ReplaceScreen(
-        val layout: ScreenLayout,
-        val rail: RailConfig? = null,
-        val theme: ThemeRef? = null,
-    ) : EditOp
+    /** Replaces the whole layout. The rail and the look stay. */
+    data class ReplaceScreen(val layout: ScreenLayout) : EditOp
 
     /** The default screen, rail and theme. */
     data object Reset : EditOp

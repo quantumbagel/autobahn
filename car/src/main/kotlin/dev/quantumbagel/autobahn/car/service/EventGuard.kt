@@ -29,14 +29,10 @@ internal fun recoveryFor(event: CarEvent): EventRecovery = when (event) {
 
 /**
  * Runs handlers of the app's and the platform's code one at a time, so that an exception in one ends neither the process
- * nor the collector that called it: it is counted ([failures]), reported and recovered from. Cancellation of the caller
+ * nor the collector that called it: it is reported and recovered from. Cancellation of the caller
  * passes through.
  */
 internal class EventGuard(private val report: (what: String, failure: Exception) -> Unit) {
-    @Volatile
-    var failures: Int = 0
-        private set
-
     suspend fun run(what: String, recover: suspend (Exception) -> Unit = {}, handler: suspend () -> Unit) {
         try {
             handler()
@@ -53,7 +49,6 @@ internal class EventGuard(private val report: (what: String, failure: Exception)
     private suspend fun note(what: String, e: Exception) {
         // Also a CancellationException, unless it is ours: a handler's own leaked timeout must not end the collector.
         currentCoroutineContext().ensureActive()
-        failures++
         report(what, e)
     }
 }

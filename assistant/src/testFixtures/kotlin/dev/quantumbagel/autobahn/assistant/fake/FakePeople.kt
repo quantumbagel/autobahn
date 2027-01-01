@@ -49,7 +49,7 @@ class FakePeople(private val clock: Clock) {
     fun wrote(app: String, who: String, vararg texts: String, minutesAgo: Long = 0, group: Boolean = false, canReply: Boolean = true): WaitingConversation {
         val at = clock.nowMillis() - minutesAgo * 60_000
         val it = WaitingConversation(
-            "msg-${waiting.size + 1}", "com.example.${app.lowercase()}", app, who, group, texts.map { t -> WaitingLine(t, at) }, canReply, canMarkRead = true,
+            "msg-${waiting.size + 1}", "com.example.${app.lowercase()}", app, who, group, texts.map { t -> WaitingLine(t, at) }, canReply,
         )
         waiting += it
         return it

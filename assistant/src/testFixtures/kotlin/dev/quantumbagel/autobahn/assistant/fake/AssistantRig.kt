@@ -63,7 +63,6 @@ import dev.quantumbagel.autobahn.vehicle.automation.ActionPosition
 import dev.quantumbagel.autobahn.vehicle.automation.ActionResult
 import dev.quantumbagel.autobahn.vehicle.automation.ActionSpec
 import dev.quantumbagel.autobahn.vehicle.automation.AutomationEngine
-import dev.quantumbagel.autobahn.vehicle.automation.AutomationRule
 import dev.quantumbagel.autobahn.vehicle.automation.InMemoryRunLedger
 import dev.quantumbagel.autobahn.vehicle.policy.DrivingMonitor
 import dev.quantumbagel.autobahn.vehicle.policy.LinkEvent

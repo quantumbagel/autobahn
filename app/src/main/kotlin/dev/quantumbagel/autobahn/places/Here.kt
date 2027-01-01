@@ -76,7 +76,7 @@ internal class AndroidHere(
         return try {
             val last = manager.allProviders.mapNotNull(manager::getLastKnownLocation).filter { it.ageMs() <= maxAgeMs && it.fits(precise) }.minByOrNull { it.ageMs() }
             val found = last ?: provider(manager, precise)?.let { p -> withTimeoutOrNull(limitMs) { manager.current(p) } }?.takeIf { it.fits(precise) }
-            found?.let { Here.At(it.latitude, it.longitude, it.accuracy.toDouble(), System.currentTimeMillis() - it.ageMs()) } ?: Here.Unknown(NotHere.NO_FIX)
+            found?.let { Here.At(it.latitude, it.longitude, System.currentTimeMillis() - it.ageMs()) } ?: Here.Unknown(NotHere.NO_FIX)
         } catch (_: SecurityException) {
             Here.Unknown(NotHere.NOT_ALLOWED)
         }

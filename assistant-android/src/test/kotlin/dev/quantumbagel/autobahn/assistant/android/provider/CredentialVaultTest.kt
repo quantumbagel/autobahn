@@ -245,7 +245,7 @@ class CredentialVaultTest {
         dev.quantumbagel.autobahn.assistant.provider.chat.ChatCompletionsConfig(
             "http://localhost:11434/v1/chat/completions",
             "m",
-            TEST_KEY
+            { TEST_KEY },
         )
     }
 }

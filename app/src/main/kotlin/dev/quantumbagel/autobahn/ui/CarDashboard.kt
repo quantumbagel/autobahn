@@ -124,7 +124,7 @@ fun CarDashboard(container: AppContainer) {
                 ),
             ) {
                 DeskHost(
-                    container, ui, frame, DashboardState(doc, palette, ui.appContext(onPhone = false), motionAllowed = true),
+                    container, ui, frame, DashboardState(doc, palette, ui.appContext(onPhone = false)),
                     profile, talking, Modifier.fillMaxSize().dashboardFocus(),
                 )
                 HomeSheet(ui, send, onCar = true)

@@ -342,7 +342,7 @@ internal class CompanionServer(
     /**
      * The app's process whose event channel is [dead] ended: its surfaces went with it, so every pane is released. The
      * companion waits for it. A late death notice of an earlier process is ignored, so it cannot close the gate of a
-     * connection made after it (security review N1; it failed closed, as a spurious `Lost`).
+     * connection made after it.
      */
     private fun hostLost(dead: android.os.IBinder) {
         if (!DeathNotices.isCurrent(events?.asBinder(), dead)) {
@@ -525,7 +525,7 @@ internal class CompanionServer(
 
     private fun launch(pane: Pane, component: ComponentName): Int {
         // Package names only in the log and in error texts (which are logged), never activity names: the log is
-        // readable by READ_LOGS holders and in bug reports (security review N2).
+        // readable by READ_LOGS holders and in bug reports.
         val result = try {
             platform.startOnDisplay(component, pane.displayId)
         } catch (e: UnsupportedOperationException) {
@@ -1326,7 +1326,7 @@ internal class CompanionServer(
                 val r = TouchDiagnostics.readiness(
                     dump,
                     pane.displayId,
-                    pkg!!,
+                    pkg,
                     pane.width,
                     pane.height,
                     pane.readiness.restingFrame()

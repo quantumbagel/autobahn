@@ -181,7 +181,7 @@ class AppPanesTest {
         f.send(SurfaceIntent.AppPaneTouched(clock))
         runCurrent()
         assertEquals(clock, f.state.focusedApp)
-        // Item 4: one focus request per gesture, from one path: `:windows`' pane view sends it with the touch-down;
+        // One focus request per gesture, from one path: `:windows`' pane view sends it with the touch-down;
         // Home only records where focus is (a second request from here doubled every focus move in the companion).
         assertEquals(emptyList<String>(), f.appCalls)
 
@@ -543,7 +543,7 @@ class AppPanesTest {
 private object AppCapabilityCheckProbe {
     fun verdict(on: Boolean, content: PaneContent): Boolean =
         dev.quantumbagel.autobahn.home.AppCapabilityCheck(
-            dev.quantumbagel.autobahn.core.importer.InstalledApps { it == "com.example.music" },
+            dev.quantumbagel.autobahn.home.InstalledApps { it == "com.example.music" },
             dev.quantumbagel.autobahn.home.FakeMessages,
         ) { on }.check(content) == dev.quantumbagel.autobahn.core.edit.CapabilityVerdict.Supported
 }

@@ -109,7 +109,7 @@ enum class NotHere(val words: String) {
 }
 
 sealed interface Here {
-    data class At(val latitude: Double, val longitude: Double, val accuracyM: Double, val atMs: Long) : Here {
+    data class At(val latitude: Double, val longitude: Double, val atMs: Long) : Here {
         // Where someone is does not belong in a log.
         override fun toString(): String = "At"
     }

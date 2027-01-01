@@ -11,9 +11,9 @@ import kotlinx.coroutines.withContext
  * The order a session's parts are released in, whatever ended it (Stop, detach, failure, service destroyed):
  * input first (so no touch reaches a half-torn-down UI), then the microphone and reply audio, then the video pump (it
  * must not touch the codec after it stops), the presentation, the virtual display (it renders into the encoder's
- * surface), the encoder, the wake lock, and last the identity (its key is dropped).
+ * surface), the encoder, and last the wake lock.
  */
-enum class TeardownStep { STARTUP, INPUT, MICROPHONE, REPLY_AUDIO, VIDEO_PUMP, PRESENTATION, VIRTUAL_DISPLAY, ENCODER, WAKE_LOCK, IDENTITY }
+enum class TeardownStep { STARTUP, INPUT, MICROPHONE, REPLY_AUDIO, VIDEO_PUMP, PRESENTATION, VIRTUAL_DISPLAY, ENCODER, WAKE_LOCK }
 
 data class TeardownReport(val ran: List<TeardownStep>, val failed: Map<TeardownStep, String>) {
     val clean: Boolean get() = failed.isEmpty()

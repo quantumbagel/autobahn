@@ -10,7 +10,7 @@ plugins {
     alias(libs.plugins.kotlin.jvm)
     alias(libs.plugins.kotlin.serialization)
     // The fakes, the rig and the benchmark runner live in `src/testFixtures`: other modules' tests use them, and a
-    // release build never contains them (security review N7).
+    // release build never contains them.
     `java-test-fixtures`
 }
 

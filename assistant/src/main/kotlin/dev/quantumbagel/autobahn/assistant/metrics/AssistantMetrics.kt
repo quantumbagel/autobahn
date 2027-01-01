@@ -85,7 +85,6 @@ enum class CancelCause {
     MANUAL_TAKEOVER,
     PANE_REPLACED,
     TIMEOUT,
-    BOUND_REACHED,
 }
 
 /** Measured durations, in milliseconds of the injected clock. */

@@ -21,4 +21,9 @@
 
     <!-- Autobahn's notification on the phone with a question about a car. -->
     <string name="phone_page_channel">Your car</string>
+
+    <!-- A window whose app can not run here. -->
+    <string name="window_not_installed">%1$s isn\'t installed</string>
+    <string name="window_install">Install</string>
+    <string name="window_no_store">No app store found to install %1$s.</string>
 </resources>

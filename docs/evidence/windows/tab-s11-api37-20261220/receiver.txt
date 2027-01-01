@@ -1,8 +1,0 @@
-
-dev.quantumbagel.autobahn.it.S17_AppReceiverTest:...
-
-Time: 15.969
-
-OK (3 tests)
-
-

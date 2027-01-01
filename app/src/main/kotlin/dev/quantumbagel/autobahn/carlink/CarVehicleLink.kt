@@ -294,7 +294,7 @@ class CarVehicleLink(
     private fun lose(loss: CarSensors.Loss, event: SensorChannelEvent, atMs: Long) {
         if (sensorLoss != null) return
         sensorLoss = loss.reason
-        monitor().onSensorChannelLost(loss.reason, "sensor ${event.sensorType}", atMs, loss.detail)
+        monitor().onSensorChannelLost(loss.reason, atMs, loss.detail)
     }
 
     fun down() {

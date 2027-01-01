@@ -66,7 +66,7 @@
     <string name="windows_guide_know_heading">What is this?</string>
     <string name="windows_guide_know_purpose">App windows runs your other apps inside Autobahn. Android only allows that with a helper.</string>
     <string name="windows_guide_know_privileges">The helper has Android debugging (adb) privileges until you turn it off or restart the phone.</string>
-    <string name="windows_guide_know_only_autobahn">It accepts requests only from Autobahn, manages only Autobahn windows and changes no settings.</string>
+    <string name="windows_guide_know_only_autobahn">It accepts requests only from Autobahn and manages only Autobahn windows. It changes one setting: if an update cuts off Autobahn\'s accessibility access, it turns that back on.</string>
     <string name="windows_guide_know_again">Once you\'ve turned it on, it starts again when you open Autobahn while Shizuku is running. Turning it off stops that.</string>
     <string name="windows_guide_know_anyone">Anyone with USB debugging access can start it, as can any app you allow in Shizuku.</string>
 

@@ -391,7 +391,7 @@ class Gate(
         val once = wanted.app != null && (onceIsEnough || !anyway && choices.of(wanted.kind) == Asking.ONCE_PER_TASK)
         val consequence = if (!once) wanted else wanted.copy(
             whatWillHappen = wanted.whatWillHappen +
-                    " A yes also covers more steps like this in ${appName(wanted.app!!)} until this task is done.",
+                    " A yes also covers more steps like this in ${appName(wanted.app)} until this task is done.",
         )
         metrics.confirmationAsked(consequence.kind)
         pendingConfirmations++

@@ -1,9 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package dev.quantumbagel.autobahn.assistant.android.ui
 
-import android.icu.text.MeasureFormat
-import android.icu.util.Measure
-import android.icu.util.MeasureUnit
 import android.os.SystemClock
 import android.text.format.DateUtils
 import androidx.compose.foundation.LocalIndication
@@ -37,7 +34,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -47,7 +43,6 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.layout.layout
-import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalUriHandler
@@ -79,7 +74,6 @@ import dev.quantumbagel.autobahn.assistant.tool.ConsequenceKind
 import dev.quantumbagel.autobahn.assistant.tool.Fact
 import dev.quantumbagel.autobahn.assistant.tool.Row as CardRow
 import dev.quantumbagel.autobahn.assistant.voice.MicState
-import kotlinx.coroutines.delay
 
 // What Talk has to show and to ask. A card is drawn by its shape, never by the tool it came from. All of its words are plain
 // text, whoever wrote them.
@@ -90,20 +84,16 @@ import kotlinx.coroutines.delay
 @Composable
 internal fun CardView(s: ShownCard, onIntent: (TalkIntent) -> Unit, car: Boolean, next: Boolean) {
     val card = s.card
-    val large = (card.shape as? Card.Facts)?.large.orEmpty()
-    // Of several countdowns, the last one to end.
-    val left = large.takeIf { it.isNotEmpty() && it.all { f -> f.endsAtMs != null } }?.maxOf { it.endsAtMs!! }?.let { secondsLeft(it) }
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         CardHead(s, car)
         when (val shape = card.shape) {
             is Card.Rows -> shape.rows.forEach { CardRowView(s, it, onIntent, car) }
-            is Card.Facts -> Block { Facts(shape, left, car) }
+            is Card.Facts -> Block { Facts(shape, car) }
             is Card.Text -> Reading(shape.text, MaterialTheme.typography.bodyLarge, car)
         }
-        // Nothing is left to stop once it is over.
-        card.action?.takeUnless { left == 0L }?.let { action ->
+        card.action?.let { action ->
             BigButton(
-                action.label, null, { onIntent(TalkIntent.Press(action)) }, Modifier.fillMaxWidth(), minHeight = if (car) 76 else 56,
+                action.label, { onIntent(TalkIntent.Press(action)) }, Modifier.fillMaxWidth(), minHeight = if (car) 76 else 56,
             )
         }
         if (next && s.chosen != null) {
@@ -183,23 +173,17 @@ private fun CardRowView(s: ShownCard, r: CardRow, onIntent: (TalkIntent) -> Unit
     )
 }
 
-/** One value to glance at, or lines of a name and a large value, and the smaller ones under them. [left]: what a countdown is at. */
+/** One value to glance at, or lines of a name and a large value, and the smaller ones under them. */
 @Composable
-private fun Facts(f: Card.Facts, left: Long?, car: Boolean) {
+private fun Facts(f: Card.Facts, car: Boolean) {
     val type = MaterialTheme.typography
     val only = f.large.singleOrNull()
     if (only != null) Column(Modifier.fillMaxWidth().stop(car).semantics(mergeDescendants = true) {}) {
-        val value = if (only.endsAtMs != null && left != null && left > 0) DateUtils.formatElapsedTime(left) else only.value
-        val said = if (value == only.value) value else spokenTime(left!!)
-        Large(value, said, car)
+        Large(only.value, car)
         only.label?.let { Text(it, style = if (car) type.titleLarge else type.titleMedium, color = MaterialTheme.colorScheme.onSurfaceVariant) }
     }
     else f.large.forEach {
-        val now = it.endsAtMs?.let { end -> secondsLeft(end) }?.takeIf { s -> s > 0 }
-        FactLine(
-            if (now == null) it else it.copy(value = DateUtils.formatElapsedTime(now)), if (car) type.titleLarge else type.titleMedium,
-            if (car) type.displaySmall else type.headlineMedium, Modifier.stop(car), said = now?.let { s -> spokenTime(s) },
-        )
+        FactLine(it, if (car) type.titleLarge else type.titleMedium, if (car) type.displaySmall else type.headlineMedium, Modifier.stop(car))
     }
     // Few enough for one stop, unless they are drawn large.
     val each = labelLines() > 1
@@ -212,24 +196,20 @@ private fun Facts(f: Card.Facts, left: Long?, car: Boolean) {
 
 /** A name and its value at the two ends of a line, or below each other where they don't fit in one. */
 @Composable
-private fun FactLine(fact: Fact, name: TextStyle, value: TextStyle, modifier: Modifier, muted: Boolean = false, said: String? = null) {
+private fun FactLine(fact: Fact, name: TextStyle, value: TextStyle, modifier: Modifier, muted: Boolean = false) {
     val c = MaterialTheme.colorScheme
     FlowRow(
         modifier.fillMaxWidth().semantics(mergeDescendants = true) {}, horizontalArrangement = Arrangement.SpaceBetween,
         itemVerticalAlignment = Alignment.CenterVertically,
     ) {
         fact.label?.let { Text(it, Modifier.padding(end = 16.dp), style = name, color = if (muted) c.onSurfaceVariant else c.onSurface) }
-        // Digits of one width, as in [Large].
-        Text(
-            fact.value, Modifier.semantics { if (said != null) contentDescription = said },
-            style = if (said == null) value else value.copy(fontFeatureSettings = "tnum"), color = c.onSurface,
-        )
+        Text(fact.value, style = value, color = c.onSurface)
     }
 }
 
 /** As large as its longest word fits. It takes another line rather than being cut. */
 @Composable
-private fun Large(text: String, said: String, car: Boolean) {
+private fun Large(text: String, car: Boolean) {
     val type = MaterialTheme.typography
     val measurer = rememberTextMeasurer()
     BoxWithConstraints(Modifier.fillMaxWidth()) {
@@ -237,34 +217,8 @@ private fun Large(text: String, said: String, car: Boolean) {
         val style = remember(text.length, constraints.maxWidth, sizes) {
             sizes.firstOrNull { s -> text.split(' ').all { measurer.measure(it, s, softWrap = false).size.width <= constraints.maxWidth } } ?: sizes.last()
         }
-        Text(
-            // Digits of one width: a countdown would shake otherwise.
-            text, Modifier.semantics { if (said != text) contentDescription = said }, style = style.copy(fontFeatureSettings = "tnum"),
-            color = MaterialTheme.colorScheme.onSurface,
-        )
+        Text(text, style = style.copy(fontFeatureSettings = "tnum"), color = MaterialTheme.colorScheme.onSurface)
     }
-}
-
-/** Whole seconds until [endsAtMs], 0 once it is over. */
-@Composable
-private fun secondsLeft(endsAtMs: Long): Long {
-    fun left() = ((endsAtMs - System.currentTimeMillis() + 999) / 1000).coerceAtLeast(0)
-    val left by produceState(left(), endsAtMs) {
-        while (true) {
-            value = left()
-            if (value == 0L) break
-            delay((endsAtMs - System.currentTimeMillis() - (value - 1) * 1000).coerceIn(20, 1000))
-        }
-    }
-    return left
-}
-
-@Composable
-private fun spokenTime(seconds: Long): String {
-    val locale = LocalConfiguration.current.locales[0]
-    val parts = listOf(seconds / 3600 to MeasureUnit.HOUR, seconds / 60 % 60 to MeasureUnit.MINUTE, seconds % 60 to MeasureUnit.SECOND)
-        .filter { it.first > 0 }.map { (n, unit) -> Measure(n, unit) }
-    return MeasureFormat.getInstance(locale, MeasureFormat.FormatWidth.WIDE).formatMeasures(*parts.toTypedArray())
 }
 
 // ------------------------------------------------------------------------------------------------- rows and texts
@@ -489,16 +443,16 @@ internal fun AnswerButtons(
     val height = if (car) 76 else 56
     Answers {
         BigButton(
-            stringResource(if (c.goes) R.string.assistant_goes_cancel else R.string.assistant_confirm_no), null, { answer(false) }, primary = c.goes,
+            stringResource(if (c.goes) R.string.assistant_goes_cancel else R.string.assistant_confirm_no), { answer(false) }, primary = c.goes,
             minHeight = height, padding = 8.dp,
         )
         if (c.draft != null && !typing) BigButton(
-            stringResource(R.string.assistant_draft_change), null, { if (car) onIntent(TalkIntent.Reword) else type() },
+            stringResource(R.string.assistant_draft_change), { if (car) onIntent(TalkIntent.Reword) else type() },
             minHeight = height, padding = 8.dp, enabled = !car || state.mic != MicState.MUTED_BY_POLICY,
             description = if (car) stringResource(R.string.assistant_draft_change_said) else null,
         )
         BigButton(
-            stringResource(confirmVerb(c.kind)), null, { answer(true) }, primary = !c.goes, minHeight = height, padding = 8.dp,
+            stringResource(confirmVerb(c.kind)), { answer(true) }, primary = !c.goes, minHeight = height, padding = 8.dp,
             enabled = c.draft == null || !text.isNullOrBlank(),
         )
     }

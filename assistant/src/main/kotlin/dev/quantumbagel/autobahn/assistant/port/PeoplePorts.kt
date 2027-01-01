@@ -28,7 +28,6 @@ class WaitingConversation(
     val group: Boolean,
     val lines: List<WaitingLine>,
     val canReply: Boolean,
-    val canMarkRead: Boolean,
 ) {
     val atMs: Long get() = lines.maxOfOrNull { it.atMs } ?: 0
 }

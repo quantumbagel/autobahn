@@ -7,10 +7,8 @@ import dev.quantumbagel.autobahn.core.screen.DockPosition
 import dev.quantumbagel.autobahn.core.screen.LayoutNode
 import dev.quantumbagel.autobahn.core.screen.PaneContent
 import dev.quantumbagel.autobahn.core.screen.PaneId
-import dev.quantumbagel.autobahn.core.screen.RailConfig
 import dev.quantumbagel.autobahn.core.screen.RailItem
 import dev.quantumbagel.autobahn.core.screen.ScreenDocument
-import dev.quantumbagel.autobahn.core.screen.ScreenLimits
 import dev.quantumbagel.autobahn.core.screen.SizeClass
 import dev.quantumbagel.autobahn.core.screen.nodeAt
 import dev.quantumbagel.autobahn.core.screen.pathOf

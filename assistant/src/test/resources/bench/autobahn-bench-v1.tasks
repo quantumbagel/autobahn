@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 # The Autobahn assistant benchmark, version 1, written for Autobahn.
-# Format: see BenchmarkFormat.kt and assistant/README.md. All data is synthetic (src/test/resources/corpus).
+# Format: see BenchmarkFormat.kt. All data is synthetic (src/test/resources/corpus).
 # "model" lines are scripted moves standing in for a language model: a pass measures Autobahn's execution layer
 # (reference resolution, the gate, tools, :core and :vehicle), not a live model's understanding.
 # Navigation the person asked for in their own words is not asked again (decided 2026-12-24): C08 and C10 expect

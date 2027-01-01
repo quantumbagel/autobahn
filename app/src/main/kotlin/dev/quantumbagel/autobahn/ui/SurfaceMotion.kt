@@ -2,9 +2,7 @@
 package dev.quantumbagel.autobahn.ui
 
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.runtime.Composable
 import dev.quantumbagel.autobahn.core.screen.DockPosition
-import kotlinx.coroutines.flow.first
 
 /** Handles for tests, also as resource ids: the dimmed windows behind a question, and Talk's page. */
 internal const val TAG_SCRIM = "sheet_scrim"

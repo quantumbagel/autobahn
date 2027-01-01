@@ -24,7 +24,7 @@ import kotlinx.coroutines.withTimeoutOrNull
  * per car session, when the car's picture appears, and leaves it when the session is over, unless that failed and the
  * page says why. [showDashboard] holds for the rest of that session, also through a dropped link; [show] goes back.
  *
- * Settings and edit mode need no return address here. Settings is another route, and edit mode, sheets and Talk are
+ * Settings needs no return address here: it is another route. Sheets and Talk are
  * drawn by the phone dashboard: [visible] steps aside while one of them is open and is true again once it closes.
  */
 @Stable

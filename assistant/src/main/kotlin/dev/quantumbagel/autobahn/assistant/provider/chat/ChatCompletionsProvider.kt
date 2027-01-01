@@ -32,10 +32,7 @@ import kotlinx.serialization.json.longOrNull
  * uses once and drops, so a config that lives as long as the app does not keep the key in a field: hand it a supplier
  * that reads the key from the encrypted store each time. A supplier may throw or return a blank key (the store is
  * locked, the person removed the key): that request then fails as an authentication failure and nothing is sent.
- * [toString] never contains the key, for either constructor.
- *
- * Built with a plain `apiKey: String` (the older form, kept working) the key is of course held by the config, as before;
- * an `apiKey` that is blank is refused at once, as before. The supplier form cannot be checked at construction.
+ * [toString] never contains the key.
  */
 class ChatCompletionsConfig(
     val endpoint: String,
@@ -43,11 +40,6 @@ class ChatCompletionsConfig(
     /** Invoked for each request; what it returns is used once and not stored. */
     private val keySource: () -> String,
 ) {
-    /** The older form: the key as a string the config holds. */
-    constructor(endpoint: String, model: String, apiKey: String) : this(endpoint, model, { apiKey }) {
-        require(apiKey.isNotBlank()) { "an API key is required" }
-    }
-
     init {
         require(endpoint.startsWith("https://") || LOCAL.matches(endpoint)) { "the endpoint must be https (or http on this device)" }
         require(model.isNotBlank()) { "a model id is required" }
@@ -62,12 +54,6 @@ class ChatCompletionsConfig(
     } catch (e: Exception) {
         null
     }
-
-    /**
-     * The key as a property, for code written against the older config. Asks the supplier every time it is read;
-     * throws [IllegalStateException] when there is no usable key.
-     */
-    val apiKey: String get() = key() ?: throw IllegalStateException("no API key is available")
 
     override fun toString(): String =
         "ChatCompletionsConfig(endpoint=$endpoint, model=$model, apiKey=<redacted>)"

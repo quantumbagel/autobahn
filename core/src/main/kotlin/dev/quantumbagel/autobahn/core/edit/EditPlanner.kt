@@ -158,14 +158,7 @@ internal class EditPlanner(
             EditOp.UseDefaultDock -> Plan.Ready(live.copy(rail = live.rail.copy(autoDock = true)))
 
             is EditOp.SetTheme -> Plan.Ready(live.copy(theme = op.theme))
-            is EditOp.ReplaceScreen -> Plan.Ready(
-                live.copy(
-                    layout = op.layout,
-                    rail = op.rail ?: live.rail,
-                    theme = op.theme ?: live.theme,
-                    fullscreen = null,
-                ),
-            )
+            is EditOp.ReplaceScreen -> Plan.Ready(live.copy(layout = op.layout, fullscreen = null))
 
             EditOp.Reset -> Plan.Ready(defaults().copy(revision = live.revision))
             EditOp.Undo, is EditOp.RestoreRevision -> error("planned by ScreenEditor")
@@ -208,7 +201,7 @@ internal class EditPlanner(
         val known = live.paneIdFor(op.content).takeIf { id -> id !in layout.ids && live.openPanes.any { it.id == id } }
         val home = known?.takeIf { op.beside == null }?.let { id -> live.sets.others.firstOrNull { id in it.layout.ids } }
         if (home != null) return Plan.Ready(live.visiting(home.id)!!, step = false)
-        val id = known ?: op.newPane ?: live.freshId()
+        val id = known ?: live.freshId()
         if (layout.content(id) != null) return Plan.Refused("There's already a window with that id.")
         // Every arrangement the document has gets the pane, so each keeps every pane.
         val pane = Pane(id, op.content)

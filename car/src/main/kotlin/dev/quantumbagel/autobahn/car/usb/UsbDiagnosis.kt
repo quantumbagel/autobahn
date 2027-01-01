@@ -104,10 +104,7 @@ object UsbExplainer {
     fun selfMadeRefused(): Explanation = Explanation(
         DiagnosisCode.IDENTITY_REJECTED.code, "Certificate rejected",
         "Your car doesn't accept the certificate made on this phone.",
-        listOf(
-            "Production cars usually refuse one. Import a certificate you're allowed to use.",
-            "If this is your own receiver, export this phone's certificate under Certificate and set the receiver to accept it.",
-        ),
+        listOf("Production cars usually refuse one. Import a certificate you're allowed to use."),
     )
 
     /** [e] told as a connection that dropped and could not be brought back; [again] is what to do when [e] has no advice. */

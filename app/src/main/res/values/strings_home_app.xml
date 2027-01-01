@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<!-- Settings, Display, for a tablet that stays in the car: Autobahn as the home app. -->
+<resources>
+    <string name="home_app">Use Autobahn as the home app</string>
+    <string name="home_app_off">Android\'s Home button and a restart then open Autobahn. Your other apps are under Apps.</string>
+    <string name="home_app_offered">Not finished. Choose Autobahn in Android\'s settings.</string>
+    <string name="home_app_choose">Choose the home app</string>
+    <string name="home_app_none">This device has no setting for the home app.</string>
+</resources>

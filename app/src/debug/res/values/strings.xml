@@ -43,4 +43,8 @@
     <string name="dev_announce_passing">Only if soon</string>
     <string name="dev_announce_due">However late</string>
     <string name="dev_announce_end">Ended: %1$s</string>
+    <string name="profile_wide_car">Wide car</string>
+    <string name="profile_compact_car">Compact car</string>
+    <string name="profile_tablet">Tablet</string>
+    <string name="profile_portrait_phone">Portrait phone</string>
 </resources>

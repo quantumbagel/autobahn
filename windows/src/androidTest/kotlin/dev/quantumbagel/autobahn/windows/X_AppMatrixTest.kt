@@ -368,7 +368,7 @@ class X_AppMatrixTest(private val pkg: String) {
         val pidResize = pidNow()
         val countResize = if (isProbe) probeCount(variant) else -1
         val resizeKept = interactive && pidResize == pid0 && (!isProbe || countResize == count0)
-        // Close and reopen as a new generation: the product closes the pane's task (windows/README, closePane), so the
+        // Close and reopen as a new generation: the product closes the pane's task (`closePane`), so the
         // app is started again; whether its process or counter survived is recorded, not judged.
         rig.remove(A)
         rig.awaitDisplays(0)

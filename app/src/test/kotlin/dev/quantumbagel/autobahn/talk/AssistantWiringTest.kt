@@ -28,7 +28,6 @@ import dev.quantumbagel.autobahn.assistant.android.ports.PackageSource
 import dev.quantumbagel.autobahn.assistant.android.provider.CredentialVault
 import dev.quantumbagel.autobahn.assistant.android.provider.SecretCipher
 import dev.quantumbagel.autobahn.assistant.android.provider.SecretStorage
-import dev.quantumbagel.autobahn.assistant.android.provider.VaultState
 import dev.quantumbagel.autobahn.assistant.android.settings.CredentialField
 import dev.quantumbagel.autobahn.assistant.android.settings.KeyValueStore
 import dev.quantumbagel.autobahn.assistant.android.settings.SearchKind

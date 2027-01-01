@@ -109,6 +109,3 @@ val Outcome.sentence: String
         Outcome.FAILED -> "Didn't finish."
         Outcome.HELD_BACK -> "Skipped."
     }
-
-/** The codes of this explanation's reasons, in order. */
-val RuleExplanation.reasonCodes: List<ReasonCode> get() = reasons.map { it.code }

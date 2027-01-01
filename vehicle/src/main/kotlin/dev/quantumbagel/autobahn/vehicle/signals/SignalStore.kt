@@ -20,7 +20,6 @@ data class SignalReading(
     val observedAtMs: Long?,
     val ageMs: Long?,
     val freshness: Freshness,
-    val freshnessLimitMs: Long,
 ) {
     /** True when this reading carries a real value: fresh, and not reported unknown by its source. */
     val isUsable: Boolean get() = value !is SignalValue.Unknown
@@ -129,7 +128,6 @@ class SignalSnapshot internal constructor(
         null,
         null,
         Freshness.MISSING,
-        limitOf(id),
     )
 
     private fun readingOf(id: SignalId, sample: SignalSample): SignalReading {
@@ -145,7 +143,6 @@ class SignalSnapshot internal constructor(
                 sample.observedAtMs,
                 null,
                 Freshness.FROM_FUTURE,
-                limit
             )
 
             age > limit && !unchanged(id, sample) -> SignalReading(
@@ -156,7 +153,6 @@ class SignalSnapshot internal constructor(
                 sample.observedAtMs,
                 age,
                 Freshness.STALE,
-                limit
             )
 
             else -> SignalReading(
@@ -167,7 +163,6 @@ class SignalSnapshot internal constructor(
                 sample.observedAtMs,
                 age,
                 Freshness.FRESH,
-                limit
             )
         }
     }

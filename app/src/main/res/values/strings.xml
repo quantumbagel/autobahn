@@ -15,7 +15,6 @@
     <!-- Windows -->
     <string name="pane_empty">Empty window</string>
     <string name="pane_external_body">This can\'t be shown here.</string>
-    <string name="app_pane_preview">Opens in this window</string>
     <string name="app_pane_elsewhere">On your car display</string>
     <string name="app_pane_simulator">On the simulator</string>
     <string name="app_pane_starting">Starting…</string>

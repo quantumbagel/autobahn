@@ -20,8 +20,8 @@ import androidx.core.content.ContextCompat
 import dev.quantumbagel.autobahn.assistant.android.audio.MicPermissionRequester
 import dev.quantumbagel.autobahn.assistant.android.ports.PermissionRequester
 import dev.quantumbagel.autobahn.places.LocationAccess
-import dev.quantumbagel.autobahn.mounted.HomeApp
-import dev.quantumbagel.autobahn.mounted.OneDashboard
+import dev.quantumbagel.autobahn.home.HomeApp
+import dev.quantumbagel.autobahn.home.OneDashboard
 import dev.quantumbagel.autobahn.ui.AutobahnApp
 import dev.quantumbagel.autobahn.windows.pane.OneFocus
 import kotlinx.coroutines.CompletableDeferred

@@ -232,7 +232,7 @@ object AssistedControlHub {
 
     /**
      * The service connected (or went away). It starts deaf (its XML names no app), and the person usually turns it on
-     * in Android's settings after choosing the apps in Autobahn, so the remembered filter is applied now (F-09).
+     * in Android's settings after choosing the apps in Autobahn, so the remembered filter is applied now.
      */
     internal fun connected(h: A11yHost?) {
         host = h

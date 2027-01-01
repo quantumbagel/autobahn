@@ -48,10 +48,6 @@
 
     <!-- The displays a layout can be made for. -->
     <string name="profile_this_device">This device</string>
-    <string name="profile_wide_car">Wide car</string>
-    <string name="profile_compact_car">Compact car</string>
-    <string name="profile_tablet">Tablet</string>
-    <string name="profile_portrait_phone">Portrait phone</string>
 
     <!-- About. -->
     <string name="about_version">Version</string>

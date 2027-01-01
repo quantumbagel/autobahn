@@ -163,7 +163,7 @@ class DriveTest {
     @Test
     fun aMeetingAndAStopOnTheWayThereAreOneTrip() = runTest {
         val r = drive()
-        r.here.here = Here.At(40.0, -83.0, 900.0, 0)
+        r.here.here = Here.At(40.0, -83.0, 0)
         val words = "Take me to my next meeting and stop at Riverbend Gardens on the way."
         fun stop(to: String?) = call("route_change", "action" to "add_stop", "stop" to "Riverbend Gardens", *listOfNotNull(to?.let { "destination" to it }).toTypedArray())
 
@@ -270,7 +270,7 @@ class DriveTest {
         assertEquals("they said no", 2, r.savedPlaces.kept.size)
 
         // "This place" is where they are, unless a place was found. A song is none, whatever points at it.
-        r.here.here = Here.At(39.96, -83.0, 20.0, 0)
+        r.here.here = Here.At(39.96, -83.0, 0)
         r.session.end()
         r.grant("com.example.tunes", Grant.CONTROL)
         assertEquals(1, r.ask("What is Heathens?", call("media_search", "app" to "Tunes", "query" to "Heathens")).exec("media_search").result.items.size)
@@ -335,7 +335,7 @@ class DriveTest {
         assertFalse("the street stays on the phone", r.weather.sent.any { "Example" in it })
 
         assertTrue("where they are isn't known", told("What's the weather?").endsWith("Or name a town."))
-        r.here.here = Here.At(39.96, -83.0, 900.0, 0)
+        r.here.here = Here.At(39.96, -83.0, 0)
         assertEquals("There are no official warnings now.", told("Any warnings?", "about" to "warnings"))
         r.weather.warnings = listOf(WeatherWarning("Winter Storm Warning", severe = true, fromMs = null, untilMs = null))
         assertTrue("a storm is told whatever was asked", told("Is it windy?", "about" to "wind").endsWith("Official warning: Winter Storm Warning."))
@@ -379,7 +379,7 @@ class DriveTest {
     fun withWhereYouAreKeptOnThePhoneTheServiceLearnsNothingOfTheWeather() = runTest {
         val r = drive()
         r.kept = setOf(PrivateData.LOCATION)
-        r.here.here = Here.At(39.96, -83.0, 900.0, 0)
+        r.here.here = Here.At(39.96, -83.0, 0)
         model.enqueue(step(call("weather", "completes_request" to true)))
         val out = r.session.submit(UserInput.Typed("What's the weather?"))
         assertTrue("they hear a whole answer", out.reply.startsWith("It's 12\u00b0 and overcast. Today 8\u00b0 to 15\u00b0, and it stays dry."))

@@ -44,7 +44,7 @@ sealed interface TimelineParse {
 }
 
 /**
- * Reads the line-oriented timeline format (synthetic data only; see the README):
+ * Reads the line-oriented timeline format (synthetic data only):
  *
  * ```text
  * # comment

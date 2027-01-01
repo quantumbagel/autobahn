@@ -91,7 +91,7 @@ fun CertificateSetup(container: AppContainer, refused: Boolean = false, onStored
     // Null until the person opens or closes it: then the state decides.
     var opened by rememberSaveable(refused) { mutableStateOf<Boolean?>(null) }
     var pkcs12 by remember { mutableStateOf<Uri?>(null) }
-    // The PKCS#12 passphrase (security review L4). `remember`, never `rememberSaveable`: it is not put in saved instance
+    // The PKCS#12 passphrase. `remember`, never `rememberSaveable`: it is not put in saved instance
     // state. It never becomes a `String` in this code: it is copied out of the field's buffer into a `CharArray` for
     // `:car` (which wipes it), and the field and its undo history are cleared at once, and again when the page goes.
     // The practical limit, stated plainly: Compose's text field keeps the characters in its own buffers and hands them to

@@ -6,7 +6,6 @@ import dev.quantumbagel.autobahn.link.geometry.Size
 /** What the encoder's sequence parameter set says (ITU-T H.264 7.3.2.1.1). [width]/[height] after cropping. */
 data class SpsFacts(
     val profileIdc: Int,
-    val constraintFlags: Int,
     val levelIdc: Int,
     val width: Int?,
     val height: Int?,
@@ -87,14 +86,13 @@ object StreamCheck {
         val rbsp = unescape(nal, from = 1)
         if (rbsp.size < 4) return null
         val profile = rbsp[0].toInt() and 0xFF
-        val flags = rbsp[1].toInt() and 0xFF
         val level = rbsp[2].toInt() and 0xFF
         val size = try {
             dimensions(BitReader(rbsp, 3), profile)
         } catch (e: IndexOutOfBoundsException) {
             return null
         }
-        return SpsFacts(profile, flags, level, size?.first, size?.second)
+        return SpsFacts(profile, level, size?.first, size?.second)
     }
 
     /** Width and height after cropping, or null for a layout this reader does not follow (scaling matrices). */

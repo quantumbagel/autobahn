@@ -40,7 +40,7 @@ class CarAudioBridge(private val link: CarAudioLink, private val scope: Coroutin
 
     /**
      * The seam for the car's microphone format now. The same object while the format stays the same, so the assistant
-     * keeps its car audio port (and a reply still playing) instead of building a new one on every call (F-26); a car
+     * keeps its car audio port (and a reply still playing) instead of building a new one on every call; a car
      * that states another format gets a new seam. Callable from any thread.
      */
     @Synchronized

@@ -785,7 +785,7 @@ class TalkLifecycleTest {
         r.listening(TalkSurfaceKind.PHONE)
         r.phoneRecognizer.result("find a charger")
         r.step()
-        // A failed voice turn says briefly what failed (F-08), then ends idle like any reply.
+        // A failed voice turn says briefly what failed, then ends idle like any reply.
         assertEquals("the failure line only", 1, r.voice.spoken.size)
         r.voice.completions.removeAt(r.voice.completions.size - 1).invoke()
         r.step()

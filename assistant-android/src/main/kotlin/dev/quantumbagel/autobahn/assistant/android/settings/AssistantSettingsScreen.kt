@@ -386,7 +386,7 @@ internal fun FieldWithSave(
             )
         }) {
             BigButton(
-                saveLabel, null,
+                saveLabel,
                 {
                     onSave(text)
                     if (secret) text = ""
@@ -445,7 +445,7 @@ internal fun CredentialBlock(
             Note(stringResource(R.string.assistant_key_storage))
         }
         if (vault !is VaultState.Empty) BigButton(
-            stringResource(R.string.assistant_key_remove), null,
+            stringResource(R.string.assistant_key_remove),
             { onIntent(SettingsIntent.RemoveCredential(field)) }, Modifier.fillMaxWidth(),
         )
     }
@@ -492,7 +492,7 @@ private fun MainPage(state: AssistantSettingsUiState, onIntent: (SettingsIntent)
     }
     // It works from here on, so that is what comes next, and what Android has to allow after it.
     if (s.enabled && state.testResult == ConnectionTestResult.Ok) {
-        onTry?.let { BigButton(stringResource(R.string.assistant_first_question), null, { it("") }, Modifier.fillMaxWidth(), primary = true) }
+        onTry?.let { BigButton(stringResource(R.string.assistant_first_question), { it("") }, Modifier.fillMaxWidth(), primary = true) }
     }
     if (settingUp) {
         AssistantSetup(state) { onIntent(ModelPageAction(state.modelRevision, it)) }

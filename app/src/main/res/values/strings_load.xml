@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- SPDX-License-Identifier: GPL-3.0-or-later -->
-<!-- Control Center, while the phone is too warm or short of memory to do everything for the car display. -->
+<!-- The car's page, while the phone is too warm or short of memory to do everything for the car display. -->
 <resources>
     <string name="load_warm_apps">Phone is warm. Apps in windows run slower.</string>
     <string name="load_warm_picture">Phone is warm. The car display runs slower.</string>

@@ -90,9 +90,7 @@ resource directory (the only `mipmap` directory is `mipmap-anydpi`, an XML adapt
 The release APK was listed 2026-12-30. What isn't ours in it comes with the libraries above: 16 small PNGs of AndroidX Core
 for notifications, the native library, and Kotlin's own metadata.
 
-The tracked binaries are `gradle/wrapper/gradle-wrapper.jar` and one evidence screenshot,
-`docs/evidence/app/emulator-api37-20261219/home-own-tiles.png`. It shows Autobahn's own Home and tiles and isn't part of any
-build. The two AIDL files in `:windows` are Autobahn's own source.
+The only tracked binary is `gradle/wrapper/gradle-wrapper.jar`. The three AIDL files in `:windows` are Autobahn's own source.
 
 - The icons are vector drawables made for Autobahn.
 - Test fixtures (screen documents, signal timelines, the assistant's corpus) are synthetic and written for Autobahn.

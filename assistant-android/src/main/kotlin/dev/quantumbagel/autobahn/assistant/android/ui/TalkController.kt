@@ -8,7 +8,6 @@ import dev.quantumbagel.autobahn.assistant.select.SelectOutcome
 import dev.quantumbagel.autobahn.assistant.session.AssistantSession
 import dev.quantumbagel.autobahn.assistant.session.Subscription
 import dev.quantumbagel.autobahn.assistant.session.UserInput
-import dev.quantumbagel.autobahn.assistant.tool.Card
 import dev.quantumbagel.autobahn.assistant.tool.WhatToSay
 import dev.quantumbagel.autobahn.assistant.tools.AppActionTool
 import dev.quantumbagel.autobahn.assistant.voice.MicState

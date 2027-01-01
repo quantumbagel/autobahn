@@ -771,7 +771,7 @@ fun AssistantUnavailable(
         if (!car && onOpenSettings == null) BodyText(stringResource(R.string.assistant_set_up_in_settings))
         Caption(stringResource(R.string.assistant_mic_is_off), car)
         if (!car && onOpenSettings != null) {
-            BigButton(stringResource(if (setUp) R.string.assistant_open_settings else R.string.assistant_set_it_up), null, onOpenSettings, Modifier.fillMaxWidth())
+            BigButton(stringResource(if (setUp) R.string.assistant_open_settings else R.string.assistant_set_it_up), onOpenSettings, Modifier.fillMaxWidth())
         }
     }
 }

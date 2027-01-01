@@ -59,7 +59,7 @@ import java.util.concurrent.TimeUnit
  * time with small bounds, because the waits are real socket I/O; every wait is bounded.
  *
  * Not covered here, because the JVM cannot host it: Android's cleartext policy (it applies on a device only; the
- * debug config is checked by `CleartextPolicyTest` and on a device by the README's check) and TLS to a real provider.
+ * debug config is checked by `CleartextPolicyTest`) and TLS to a real provider.
  */
 class ProviderLoopbackTest {
     private class Live(val server: LoopbackServer, val rig: AssistantRig, val scope: CoroutineScope)
@@ -382,7 +382,6 @@ class ProviderLoopbackTest {
         }
     }
 
-    // F-27
     @Test
     fun consecutiveRoundsReuseTheConnection() = loopback(screen = listOf("tile:clock")) {
         server.enqueue(

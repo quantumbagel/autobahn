@@ -69,10 +69,9 @@ data class HomeUiState(
 
     /** The sheet as the car display ([onCar]) or the phone shows it: only the one it was opened from. */
     fun sheetFor(onCar: Boolean): Sheet? = sheet?.takeIf { sheetOnCar == onCar }
-
 }
 
-/** Something Home starts only after the saved layout has been published (tickers, feeds, later: media, maps). */
+/** Something Home starts only after the saved layout has been published (tickers, feeds). */
 fun interface OptionalService {
     fun start(scope: CoroutineScope)
 }

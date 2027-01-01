@@ -68,4 +68,4 @@ Run commands from the repository root. See [prerequisites](README.md#prerequisit
 - Follow the [license header](CONTRIBUTING.md#license-headers) and [provenance rules](CONTRIBUTING.md#using-other-projects).
   Never commit secrets, personal data or captures of third-party apps. Put routine logs and drafts in `.scratch/`.
 - Update the owning README when behavior changes. Record decisions in [DECISIONS.md](DECISIONS.md), test status in
-  [docs/TESTED.md](docs/TESTED.md) and user-visible changes in [CHANGELOG.md](CHANGELOG.md). Don't rewrite raw evidence.
+  [docs/TESTED.md](docs/TESTED.md) and user-visible changes in [CHANGELOG.md](CHANGELOG.md).

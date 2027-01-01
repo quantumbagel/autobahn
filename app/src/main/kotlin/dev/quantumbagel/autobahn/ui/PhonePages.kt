@@ -9,7 +9,7 @@ import android.content.Context
 import android.content.Intent
 import android.util.Log
 import dev.quantumbagel.autobahn.R
-import dev.quantumbagel.autobahn.mounted.HomeApp
+import dev.quantumbagel.autobahn.home.HomeApp
 import dev.quantumbagel.autobahn.prefs.SettingsPage
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow

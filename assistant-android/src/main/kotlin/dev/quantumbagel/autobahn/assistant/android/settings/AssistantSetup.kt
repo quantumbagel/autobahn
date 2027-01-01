@@ -96,7 +96,7 @@ internal fun AssistantSetup(state: AssistantSettingsUiState, onIntent: (Settings
     if (configured) {
         Disclosure(
             stringResource(R.string.assistant_setup_key),
-            stringResource(R.string.assistant_key_set, (vault as VaultState.Configured).masked),
+            stringResource(R.string.assistant_key_set, vault.masked),
             replacing || problem != null, { replacing = !replacing },
         ) { keyEntry(chosen.keyPage) }
     } else {
@@ -159,8 +159,7 @@ internal fun AssistantSetup(state: AssistantSettingsUiState, onIntent: (Settings
                 state.settings.enabled -> R.string.assistant_setup_again
                 else -> R.string.assistant_setup_go
             },
-        ),
-        null, { onIntent(SettingsIntent.Connect(address, model, key)) }, Modifier.fillMaxWidth(), primary = true,
+        ), { onIntent(SettingsIntent.Connect(address, model, key)) }, Modifier.fillMaxWidth(), primary = true,
         enabled = !state.testing && missing == null,
     )
     if (missing != null && !state.testing) Note(stringResource(missing))
@@ -212,7 +211,7 @@ internal fun KeyEntry(
         )
     }) {
         BigButton(
-            stringResource(R.string.assistant_setup_paste), null,
+            stringResource(R.string.assistant_setup_paste),
             {
                 val text = pasted(context)
                 nothingToPaste = text == null
@@ -223,7 +222,7 @@ internal fun KeyEntry(
     }
     Announced { if (nothingToPaste) Note(stringResource(R.string.assistant_ui_paste_empty), warning = true) }
     Note(stringResource(R.string.assistant_key_storage))
-    if (onRemove != null) BigButton(stringResource(R.string.assistant_key_remove), null, onRemove, Modifier.fillMaxWidth())
+    if (onRemove != null) BigButton(stringResource(R.string.assistant_key_remove), onRemove, Modifier.fillMaxWidth())
 }
 
 /** Opens a service's own page in the browser, and says where that is. */

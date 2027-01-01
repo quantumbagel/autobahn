@@ -60,11 +60,8 @@ data class Row(
     val action: CardAction? = null,
 )
 
-/**
- * A [value] and what it is. With [endsAtMs] the time until then counts down by itself in place of the value, which is what stands
- * there once it is over. The card's action goes with it.
- */
-data class Fact(val value: String, val label: String? = null, val endsAtMs: Long? = null)
+/** A [value] and what it is. */
+data class Fact(val value: String, val label: String? = null)
 
 /**
  * A button. [label] says what it does in one or two words of Autobahn's own. A press runs [tool] with [args] through the same gate

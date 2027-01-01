@@ -54,8 +54,8 @@ data class VaultMetadata(
 internal object Secrets {
     /**
      * UTF-8 bytes of [chars] without going through a String. The caller wipes the result. The working buffer is sized
-     * for the worst case up front, so the encoder never grows it into copies that would stay on the heap unwiped
-     * (security review N6), and it is wiped on every path.
+     * for the worst case up front, so the encoder never grows it into copies that would stay on the heap unwiped,
+     * and it is wiped on every path.
      */
     fun utf8(chars: CharArray): ByteArray {
         val encoder = Charsets.UTF_8.newEncoder()
@@ -207,7 +207,7 @@ internal object VaultFormat {
     /** Material from a decrypted payload; the payload array is not modified (the caller wipes it). */
     fun material(payload: ByteArray): IdentityMaterial {
         // Copies of secret parts made here are wiped on every failure, including a bad length after the first part
-        // or a passphrase that is not UTF-8 (security review N6).
+        // or a passphrase that is not UTF-8.
         var a: ByteArray? = null
         var b: ByteArray? = null
         try {

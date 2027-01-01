@@ -104,8 +104,7 @@ object RequestRules {
     }
 
     /**
-     * Every coordinate, pressure and size must be a finite number: `NaN` passes `coerceIn` unchanged (security review
-     * N3). It could not leave the pane's display, but it is refused rather than injected.
+     * Every coordinate, pressure and size must be a finite number: `NaN` passes `coerceIn` unchanged. It could not leave the pane's display, but it is refused rather than injected.
      */
     fun checkCoords(coords: FloatArray): String? =
         coords.indexOfFirst { !it.isFinite() }.takeIf { it >= 0 }?.let { "coordinate $it is not a finite number" }

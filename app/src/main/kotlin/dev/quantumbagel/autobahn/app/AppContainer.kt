@@ -103,7 +103,6 @@ import dev.quantumbagel.autobahn.home.AppList
 import dev.quantumbagel.autobahn.home.AppPaneIntent
 import dev.quantumbagel.autobahn.home.CapabilityMessages
 import dev.quantumbagel.autobahn.home.HomeController
-import dev.quantumbagel.autobahn.assistant.android.audio.TalkSound
 import dev.quantumbagel.autobahn.home.HomeIntent
 import dev.quantumbagel.autobahn.home.InstalledPackages
 import dev.quantumbagel.autobahn.home.OnDisplay
@@ -121,7 +120,7 @@ import dev.quantumbagel.autobahn.media.MusicPreferences
 import dev.quantumbagel.autobahn.media.MusicResume
 import dev.quantumbagel.autobahn.media.awaitAway
 import dev.quantumbagel.autobahn.media.Transport
-import dev.quantumbagel.autobahn.mounted.HomeApp
+import dev.quantumbagel.autobahn.home.HomeApp
 import dev.quantumbagel.autobahn.panes.AppDisplay
 import dev.quantumbagel.autobahn.panes.AppPaneControllers
 import dev.quantumbagel.autobahn.panes.AppPaneTracker
@@ -191,7 +190,6 @@ import dev.quantumbagel.autobahn.windows.ModeState
 import dev.quantumbagel.autobahn.windows.WindowHost
 import dev.quantumbagel.autobahn.windows.shizuku.ShizukuClient
 import dev.quantumbagel.autobahn.windows.shizuku.ShizukuController
-import dev.quantumbagel.autobahn.windows.wire.WhileLocked
 import java.time.LocalDateTime
 import java.time.ZoneId
 import java.util.Locale
@@ -493,6 +491,7 @@ class AppContainer(
     )
 
     /** The connected car, and whether it may be used now. Followed from [installAppWindows] on. */
+    @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
     val carWhileLocked: CarWhileLocked by lazy {
         val guard = context.getSystemService(KeyguardManager::class.java)
         CarWhileLocked(
@@ -692,6 +691,7 @@ class AppContainer(
     }
 
     /** Tells Home whenever App windows mode changes (panes start or fall back to their placeholder). */
+    @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
     fun installAppWindows() {
         if (safeStart) return
         scope.launchKept {

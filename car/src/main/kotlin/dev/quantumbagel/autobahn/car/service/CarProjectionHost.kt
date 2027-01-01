@@ -155,8 +155,6 @@ data class ProjectionState(
     val load: Load = Load(),
     /** Every step of that since the latest attempt began, oldest first. */
     val loadChanges: List<LoadChange> = emptyList(),
-    /** Touches, keys and other events whose handling failed in this service's lifetime; each was skipped. */
-    val handlerFailures: Int = 0,
 )
 
 /**
@@ -548,7 +546,6 @@ class CarProjectionHost(
                 link.session.value?.let { lifecycle.sessionEnded(it.generation) }
             }
         }
-        _state.update { it.copy(handlerFailures = guard.failures) }
     }
 
     /** The picture cannot go on: say why, then end the session with a goodbye. */

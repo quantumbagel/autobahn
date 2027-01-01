@@ -29,8 +29,8 @@ import java.util.concurrent.atomic.AtomicBoolean
 import kotlin.coroutines.resume
 
 // The car's audio path without Android types, so its file-descriptor and file lifetimes are tested on the JVM. The
-// platform pieces (ParcelFileDescriptor, SpeechRecognizer, TextToSpeech) are in AndroidAudio.kt. Implemented but
-// unverified on a device: see the on-device checks in the README.
+// platform pieces (ParcelFileDescriptor, SpeechRecognizer, TextToSpeech) are in AndroidAudio.kt. Tried on one
+// tablet with a simulated car (docs/TESTED.md, "The assistant by voice").
 
 /** One pipe for supplied audio: the recognizer reads its read end (handed over in the intent); Autobahn writes PCM. */
 interface AudioPipe {

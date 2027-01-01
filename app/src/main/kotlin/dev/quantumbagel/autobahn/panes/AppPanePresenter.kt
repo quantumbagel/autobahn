@@ -7,12 +7,12 @@ import dev.quantumbagel.autobahn.windows.pane.AppLeftReason
 import dev.quantumbagel.autobahn.windows.pane.PaneFailure
 import kotlin.math.roundToInt
 
-/** What a host knows about app panes when it draws: the same for the phone, the car picture and the preview. */
+/** What a host knows about app panes when it draws: the same for the phone and the car picture. */
 data class AppPaneContext(
     val slots: Map<PaneId, AppPaneSlot> = emptyMap(),
     /** App windows mode is on. */
     val modeOn: Boolean = false,
-    /** This host runs app panes live, all but [elsewhere]. The settings preview never does. */
+    /** This host runs app panes live, all but [elsewhere]. */
     val liveHere: Boolean = false,
     /**
      * Windows here whose app runs on the other display now. An app is never in two places: one that is in the layouts of

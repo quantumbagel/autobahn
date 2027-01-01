@@ -12,7 +12,6 @@ import dev.quantumbagel.autobahn.assistant.tool.Row
 import dev.quantumbagel.autobahn.assistant.tool.ToolResult
 import dev.quantumbagel.autobahn.assistant.web.ScoreText
 import dev.quantumbagel.autobahn.assistant.web.Snippets
-import dev.quantumbagel.autobahn.assistant.web.WebTimes
 import kotlinx.serialization.json.JsonPrimitive
 import java.time.Instant
 import java.time.LocalDate

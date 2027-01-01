@@ -45,8 +45,8 @@ data class PaneModel(
 
 /**
  * Everything one host draws: exact rectangles in the profile's dp, straight from `:core`'s [SolvedLayout]. Compose
- * places children at these rectangles (rounded to pixels by `:core`'s own `RectDp.toPx`), so the phone, the car output
- * and the preview show the same geometry the car's taps are hit-tested against.
+ * places children at these rectangles (rounded to pixels by `:core`'s own `RectDp.toPx`), so the phone and the car output
+ * show the same geometry the car's taps are hit-tested against.
  */
 data class SurfaceModel(
     val profile: DisplayProfile,

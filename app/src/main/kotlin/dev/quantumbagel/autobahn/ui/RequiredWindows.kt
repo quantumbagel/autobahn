@@ -29,7 +29,7 @@ import dev.quantumbagel.autobahn.R
 import dev.quantumbagel.autobahn.app.AppContainer
 import dev.quantumbagel.autobahn.car.CarProjection
 import dev.quantumbagel.autobahn.carlink.CarStatus
-import dev.quantumbagel.autobahn.mounted.HomeApp
+import dev.quantumbagel.autobahn.home.HomeApp
 import dev.quantumbagel.autobahn.prefs.AppPrefs
 import dev.quantumbagel.autobahn.windows.ModeState
 import dev.quantumbagel.autobahn.windows.ui.TurnOnAppWindowsPage
@@ -96,7 +96,7 @@ internal fun RequiredWindows(container: AppContainer, mode: ModeState, car: CarS
                         missing = true
                     }
                 })
-                if (missing) Body(stringResource(R.string.mounted_home_none))
+                if (missing) Body(stringResource(R.string.home_app_none))
             }
         }
     }

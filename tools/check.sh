@@ -13,8 +13,8 @@
 #   - tooling self-tests, local documentation links and a scan of tracked and non-ignored untracked files
 # Usage: tools/check.sh [--offline]
 #
-# Instrumented (device or emulator) tests are NOT run here. They need an emulator image or a device, they are separate
-# evidence (see CONTRIBUTING.md and docs/evidence/), and none of them counts as hardware verification on an emulator.
+# Instrumented (device or emulator) tests are NOT run here. They need an emulator image or a device, their results
+# are kept apart (docs/TESTED.md), and none of them counts as hardware verification on an emulator.
 # Run them with `am instrument` (not connectedDebugAndroidTest, which uninstalls the test package and its result files),
 # with one emulator or device attached. Build each test APK first, install it with -r -t, never with -g, never uninstall.
 #
@@ -91,8 +91,7 @@
 #       3. adb shell am force-stop dev.quantumbagel.autobahn (Autobahn's own package), then
 #          P.S2b_RestoredAfterForceStopTest.
 #       4. adb shell pkill autobahn-appwin, then P.S5a_AppWindowsOffTest.
-#       5. The other classes, in the order of docs/evidence/app/*/README.md (older than this requirement: ignore their
-#          companion states). S12 and S13 also need :probe.
+#       5. The other classes, by number. S12 and S13 also need :probe.
 #       6. P.S5b_AppWindowsOnTest,P.S5c_RelaunchAndLostTest (S5c needs the app window S5b leaves).
 #     S1a, S5a, S5b and S5c start the companion themselves at the end and leave it running. If one of them fails, start it
 #     by hand before the next step. Never pass --no-restart.

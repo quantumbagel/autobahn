@@ -489,7 +489,7 @@ class BenchmarkRunner(
             )
 
             "map-apps" -> r.route.apps = words.map { RouteApp("com.example.${it.lowercase()}", it, stops = 9, avoid = Avoid.entries.toSet()) }
-            "here" -> r.here.here = Here.At(39.96, -83.0, 20.0, now())
+            "here" -> r.here.here = Here.At(39.96, -83.0, now())
             // By the hour of the day, the same every day: "rain 21 23".
             "rain" -> r.weather.rain = { hour -> if (hour in words[0].toInt()..words[1].toInt()) 80 else 0 }
             "town" -> r.weather.towns[line.rest.substringBefore(',').lowercase()] = listOf(Spot(line.rest, 39.96, -83.0))

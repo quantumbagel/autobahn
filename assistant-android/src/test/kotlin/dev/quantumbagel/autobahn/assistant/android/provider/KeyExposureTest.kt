@@ -21,7 +21,7 @@ import org.junit.Test
 import java.io.File
 
 /**
- * Item 5 (security review, lows and N4): nothing key-bearing reaches saved instance state or a `toString`, and a stored
+ * Nothing key-bearing reaches saved instance state or a `toString`, and a stored
  * token that cannot be opened fails the request instead of being silently left out.
  */
 class KeyExposureTest {
@@ -35,7 +35,6 @@ class KeyExposureTest {
             SettingsIntent.SetCredential(CredentialField.PROVIDER_KEY, TEST_KEY).toString(),
             AssistantSettingsUiState(credentials = mapOf(CredentialField.PROVIDER_KEY to vault.state.value)).toString(),
             ChatCompletionsConfig("https://llm.example.test/v1/chat", "model-x", { TEST_KEY }).toString(),
-            ChatCompletionsConfig("https://llm.example.test/v1/chat", "model-x", TEST_KEY).toString(),
             HttpRequest(
                 "https://llm.example.test/v1/chat",
                 mapOf("Authorization" to "Bearer $TEST_KEY"),

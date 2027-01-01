@@ -31,7 +31,6 @@ import dev.quantumbagel.autobahn.core.screen.ScreenDocument
 import dev.quantumbagel.autobahn.core.screen.formatDp
 import dev.quantumbagel.autobahn.headunit.HeadUnitProfile
 import dev.quantumbagel.autobahn.home.EditIntent
-import dev.quantumbagel.autobahn.settings.profileLabel
 import dev.quantumbagel.autobahn.theme.Dash
 import dev.quantumbagel.autobahn.ui.Body
 import dev.quantumbagel.autobahn.ui.ListRow
@@ -289,4 +288,13 @@ class DeveloperToolsImpl(private val container: AppContainer, context: Context, 
         /** Time to start music, press Talk or call the phone. */
         const val ANNOUNCE_AFTER_MS = 5_000L
     }
+}
+
+/** The name of a reference display. */
+private fun profileLabel(profile: DisplayProfile): Int = when (profile) {
+    DisplayProfiles.WIDE_CAR -> R.string.profile_wide_car
+    DisplayProfiles.COMPACT -> R.string.profile_compact_car
+    DisplayProfiles.TABLET -> R.string.profile_tablet
+    DisplayProfiles.PORTRAIT_PHONE -> R.string.profile_portrait_phone
+    else -> R.string.profile_this_device
 }

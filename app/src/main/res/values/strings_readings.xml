@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<resources>
+    <!-- What the car reports, by name. -->
+    <string name="signal_speed">Speed</string>
+    <string name="signal_gear">Gear</string>
+    <string name="trip_distance">Trip</string>
+    <string name="trip_odometer">Odometer</string>
+    <string name="signal_parking_brake">Parking brake</string>
+    <string name="signal_fuel_level">Fuel</string>
+    <string name="signal_fuel_range">Range</string>
+    <string name="signal_battery_level">Battery</string>
+    <string name="signal_outside_temp">Outside</string>
+
+    <!-- Units for speed, distance and temperature. -->
+    <string name="units_title">Units</string>
+    <string name="units_automatic">Automatic</string>
+    <string name="units_automatic_metric">From your phone\'s region: km/h, km, °C</string>
+    <string name="units_automatic_us">From your phone\'s region: mph, miles, °F</string>
+    <string name="units_automatic_uk">From your phone\'s region: mph, miles, °C</string>
+    <string name="units_metric">Metric</string>
+    <string name="units_metric_detail">km/h, km, °C</string>
+    <string name="units_us">US</string>
+    <string name="units_us_detail">mph, miles, °F</string>
+    <string name="units_uk">UK</string>
+    <string name="units_uk_detail">mph, miles, °C</string>
+</resources>

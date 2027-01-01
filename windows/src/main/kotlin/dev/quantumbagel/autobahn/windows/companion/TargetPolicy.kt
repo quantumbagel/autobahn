@@ -103,7 +103,7 @@ internal class TargetPolicy(
     companion object {
         /**
          * Used when resolution finds nothing for a surface, and always added: the AOSP and Google names of the same
-         * surfaces. The owner may want this adjusted (see the README).
+         * surfaces. What is on it is open question 5 in DECISIONS.md.
          */
         val FALLBACK: Map<String, String> = linkedMapOf(
             "android" to "the system's own dialogs (chooser, resolver)",

@@ -71,7 +71,7 @@ object EndpointPolicy {
     /**
      * The name of a query parameter that looks like a credential (`key`, `api_key`, `token`, `sig`, ...), or null.
      * Such an endpoint still works, but the value is stored in plain preferences with the endpoint, not in the vault;
-     * the settings page says so (security review N5). Never refuses anything.
+     * the settings page says so. Never refuses anything.
      */
     fun queryCredential(text: String): String? {
         val query = runCatching { URI(text.trim()).rawQuery }.getOrNull() ?: return null

@@ -464,7 +464,7 @@ class RecoveryTest {
         assertEquals(TurnStatus.PROVIDER_FAILED, out.status)
         assertTrue(out.executions.isEmpty())
         assertFalse(r.audio.captureOpen)
-        // The partial text is not spoken; the voice turn says briefly that it failed (F-08) instead of ending silently.
+        // The partial text is not spoken; the voice turn says briefly that it failed instead of ending silently.
         assertEquals(
             listOf(
                 dev.quantumbagel.autobahn.assistant.session.FailureWords.spoken(

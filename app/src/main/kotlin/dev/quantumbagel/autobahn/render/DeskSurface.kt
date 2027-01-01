@@ -78,7 +78,7 @@ import kotlinx.coroutines.launch
 
 /**
  * The one dashboard renderer: the windows of the set on screen, the lines between them and Autobahn's edge, on [profile], at the
- * rectangles `:core`'s solver computed. The phone, the car display and the preview all draw this. It keeps the profile's shape and
+ * rectangles `:core`'s solver computed. The phone and the car display both draw this. It keeps the profile's shape and
  * scales to the space it is given.
  *
  * The apps of the last set, those the edge brings back, and the ones that guide or play stay composed out of sight, so they go on and are
@@ -128,7 +128,7 @@ fun DeskSurface(
     val palette = state.palette
     val views = remember { mutableStateMapOf<PaneId, AppPaneController>() }
     val scope = rememberCoroutineScope()
-    val still = !state.motionAllowed || !animationsOn()
+    val still = !animationsOn()
     val plan = remember(model) { FarPlan(model.content, model.rail.dock) }
     val bare = doc.layout.isBare
     // The strip learns of the first window a moment later than this.

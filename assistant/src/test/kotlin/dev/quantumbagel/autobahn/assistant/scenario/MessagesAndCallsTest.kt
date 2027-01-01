@@ -70,7 +70,7 @@ class MessagesAndCallsTest {
         r.people.wrote("Signal", "Anna Example", "Are you close?", "I'm outside.", minutesAgo = 5)
         r.people.waiting += WaitingConversation(
             "msg-g", "com.example.chat", "Chat", "Work", true,
-            listOf(WaitingLine("", r.now(), "Sam", WaitingLine.Media.PICTURE), WaitingLine("x".repeat(30) + " word".repeat(80), r.now(), "Mia")), true, true,
+            listOf(WaitingLine("", r.now(), "Sam", WaitingLine.Media.PICTURE), WaitingLine("x".repeat(30) + " word".repeat(80), r.now(), "Mia")), true,
         )
         r.people.wrote("Texts", "+1 555 0100", "Your parcel is here.", minutesAgo = 15, canReply = false)
 

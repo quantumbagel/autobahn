@@ -5,7 +5,6 @@ import dev.quantumbagel.autobahn.core.Clock
 import dev.quantumbagel.autobahn.core.compat.CompatProfiles
 import dev.quantumbagel.autobahn.core.geometry.DisplayProfile
 import dev.quantumbagel.autobahn.core.geometry.DisplayProfiles
-import dev.quantumbagel.autobahn.core.importer.InstalledApps
 import dev.quantumbagel.autobahn.core.store.InMemoryScreenStore
 import dev.quantumbagel.autobahn.core.tile.CounterState
 import dev.quantumbagel.autobahn.core.tile.TestTiles

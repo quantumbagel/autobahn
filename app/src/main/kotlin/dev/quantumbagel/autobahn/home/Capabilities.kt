@@ -3,7 +3,6 @@ package dev.quantumbagel.autobahn.home
 
 import dev.quantumbagel.autobahn.core.edit.CapabilityCheck
 import dev.quantumbagel.autobahn.core.edit.CapabilityVerdict
-import dev.quantumbagel.autobahn.core.importer.InstalledApps
 import dev.quantumbagel.autobahn.core.screen.PaneContent
 
 /** An app the launcher can start. */

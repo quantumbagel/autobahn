@@ -26,7 +26,7 @@ internal class Holders(private val onFirst: () -> Unit, private val onLast: () -
  * A partial wake lock (CPU only) held from the start of a connection's setup until it is over, reconnecting included:
  * wireless setup, the link, encoder and input keep running with the phone screen off. Each part holds it for itself. Whether the car picture keeps drawing then is the display's business, not the wake lock's: the car
  * display is a private virtual display, which on the emulator kept drawing with the phone's screen off (not paused,
- * frames and taps continued; README lifetime table); a phone that pauses app virtual displays with its own screen
+ * frames and taps continued); a phone that pauses app virtual displays with its own screen
  * could not be overridden by an ordinary app (that needs `ADD_TRUSTED_DISPLAY`), and no phone has been observed yet.
  * Acquired with a timeout and renewed, so a missed release can never hold the phone awake for long.
  */

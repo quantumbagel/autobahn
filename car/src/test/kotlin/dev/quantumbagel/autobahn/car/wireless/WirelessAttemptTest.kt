@@ -123,7 +123,6 @@ class WirelessAttemptTest {
                     assertEquals(2, touches)
                     assertNotNull(link.timeline.at(Mark.WIRELESS_HANDOFF))
                     assertNull(link.timeline.at(Mark.USB_HANDOFF))
-                    assertNull(link.timeline.cableToUsableHome())
                     assertNull(ready.open())
                 } finally {
                     link.close()

@@ -57,7 +57,7 @@ internal fun CarExamples(state: TalkUiState, onIntent: (TalkIntent) -> Unit, mod
     {
         Caption(stringResource(R.string.assistant_examples), car = true)
         state.examples.take(MOST_IN_CAR).forEach { words ->
-            BigButton(words, null, { onIntent(TalkIntent.Send(words, aloud = true)) }, Modifier.fillMaxWidth(), minHeight = 76)
+            BigButton(words, { onIntent(TalkIntent.Send(words, aloud = true)) }, Modifier.fillMaxWidth(), minHeight = 76)
         }
     },
     modifier.fillMaxWidth(),

@@ -156,7 +156,7 @@ class GearLearner {
     fun onLiveness(state: State, atMs: Long): State = state.copy(alive = state.alive.add(atMs), finding = null)
 
     /** The link dropped or a new session began: nothing observed before can vouch for what follows. */
-    fun onLinkBreak(@Suppress("UNUSED_PARAMETER") state: State): State = State()
+    fun onLinkBreak(): State = State()
 
     private fun periodicFinding(run: Run): Pair<Run, Finding?> {
         val window = run.counted.takeLast(STRONG_REPEATS)

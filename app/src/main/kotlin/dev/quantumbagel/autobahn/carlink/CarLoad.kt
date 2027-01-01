@@ -23,7 +23,7 @@ internal fun carLoad(sources: Flow<CarSource>, scope: CoroutineScope): StateFlow
 /** The rate a hosted app's window is asked for: its own, unless the phone is too warm for more than 30. */
 internal fun paneFps(load: Load): Int? = if (load.appsSlower) 30 else null
 
-/** The one line in Control Center while something is held back; null when nothing is. */
+/** The one line on the car's page while something is held back; null when nothing is. */
 @StringRes
 internal fun loadLine(load: Load): Int? = when {
     load.step == LoadStep.FEWER_APPS -> R.string.load_hot

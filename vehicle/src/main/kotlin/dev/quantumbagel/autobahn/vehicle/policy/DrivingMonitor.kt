@@ -145,14 +145,14 @@ class DrivingMonitor(
                 connectedSinceMs = null
                 linkAliveAtMs = null
                 resetSensors()
-                learned = learner.onLinkBreak(learned)
+                learned = learner.onLinkBreak()
             } else if (before !is LinkState.Connected || before.sessionId != after.sessionId) {
                 // A new continuous stretch of link: anything held from an earlier one no longer counts. The time is
                 // when the link came up, clamped to now (a link event always applies; only its time is bounded).
                 connectedSinceMs = minOf(atMs, clock.nowMs())
                 linkAliveAtMs = null
                 resetSensors()
-                learned = learner.onLinkBreak(learned)
+                learned = learner.onLinkBreak()
             }
             if (after.sessionId != before.sessionId) {
                 movedSinceMs = null
@@ -428,11 +428,10 @@ class DrivingMonitor(
      * `DecisionCode.UNKNOWN_SENSORS_LOST` (or `Driving`, if contrary evidence arrives), because with no sensor data
      * movement cannot be seen. It stays so until [onSensorChannelOpened] says the channel is back, or the link comes up
      * again (a new connection renegotiates its channels). Ignored unless a car is connected, and when [atMs] (the time the
-     * closing was received; a future time is clamped to now) is from before this connection began. [detail] is for logs.
+     * closing was received; a future time is clamped to now) is from before this connection began.
      */
     fun onSensorChannelLost(
         reason: SensorLossReason = SensorLossReason.CHANNEL_CLOSED,
-        @Suppress("UNUSED_PARAMETER") detail: String? = null,
         atMs: Long = clock.nowMs(),
         detailCode: SensorLossDetail? = null,
     ): DrivingDecision {
@@ -449,7 +448,7 @@ class DrivingMonitor(
                 carDataAtMs = null
                 movementReadings.clear()
                 movementReadingsFloorMs = maxOf(movementReadingsFloorMs, sensorsLostAtMs)
-                learned = learner.onLinkBreak(learned)
+                learned = learner.onLinkBreak()
             }
         }
         return refresh()
@@ -460,7 +459,7 @@ class DrivingMonitor(
      * unit error report, or a channel open that was never answered.
      */
     fun onSensorChannelLost(detailCode: SensorLossDetail, atMs: Long = clock.nowMs()): DrivingDecision =
-        onSensorChannelLost(detailCode.nearestReason, null, atMs, detailCode)
+        onSensorChannelLost(detailCode.nearestReason, atMs, detailCode)
 
     /** Why the sensor channel is lost, or null while it is not. */
     val sensorLoss: SensorLossReason? get() = synchronized(lock) { sensorsLost }

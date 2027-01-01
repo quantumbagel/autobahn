@@ -56,11 +56,6 @@ import java.util.concurrent.atomic.AtomicBoolean
  * checkpoint (`FrameMetrics` of the presentation's window: median, p95, p99, janky frames = total longer than one
  * frame interval of the host display) and the input accounting (taps sent, taps the view forwarded and declined, taps
  * the probe counted). At the end: the displays and hosted tasks must be back at the starting count (asserted).
- *
- * TODO: input accounting here is "forwarded by the view (`gesturesForwarded`) versus counted by the probe"
- * as they exist at d6b9482. When the public counters API carries per-pane delivery counters (taps delivered to the
- * companion, injected, dropped), assert those equal the probe's count instead of only reporting them (search for
- * `TODO` below).
  */
 @RunWith(AndroidJUnit4::class)
 @FixMethodOrder(MethodSorters.NAME_ASCENDING)
@@ -266,8 +261,7 @@ class R_EnduranceTest {
                 Harness.probeState().getInt("count") >= before + taps
             }
         } finally {
-            // TODO: assert the per-pane delivery counters of the public counters API here instead of
-            // only reporting what the view says it forwarded.
+            // What the view says it forwarded is only reported.
             lastAccounting = "sent $taps, viewSeen ${Harness.onMain { host.probe.gesturesSeen }}, viewForwarded ${Harness.onMain { host.probe.gesturesForwarded }}, " +
                 "viewDeclined ${Harness.onMain { host.probe.gesturesDeclined }}, probeCounted ${Harness.probeState().getInt("count") - before}"
         }

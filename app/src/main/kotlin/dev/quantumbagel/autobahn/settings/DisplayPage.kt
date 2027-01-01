@@ -14,8 +14,6 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import dev.quantumbagel.autobahn.R
 import dev.quantumbagel.autobahn.app.AppContainer
-import dev.quantumbagel.autobahn.core.geometry.DisplayProfile
-import dev.quantumbagel.autobahn.core.geometry.DisplayProfiles
 import dev.quantumbagel.autobahn.core.screen.DockPosition
 import dev.quantumbagel.autobahn.core.screen.ThemeMode
 import dev.quantumbagel.autobahn.display.DisplayPreferences
@@ -23,7 +21,6 @@ import dev.quantumbagel.autobahn.display.UnitChoice
 import dev.quantumbagel.autobahn.home.EditIntent
 import dev.quantumbagel.autobahn.home.HomeIntent
 import dev.quantumbagel.autobahn.home.HomeUiState
-import dev.quantumbagel.autobahn.mounted.HomeAppRows
 import dev.quantumbagel.autobahn.theme.PersonalTextSize
 import dev.quantumbagel.autobahn.ui.Body
 import dev.quantumbagel.autobahn.ui.SectionTitle
@@ -135,13 +132,4 @@ private fun unitLabel(choice: UnitChoice): Int = when (choice) {
     UnitChoice.METRIC -> R.string.units_metric
     UnitChoice.US -> R.string.units_us
     UnitChoice.UK -> R.string.units_uk
-}
-
-/** The name of a reference display, as the developer page shows it. */
-fun profileLabel(profile: DisplayProfile): Int = when (profile) {
-    DisplayProfiles.WIDE_CAR -> R.string.profile_wide_car
-    DisplayProfiles.COMPACT -> R.string.profile_compact_car
-    DisplayProfiles.TABLET -> R.string.profile_tablet
-    DisplayProfiles.PORTRAIT_PHONE -> R.string.profile_portrait_phone
-    else -> R.string.profile_this_device
 }

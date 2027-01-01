@@ -400,7 +400,7 @@ internal class ToolRunner(
 
             is GateVerdict.Pass -> {
                 val final = verdict.text?.let { args.with(assessment.consequence!!.draft!!.param, it) } ?: args
-                if (question != null) errand.agreed += Provenance.telling(out?.of(final).orEmpty())
+                if (question != null) errand.agreed += Provenance.telling(out.of(final).orEmpty())
                 return final to null
             }
         }

@@ -8,12 +8,10 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
@@ -69,15 +67,6 @@ internal fun Block(
 }
 
 @Composable
-internal fun Title(text: String, modifier: Modifier = Modifier) =
-    Text(
-        text,
-        style = MaterialTheme.typography.titleMedium,
-        color = MaterialTheme.colorScheme.onSurface,
-        modifier = modifier
-    )
-
-@Composable
 internal fun BodyText(
     text: String,
     modifier: Modifier = Modifier,
@@ -95,13 +84,12 @@ internal fun BodyText(
 )
 
 /**
- * A labelled button with an optional icon, at least [minHeight] dp tall: [primary] is filled with the accent (one per
+ * A labelled button, at least [minHeight] dp tall: [primary] is filled with the accent (one per
  * screen), anything else is in the raised tone. Not Material's own button, which has no ring for the knob and keys, only a paler tone.
  */
 @Composable
 internal fun BigButton(
     label: String,
-    icon: Int?,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     primary: Boolean = false,
@@ -126,10 +114,6 @@ internal fun BigButton(
             .padding(horizontal = padding, vertical = 8.dp),
         horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically,
     ) {
-        if (icon != null) {
-            Icon(painterResource(icon), contentDescription = null, modifier = Modifier.size(24.dp), tint = content)
-            Spacer(Modifier.width(8.dp))
-        }
         Text(
             label,
             style = if (minHeight >= 76) MaterialTheme.typography.titleLarge else MaterialTheme.typography.labelLarge,

@@ -36,4 +36,11 @@
     <string name="home_banner_edit">Edit</string>
     <string name="home_banner_send">Send</string>
     <string name="home_banner_send_failed">Couldn’t send. Check the conversation later.</string>
+
+    <string name="desktop_notification_no_action">This notification can\'t be opened here.</string>
+    <string name="control_center_banners_setup">Turn on notifications in Settings → Apps.</string>
+    <string name="control_center_banners_setup_car">Turn on notifications later, on your phone.</string>
+    <string name="control_center_banners_permission">Allow notification access in Settings → Apps.</string>
+    <string name="control_center_banners_permission_car">Allow notification access later, on your phone.</string>
+    <string name="control_center_microphone_car">Car microphone on</string>
 </resources>

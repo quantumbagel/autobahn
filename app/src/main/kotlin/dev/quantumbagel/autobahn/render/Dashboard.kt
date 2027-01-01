@@ -45,34 +45,15 @@ data class DashboardState(
     val palette: Palette,
     /** App panes: their runtime slots, the mode, the driving gate, and whether this host runs them live. */
     val apps: AppPaneContext = AppPaneContext(),
-    /**
-     * Windows may be drawn moving to a new place. The live dashboards say so; pictures do not. Turning false ends a movement in the same
-     * frame, and the change that comes with it, or with turning true, is simply there. Android's own animation switch counts too.
-     */
-    val motionAllowed: Boolean = false,
 )
 
 /**
  * How an app pane is drawn when it runs ([AppPaneShow.LIVE]) or shows `:windows`' "App windows is off" placeholder
- * ([AppPaneShow.OFF]). The app passes `:windows`' `AppPane`; [STATIC] (tests, hosts without App windows) explains.
+ * ([AppPaneShow.OFF]). The app passes `:windows`' `AppPane`.
  */
 interface AppPaneRenderer {
     @Composable
     fun Content(render: AppPaneRender, pane: PaneModel, profile: DisplayProfile, send: (SurfaceIntent) -> Unit)
-
-    companion object {
-        val STATIC: AppPaneRenderer = object : AppPaneRenderer {
-            @Composable
-            override fun Content(
-                render: AppPaneRender,
-                pane: PaneModel,
-                profile: DisplayProfile,
-                send: (SurfaceIntent) -> Unit
-            ) {
-                ExplainedPane(render.label, stringResource(R.string.app_pane_preview), R.drawable.ic_window)
-            }
-        }
-    }
 }
 
 /** The long-lived parts the renderer uses: `:core`'s solver (through the mapper) and the app pane renderer. */
@@ -80,7 +61,7 @@ class DashboardEnvironment(
     val mapper: RenderModelMapper,
     /** The windows Autobahn draws itself. */
     private val tiles: List<OwnTile> = emptyList(),
-    val appPanes: AppPaneRenderer = AppPaneRenderer.STATIC,
+    val appPanes: AppPaneRenderer,
     /** Apps' icons, loaded on demand. */
     val images: DashboardImages = DashboardImages.NONE,
     /** What the microphone is doing, read where Home is drawn. */

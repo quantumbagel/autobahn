@@ -19,9 +19,6 @@ internal fun sentenceOf(reason: String): String {
 /** "1 window", "2 windows". */
 internal fun windows(count: Int): String = if (count == 1) "1 window" else "$count windows"
 
-/** "Friday" for a day name kept as an enum in lower case. */
-internal fun dayWord(lower: String): String = lower.replaceFirstChar { it.uppercase() }
-
 /** The fact by which a result says that the phone's lock or its dark screen is in the way. */
 internal const val PHONE: String = "phone"
 

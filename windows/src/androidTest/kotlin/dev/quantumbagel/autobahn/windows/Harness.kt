@@ -33,7 +33,7 @@ import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicReference
 
-/** Shared helpers. Every observation is also written to `observations.txt` (pulled into the evidence folder). */
+/** Shared helpers. Every observation is also written to `observations.txt`. */
 object Harness {
     /** The Clock app of this device (`ACTION_SHOW_ALARMS`, override `-e clockPackage`); AOSP DeskClock as the fallback. */
     val CLOCK: String by lazy { ClockApp.resolve(context) }

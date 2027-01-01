@@ -26,8 +26,8 @@ import dev.quantumbagel.autobahn.assistant.port.PlaybackStatus
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlin.coroutines.resume
 
-// Android side of the media adapters. Implemented but unverified on a device: whether a given app's media library
-// accepts Autobahn, implements search, or honours a command is up to that app (docs/COMPATIBILITY.md, E3).
+// Android side of the media adapters. Whether a given app's media library
+// accepts Autobahn, implements search, or honours a command is up to that app (docs/COMPATIBILITY.md, "Playing and searching music").
 
 /** `PlaybackStateCompat.STATE_*` (same values as the platform's) to what the tools report. */
 object PlaybackStates {

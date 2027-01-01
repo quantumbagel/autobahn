@@ -69,7 +69,7 @@ import kotlinx.coroutines.launch
  * in. It owns no layout logic: every change becomes an `EditRequest` to the `:core` [ScreenEditor] of the display it is
  * for and the result is rendered; taps on windows go through `:core`'s [HeadlessDashboard].
  *
- * **Two displays.** The phone and the connected car have a current layout each ([DisplayScreens]), and a sheet, edit mode
+ * **Two displays.** The phone and the connected car have a current layout each ([DisplayScreens]), and a sheet
  * and notice each. An intent is about the display it came from ([OnDisplay] for the car's).
  *
  * Startup order ([start]): read the saved screens from [openStore] and publish them, then start
@@ -125,15 +125,14 @@ class HomeController(
     private var fromDisplay: DisplayProfile? = null
 
     /**
-     * True while an intent that came from the car's display is handled ([OnDisplay]). A sheet or edit mode opened then
+     * True while an intent that came from the car's display is handled ([OnDisplay]). A sheet opened then
      * belongs to the car display and is drawn only there; one opened from the phone is drawn only on the phone. (Not
-     * the same as [fromDisplay], which is also set while the phone arranges for a car preset.)
+     * the same as [fromDisplay], which is also set while an edit is planned for the other display.)
      */
     @Volatile
     var fromCar = false
         private set
     private val translator = IntentTranslator(newRequestId)
-    private val nextRequestId = newRequestId
     private val intents = Channel<HomeIntent>(Channel.UNLIMITED)
     private val effectFlow = MutableSharedFlow<HomeEffect>(extraBufferCapacity = 8)
     private val phoneUi = MutableStateFlow(HomeUiState(profile = initialProfile))
@@ -455,8 +454,6 @@ class HomeController(
                 if (appPanes.hasFailed(pane, display)) retryApp(layout, pane)
                 else if (appPanes.again(pane, display)) publishApps()
             }
-
-            AppPaneIntent.PhoneLocked -> declined(UNLOCK_PHONE)
 
             is ShellIntent.ProfileChanged -> {
                 profile = intent.profile
@@ -819,8 +816,7 @@ class HomeController(
         /** How long Undo can be had. The edge offers it for as long to the knob, and for less to a finger, which is quicker. */
         const val UNDO_MILLIS: Long = 8_000
 
-        // Whole sentences, as `:core` and `:vehicle` word theirs.
-        internal const val UNLOCK_PHONE = "Unlock your phone to open this app here."
+        // A whole sentence, as `:core` and `:vehicle` word theirs.
         internal const val APP_WINDOWS_OFF = "App windows is off. Start it on your phone."
     }
 }

@@ -34,7 +34,6 @@ import dev.quantumbagel.autobahn.link.message.PingResponse
 import dev.quantumbagel.autobahn.link.message.Pointer
 import dev.quantumbagel.autobahn.link.message.RelativeEvent
 import dev.quantumbagel.autobahn.link.message.SensorBatch
-import dev.quantumbagel.autobahn.link.message.SensorError
 import dev.quantumbagel.autobahn.link.message.SensorId
 import dev.quantumbagel.autobahn.link.message.SensorStartRequest
 import dev.quantumbagel.autobahn.link.message.SensorStartResponse
@@ -85,9 +84,6 @@ enum class IdentityRejection {
     /** The handshake completes but auth complete carries status -3. */
     AUTH_STATUS,
 }
-
-/** Messages a confused or slow head unit might send late. */
-enum class LateMessage { STALE_ACK, UNOPENED_CHANNEL, DUPLICATE_AUTH, DUPLICATE_KEY_BINDING }
 
 /** Faults fixed for a whole connection. Runtime faults are methods on [SimulatedHeadUnit]. */
 data class HeadUnitFaults(
@@ -155,7 +151,6 @@ data class HeadUnitRecord(
     val boundKeys: List<Int>?,
     val microphoneRequests: List<Boolean>,
     val microphoneOpen: Boolean,
-    val microphoneAcks: Int,
     val sensorRequests: List<Int>,
     val phoneSaidGoodbye: Boolean,
     val goodbyeAnswered: Boolean,
@@ -168,8 +163,6 @@ data class HeadUnitRecord(
     val microphoneAcksMatching: Int = 0,
     /** Which of the offered video formats the phone started (its place in the list). */
     val startedFormat: Int? = null,
-    /** The types of audio focus the phone asked for, in order (`AudioFocusRequest`). */
-    val audioFocusRequests: List<Int> = emptyList(),
 ) {
     /** Time from this head unit's version request to the first non-config video frame (the bench's "first frame"). */
     val firstFrameAfterVersionRequestMillis: Long? get() = if (versionRequestAt != null && firstFrameAt != null) firstFrameAt - versionRequestAt else null
@@ -221,7 +214,6 @@ class SimulatedHeadUnit(
     /** Hears each piece of sound as it arrives, in the format of the sound channel. */
     @Volatile
     var onSound: ((ByteArray) -> Unit)? = null
-    private val focusRequests = ArrayList<Int>()
     private var versionRequestAt: Long? = null
     private var firstFrameAt: Long? = null
     private var phoneVersionStatus: Int? = null
@@ -231,7 +223,6 @@ class SimulatedHeadUnit(
     private var startedFormat: Int? = null
     private val micRequests = ArrayList<Boolean>()
     private var micOpen = false
-    private var micAcks = 0
     private var micAcksMatching = 0
     private val sensorRequests = ArrayList<Int>()
     private var phoneSaidGoodbye = false
@@ -285,7 +276,6 @@ class SimulatedHeadUnit(
             boundKeys,
             micRequests.toList(),
             micOpen,
-            micAcks,
             sensorRequests.toList(),
             phoneSaidGoodbye,
             goodbyeAnswered,
@@ -295,7 +285,6 @@ class SimulatedHeadUnit(
             phoneVersion,
             micAcksMatching,
             startedFormat,
-            focusRequests.toList(),
         )
     }
 
@@ -462,7 +451,6 @@ class SimulatedHeadUnit(
 
             ControlId.AUDIO_FOCUS_REQUEST -> if (!silent) {
                 val type = AudioFocusRequest.decode(m.body).type
-                changed { focusRequests += type }
                 val behavior = profile.behavior
                 val state = when (type) {
                     AudioFocusRequest.RELEASE -> AudioFocusNotification.LOSS
@@ -621,10 +609,7 @@ class SimulatedHeadUnit(
 
             MediaId.ACK -> {
                 val ack = MediaAck.decode(m.body)
-                changed {
-                    micAcks++
-                    if (ack.sessionId == (profile.behavior.microphoneSessionId ?: 0)) micAcksMatching++
-                }
+                changed { if (ack.sessionId == (profile.behavior.microphoneSessionId ?: 0)) micAcksMatching++ }
             }
         }
     }
@@ -721,10 +706,6 @@ class SimulatedHeadUnit(
     /** The car closes its sensor channel mid-session (for example its body controller restarts). */
     suspend fun closeSensorChannel() = send(EmptyMessage.CHANNEL_CLOSE, profile.sensorService, control = true)
 
-    /** The car reports an error for one sensor. */
-    suspend fun sendSensorError(sensorType: Int, errorType: Int = 1) =
-        send(SensorError(sensorType, errorType), profile.sensorService)
-
     /** Plays a drive: each entry at its offset from now. */
     suspend fun replay(timeline: SensorTimeline) {
         var at = 0L
@@ -758,11 +739,6 @@ class SimulatedHeadUnit(
         return sent
     }
 
-    /** Inject a car-side interruption independently of the phone releasing focus. */
-    suspend fun interruptAudio() {
-        send(AudioFocusNotification(AudioFocusNotification.LOSS, unsolicited = true), CONTROL_CHANNEL)
-    }
-
     /** Grant or take away video focus (the car showing its own screen instead). */
     suspend fun setVideoFocus(granted: Boolean) {
         focusGranted = granted
@@ -794,15 +770,6 @@ class SimulatedHeadUnit(
     /** From now on, answer nothing (but keep reading). */
     fun goSilent() {
         silent = true
-    }
-
-    suspend fun sendLate(kind: LateMessage) {
-        when (kind) {
-            LateMessage.STALE_ACK -> send(MediaAck(videoSessionId + 1000, 1), profile.displayService)
-            LateMessage.UNOPENED_CHANNEL -> send(MediaAck(1, 1), 99)
-            LateMessage.DUPLICATE_AUTH -> send(AuthComplete(0), CONTROL_CHANNEL)
-            LateMessage.DUPLICATE_KEY_BINDING -> send(KeyBindingResponse(0), profile.inputService)
-        }
     }
 
     /** The car ends projection politely: goodbye with [reason]. */

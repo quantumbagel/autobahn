@@ -641,7 +641,7 @@ class MediaControlTool internal constructor(
 
             MediaControlResponse.Sent -> {
                 val started = action == MediaAction.PLAY && wanted != null && playing(after) == true
-                if (started && !NamedMedia.plays(after, wanted!!)) somethingElse(app, wanted, before, after, facts, ctx)
+                if (started && !NamedMedia.plays(after, wanted)) somethingElse(app, wanted, before, after, facts, ctx)
                 else sent(action, app.label, playing(after), facts, ctx, (after.title.takeIf { started } ?: wanted?.title))
             }
         }
@@ -751,7 +751,7 @@ class NavigateTool(
         val words = when {
             !preview && navigation.routeRunning -> "End the current route and start navigation to $where."
             ref == null && own -> return Assessment(noConsequenceBecause = "The person asked to go there.")
-            // A preview also opens a navigation app on the phone, chosen by the model: it counts like a start (F-28).
+            // A preview also opens a navigation app on the phone, chosen by the model: it counts like a start.
             preview -> "Show $where in the navigation app on your phone. No route is started."
             else -> "Start navigation to $where."
         }

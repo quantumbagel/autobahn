@@ -432,9 +432,9 @@ class AndroidMicPermission(
  * The platform side of recognizing car microphone PCM: a `ParcelFileDescriptor` pipe whose read end goes into the
  * intent as `RecognizerIntent.EXTRA_AUDIO_SOURCE`. [PipedPcmRecognizer] chooses the recognizer and keeps the read end open until it is done. Main thread only.
  *
- * **Implemented but unverified**: whether a given recognizer honours a supplied source must be checked on each device.
+ * Whether a recognizer honours a supplied source is up to it. One tablet's does (docs/TESTED.md, "The assistant by voice").
  * Autobahn never opens the phone microphone itself for a car Talk, but a recognizer that ignores the extra may record
- * from the phone microphone on its own; the README's on-device check says how to see that.
+ * from the phone microphone on its own.
  */
 class AndroidSuppliedAudio(
     private val context: Context,

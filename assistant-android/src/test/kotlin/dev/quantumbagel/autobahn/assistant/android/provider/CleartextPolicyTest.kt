@@ -9,10 +9,9 @@ import java.io.File
 import javax.xml.parsers.DocumentBuilderFactory
 
 /**
- * F-13: plain http is possible only in debug builds and only to this device's loopback names, and the endpoint policy
+ * Plain http is possible only in debug builds and only to this device's loopback names, and the endpoint policy
  * says exactly what the network security config permits. On the JVM the cleartext policy itself does not apply (it is
- * Android's), so this reads the config the debug build ships and checks the policy against it; a device check is in
- * the README.
+ * Android's), so this reads the config the debug build ships and checks the policy against it.
  */
 class CleartextPolicyTest {
     @Test

@@ -71,7 +71,7 @@ internal class ShadeMessages(
         return WaitingConversation(
             // Another conversation in the same notification has another id, so an answer to this one can't reach it.
             "msg-" + sha("${sbn.key}|${n.conversationId() ?: spoken.who}"), pkg, label(pkg), spoken.who, spoken.group, spoken.lines,
-            canReply = n.directReply(context, pkg) != null, canMarkRead = n.readAction(pkg) != null,
+            canReply = n.directReply(context, pkg) != null,
         )
     }
 

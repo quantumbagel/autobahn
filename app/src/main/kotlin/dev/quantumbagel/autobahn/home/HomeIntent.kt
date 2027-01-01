@@ -12,7 +12,7 @@ import dev.quantumbagel.autobahn.core.screen.ThemeRef
 sealed interface HomeIntent
 
 /**
- * What the dashboard surface itself emits, in any host (phone, car output, preview). Positions are in the
+ * What the dashboard surface itself emits, in any host (phone, car output). Positions are in the
  * profile's dp, relative to the pane, so a host never needs to know how the surface was scaled.
  */
 sealed interface SurfaceIntent : HomeIntent {
@@ -58,9 +58,6 @@ sealed interface AppPaneIntent : HomeIntent {
      * whose app has not come back into sight. [onCarOnly]: it is still locked, but the car's windows go on.
      */
     data class PhoneOpened(val settled: Boolean, val onCarOnly: Boolean = false) : AppPaneIntent
-
-    /** An app was chosen on the car display while the phone's lock keeps apps from running in windows. */
-    data object PhoneLocked : AppPaneIntent
 }
 
 /** What is asked over the windows, one at a time. */
@@ -164,7 +161,7 @@ sealed interface EditIntent : HomeIntent {
     data object UseDefaultDock : EditIntent
 
     /**
-     * Replaces the whole live layout with [layout] (a starting layout, the developer's test layout), keeping the rail
+     * Replaces the whole live layout with [layout] (the developer's test layout), keeping the rail
      * and the look; Undo brings the old one back. [announce] false skips the "Layout changed" notice.
      */
     data class UseLayout(

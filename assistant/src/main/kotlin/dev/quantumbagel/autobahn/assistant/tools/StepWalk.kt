@@ -347,7 +347,7 @@ internal class StepWalk(private val hands: AppHands, private val clock: Clock) {
         if (season != null) {
             // A series with one season often doesn't name it.
             val only = step.season == 1 && episode != null
-            if (only) find(listOf(season, episode!!))
+            if (only) find(listOf(season, episode))
             if (!only || AppChoice.of(look(), season, ::pressed) is AppChoice.One) tap(season, step.said)
         }
         if (episode != null) tap(episode, step.said)

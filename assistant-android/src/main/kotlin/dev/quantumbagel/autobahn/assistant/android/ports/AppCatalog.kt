@@ -167,8 +167,8 @@ private class AppKindLookup(private val packages: PackageManager) {
  * Launcher activities and media browser services, visible through the manifest's `<queries>` (no
  * `QUERY_ALL_PACKAGES`). The launcher query uses **the same flags as Home's own app picker** (`AppContainer`'s
  * `LaunchableApps`: `queryIntentActivities(launcher, 0)`), so "open <app>" sees exactly the apps the person sees.
- * `MATCH_DEFAULT_ONLY`, used before, also requires `CATEGORY_DEFAULT`, which a typical launcher filter does not declare,
- * and so hid most apps (F-04). A host that keeps that list itself passes it as `launcherApps`, so there is only one.
+ * `MATCH_DEFAULT_ONLY` would also require `CATEGORY_DEFAULT`, which a typical launcher filter does not declare,
+ * and so hide most apps. A host that keeps that list itself passes it as `launcherApps`, so there is only one.
  */
 class AndroidPackageSource(private val queries: PackageQueries) : PackageSource {
     /** Looked up once for each app: only another version could say something else. */

@@ -151,8 +151,8 @@ class ExtensibilityTest {
         val provider = ScriptedProvider(listOf(step(call("example_timer", "minutes" to 10)), say("Ten minutes."), say("You stopped it.")))
         val r = rig(provider = provider, extraTools = listOf(TimerTool()))
         val card = r.session.submit(UserInput.Typed("timer for ten minutes")).exec("example_timer").result.shown!!
-        assertEquals(1_600_000L, (card.shape as Card.Facts).large.single().endsAtMs)
-        assertFalse("cards are for the person", "Time's up" in provider.requests.last().toString())
+        assertEquals("10 minutes", (card.shape as Card.Facts).large.single().value)
+        assertFalse("cards are for the person", "10 minutes" in provider.requests.last().toString())
 
         val asked = provider.requests.size
         val stopped = r.session.submit(UserInput.Pressed(card.action!!))

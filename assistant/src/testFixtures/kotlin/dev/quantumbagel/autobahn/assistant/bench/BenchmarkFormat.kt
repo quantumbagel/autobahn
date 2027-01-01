@@ -19,7 +19,7 @@ package dev.quantumbagel.autobahn.assistant.bench
  * end
  * ```
  *
- * The full list of setup, action and expectation verbs is in `BenchmarkRunner` and the module README. Model lines
+ * The full list of setup, action and expectation verbs is in `BenchmarkRunner`. Model lines
  * are scripted moves: they stand in for a language model, so a pass measures Autobahn's execution layer only.
  *
  * In a list for live models, `other <words>` and `misheard <words>` under a `user` line are fixed ways of saying the same

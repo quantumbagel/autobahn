@@ -38,7 +38,6 @@ enum class Mark {
      */
     FIRST_FRAME_ACKNOWLEDGED,
     FIRST_WORKING_TAP,
-    FIRST_LIVE_APP,
 }
 
 /**
@@ -62,25 +61,6 @@ class LinkTimeline(private val clock: MonotonicClock) {
     /** Marks in the order they were recorded. */
     @Synchronized
     fun recorded(): List<Pair<Mark, Long>> = times.entries.map { it.key to it.value }
-
-    /** Milliseconds from [from] to [to], or null if either is missing. */
-    fun interval(from: Mark, to: Mark): Long? {
-        val a = at(from) ?: return null
-        val b = at(to) ?: return null
-        return b - a
-    }
-
-    /** Home is usable once its first frame was acknowledged and the touch path is bound (no splash counts). */
-    fun usableHomeAt(): Long? {
-        val acked = at(Mark.FIRST_FRAME_ACKNOWLEDGED) ?: return null
-        val bound = at(Mark.INPUT_BOUND) ?: return null
-        return maxOf(acked, bound)
-    }
-
-    fun cableToUsableHome(): Long? {
-        if (at(Mark.WIRELESS_HANDOFF) != null) return null
-        return at(Mark.ATTACH)?.let { a -> usableHomeAt()?.minus(a) }
-    }
 
     /** Every consecutive pair of recorded marks with the time between them, for a log line. */
     fun steps(): List<Triple<Mark, Mark, Long>> = recorded().zipWithNext { (a, ta), (b, tb) -> Triple(a, b, tb - ta) }

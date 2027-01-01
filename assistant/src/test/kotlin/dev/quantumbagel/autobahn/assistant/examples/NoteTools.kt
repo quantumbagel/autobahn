@@ -48,7 +48,7 @@ class SendNoteTool : Tool {
     }
 }
 
-/** An example of a card that changes by itself and has a button: a timer, which its button stops by calling the same tool. */
+/** An example of a card that has a button: a timer, which its button stops by calling the same tool. */
 class TimerTool : Tool {
     override val name = "example_timer"
     override val group = ToolGroup("timers", "timers")
@@ -63,7 +63,7 @@ class TimerTool : Tool {
         if (minutes == 0L) ctx.result(this, ResultStatus.OK, "Timer stopped.", card = card(Fact("Stopped")))
         else ctx.result(
             this, ResultStatus.OK, "Timer set.",
-            card = card(Fact("Time's up", endsAtMs = ctx.nowMs + minutes * 60_000), CardAction("Stop", name, obj("minutes" to 0))),
+            card = card(Fact("$minutes minutes"), CardAction("Stop", name, obj("minutes" to 0))),
         )
     }
 }

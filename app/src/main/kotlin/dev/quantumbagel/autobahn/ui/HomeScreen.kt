@@ -92,7 +92,7 @@ fun HomeScreen(
                 DeskHost(
                     container, ui, frame,
                     // While the car display runs the apps, the phone says where they are.
-                    DashboardState(doc, palette, ui.appContext(onPhone = true).copy(elsewhereLabel = destination), motionAllowed = true),
+                    DashboardState(doc, palette, ui.appContext(onPhone = true).copy(elsewhereLabel = destination)),
                     profile, talking, Modifier.fillMaxSize(), onOpenSettings,
                 )
                 if (ui.sheetFor(onCar = false) == null && !talking) Box(Modifier.fillMaxSize().padding(LocalRailEdge.current.room())) {

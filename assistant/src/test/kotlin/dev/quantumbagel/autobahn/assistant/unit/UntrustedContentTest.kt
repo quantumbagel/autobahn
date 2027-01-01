@@ -827,7 +827,7 @@ class UntrustedContentTest {
         use("saved_places")
         use("place_keep", "action" to "forget", "name" to "cafe")
         use("place_keep", "action" to "forget", "name" to "cabin")
-        r.here.here = Here.At(40.0, -83.0, 10.0, 0)
+        r.here.here = Here.At(40.0, -83.0, 0)
         r.weather.towns["town"] = listOf(Spot("$MARK town", 40.0, -83.0))
         r.weather.warnings = listOf(WeatherWarning("$MARK warning", true, null, null))
         use("weather", "place" to "town")
