@@ -40,8 +40,10 @@ enum class SettingsPage {
 sealed interface Route {
     data object Home : Route
 
-    /** The settings list ([page] null) or one page. */
-    data class Settings(val page: SettingsPage? = null) : Route
+    /** The settings list ([page] null) or one page. [from]: where it was opened, if that isn't its parent. */
+    data class Settings(val page: SettingsPage? = null, val from: SettingsPage? = null) : Route {
+        fun open(next: SettingsPage): Settings = Settings(next, page.takeIf { next.parent != null && it != next.parent })
+    }
 
     /**
      * Back from here; null when the activity should finish. [twoPane] says that settings show the list beside the page (a wide
@@ -51,6 +53,7 @@ sealed interface Route {
         Home -> null
         is Settings -> when {
             page == null -> Home
+            from != null -> Settings(from)
             page.parent != null -> Settings(page.parent)
             twoPane -> Home
             else -> Settings()

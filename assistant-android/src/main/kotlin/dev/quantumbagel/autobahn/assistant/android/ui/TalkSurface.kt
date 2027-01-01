@@ -277,9 +277,11 @@ fun reportLine(line: String): String? {
     return if (i < 0) null else line.substring(i + 3).trim().ifEmpty { null }
 }
 
-/** What code saw each action do, without what is on the screen already. */
+/** What didn't work, which the answer may have left out. What did is in the answer; without one, all of it is told here. */
 internal fun extraLines(e: ConversationEntry.Reply): List<String> =
-    e.report.mapNotNull(::reportLine).distinct().filter { it !in e.text && it !in e.seen }
+    e.report.filter { e.text.isBlank() || !WENT_WELL.containsMatchIn(it) }.mapNotNull(::reportLine).distinct().filter { it !in e.text && it !in e.seen }
+
+private val WENT_WELL = Regex("^[^:]*: (ok|committed) - ")
 
 // ------------------------------------------------------------------------------------------------------- words
 

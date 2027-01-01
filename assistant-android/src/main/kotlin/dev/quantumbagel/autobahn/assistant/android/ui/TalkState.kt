@@ -240,7 +240,9 @@ object TalkReducer {
             seen = outcome.executions.filter { it.onlyLooked && (it.result.shown != null || text.isNotBlank()) }.map { it.result.message }.toSet(),
         )
         val instead = outcome.answer?.instead.orEmpty()
-        val cards = outcome.executions.filter { it.result.resultId !in instead }.mapNotNull { shown(it.result) } +
+        // A list of apps that was only a step to something else isn't what they asked to see.
+        val step = outcome.executions.any { it.result.tool != APPS && it.result.status == ResultStatus.OK }
+        val cards = outcome.executions.filter { it.result.resultId !in instead && !(step && it.result.tool == APPS) }.mapNotNull { shown(it.result) } +
                 outcome.answer?.cards.orEmpty().map { ShownCard("", it, verified = true, unverifiedReason = null, choosable = false) }
         // One about the same thing is out of date, in this turn as well.
         val kept = cards.filterIndexed { i, c -> c.card.about == null || cards.drop(i + 1).none { it.card.about == c.card.about } }
@@ -292,6 +294,8 @@ object TalkReducer {
         return NavigationShown.entries.firstOrNull { it.name.equals(wire, ignoreCase = true) }
             ?.takeIf { it != NavigationShown.UNSPECIFIED }
     }
+
+    private const val APPS = "installed_apps"
 
     private val ToolExecution.onlyLooked: Boolean
         get() = result.status == ResultStatus.OK && result.verified && definition?.changed(result) == false

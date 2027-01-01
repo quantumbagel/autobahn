@@ -72,7 +72,7 @@ class TalkCardsTest {
     }
 
     @Test
-    fun aLineAboutALookUpGoesWhereWhatItFoundIsThere() = runTest {
+    fun underAnAnswerStandsOnlyWhatDidntWork() = runTest {
         val r = AssistantRig(
             { 1_000_000L + testScheduler.currentTime }, backgroundScope, provider = ScriptedProvider(
                 listOf(
@@ -87,7 +87,8 @@ class TalkCardsTest {
         settle()
         val reply = talk.state.value.entries.filterIsInstance<ConversationEntry.Reply>().last()
         assertEquals(reply.report.toString(), 3, reply.report.size)
-        assertEquals(reply.report.drop(1).map(::reportLine), extraLines(reply))
+        assertEquals("what worked isn't told twice", listOf("The page couldn't be read. The site didn't answer in time."), extraLines(reply))
+        assertEquals("without an answer all of it is told", 3, extraLines(reply.copy(text = "", seen = emptySet())).size)
     }
 
     @Test

@@ -147,7 +147,7 @@ fun AutobahnApp(container: AppContainer) {
                         ui = ui,
                         container = container,
                         palette = palette,
-                        onOpen = { route = Route.Settings(it) },
+                        onOpen = { route = r.open(it) },
                         onBack = { route = r.back(twoPane) ?: Route.Home },
                         onExit = { route = Route.Home },
                         onTalk = {

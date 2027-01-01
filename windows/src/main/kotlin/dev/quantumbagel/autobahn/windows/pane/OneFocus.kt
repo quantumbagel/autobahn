@@ -5,22 +5,19 @@ import android.app.Activity
 import android.app.ActivityManager
 import android.content.Context
 import android.content.ContextWrapper
-import android.os.Build
 import android.view.MotionEvent
 import android.view.WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE
 
 /**
  * A finger on a key of the keyboard in an app's window is first of all one on Autobahn's own, which takes the focus with it. On Android 13 and 14 the
- * keyboard then closed after every letter; on 15 it stayed, but a letter was lost once; 17 needs none of this. So Autobahn's window takes no focus while an
+ * keyboard then closed after every letter, on 15 a letter was lost once, and on a Samsung tablet with 17 it started anew with taps in Chrome. So Autobahn's window takes no focus while an
  * app has it, and has it back with the next touch on something of its own. The car's display isn't touched through a window. Main thread only.
  */
 object OneFocus {
-    private val needed = Build.VERSION.SDK_INT < Build.VERSION_CODES.CINNAMON_BUN
     private var app: AppPaneView? = null
 
     /** An app's window took a touch-down, and gets the focus. */
     internal fun give(view: AppPaneView) {
-        if (!needed) return
         val activity = activityOf(view.context) ?: return
         app = view
         activity.window.addFlags(FLAG_NOT_FOCUSABLE)

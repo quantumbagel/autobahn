@@ -148,8 +148,8 @@ data class TurnOutcome(
  */
 data class SessionLimits(
     val maxHistoryMessages: Int = 40,
-    val maxToolRounds: Int = 6,
-    val maxToolCallsPerTurn: Int = 12,
+    val maxToolRounds: Int = 12,
+    val maxToolCallsPerTurn: Int = 40,
     val maxAppRounds: Int = 24,
     val maxAppCallsPerTurn: Int = 30,
     val providerTimeoutMs: Long = 60_000,

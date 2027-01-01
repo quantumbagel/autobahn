@@ -6,7 +6,10 @@ What's in each version, for the people who install it. The [README](README.md) t
 
 ## Unreleased
 
-Nothing yet.
+- The keyboard no longer starts over when you tap around in an app on a Samsung tablet with Android 17.
+- You can ask for more at once. "Open 15 apps" used to stop at 11.
+- Answers are shorter. What worked isn't listed again below them, and notes meant for the AI don't show up anymore.
+- Back from "Report a problem" takes you to the page you came from.
 
 ## 0.1.0-rc1 (2026-12-31)
 
