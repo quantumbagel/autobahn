@@ -220,7 +220,7 @@ private fun ColumnScope.Said(edge: EdgeState, place: EdgePlace, at: RectDp, vert
         EdgePlace.TURN -> edge.turn?.let { turn ->
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(2.dp)) {
                 Icon(painterResource(R.drawable.ic_navigation), null, Modifier.size(if (vertical) 18.dp else 14.dp), ink)
-                Words(turn.distance, if (vertical) 22f else 16f, FontWeight.Bold, ink, least = small)
+                Words(turn.distance, if (vertical) 22f else 16f, FontWeight.Bold, ink, least = small / maxOf(1f, font))
             }
             turn.road?.let { Words(it, small, FontWeight.Medium, ink, lines = 2) }
         }
