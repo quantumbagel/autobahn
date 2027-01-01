@@ -154,7 +154,11 @@ class AppPaneView @JvmOverloads constructor(context: Context, attrs: AttributeSe
                 value.insetBottom
             )
             surfaceView.requestLayout()
-            if (value.densityDpi != old.densityDpi) resizeIfOpen()
+            // A new density mostly comes with a new size, which is laid out later in this frame: they go out as one.
+            if (value.densityDpi != old.densityDpi) {
+                removeCallbacks(sendSize)
+                postOnAnimation(sendSize)
+            }
         }
 
     val paneId: Int get() = binding?.paneId ?: -1
@@ -710,7 +714,10 @@ class AppPaneView @JvmOverloads constructor(context: Context, attrs: AttributeSe
         refreshWords()
     }
 
+    private val sendSize = Runnable { resizeIfOpen() }
+
     private fun resizeIfOpen() {
+        removeCallbacks(sendSize)
         val s = session ?: return
         if (!s.isOpened || surface == null || surfaceWidth <= 0) return
         openedDpi = dpi()

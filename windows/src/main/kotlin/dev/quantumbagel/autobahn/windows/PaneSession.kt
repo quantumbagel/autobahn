@@ -11,6 +11,7 @@ import dev.quantumbagel.autobahn.windows.pane.PaneEvent
 import dev.quantumbagel.autobahn.windows.pane.PaneFailure
 import dev.quantumbagel.autobahn.windows.pane.PaneMachine
 import dev.quantumbagel.autobahn.windows.pane.PaneNotice
+import dev.quantumbagel.autobahn.windows.pane.PaneSizes
 import dev.quantumbagel.autobahn.windows.pane.PaneStage
 import dev.quantumbagel.autobahn.windows.pane.PaneState
 import dev.quantumbagel.autobahn.windows.pane.StageRules
@@ -103,6 +104,7 @@ internal class PaneSession(
     private var retriesLeft = host.paneDeadlines.automaticRetries
     private var armedStage: PaneStage? = null
     private var armedToken = 0
+    private var sizes = PaneSizes()
 
     /** The generation the companion sees for the current attempt ([WireGeneration]). */
     val wireGeneration: Int get() = WireGeneration.of(generation, attempt)
@@ -153,6 +155,7 @@ internal class PaneSession(
     /** The owner's surface: the first request, or the display moves to it (a handover, a new surface after suspend). */
     fun useSurface(s: PaneSurface) {
         if (isFinished) return
+        sizes.give(PaneSizes.Size(s.width, s.height, s.dpi))
         if (!opened) {
             opened = true
             if (requestedAt < 0) requestedAt = SystemClock.uptimeMillis()
@@ -172,7 +175,12 @@ internal class PaneSession(
 
     fun resize(width: Int, height: Int, dpi: Int) {
         if (!opened || isFinished) return
-        host.resize(this, width, height, dpi)
+        when (sizes.ask(PaneSizes.Size(width, height, dpi))) {
+            is PaneSizes.Answer.Give -> host.resize(this, width, height, dpi)
+            // Nothing will be said about it by the companion, and the view may wait to hear it.
+            PaneSizes.Answer.HasIt -> owner.onPaneEvent(PaneEvent.Resized(paneId, generation, width, height, dpi))
+            PaneSizes.Answer.Later -> Unit
+        }
     }
 
     fun focus() {
@@ -252,6 +260,7 @@ internal class PaneSession(
     /** A two-way call of attempt [wire] failed with [status]. Calls of an attempt that was replaced are ignored. */
     fun callFailed(op: String, status: Int, wire: Int) {
         if (wire != wireGeneration || status == Wire.ERR_STALE) return
+        if (op == "resize" || op == "resume") sizes.failed()
         if (op == "open" || op == "resume") fail("$op: ${Wire.statusName(status)}", PaneFailure.REQUEST_FAILED)
     }
 
@@ -273,9 +282,11 @@ internal class PaneSession(
                     )
                 )
                 asks(machine.asksFirst)
+                if (!data.getBoolean(Wire.KEY_SETTLING, false)) sizes.settled()?.let { resize(it.width, it.height, it.dpi) }
             }
 
             Wire.EV_RESIZED -> {
+                sizes.begun()
                 owner.onPaneEvent(
                     PaneEvent.Resized(
                         paneId,
@@ -292,6 +303,7 @@ internal class PaneSession(
 
             Wire.EV_SUSPENDED -> emit(machine.suspended())
             Wire.EV_RESUMED -> {
+                sizes.begun()
                 emit(machine.resumed())
                 if (data.getBoolean(Wire.KEY_SETTLING, false)) emit(machine.resizing())
             }
@@ -411,6 +423,7 @@ internal class PaneSession(
                 opened = false
                 lastTop = null
                 machine = PaneMachine(paneId, generation, target.packageName)
+                sizes = PaneSizes()
                 emit(machine.start())
                 owner.currentSurface()?.let { useSurface(it) }
             }

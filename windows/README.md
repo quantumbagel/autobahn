@@ -88,6 +88,8 @@ About touch:
   input service first. Each of those calls holds up all input for a moment. Don't make them more often.
 - While a window changes its size, a new touch is refused and never kept for later. All windows share one line to the
   companion, so waiting for one would hold up the others.
+- A window gets one size at a time (`PaneSizes`). Android makes a transition of each change, and when several piled up,
+  they ran into its 2 s timeout one after another. While one settles, we remember only the latest size asked for.
 - If a touch didn't arrive, `PaneNotice.InputDeclined` tells you why.
 - On Android 13 and 14 the keyboard closed after every letter, because touching a key also gave Autobahn's window the
   focus. `OneFocus` prevents that. An activity that shows panes must pass its touches through `OneFocus.touch`.
