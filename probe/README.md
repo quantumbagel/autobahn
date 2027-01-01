@@ -1,25 +1,19 @@
 <!-- SPDX-License-Identifier: GPL-3.0-or-later -->
 
-# `:probe` — a separate app for device tests
+# `:probe`: an app to test with
 
-The probe gives [`:windows`](../windows/README.md) and [`:app`](../app/README.md) a known target outside their own
-process. Tests can check which window received a tap or survived a resize without sending input to someone's real apps.
-The probe builds its own APK and isn't part of Autobahn's release APK.
+The probe is a small app of its own that the device tests open inside Autobahn. It writes down what happens to it:
+which window got a tap, or whether it survived a resize. That way no test has to press buttons in your real apps. It
+isn't part of Autobahn's APK.
 
-## Where to look
+In [its package](src/main/kotlin/dev/quantumbagel/autobahn/probe/), `EmbeddableActivity` handles size changes itself.
+`PlainActivity` doesn't, so Android may recreate it. Otherwise they're the same, which lets a test compare the two.
+`ProbeStateProvider` hands the tests what was seen, and `NotificationFixture.kt` posts notifications for them.
 
-The [main manifest](src/main/AndroidManifest.xml) defines the activity variants and access rules. In the
-[probe package](src/main/kotlin/dev/quantumbagel/autobahn/probe/):
+```sh
+./gradlew :probe:assembleDebug    # probe/build/outputs/apk/debug/probe-debug.apk
+```
 
-- `EmbeddableActivity` opts into embedding and handles size changes. `PlainActivity` doesn't opt in and can be
-  recreated on resize. Both use `ProbeActivityBase` and `ProbePanel`, so tests can compare the same UI.
-- `ProbeStateStore` records observations and `ProbeStateProvider` exposes them. The provider requires the signature-level
-  `CONTROL` permission.
-- `NotificationFixture.kt` supplies test notifications; the [debug manifest](src/debug/AndroidManifest.xml) declares the
-  notification permission and a private thread activity. Labels and fixture text live in [res/values](src/main/res/values/).
-
-## Build
-
-Run `./gradlew :probe:assembleDebug` from the repository root. The APK is `probe/build/outputs/apk/debug/probe-debug.apk`.
-For device tests, follow the relevant suite in [tools/check.sh](../tools/check.sh). Install the probe before clients
-that need `CONTROL` and build them with the same signing key.
+Install the probe before the test APKs, and sign them all with the same key. The tests read its state with a
+permission that Android only gives to apps with the same signature. The header of [tools/check.sh](../tools/check.sh)
+has the whole order.

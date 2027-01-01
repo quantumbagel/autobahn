@@ -1,119 +1,71 @@
 <!-- SPDX-License-Identifier: GPL-3.0-or-later -->
 
-# `:core`: screen layout, windows and edits
+# `:core`: what's on screen
 
-Pure Kotlin/JVM, with no Android imports. The renderer, the car link and the assistant use it to decide _what_ is on screen and _whether_ a
-change may happen. Run its tests with `./gradlew --offline :core:test`. [What has been tested](../docs/TESTED.md) is tracked in one place.
+Core knows which windows are open, where each one goes, and whether a change may happen. It draws nothing. The phone,
+the car display and the assistant all ask it, so they always agree. It's plain Kotlin without any Android, so you can
+test all of it on your computer.
 
-## Packages
+## Start here
 
-Follow an edit from `edit/` to `geometry/` and `store/` in [the main package](src/main/kotlin/dev/quantumbagel/autobahn/core/).
-[src/testFixtures/](src/testFixtures/) has the check that allows every app and `TestTiles`, windows for tests that need no app.
+In [the main package](src/main/kotlin/dev/quantumbagel/autobahn/core/):
 
-| Package | What it does |
-| --- | --- |
-| `screen` | `ScreenDocument`: the versioned JSON document (schema 1). `ScreenRules` checks it, `ScreenCodec` reads and writes it. Panes have ids independent of their place. |
-| `geometry` | `LayoutSolver` turns a document and a `DisplayProfile` into rectangles in dp and px, and answers what is under a pixel. `FitValidator` says in words what doesn't fit. |
-| `arrange` | `Arranger`: how windows stand together, where a line can rest, where a new one goes. `SetPlans` turns that into edits. |
-| `edit` | `ScreenEditor`, the one edit path. `DisplayScreens` has one per display. `WindowRoom` makes room for a new window. |
-| `store` | `FileScreenStore`: saved revisions, atomic writes, recovery. |
-| `compat` | `CompatProfiles`: quirks per app as data, applied only by the solver. |
-| `pane` | `PaneRuntime`: the state of each window at run time. |
-| `tile` | Windows Autobahn draws itself. The app has one, the notice of a safe start. |
-| `importer` | Which apps are installed, asked through an interface the app answers. |
-| `headless` | `HeadlessDashboard`: a pixel tap to a rail item or a window, on the same path as the renderer and the car link. |
+- `edit/ScreenEditor.kt` is the one way to change a screen. Read its class comment first.
+- `screen/ScreenDocument.kt` is what gets changed: a versioned JSON document with the windows, the sets and the edge.
+- `geometry/LayoutSolver.kt` turns that document and a display into rectangles, and says what's under a finger.
+- `arrange/Arranger.kt` knows how windows stand together and where the line between them can rest. `SetPlans.kt` turns
+  its answers into edits.
+- `store/FileScreenStore.kt` keeps it all on disk.
 
-## The edit pipeline (`edit.ScreenEditor.submit`)
+## How an edit goes through
 
-Every change from touch, voice or automation is an `EditRequest(requestId, source, baseRevision, op)`. The stages run in this order,
-and the first failure returns `EditResult.Rejected(stage, reason, problems)`.
+Someone drags a line, says "put Music next to Maps", or an automation fires. Each becomes an `EditRequest` with an id
+of its own, its source, one operation and the revision it was made for. `ScreenEditor.submit` then asks, in this
+order:
 
-1. **REQUEST**: plan the op on the live document. Fails for an unknown window, or when there's nothing to undo. If the base revision
-   is stale, the failure is **REVISION** instead, since the caller was looking at another screen.
-2. **CAPABILITY**: every window the edit adds must pass `CapabilityCheck`, and tiles must be registered. The default,
-   `OWN_CONTENT_ONLY`, refuses all apps; `:app` passes its own check, and `NoAllowAllGateInMainTest` reads every module's `src/main` and fails
-   if it finds one that allows everything. Edits that bring whole windows back (`EditOp.keepsMissingApps`) keep the
-   windows of apps that can't run here now, and the host shows why.
-3. **FIT**: `ScreenRules` and `FitValidator` on every display in `fitProfiles`. Only problems the live screen doesn't already have
-   reject the edit, so a screen that stopped fitting a smaller car can be repaired step by step.
-4. **REVISION**: `baseRevision` must equal the live revision. Edits are never merged.
-5. **EXECUTION**: one store transaction.
-6. **Observed outcome**: the windows in `Committed.affectedPanes` must appear. The host calls `report(requestId, pane, observation)`, and
-   `awaitOutcome(requestId)` returns `AllAppeared` or `PaneFailed` with each window and why. One nobody reports fails after 15 s. `retry()` waits
-   for a window again. A later edit that replaces or closes one ends the wait for it.
+1. Can the operation be planned on the screen as it is now?
+2. Can this phone show what it adds? That's `CapabilityCheck`. The default refuses every app, and `:app` passes the
+   real one.
+3. Does it fit on the display?
+4. Is the revision still the current one? We never merge edits.
 
-**A completed request id never runs twice.** The editor remembers the last 256 ids, and across a restart those whose revision is still in the
-history (50). A rejected request did nothing, so after a restart it is judged again.
+If all four say yes, it's saved in one step and `liveDocument` has the new screen. Otherwise you get
+`EditResult.Rejected` with the stage and a reason in words.
 
-**Undo** writes a new revision with the head's undo target, up to **20** steps back. Undoing an Undo steps further back, it isn't Redo; use
-`RestoreRevision(previousRevision)` to reverse one. Going to another set is no step.
+Saved doesn't mean it worked. The app still has to appear, so whoever draws the windows calls `report`, and
+`awaitOutcome` tells you whether they all came up. A window that nobody reports counts as failed after 15 seconds.
 
-**Following the screen.** Don't republish after an edit: collect `liveDocument`, a `StateFlow` that has every accepted edit once, whoever made
-it, after it is applied. Use the editor from one thread.
+## Sets and displays
 
-## Room for a new window (`edit.WindowRoom`)
+Windows that stand together are a set. An app exists once: it has the same `PaneId` in every set, and closing it
+closes it everywhere. Opening an app that's in another set takes you there, unless you asked for it beside something
+here.
 
-`AddPane` puts the window where you asked if it fits. Otherwise it uses any place that fits on all displays that show the arrangement. The
-neighbors shrink, but never below their minimum. If displays of different shapes share an arrangement and no place fits them all, each shape gets
-its own. An empty window gets room for any content where possible. A window asked for beside a specific one is never put elsewhere. If there's
-truly no room, the edit is refused with the display and the window to close.
+The phone and each car have an editor, a history and an Undo of their own (`DisplayScreens`), so plugging in a car
+leaves the phone as it was. Only the theme is shared. A document can hold a different arrangement for upright, small
+and wide displays. Leave choosing between them to `LayoutSolver`, or drawing and touch will disagree.
 
-## A layout per display (`edit.DisplayScreens`)
+## Test it
 
-One editor for the phone and one per connected car, so connecting and disconnecting a car leaves the phone's layout as it was.
+```sh
+./gradlew :core:test
+```
 
-- **Per display:** the sets, the rail's edge, full screen, history and Undo.
-- **Shared, in the phone's store:** the theme, which is changed by the phone's editor only.
-- **Files:** the phone has `screens.json`, and each car its own store under `cars/<digest>/`.
+`ArrangerTest` and `SetsTest` are the ones to read for window behavior. `NoAllowAllGateInMainTest` reads every
+module's `src/main` and fails if somebody lets all apps through "for testing".
 
-## Sets (`screen.AppSets`, `arrange.Arranger`)
+## Things to know before you change it
 
-A document holds several sets of windows. `ScreenDocument.layout` is the one on screen and `sets` has the others, which was there before, and the
-apps that rest in none.
+- The editor isn't thread-safe. Call it from one thread. You can collect its flows from anywhere.
+- Every edit needs a new request id. Send an old one again and you get the old answer, and nothing happens.
+- Don't redraw by hand after an edit. Collect `liveDocument`, which has every accepted edit once, whoever made it.
+- The fit check only refuses problems that are new. That's on purpose: a screen that no longer fits a smaller car can
+  be repaired step by step.
+- Undoing an Undo goes one step further back. To reverse one, use `RestoreRevision` with the result's
+  `previousRevision`.
+- A window only takes input once it has drawn a real frame and we know it's the right app. `PaneRuntime` counts
+  attempts as generations and ignores callbacks from an older one.
+- A saved file that can't be read is moved aside and never deleted. One from a newer version of Autobahn is refused.
+- JSON can't hold comments, so each JSON resource needs a `<file>.license` next to it.
 
-- **An app is one app.** It has the same `PaneId` in every set (`paneIdFor`), and a set only remembers where it stands. `AddPane` for an app that
-  is in another set goes to that set, unless it is asked for beside something here. `ClosePane` and `CloseApp` close it everywhere.
-- **`SetPlans`** turns a document into what `Arranger` works on, and a tap on an app into an edit. Home, the assistant and automations use it,
-  with one `SetMemory` per display for what the document doesn't keep.
-- **`Arranger`** is the one place that knows how windows stand. It is pure, for one display, and knows nothing of documents.
-- **`forDisplay`** gives another display the sets that have room there.
-
-## Display shapes and the rail
-
-`DisplayProfile.shape` is `PORTRAIT` (taller than wide), else `WIDE` (960 dp or more) or `COMPACT_LANDSCAPE`. Only `LayoutSolver` resolves the
-arrangement and the rail's edge from it, so drawing, hit-testing, fit and planning agree.
-
-- **Arrangement:** portrait shows `portrait ?: compact ?: wide`, compact landscape `compact ?: wide`. An edit changes the one that is shown.
-- **Rail:** with `RailConfig.autoDock` it is on the driver's side on landscape and at the bottom on portrait, else at `dock` on every display.
-- **Rail slots:** status is the first, Back and Home the last two. Status belongs to the host and hit-tests as `RailBackground`.
-
-## States of a window (`pane.PaneRuntime`)
-
-`REQUESTED → ATTACHED → VISIBLE` (a real frame) `→ INTERACTIVE` (a frame and the verified app), plus `FAILED` (an error, the wrong app, or three
-times closed by itself in 5 minutes) and `CLOSED`. Every `request()` starts a new `Generation`, and callbacks for any other are ignored and
-counted. Input needs an `InputPermit.Granted`, issued only while interactive. At most one window has keyboard focus.
-
-## Limits
-
-| Limit | Value | Defined in |
-| --- | --- | --- |
-| Windows per layout | 4; on a large display as many apps as fit, up to 8 | `DisplayProfile.maxWindows` |
-| Large display | no side under 600 dp, one of 960 dp or more | `DisplayProfile.isLarge` |
-| Depth of splits / sets / resting apps | 3 / 16 / 12 | `ScreenLimits` |
-| Same app package | once per set | `ScreenRules` |
-| App window | at least 280 × 200 dp | `PaneMinimums.APP` |
-| Rail | 112 dp at a side, 72 dp along the top or bottom; targets 64 to 80 dp | `LayoutSolver`, `PaneMinimums.TOUCH_TARGET_DP` |
-| Undo steps / kept revisions | 20 / 50 | `StoreRules` |
-| Wait for a window | 15 s | `ScreenEditor.OUTCOME_TIMEOUT_MILLIS` |
-| Text / icon scale | 1.0 to 1.5 / 0.75 to 1.5 | `ScreenLimits` |
-
-## Storage
-
-`FileScreenStore.open(dir, clock, default)` keeps one `screens.json` (format 1) with the history. A commit writes
-`screens.json.tmp`, forces it to disk, copies the old file to `screens.json.bak` and renames atomically. If the main file can't be read, it's moved to
-`screens.json.corrupt-<millis>`, never deleted, and the backup or the default is used; `loadReport` says so. Unknown fields are ignored, such as the saved layouts of files
-from before 31 December 2026, and a file from a newer schema is refused.
-
-`DefaultScreens.empty()`, one empty window and an automatic rail, is what a new installation and Reset show.
-
-JSON can't carry comments, so each JSON resource has a REUSE-style `<file>.license` beside it.
+The limits are in `ScreenLimits`, `StoreRules` and `PaneMinimums`.
