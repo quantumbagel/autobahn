@@ -2,157 +2,110 @@
 
 # Contributing
 
-Autobahn is GPL-3.0-or-later. By contributing you agree your work may be distributed under those terms. Start with the
-[README](README.md) (prerequisites, status) and [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) (who owns what).
+Thanks for helping! You can do that without writing code: [try Autobahn in your
+car](docs/DEVICE_CHECKS.md#an-hour-with-a-car) and tell us how it went.
+
+If you do want to write code, set up the [build](README.md#build-it) and read [how the modules fit
+together](docs/ARCHITECTURE.md). For anything bigger than a fix, open an issue first so we can talk about it. Autobahn
+is GPL-3.0-or-later, and by contributing you agree that your work may be distributed under those terms.
 
 ## Build and check
 
 ```sh
-./gradlew :app:assembleDebug          # debug APK
-./gradlew :core:test                  # one module; the JVM modules are :core :vehicle :link :headunit-sim :assistant
-./gradlew :car:testDebugUnitTest      # Android unit tests also run on the JVM (:app, :assistant-android, :windows likewise)
-tools/check.sh                        # everything, then the secret scan
-tools/check.sh --offline              # same, from the local Gradle cache
+./gradlew :core:test                  # one plain Kotlin module: :core :vehicle :link :headunit-sim :assistant
+./gradlew :app:testDebugUnitTest      # one Android module, without a device: :app :car :assistant-android :windows
+tools/check.sh                        # everything
 ```
 
-Run the smallest relevant check while you work, and `tools/check.sh` before you commit anything that crosses modules. It
-runs:
+Run the tests of the module you're changing while you work, and `tools/check.sh` before you commit something that
+touches several. It runs all the unit tests, lint and builds, then checks the release APK, the documentation links and
+that no secret slipped in. GitHub runs the same script on every pull request.
 
-- all JVM tests, and the Android unit tests of `:app :car :assistant-android :windows`
-- lint for every Android module; unused `:app` resources fail debug lint
-- debug assembly of `:app` and `:probe`, and release assembly of `:app`, `:car`, `:assistant-android` and `:windows`
-- the API level check on both `:app` APKs, and `tools/release.py --verify` on the unsigned release APK
-- the tooling tests, the local documentation links, and `tools/secret-scan.py --all` over tracked and non-ignored
-  untracked files
+If a check fails, please fix the cause. Don't skip a task, add a lint baseline or suppress a warning to get past it.
+Two checks can surprise you:
 
-Don't weaken it to get green: no skipped tasks, lint baselines or suppressions, and no `--continue` hiding a failure.
+- `tools/api-level-check.py` reads the compiled app and complains about Android calls that are newer than our minimum
+  version. Lint can't see those in the plain Kotlin modules. Only add a call to `tools/api-level-allowlist.txt` if the
+  code really checks `SDK_INT` first.
+- `tools/release.py --verify` fails if the app exports a component that isn't in `tools/release-exported.txt`. If you
+  add one, explain it in [Privacy and security](docs/PRIVACY_AND_SECURITY.md#what-other-apps-can-reach).
 
-**API levels.** Lint's `NewApi` never inspects the plain Kotlin/JVM modules, but their classes ship in the APK. So
-`tools/api-level-check.py` reads the compiled DEX (after D8's desugaring) and fails on any platform API that is newer than
-minSdk or absent from Android, unless `tools/api-level-allowlist.txt` lists it with its `SDK_INT` guard. Run it alone with
-`python3 tools/api-level-check.py` (`--self-test` needs no build). Fix findings in the source. Only allowlist a call after
-you've read the code and seen the guard.
+### Tests on a device
 
-**Release contents.** The release APK can't contain any developer, bench, simulator or probe class, and must export
-exactly what is in `tools/release-exported.txt`. If you change that list, explain why in
-[docs/PRIVACY_AND_SECURITY.md](docs/PRIVACY_AND_SECURITY.md). Signed releases are covered in
-[docs/RELEASE.md](docs/RELEASE.md).
+These aren't part of `tools/check.sh`, and some of them clear Autobahn's data. The top of
+[tools/check.sh](tools/check.sh) has the commands, the order and what to watch out for, so read it first. Use
+`am instrument` as shown there and not `connectedDebugAndroidTest`, which deletes the results.
 
-**Test counts.** To count tests for a status document, force them to rerun (`./gradlew --offline <the test tasks of
-tools/check.sh> --rerun-tasks`) and count the `<testcase` entries in each module's `build/test-results/` XML.
+## Code
 
-### Instrumented tests
+- `:core`, `:vehicle`, `:link`, `:assistant` and `:headunit-sim` don't know Android. Keep it that way, so their tests
+  run anywhere. If two modules have to meet, write a small adapter in the one that sees both.
+- Every change to windows goes through `ScreenEditor.submit` in `:core`, whether it came from a finger, a voice or an
+  automation.
+- We prefer a few tests that run the whole product over many that check one class.
+  [ProductTest](app/src/testDebug/kotlin/dev/quantumbagel/autobahn/ProductTest.kt) is a good place to start. Write a
+  narrow test for security, hostile input or files that somebody could lose.
+- Tests use made-up data and a clock they control. Never put real accounts, keys or positions in one.
+- Code that exists for tests belongs in `src/test`, `src/debug` or `src/androidTest`. Nothing in `src/main` may skip a
+  permission, a question or a check.
+- If you change what a module does, update its README in the same commit. If you remove something, take its strings
+  and images with it.
 
-These need an emulator or a device, so `tools/check.sh` doesn't run them and their results are recorded separately. Its
-header has the full commands and order for each module. In short: build the test APK, install it with `-t` (never `-g`), and
-run `adb shell am instrument -w -r <package>.test/androidx.test.runner.AndroidJUnitRunner`. Don't use
-`connectedDebugAndroidTest`: Gradle uninstalls the test package when it finishes, and the result files go with it.
+Text that people read should sound like you'd say it to a friend. [AGENTS.md](AGENTS.md#write-like-a-person) has a few
+rules for that, and [Design](docs/DESIGN.md#words) has the words we use in the app.
 
-Autobahn doesn't open Home without the companion, so start it before the `:windows` and `:app` suites, as the adb shell
-user:
+## Where things are written down
 
-```sh
-adb shell pm path dev.quantumbagel.autobahn.windows.test     # or dev.quantumbagel.autobahn for :app; drop "package:"
-adb shell CLASSPATH=<that path> app_process / dev.quantumbagel.autobahn.windows.companion.CompanionMain
-```
+- [DECISIONS.md](DECISIONS.md) has what we decided and why, and the open questions. Code comments cite the numbers of
+  those questions, so keep them.
+- [docs/TESTED.md](docs/TESTED.md) has what has been tested and where. [STATUS.md](STATUS.md) sums that up for people
+  who want to use Autobahn. Don't make it sound better than it is.
+- [CHANGELOG.md](CHANGELOG.md) gets a line under **Unreleased** if people who install Autobahn will notice your
+  change.
 
-It runs until the device restarts or that package is reinstalled. Stop it with the app's Turn off or
-`adb shell pkill autobahn-appwin`. Some classes need it **not** running: `A_ModeOffTest` and `M_FirstPaneAfterConnectTest` in
-`:windows`, `S1a_FirstLaunchBlockedTest` and `S5a_AppWindowsOffTest` in `:app`.
-
-On a fresh emulator, dismiss Android's **Viewing full screen** tutorial when Home opens. It can make the Talk test report `com.android.systemui` as the foreground app.
-
-Don't run `adb shell am force-stop` during an instrumented test; it ends the run. Past runs and their commands are under
-`docs/evidence/` (`car-link/`, `windows/`, `app/`). None changed a permission or setting through adb unless its README says
-so.
-
-## Code rules
-
-- Keep logic testable on the JVM. `:core`, `:vehicle`, `:link` and `:assistant` can't see Android; keep it that way.
-- Keep each feature in one module. Don’t bypass `:core`'s edit pipeline or
-  `:vehicle`'s driving policy. Where two modules meet, write an adapter in the module that sees both.
-- Prefer a few tests that run the product end to end over many that check one class. `ProductTest` in `:app` is the place to
-  start: the real Home, layouts on disk, assistant, automations and car link, with a simulated car. Write a narrow test only
-  for security, hostile input, or files a user could lose.
-- Tests use injected clocks, synthetic sessions and fixtures, never real time, accounts, keys or positions.
-- Follow the [driving policy](DECISIONS.md#driving-state) and [App windows requirement](DECISIONS.md#app-windows).
-  Keep the checks of what can be shown and what fits, app permissions, opt-ins and confirmations in place. Don’t add an
-  “allow all for testing” path to a `main` source set. Test-only code lives in `src/test`, `src/debug` or `src/androidTest`.
-- When you change what a module does, update its README in the same commit.
-
-## Repository hygiene
-
-- Record project decisions **only in [DECISIONS.md](DECISIONS.md)**, with the reason, the date if known and what changed.
-  Unsettled ones go under [open questions](DECISIONS.md#open-questions). Keep their numbers when you resolve them.
-- What has been tested, and where, goes **only in [docs/TESTED.md](docs/TESTED.md)**. [STATUS.md](STATUS.md) sums it up for people who want to use Autobahn: update it from there, and never make it better than it is. Module READMEs explain how the code works
-  and link to decisions instead of repeating them. Run `python3 tools/check-docs.py` after changing links.
-- When you remove superseded code, remove its unused resources too. Keep experiments and fixtures out of production source
-  sets.
-- Put routine logs and drafts in `.scratch/`. Keep evidence for distinct observations, regressions and reproducible
-  benchmarks. Never edit raw output to match newer names or behavior; [docs/evidence](docs/evidence/README.md) describes the
-  one exception.
+Run `python3 tools/check-docs.py` after you've changed links. Logs and drafts go into `.scratch/`, which Git ignores.
 
 ## License headers
 
-Every original source file carries `SPDX-License-Identifier: GPL-3.0-or-later` as its first comment:
+Every source file of ours starts with `SPDX-License-Identifier: GPL-3.0-or-later` in a comment. In shell and Python
+scripts it comes after the shebang, in XML after the declaration, and in Markdown on the first line as
+`<!-- SPDX-License-Identifier: GPL-3.0-or-later -->`. A file that can't hold comments, such as JSON, gets a
+`<file>.license` next to it with the identifier and a line about what the file is.
 
-- Kotlin, Java, Gradle `.kts`: `// SPDX-License-Identifier: GPL-3.0-or-later`
-- Shell and Python (after the shebang): `# SPDX-License-Identifier: GPL-3.0-or-later`
-- Markdown: `<!-- SPDX-License-Identifier: GPL-3.0-or-later -->` on the first line
-- XML: the same HTML comment, after the XML declaration
-- JSON and other formats that cannot hold comments: a sidecar `<file>.license` containing the identifier and a line
-  saying what the file is (for fixtures, that they are synthetic)
-
-Don't add a header to third-party material, and don't relicense it.
+Don't add the header to other people's files, and don't relicense them.
 
 ## Using other projects
 
-Don't copy code from any third-party protocol implementation, including AARE and the public projects named in
-[link/PROVENANCE.md](link/PROVENANCE.md), and don't transliterate it line by line. If you re-derive behavior, numbers or test
-cases from a source, record it in the module's `PROVENANCE.md`: what you took, where from, what is Autobahn's own, and what
-is still uncertain. If you're not sure of a source's license, say so there.
+Don't copy or transliterate code from any other implementation of the car protocol, including AARE and the projects
+named in [link/PROVENANCE.md](link/PROVENANCE.md). If you take a number, a behavior or a test case from somewhere,
+write down in the module's `PROVENANCE.md` what it is, where it's from and what you aren't sure about.
 
-A new dependency, font or asset needs a license you can name. Add it to [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) in
-the same commit, and to `app/src/main/assets/licenses/` if it ships in the APK (the release check fails without it). If you're unsure of the license, ask before adding it.
+A new library, font or image needs a license you can name. Add it to [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)
+in the same commit, and to `app/src/main/assets/licenses/` if it ends up in the app. If you aren't sure about the
+license, ask first.
 
 ## Recording a test on a device
 
-Put the raw output under `docs/evidence/<topic>/<device>-<api>-<yyyymmdd>/` with a short `README.md`: the device, the exact
-commands, the results and anything adb changed on the device. Keep raw output as the device wrote it. Never record credentials
-or device identifiers. Then update the tables in [docs/TESTED.md](docs/TESTED.md) and [STATUS.md](STATUS.md), and say "simulated car" when it wasn't a real
-one.
+Write down the device, the Android version, the commit, what you did and what happened, and put the result into
+[docs/TESTED.md](docs/TESTED.md). Say "simulated car" when it wasn't a real one. If you keep raw output, don't edit it
+afterwards. Leave out names, keys, serial numbers, addresses and screenshots of other people's apps.
 
-## Branches and pull requests
+## Commits and pull requests
 
-- `main` should always build and pass `tools/check.sh`. Work on a short-lived branch and open a pull request.
-- GitHub runs `tools/check.sh` on every pull request and on `main`. Merge once it passes.
-- Pull requests are squashed into one commit, so write the title like a commit message.
-- If people who install Autobahn will notice the change, add a line under **Unreleased** in [CHANGELOG.md](CHANGELOG.md).
-  Until 0.1.0 is out, that section says what Autobahn does, on one page: correct it there, and don't tell what was different before.
+- Work on a short-lived branch and open a pull request. `main` should always build. We squash a pull request into one
+  commit, so write its title like a commit message.
+- Keep commits small, with one plain line such as "Add ..." or "Fix ...". No trailers, co-author lines or tool names.
+- Stage files by name and look at `git diff --cached` before you commit, so nothing unrelated comes along. Then run
+  `python3 tools/secret-scan.py --staged`.
+- Never commit keys, tokens, certificates, real positions, conversations, personal notifications, or pictures and
+  recordings of other companies' apps.
+- Don't rewrite commits that have been pushed, and leave changes alone that aren't yours.
 
 ## Versions
 
-Versions are `MAJOR.MINOR.PATCH`, tagged `vMAJOR.MINOR.PATCH` on `main`. Until 1.0.0:
+Versions are `MAJOR.MINOR.PATCH`. Until 1.0.0, a new minor version (0.1.0 to 0.2.0) brings features or changes how
+your setup behaves, and a patch (0.1.0 to 0.1.1) only fixes things. From 1.0.0 on, a new major version means that you
+have to do something after the update, such as setting up again.
 
-- **Minor** (0.1.0 to 0.2.0): new features, or anything that changes how existing setups behave.
-- **Patch** (0.1.0 to 0.1.1): fixes only.
-
-A release candidate, such as 0.1.0-rc1, is what would become that version if nobody finds a reason against it. It's published as a
-pre-release, and updates to the finished version like any other.
-
-From 1.0.0, a major version means an update needs something from the user, such as setting up again. Development
-builds call themselves `dev`. [docs/RELEASE.md](docs/RELEASE.md) has the release steps.
-
-## Commits
-
-- Keep commits small: one logical step each, with the relevant tests passing.
-- A plain imperative one-line message ("Add ...", "Document ...", "Fix ..."). No trailers, no co-author lines, no tool
-  names.
-- Stage explicit paths, never `git add -A` or `git add .`. Review `git diff --cached --stat` and the staged diff, and
-  commit with the same pathspecs (`git commit -m "..." -- <paths>`), so unrelated working-tree changes stay untouched.
-- Run `python3 tools/secret-scan.py --staged` before every commit.
-- Never commit credentials, keys, tokens, certificates, real positions, transcripts, personal notifications or account
-  information, or screenshots, frames or recordings of third-party apps. Examples use synthetic data. Simulated
-  positions only.
-- Don't amend or rewrite commits that have been pushed.
-- Don't stash, revert or commit changes you didn't make. If they're in your way, ask whoever made them.
+A release candidate such as 0.1.0-rc1 becomes that version if nobody finds a reason against it. Builds that you make
+yourself are called `dev`. [docs/RELEASE.md](docs/RELEASE.md) has the steps for a release.

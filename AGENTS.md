@@ -2,7 +2,7 @@
 
 # Working on Autobahn
 
-This guide applies to the whole repository. Start with the [module index](README.md#modules), then read the owning
+This guide applies to the whole repository. Start with the [module index](docs/ARCHITECTURE.md#modules), then read the owning
 module's README and the relevant sections of [CONTRIBUTING.md](CONTRIBUTING.md). Check [DECISIONS.md](DECISIONS.md)
 before changing product behavior or module boundaries.
 
@@ -64,7 +64,7 @@ Run commands from the repository root. See [prerequisites](README.md#prerequisit
 
 ## Keep the repository safe
 
-- Preserve unrelated work. Don't stage or commit unless asked. Follow the [commit rules](CONTRIBUTING.md#commits).
+- Preserve unrelated work. Don't stage or commit unless asked. Follow the [commit rules](CONTRIBUTING.md#commits-and-pull-requests).
 - Follow the [license header](CONTRIBUTING.md#license-headers) and [provenance rules](CONTRIBUTING.md#using-other-projects).
   Never commit secrets, personal data or captures of third-party apps. Put routine logs and drafts in `.scratch/`.
 - Update the owning README when behavior changes. Record decisions in [DECISIONS.md](DECISIONS.md), test status in

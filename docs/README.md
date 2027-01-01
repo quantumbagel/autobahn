@@ -1,25 +1,22 @@
 <!-- SPDX-License-Identifier: GPL-3.0-or-later -->
 
-# Autobahn documentation
+# Documentation
 
-Start with the [build and setup guide](../README.md) to run Autobahn. For code, the [module index](../README.md#modules)
-links to each module's README. This directory covers work that spans modules.
+If you want to use Autobahn:
 
-## Understand or change a feature
+- [Install it and try it out](../README.md)
+- [Privacy and security](PRIVACY_AND_SECURITY.md): what leaves your phone, and what the App windows helper may do
+- [Compatibility](COMPATIBILITY.md): which apps work in a window
 
-- [Architecture](ARCHITECTURE.md): dependencies, ownership, the edit path and how the car session works.
-- [Design](DESIGN.md): how the interface looks and speaks to the user.
-- [An assistant tool](../assistant/README.md#adding-a-tool) is a class and its registration, and [a car reading](../vehicle/README.md#adding-a-signal) a descriptor.
-- [Privacy and security](PRIVACY_AND_SECURITY.md): permissions, stored data, network access and the App windows trust model.
-- [Compatibility](COMPATIBILITY.md): Android window-hosting constraints and app-specific behavior.
+If you want to test it:
 
-## Verify or release a build
+- [Device checks](DEVICE_CHECKS.md): what to try on a tablet, a phone or in a car
+- [What's been tested](TESTED.md)
 
-- [Device checks](DEVICE_CHECKS.md) begins with an hour with a tablet and an hour with a car. [TESTED.md](TESTED.md) records what actually ran and where, and [STATUS.md](../STATUS.md) sums it up.
-- [evidence/](evidence/README.md) holds the individual run notes and raw observations behind those summaries.
-- [Release](RELEASE.md) covers preparing, checking and signing a release.
+If you want to change it:
 
-The two SVGs are the [Autobahn mark](autobahn.svg) and the [wordmark](autobahn-wordmark.svg) used in the root README.
-
-Keep decisions in [DECISIONS.md](../DECISIONS.md), outstanding work in [STATUS.md](../STATUS.md) and user-visible
-changes in [CHANGELOG.md](../CHANGELOG.md). After editing Markdown, run `python3 tools/check-docs.py` from the root.
+- [How the code fits together](ARCHITECTURE.md)
+- [Design](DESIGN.md): how screens look, behave and word things
+- Adding [an assistant tool](../assistant/README.md#adding-a-tool) or [a car
+  reading](../vehicle/README.md#adding-a-signal)
+- [Making a release](RELEASE.md)

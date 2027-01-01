@@ -2,12 +2,8 @@
 
 # GitHub Actions
 
-[check.yml](check.yml) runs on pull requests and pushes to `main`. A newer run for the same Git ref cancels the older
-one. The job has read-only access to repository contents.
+[check.yml](check.yml) runs `tools/check.sh` on every pull request and on `main`, the same script you run yourself. If
+you want to change what's checked, change [the script](../../tools/check.sh). Tests that need a device don't run here.
 
-The runner sets up Java and the Android SDK, then calls [the same checks as a local build](../../tools/README.md).
-Change the checks in [`tools/check.sh`](../../tools/check.sh); change runner setup and report handling here.
-Instrumented tests don't run in this workflow.
-
-If the job fails, look for the `reports` artifact on the run. It collects `*/build/reports/` and expires after seven
-days. To reproduce the checks locally, run `tools/check.sh` from the [repository root](../../README.md#build-and-test).
+If a run fails, download `reports` at the bottom of its page. It's there for seven days. To see the failure on your
+own computer, run `tools/check.sh` from the [root of the repository](../../README.md#build-it).

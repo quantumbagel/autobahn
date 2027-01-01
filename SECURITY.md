@@ -2,10 +2,15 @@
 
 # Security
 
-**Found a security problem? Please [report it privately](https://github.com/quantumbagel/autobahn/security/advisories/new),** not in an issue. You need a GitHub account for that.
+Found a security problem? Please [report it
+privately](https://github.com/quantumbagel/autobahn/security/advisories/new) and don't open an issue for it. You need
+a GitHub account.
 
-- **What helps:** what somebody could do with it, how to see it happen, and your phone, Android and Autobahn version.
-- **What happens then:** one person runs this project, so there's no promised time. You get an answer, and credit in the changelog if you want it.
-- **Which version:** only the newest one gets fixes.
+Tell us what somebody could do with it, how we can see it happen, and which phone, Android and Autobahn versions you
+used. Please leave out real keys, certificates and locations.
 
-What Autobahn protects, and what it doesn't, is in [Privacy and security](docs/PRIVACY_AND_SECURITY.md). Problems that are already known are in [STATUS.md](STATUS.md).
+One person runs this project, so we can't promise how fast you'll hear back, but you will get an answer. If you'd like
+credit, you'll get that in the changelog. Only the newest version gets fixes.
+
+[Privacy and security](docs/PRIVACY_AND_SECURITY.md) explains what Autobahn protects and what it doesn't.
+[Status](STATUS.md#known-problems) lists the problems we already know.

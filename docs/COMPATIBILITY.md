@@ -1,164 +1,69 @@
 <!-- SPDX-License-Identifier: GPL-3.0-or-later -->
 
-# Compatibility: which apps can Autobahn host?
+# Which apps work in a window?
 
-With [App windows](#with-app-windows-on) on, Autobahn opens other installed apps in its own panes. Amazon Music, Moonfin and
-Google Maps have opened, resized and run side by side on a Samsung Galaxy Tab S11. On an emulator, Android's Clock and the
-probe (our own test app) have run side by side and taken taps.
+We expect that most do, but we've only looked at a few. Autobahn gives each app a display of its own, so an app
+doesn't need to know about us.
 
-Without it, Android doesn't let an app put another app's window inside its own. That's why Autobahn
-[requires App windows](../DECISIONS.md#app-windows). [What Android blocks](#what-android-blocks) has the details.
+| App | Where we tried it | Opens in a window | Takes taps | Takes text |
+| --- | --- | --- | --- | --- |
+| Amazon Music | Tablet | Yes | Yes | |
+| Google Maps | Tablet | Yes | | |
+| Moonfin (Android TV) | Tablet | Yes | | |
+| Samsung Clock and Calculator | Tablet | Yes | Yes | |
+| Chrome | Tablet | Yes | Yes | Yes |
+| YouTube | Emulator | Yes | Yes | Yes |
+| Android's Clock | Emulator, Android 13 to 17 | Yes | Yes | |
+| Android's Files | Emulator, Android 13 to 16 | Yes | Yes | Yes |
 
-In the tables, "Works" names the device we saw it on, "Blocked by Android" means an ordinary app is refused or can't get the
-permission, and "Not tried" means nobody has checked. No phone has been tried. [TESTED.md](TESTED.md) lists the devices and
-the results for the rest of Autobahn.
+An empty cell means that we haven't tried it. Most of the taps and text came from the assistant or from a test, and
+not from a finger.
 
-## With App windows on
+We've resized all of them except Chrome and YouTube, and put most of them beside another app. If you close Amazon
+Music's window and open it again, the app is still running. Moonfin and Google Maps started again. All three moved to
+a simulated car and back without a restart.
 
-You start a small companion from Autobahn's own APK, either with Shizuku on the phone or with one `adb` command from a
-computer. You have to start it again after every reboot and every Autobahn update. It runs as the adb shell user, which is
-allowed to do what an ordinary app isn't: it gives each pane its own display, starts the app there, forwards touch and keeps
-the keyboard in the pane. It needs Android 13 or later. [windows/README.md](../windows/README.md) explains how it works and
-[which apps it refuses to open](../windows/README.md#what-the-companion-opens), such as Android's settings.
+## Apps that won't work, or only partly
 
-| App | Open | Beside another app | Resize | Tap | Type | Evidence |
-| --- | --- | --- | --- | --- | --- | --- |
-| Amazon Music (`com.amazon.mp3`) | Works (tablet) | Works (tablet) | Works (tablet) | Not tried | Not tried | [Tablet][T] |
-| Moonfin (`org.moonfin.androidtv`) | Works (tablet) | Works (tablet) | Works (tablet) | Not tried | Not tried | [Tablet][T] |
-| Google Maps | Works (tablet) | Works (tablet) | Works (tablet) | Not tried | Not tried | [Tablet][T] |
-| Clock (AOSP, `com.android.deskclock`) | Works (emulator) | Works (emulator) | Works (emulator) | Works (emulator) | Not tried | [Emulator][W], [Android 13 to 16][V] |
-| Files (AOSP, `com.android.documentsui`) | Works (emulator) | Works (emulator) | Works (emulator) | Works (emulator) | Works (emulator) | [Android 13 to 16][V] |
-| Probe (ours) | Works (tablet, emulator) | Works (tablet, emulator) | Works (emulator) | Works (emulator) | Works (tablet, emulator) | [Tablet][L], [emulator][W] |
+- Apps that protect their screen, as many banking apps do, should stay black in a window. Autobahn then says "This app
+  can't be shown in a window" and offers **Open on phone**. If a player protects only its video, the video stays black
+  and Autobahn doesn't notice. We haven't tried either.
+- Android's own system screens, such as Settings, permission questions and the installer. [The helper refuses
+  them](PRIVACY_AND_SECURITY.md#app-windows-mode-trust-model-and-how-to-turn-it-off). If an app opens one, you can
+  only go back.
+- Apps that ask for a permission first. Answer on the phone, then tap **Try again**.
+- Any app while the phone is locked. It stops and comes back when you unlock.
+- Apps with their own controls, such as many games, can't be used with a car's knob.
 
-Amazon Music, Moonfin and Google Maps, on the tablet:
+Have you tried another app? [Tell us](https://github.com/quantumbagel/autobahn/issues/new/choose), and we'll add it.
 
-- Nobody tapped, typed, pressed Back or played anything in them.
-- Each opened 3 out of 3 times. The first picture took a median of 289 ms for Amazon Music, 445 ms for Moonfin and 240 ms for
-  Google Maps.
-- They ran in pairs, in both orders, and beside the probe. They were resized to 480 × 480, 480 × 478 and 400 × 360 dp and
-  back, and to full screen, without restarting.
-- Amazon Music kept running when its window was closed and reopened. Moonfin and Google Maps came back in a new process. We
-  didn't compare what you'd see on screen afterwards.
-- Each moved to two simulated car displays and back without restarting.
+## Why it needs a helper
 
-Other results:
+Android stops an ordinary app from doing nearly everything this takes. We tried it on Android 17, before App windows
+existed:
 
-- **Samsung Calculator and Clock.** Gemini arranged them beside the probe on the tablet from typed requests, and typed into
-  the probe ([evidence][L]). The assistant hasn't typed into any other app.
-- **Clock.** On the emulator, a tap opened Clock's notification settings. The pane reported that another app was on top, and
-  Back returned to Clock. The probe beside it didn't get the tap.
-- **Touch and typing in the probe.** On the emulator, taps landed on the exact pixel, including through a stand-in for the car
-  display. Its text field opened the keyboard inside the pane, and text sent as key events arrived.
-- **Sound.** The probe's tone was routed to the phone's own speaker, not through Autobahn (emulator). No other app's sound has
-  been tried in a window.
-- **Locked phone.** The probe stopped drawing and taking input while the phone was locked, on the phone and on a stand-in for
-  the car display ([emulator](evidence/windows/emulator-api37-20261219-hardening/README.md)). With
-  [the switch for it](PRIVACY_AND_SECURITY.md#apps-in-the-car-while-your-phone-is-locked) on, the probe, Clock and Files stayed live in the
-  simulated car, with the phone's screen on and off ([emulator](evidence/windows/emulator-api37-20261230-locked/README.md)).
-- **Secure apps.** Not tried. An app can mark a window secure, as banking apps do, and the companion lacks the permission to
-  capture those, so we expect them to be black. Autobahn reads the mark and says "This app can't be shown in a window", with
-  **Open on phone** on the phone and **Close** in the car.
-
-## Without App windows
-
-This is what an ordinary Android app can do. We tried it with Clock and the probe on one Android 17 emulator
-([evidence](evidence/windows/emulator-api37-20261217/README.md)). Amazon Music, Moonfin and a map app weren't installed there.
-Android refused our own activities the same way it refused Clock, so we expect it to refuse those apps too.
-
-| With another app, an ordinary app can… | On the phone's screen | In the car picture |
+| What we need | What Android asks for | What happened without it |
 | --- | --- | --- |
-| Open it | Works (emulator) | Blocked by Android |
-| Show it beside Autobahn | Works (emulator), as Android's split screen | Blocked by Android |
-| Choose its size and position | Blocked by Android | Blocked by Android |
-| Send it taps or text | Blocked by Android | Blocked by Android |
-| Read or control its media session | Blocked by Android until you allow notification access | Same |
-| Browse and search its media library | Works (emulator), probe only | Same |
+| Open another app on a display we made | `INTERNAL_SYSTEM_WINDOW`, or an app that allows being embedded | `SecurityException`, even for our own first activity |
+| Pass touches and keys to it | `INJECT_EVENTS` | `SecurityException` |
+| A trusted display | `ADD_TRUSTED_DISPLAY` | `SecurityException` |
+| Choose the size of its window | `MANAGE_ACTIVITY_TASKS` | No error, and Android chose another size |
+| Open the keyboard in it | `INTERNAL_SYSTEM_WINDOW` and `MANAGE_ACTIVITY_TASKS` | The field had the focus and no keyboard came |
+| See what other apps play | `MEDIA_CONTENT_CONTROL`, or notification access | `SecurityException` |
 
-In split screen, you touch the other app directly, as usual. We didn't try that with Clock.
+Ordinary apps can't get these permissions, and a car certificate doesn't help. The adb shell user has what we need,
+and that's why the helper runs as that user.
 
-### What Android blocks
-
-The errors are what the emulator returned. The permissions come from reading Android's source and documentation. Names like
-`E2/clock/private` are experiments in [`labs-instrumented.json`][labs].
-
-| Blocked | What it would take | What happened |
-| --- | --- | --- |
-| Opening any activity, even our own, on a virtual display we created | `INTERNAL_SYSTEM_WINDOW` (signature\|module\|recents). Or the target sets `android:allowEmbedded="true"` and the caller has `ACTIVITY_EMBEDDING` (signature\|privileged) or an activity already on that display | `SecurityException: Permission Denial: starting Intent { … cmp=com.android.deskclock/.DeskClock } … with launchDisplayId=N` (`E2/clock/private`, `E2/own-display-presence`) |
-| Sending touch or keys to another app's window | `INJECT_EVENTS` (signature) | `SecurityException: Injecting input events requires the caller (or the source of the instrumentation, if any) to have the INJECT_EVENTS permission.` (`E2c/ordinary-process-sendPointerSync`) |
-| Creating a trusted, mirroring or secure virtual display | `ADD_TRUSTED_DISPLAY` (signature\|role); `ADD_MIRROR_DISPLAY` (internal\|role) or `CAPTURE_VIDEO_OUTPUT` (signature); `CAPTURE_SECURE_VIDEO_OUTPUT` | `SecurityException: Requires ADD_TRUSTED_DISPLAY permission to create a trusted virtual display.` The other kinds fail with similar errors (`E2e`) |
-| Resizing or placing another app's window | `MANAGE_ACTIVITY_TASKS` (signature\|recents) | No error. We asked for 600 × 600 with `setLaunchBounds` and got 634 × 530 (`E4/probe-plain`) |
-| Opening the keyboard in a cooperating app's pane | `INTERNAL_SYSTEM_WINDOW` and `MANAGE_ACTIVITY_TASKS`, to control the display's keyboard and focus | No error. The text field gets focus but no keyboard (`E2d-keyboard`, `E2c-scvh/direct-default-display`) |
-| Reading another app's media session | `MEDIA_CONTENT_CONTROL` (signature\|privileged), or notification access | `SecurityException: Missing permission to control media.` (`E3b`) |
-| Using Android's projection and app streaming roles | `SYSTEM_AUTOMOTIVE_PROJECTION` or `COMPANION_DEVICE_APP_STREAMING`, which only system apps can hold | The roles exist, but we don't hold them (`E7`) |
-
-A car certificate and key don't help with any of this. They identify Autobahn to a head unit and grant no Android permission.
-
-### What an ordinary app can show instead
-
-None of these replaces a real app window:
-
-- **Something Autobahn draws itself**, on its own surface or on a virtual display for the car. Works (emulator).
-- **An app that cooperates.** It draws into a `SurfaceControlViewHost` that Autobahn places in a pane. With the probe,
-  drawing, resizing and touch work (emulator), but the keyboard doesn't.
-- **App widgets**, once you approve each one in Android's dialog. Showing and tapping one hasn't been tried.
-- **Android's split screen.** Android picks the sizes, and Autobahn can't read or change them afterwards.
-- **A mirror of the phone's screen, or another app's sound.** You'd have to approve MediaProjection each session. Not tried.
-- **A shortcut** that opens the app on the phone.
-
-Browsing a media app's library works as data, without its screen, if the app accepts Autobahn (`E3`). The probe does. We don't
-know whether Amazon Music would. Moonfin's public manifest exports a `MediaBrowserService`, so browsing may work, but we don't
-know whether it can search.
-
-With notification access, Autobahn paused and resumed Fossify Music Player on the emulator. The player ignored the media
-session's own pause and obeyed media keys ([evidence](evidence/assistant-emulator-2026-12-26.md)). Amazon Music and Moonfin
-haven't been tried.
+Android's own split screen, widgets, and a mirror of the phone's screen are possible without it. None of them gives
+you an app that you can size and touch on a car display.
 
 ### Input into a hosted app
 
-Without the companion there are two ways in: the app accepts events through an interface of its own, or you turn on an
-accessibility service in Android's settings. Google Play limits what such a service may do on its own.
+Your own touches go through the helper. The assistant uses Android's accessibility service to read an app and press
+its buttons, and only if you've turned that on. App stores restrict what such a service may do by itself.
 
-The assistant uses the accessibility service to read and operate an app in its window (`getWindowsOnAllDisplays()`). It worked on the emulator with the probe
-([S26](evidence/app/emulator-api37-20261224/README.md)). On the tablet, Android reported the service as crashed, so the test
-[supplied its own connection][L]. Where the service can't see the window, the assistant says so.
+### Playing and searching music
 
-### What would change this
-
-- **Android or a phone maker.** Autobahn would need one of the permissions or roles above, which takes a partnership or a
-  custom system image. We don't support either as a way to install it.
-- **The other app.** It could draw into a `SurfaceControlViewHost`, as our probe did for the experiments. Setting
-  `allowEmbedded` isn't enough. Moonfin (GPL-3.0, Flutter), Organic Maps and AOSP Clock (both Apache-2.0) are open source and
-  could take such a change. Amazon Music, Google Maps and Google Clock are closed.
-- **Activity Embedding**, on the phone's screen only. The other app has to opt in, or you'd have to make Autobahn your
-  assistant app. Neither was tried.
-- **A keyboard drawn by Autobahn** could send text to a cooperating app. That isn't built.
-
-### Android behavior that surprised us
-
-- An app can't open even its own first activity on a virtual display it created. A `Presentation` shows there, but doesn't
-  count as being present on the display. Android 10's source made an exception for the display's owner.
-- Creating a display with the raw `ALWAYS_UNLOCKED` flag (`1<<12`) gave no error (`E2e`). We don't know whether the flag did
-  anything, so this says nothing about the lock screen.
-- Injecting touch from an instrumented test fails with `IllegalArgumentException` instead of `SecurityException`. No public API
-  can aim an event at another display, because `MotionEvent` has no public `setDisplayId`.
-- The platform's `MediaBrowserService` has no search. Only `androidx.media` and Media3 do.
-- `ActivityInfo.resizeMode` isn't public, so our app census records it as unavailable.
-
-Also not tried without App windows: the lock screen, voice, restoring an app after its process ends, reboots, hosting Car App
-Library apps, Companion Device Manager association and `prepareFromSearch`.
-
-The experiments were a module of their own, `:labs`, which is gone since Autobahn requires App windows. Its code is in the
-git history up to 31 December 2026, and its [results](evidence/windows/emulator-api37-20261217/README.md), with the commands,
-are kept.
-
-## Car startup timing
-
-Measured on an emulator with the simulated head unit and a test screen instead of the dashboard, so it doesn't predict a real car
-([evidence](evidence/car-link/emulator-api37-20261219-endurance/README.md)). From the head unit's version request to the first acknowledged picture, the median of 30 sessions was 304 to 409 ms in a new process and 110 to
-138 ms after that. The first working tap came about 60 ms later.
-
-[T]: evidence/windows/tab-s11-api37-20261220/README.md
-[L]: evidence/assistant-tablet-2026-12-25.md#live-app-windows-tasks
-[W]: evidence/windows/emulator-api37-20261219-app-windows/README.md
-[V]: evidence/app/emulator-api31-36-20261231/README.md
-[labs]: evidence/windows/emulator-api37-20261217/labs-instrumented.json
+Whether you can search a music app by voice is up to that app. It has to accept Autobahn in its media service and
+support searching. Some players also ignore Android's pause command and only react to media keys, so Autobahn sends
+those.

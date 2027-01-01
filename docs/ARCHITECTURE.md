@@ -1,14 +1,31 @@
 <!-- SPDX-License-Identifier: GPL-3.0-or-later -->
 
-# Architecture
+# How the code fits together
 
-How the modules fit together. [DECISIONS.md](../DECISIONS.md#architecture) explains why the boundaries are where they are,
-the module READMEs cover the implementation, and [TESTED.md](TESTED.md) tracks what has been tested.
+Read this before your first change. It tells you which module owns what, and the few paths that everything goes
+through. Each module's README has the details, and [DECISIONS.md](../DECISIONS.md) has the reasons.
+
+## Modules
+
+| Module | What's in it |
+| --- | --- |
+| [`:app`](../app/README.md) | Home, the one renderer for phone and car, settings, and the glue between the others |
+| [`:core`](../core/README.md) | Windows and sets, the layout solver, the one way to change them, and their files. Plain Kotlin |
+| [`:vehicle`](../vehicle/README.md) | What the car reports, when it counts as parked, and automations. Plain Kotlin |
+| [`:link`](../link/README.md) | The protocol between phone and car, and checking certificates. Plain Kotlin |
+| [`:car`](../car/README.md) | The Android side of a car session: USB, wireless, video, touch, sound, and the stored certificate |
+| [`:assistant`](../assistant/README.md) | The conversation, its tools, when it asks, memory and the benchmark. Plain Kotlin |
+| [`:assistant-android`](../assistant-android/README.md) | Speech, AI providers, stored keys, Talk and its settings |
+| [`:windows`](../windows/README.md) | App windows and the helper behind it, which the code calls the companion |
+| [`:headunit-sim`](../headunit-sim/README.md) | A simulated car for debug builds and tests. Plain Kotlin |
+| [`:probe`](../probe/README.md) | A small separate app for device tests |
+
+Outside the modules, [`tools/`](../tools/README.md) has the scripts and [`gradle/`](../gradle/README.md) the versions
+of everything we build with.
 
 ## Modules and dependencies
 
-Each edge is a `project(...)` dependency in a build file. Dashed edges are for debug builds, tests or instrumented tests
-only.
+Dashed lines are only there in debug builds or tests.
 
 ```mermaid
 graph TD
@@ -18,9 +35,9 @@ graph TD
     app --> car[":car"]
     app --> assistantAndroid[":assistant-android"]
     app --> windows[":windows"]
-    app -.->|debug builds and instrumented tests| sim[":headunit-sim"]
+    app -.->|debug builds and device tests| sim[":headunit-sim"]
     car --> link
-    car -.->|debug bench and instrumented tests| sim
+    car -.->|debug bench and device tests| sim
     sim --> link
     sim -.->|tests only| core
     assistant[":assistant"] --> core
@@ -29,116 +46,59 @@ graph TD
     probe[":probe"]
 ```
 
-- `:core`, `:vehicle`, `:link` and `:assistant` are plain Kotlin/JVM. Android classes aren't on their classpath, so
-  importing one is a compile error. `:headunit-sim` is Kotlin/JVM too.
-- `:core` and `:vehicle` don't depend on each other. `:car` never depends on `:app`, `:core`, `:vehicle` or
-  `:assistant`; `:assistant-android` never on `:app`, `:car` or `:link`; `:windows` on none of them.
-- Where modules have to meet, the one that can see both writes a small adapter. Only `:app` sees all of them, so most of
-  the glue lives there:
-  - `carlink/` feeds the car link into the driving monitor and per-car preferences.
-  - `talk/` implements the assistant's ports. Its `AppWindowsHosting` tells both the assistant and the edit pipeline
-    whether App windows can run apps.
-  - `panes/` connects `:core`'s pane runtime to `:windows`' pane view and its interaction gate.
-  - `banners/` handles notifications and phone calls (see [app/README.md](../app/README.md)).
-  - `drive/` publishes `:vehicle`'s decision and readings for the screens that show them.
-- `:probe` has no project dependencies. It's a test app of its own and doesn't ship in the product APK.
-- `:app` uses `:car`, `:assistant-android` and `:windows`. The assistant starts off. App windows is required, so Home
-  waits until the companion is running. Connecting to a real car needs a projection identity, either imported or created
-  on the phone; a self-made one only works with receivers that accept it.
+The plain Kotlin modules have no Android on their classpath, so importing an Android class there doesn't compile. Only
+`:app` sees everyone, so that's where most adapters are: `carlink/` passes car data on, `talk/` gives the assistant
+what it needs, `panes/` connects windows to App windows, and `banners/` handles notifications and calls.
 
-## Ownership rule
-
-Each feature lives in one module, and the others go through that module's API.
-
-| Feature | Owner | Others use it through |
-| --- | --- | --- |
-| Screen document, layout solver, fit validation, per-app quirks, pane runtime, stores | `:core` | `ScreenEditor`, `HeadlessDashboard` |
-| Signals and freshness, the Park rule, per-car gear delivery, automations | `:vehicle` | `DrivingMonitor`, `SignalRegistry` |
-| Car-link wire protocol, identity validation, session, diagnosis codes, startup timeline | `:link` | `CarSession`, `LinkController`, `IdentityImporter` |
-| The simulated receiver and the throwaway test identities | `:headunit-sim` | `SimulatedHeadUnit`, the TCP runner |
-| Identity vault, USB accessory, H.264 output, car input and audio, foreground service | `:car` | `CarProjection` |
-| Conversation, tool registry, deterministic gate, selection, memory, benchmark | `:assistant` | `AssistantSession`, `ToolRegistry`, ports |
-| Android implementations of the assistant's ports, credential vault, Talk and settings UI | `:assistant-android` | `AssistantAndroid.create` |
-| The App windows companion, its protocol and the pane view | `:windows` | `WindowHost`, `AppPane` |
-| Home, the one dashboard renderer, native settings, the glue above | `:app` | (the application) |
-
-The phone and the car picture share one dashboard renderer, `DashboardSurface`. All rectangles come from
-`:core`'s `LayoutSolver`: the renderer draws what it returns, and hit-testing reads the same solver. A pane that runs an
-app is `:windows`' `AppPane`. The phone's window and the car's `Presentation` can both host it, one at a time.
+Each feature has one owner, and the others use its API. If you're about to copy a rule into a second module, look for
+its owner first.
 
 ## The edit path
 
-The phone and each car have their own sets and `ScreenEditor`. `:core`'s `DisplayScreens` keeps what they share.
-If a display's collectors fail, or a car's layout can't be opened or kept, the failure is reported and the other display
-and the intent loop carry on (`launchKept`, `collectKept`).
+The phone and each car have their own sets and their own `ScreenEditor`. A finger, the assistant and an automation all
+change windows the same way: they hand an `EditRequest` to `ScreenEditor.submit`. It goes through these steps and
+stops at the first one that fails, with a reason:
 
-Touch, voice and automations all change a screen the same way: they submit an `EditRequest` to that display's
-`ScreenEditor.submit`. The stages run in this order, and the first failure returns a typed rejection:
+1. Plan the change on the current windows.
+2. Check that this phone can show what's being added.
+3. Check that the result fits the display.
+4. Check that nothing else has changed meanwhile. Two edits are never merged.
+5. Save it.
+6. Report what happened to each window.
 
-1. **Request**: plan the operation on the live document. This fails for an unknown pane or when there's nothing to undo.
-   If the base revision is stale, the failure is reported as a revision problem.
-2. **Capability**: every pane the edit adds must be supported and registered. App panes are accepted only
-   while App windows is available. A set brought back whole (going to it, Undo) keeps the window of an app that
-   can't run here, and the window says why.
-3. **Fit**: the result must fit the display the layout is for, unless it already didn't.
-4. **Revision**: the request's base revision must equal the live revision. Edits are never merged.
-5. **Execution**: one store transaction.
-6. **Observed outcome**: the host reports what happened to each affected pane. The result is `AllAppeared`, or
-   `PaneFailed`. A completed request id never executes twice.
+Undo uses the same path and goes back up to 20 steps. A request that's sent twice runs once.
 
-Undo (50 steps) and Reset use the same path. The editor publishes the live screen as a flow, once per accepted edit, and
-both the phone and the car follow theirs.
+Phone and car draw with the same `DashboardSurface`, and every rectangle comes from `LayoutSolver`. Touches are
+matched against the same solver, so don't add a second way to draw or to find what was touched.
 
 ## The car session
 
-`:link` runs the protocol and `:car` supplies the Android side. In tests and in the debug bench, the simulator stands in for the car.
-[car/README.md](../car/README.md#startup-sequence-and-timeline-marks) has the steps from the cable to the first tap, for USB and wireless, with their timeline marks, and
-[link/README.md](../link/README.md) the protocol and the diagnosis codes.
+`:link` speaks the protocol and `:car` does the Android part. In tests and debug builds, `:headunit-sim` plays the
+car. Every message gets a time from `SystemClock.elapsedRealtime()` when it arrives, and the code that decides about
+parking uses the same clock.
 
-`:car`'s session reader stamps every message with its receipt time on `SystemClock.elapsedRealtime()`. `:app`'s `carlink/` passes sensor batches, what happened to each sensor, link
-liveness and car-data liveness to the device's driving monitor with those times. The monitor, the signal store and the automation engine share one `elapsedRealtime` clock. Each session gets an
-id that's unique across attaches and process restarts.
+The phone doesn't check who the car is. It accepts any certificate, so the car's readings are only as trustworthy as
+the cable or the wireless device you chose. `:app` decides which car may be used while the phone is locked.
 
-The head unit is not authenticated (`PeerCertificatePolicy.ACCEPT_ANY`). Its readings are only as trustworthy as the cable or the wireless device you chose. `:car` hands on what tells a car from
-another (`CarMarks`), and `:app` decides by it which car may be used while the phone is locked (`CarsWhileLocked`).
+[car/README.md](../car/README.md) goes through a session from the cable to the first tap, and
+[link/README.md](../link/README.md#diagnosis-codes) lists the codes for what can go wrong.
 
 ## App windows
 
-[App windows is required](../DECISIONS.md#app-windows) on [both displays](../app/README.md#app-windows-comes-first). Once
-connected, the app talks over two small AIDL interfaces to the **companion**, a process started from Autobahn's own APK
-that runs as the shell user.
+The companion is a process that somebody starts from Autobahn's own APK, and it runs as the adb shell user. For each
+window it makes a virtual display, starts the app there, draws it into the window and passes touches on. It only
+answers Autobahn, and it decides by itself what it opens.
 
-The companion makes one trusted virtual display per pane, starts the app on it, renders into the pane's `Surface`, forwards touch and keeps the keyboard in the pane. It serves only the Autobahn
-app's uid, opens only what its target policy allows, evicts other apps' tasks from its displays and exits when the app is updated. [windows/README.md](../windows/README.md) has the interface, the states of a
-pane and their deadlines.
+Home waits until it's connected. [windows/README.md](../windows/README.md) has the interface and the states of a
+window.
 
-## What the driving decision is used for
+## Driving
 
-`:vehicle` works out one decision: `VerifiedPark`, `OffTrip`, `Driving` or `Unknown`. **It doesn't restrict anything you ask
-for** ([driving policy](../DECISIONS.md#driving-state)): edits, app input, typing, assistant tools and opening a car's own
-layout never ask for it.
+`:vehicle` decides between `VerifiedPark`, `OffTrip`, `Driving` and `Unknown`. Automations and the Car page use that.
+It never stops something that a person asks for, so don't ask it before an edit, a touch or a tool.
 
-The decision is used for:
+## What's only in debug builds
 
-- **Display** (`:app`): the Car page.
-- **Automations** (`:vehicle`): the "parked" and "started driving" triggers, and rules that run only while you're parked or
-  driving, which the engine rechecks right before each action.
-- **Gear hold** (`:vehicle`): when an old Park report still counts. See
-  [vehicle/README.md](../vehicle/README.md#what-is-held-and-what-is-not).
-
-What does decide whether something may happen: what this phone can show and what fits in `:core`, per-app grants and
-confirmations in `:assistant`, and the target policy in `:windows`.
-
-## What is debug-only
-
-- `:headunit-sim` is `debugImplementation` in `:app` and `:car`, and a test dependency elsewhere, so it's never in a release
-  build. That also keeps out the throwaway test identity generator (`ThrowawayIdentity`, `@TestingOnly`). The production
-  generator is `:link`'s `SelfMadeIdentity`, which makes the user's own certificate with one fixed subject.
-- `:app` `src/debug` has the debug Application subclass and the Developer tools page: simulated drive, forced display size,
-  the simulated head unit, and a switch that lets simulated sessions run automations (by default they run none).
-  Release builds have no implementation of these.
-- `:car` `src/debug` has the in-process bench (`CarBenchActivity`, `CarBench`), with an optional loopback TCP mode. Release
-  builds don't contain it.
-- `:assistant`'s fakes, test rig and benchmark runner are test fixtures (`src/testFixtures`), used by its own tests and
-  `:assistant-android`'s. Release builds don't contain them.
-- `:probe` doesn't ship in the product APK.
+The simulated car, the Developer tools page, the car bench in `:car`, and the fakes and benchmark of `:assistant`.
+`tools/release.py` checks that none of it is in a release. The one certificate generator that ships is
+`SelfMadeIdentity` in `:link`, which makes the certificate under **Create one on this phone**.

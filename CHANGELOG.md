@@ -2,57 +2,55 @@
 
 # Changelog
 
-What each version brings, for the people who install it. [README.md](README.md) says how to start, [STATUS.md](STATUS.md) what has been tried, and
-[CONTRIBUTING.md](CONTRIBUTING.md#versions) how versions are numbered.
+What's in each version, for the people who install it. The [README](README.md) tells you how to get started.
 
 ## Unreleased
 
-This becomes 0.1.0, the first release. It's an early one, so expect things to break. **It has run on one tablet with a simulated car. There's no record yet of it on a phone or in a real car.**
+This is 0.1.0-rc1, the first version you can download. It's pre-alpha: it has run on one tablet with a simulated car,
+and nobody has tried it on a phone or in a real car. Expect things to break, and please [tell
+us](https://github.com/quantumbagel/autobahn/issues/new/choose) when they do.
 
-Autobahn puts your own apps side by side, such as a map next to your music: on your phone or tablet, and on your car's display. You can touch it, use the car's knob, or talk to it.
+### What you can do
 
-### Your apps, side by side
+You can put your own apps side by side. Open your map next to your music and drag the line between them. Apps that
+stand together are a set, and you can switch between sets with a tap or a swipe. The edge beside your windows shows
+the time, your next turn and what's playing. If you change your mind, there's Undo.
 
-- **Windows.** Drag the line between two apps to resize them, or push one into the edge to put it away. **Undo** is there for a few seconds.
-- **Sets.** Apps that stand together stay together. Go back and forth between sets with one press.
-- **Home** shows your apps while nothing is open.
-- **The edge** has the time, the next turn, what's playing, the last set, Talk and your apps. Pull a message, the next turn or a song out of it as a window.
-- **Automations,** such as opening your music whenever you park, or a map when fuel is low, but only after six.
+The same apps work on your car's display, over a cable or wirelessly. You can touch the screen or use the car's knob.
+Calls and messages come up there too, and you choose how much of a message passengers can read. Once you've allowed
+your car, you can leave the phone locked and still use the assistant, messages and calls. You need a certificate that
+the car accepts.
 
-### In your car
+If you want an assistant, choose an AI provider, paste your key and press Talk. Then try "Put Music next to Maps",
+"Take me home", "Read my messages", "What's next today?" or "Who won the game last night?" It can use your apps for
+you too: "Open a series and play season 2, episode 2." It asks before it sends, calls, buys or deletes something, and
+you decide which private data your provider gets.
 
-- **Over a cable or wirelessly.** You need a certificate your car accepts. Autobahn doesn't come with one.
-- **Calls and messages.** The car display shows who's calling and which app has a message. Answer there, by touch or by voice. You choose how much of a message passengers can read.
-- **You don't need your phone while you drive.** Nothing you press in the car opens on it. Its screen stays on while the car shows Autobahn, with a cable or without, so your apps keep running there. They stop when you turn it off.
-- **Allow your car once,** and messages, calls and the assistant work there while your phone is locked.
+Automations do things by themselves. They can open your music whenever you park, or a map when fuel is low, but only
+after six.
 
-### An assistant, if you want one
-
-Press Talk and say it in your own words. **What can I say?** has everything, by topic.
-
-- **Apps and music:** "Put Music next to Maps." "Play some jazz." "Open a series and play season 2, episode 2." What worked once in an app goes quicker the next time.
-- **On the way:** "Take me home." "Find a gas station near me" opens that search in your map app. "How long until we arrive?" "Will it rain tonight?"
-- **People and time:** "Read my messages." "Call Sam." "What's next today?" "Who's coming to my next meeting?" "Remind me at five to call Sam."
-- **Everything else:** "Who won the game last night?" "Louder." "Open Music whenever I park." "Undo that."
-
-It works with an AI provider you choose, and a key you get there. Most providers charge for it. The setup explains how.
-
-**You stay in charge.** It asks before it sends, calls, buys or deletes something. You choose which private data your provider gets, which apps the assistant may use, and what it asks about.
-
-**If something goes wrong,** Settings, About has **Report a problem**: one text that you read, change and share yourself. Nothing is sent by itself.
+If something goes wrong, Settings → About → **Report a problem** writes a report that you can read and change. It goes
+nowhere until you share it.
 
 ### What you need
 
-Android 13 or later, and [Shizuku](https://shizuku.rikka.app) or a computer to turn on App windows. The assistant and the car display are optional.
+Android 13 or later, and [Shizuku](https://shizuku.rikka.app) or a computer to start App windows. Most AI providers
+charge for the assistant.
 
-### Good to know
+### Known problems
 
-- Autobahn doesn't block apps, video or typing while you drive. Using it safely and legally is up to you.
-- Inside apps, the assistant doesn't ask yet before it presses a button it doesn't know.
-- What you let your provider have goes there as it is: a message with the login code in it, or an app's page with a password or a payment on it.
+- App windows stops when the phone restarts or Autobahn is updated, and you have to start it again.
+- Your apps in the car stop when the phone locks. Autobahn keeps the phone's screen on and unlocked while the car
+  shows it, so whoever holds the phone can use it. You can turn off **Keep the screen on** in Settings → Display.
+- Inside other apps, the assistant doesn't ask before it presses a button it doesn't know.
+- What you let your AI provider have goes there unchanged, including a login code in a message or a payment page in an
+  app.
+- Timers and alarms go to your clock app, and that usually doesn't work from the car. Reminders go into your calendar
+  and work in both places.
+- Opening a window can, very rarely, make Android's screen restart. Start App windows again afterwards.
+- The assistant can't call emergency numbers. Dial them yourself.
 - Without a network, only simple commands in English work.
-- When your phone locks, the apps in the car stop until you unlock it, also maps. It doesn't lock itself while the car shows Autobahn, unless you turn off **Keep the screen on**. Whoever holds it can use it then.
-- Very rarely, Android's own screen may restart when a window opens. We saw it once in about 900 times, on Android 13. Turn on App windows again after it.
-- "Set a timer for ten minutes" goes to your phone's clock app. That works while Autobahn is open on your unlocked phone, so usually not from the car. Reminders go into your calendar and work in both places. Autobahn doesn't keep lists or notes.
-- There's no backup. When you set up a new phone from your old one, Android can copy your sets and places. The rest you set up again.
-- Official weather warnings are for the US only.
+- Official weather warnings cover the US only.
+- There's no backup. Android can copy your sets and saved places to a new phone, and you set up the rest again.
+
+Autobahn doesn't block apps, video or typing while you drive. Using it safely and legally is up to you.
