@@ -6,9 +6,11 @@ import dev.quantumbagel.autobahn.app.AppContainer
 import dev.quantumbagel.autobahn.car.CarProjection
 import dev.quantumbagel.autobahn.car.bench.CarBench
 import dev.quantumbagel.autobahn.car.service.ProjectionState
+import dev.quantumbagel.autobahn.car.service.brokenAt
 import dev.quantumbagel.autobahn.carlink.CarLinkPhase
 import dev.quantumbagel.autobahn.carlink.CarLinkSnapshot
 import dev.quantumbagel.autobahn.carlink.CarSource
+import dev.quantumbagel.autobahn.headunit.HeadUnitFaults
 import dev.quantumbagel.autobahn.headunit.HeadUnitProfile
 import dev.quantumbagel.autobahn.link.state.LinkState
 import dev.quantumbagel.autobahn.link.timeline.Mark
@@ -113,7 +115,8 @@ class BenchControl(
                     // Only the end of a session started by the latest connect: a new attempt opening (link Opening,
                     // the previous session's surface released) also reads as NONE, and must not hand back to USB.
                     val ended = st.link is LinkState.Ended && st.generation > connectedAfter
-                    if (usingBench && ended && CarLinkSnapshot.of(st).phase == CarLinkPhase.NONE) {
+                    // One that broke stays, so that the Car page tells of it as it would of a real car, until something else connects.
+                    if (usingBench && ended && st.brokenAt == null && CarLinkSnapshot.of(st).phase == CarLinkPhase.NONE) {
                         container.carSources.value = usb
                     }
                 }
@@ -123,7 +126,7 @@ class BenchControl(
     private val usb: CarSource = container.carSources.value
 
     /** False (and nothing starts) while a USB car session is live: one car at a time. */
-    fun connect(profile: HeadUnitProfile): Boolean {
+    fun connect(profile: HeadUnitProfile, faults: HeadUnitFaults = HeadUnitFaults()): Boolean {
         if (CarProjection.state.value.link.isLive) return false
         desk = null
         drive.stop()
@@ -135,6 +138,7 @@ class BenchControl(
             lastCarDataAtMs = h.lastCarDataAtMs, sensorChannel = h.sensorChannelEvents, sensorStatus = h.sensorStatus,
         )
         b.profile = profile
+        b.faults = faults
         b.connect()
         return true
     }

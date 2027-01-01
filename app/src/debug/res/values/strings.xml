@@ -24,6 +24,15 @@
     <string name="dev_bench_compact">Connect compact</string>
     <string name="dev_bench_real_shaped">Connect real-shaped</string>
     <string name="dev_bench_no_touch">Connect without touch</string>
+    <string name="dev_bench_faults">A car that refuses. Settings, Car then shows where it stopped.</string>
+    <string name="dev_bench_silent">Says nothing</string>
+    <string name="dev_bench_refuses">Refuses the certificate</string>
+    <string name="dev_bench_expired">Says it expired</string>
+    <string name="dev_bench_hangs_up">Hangs up at the certificate</string>
+    <string name="dev_bench_hangs_up_late">Hangs up before the picture</string>
+    <string name="dev_bench_black">Stays black</string>
+    <string name="dev_bench_unconfirmed">Never confirms a picture</string>
+    <string name="dev_bench_newer">Asks for version 6.1</string>
     <string name="dev_bench_unplug">Unplug</string>
     <string name="dev_bench_stop">Stop</string>
     <string name="dev_bench_explanation">%1$s: %2$s</string>

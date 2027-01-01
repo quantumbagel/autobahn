@@ -29,7 +29,10 @@ import dev.quantumbagel.autobahn.core.geometry.DisplayProfile
 import dev.quantumbagel.autobahn.core.geometry.DisplayProfiles
 import dev.quantumbagel.autobahn.core.screen.ScreenDocument
 import dev.quantumbagel.autobahn.core.screen.formatDp
+import dev.quantumbagel.autobahn.headunit.HeadUnitFaults
 import dev.quantumbagel.autobahn.headunit.HeadUnitProfile
+import dev.quantumbagel.autobahn.headunit.IdentityRejection
+import dev.quantumbagel.autobahn.headunit.SimStage
 import dev.quantumbagel.autobahn.home.EditIntent
 import dev.quantumbagel.autobahn.theme.Dash
 import dev.quantumbagel.autobahn.ui.Body
@@ -226,6 +229,16 @@ class DeveloperToolsImpl(private val container: AppContainer, context: Context, 
                 enabled = st.link.isLive,
             )
         }
+        Body(stringResource(R.string.dev_bench_faults), muted = true)
+        Buttons {
+            FAULTS.forEach { (label, faults) ->
+                SecondaryButton(stringResource(label), onClick = { refused = !bench.connect(HeadUnitProfile.WIDE, faults) })
+            }
+            SecondaryButton(
+                stringResource(R.string.dev_bench_newer),
+                onClick = { refused = !bench.connect(HeadUnitProfile.WIDE.copy(protocolMajor = 6, protocolMinor = 1)) },
+            )
+        }
         st.explanation?.let { Body(stringResource(R.string.dev_bench_explanation, it.code, it.sentence), muted = true) }
         val v = st.video
         val i = st.input
@@ -285,6 +298,17 @@ class DeveloperToolsImpl(private val container: AppContainer, context: Context, 
     }
 
     private companion object {
+        /** A car that refuses, in the order of the steps it can stop at. The Car page then shows it as it would a real one. */
+        val FAULTS: List<Pair<Int, HeadUnitFaults>> = listOf(
+            R.string.dev_bench_silent to HeadUnitFaults(silentFrom = SimStage.VERSION),
+            R.string.dev_bench_refuses to HeadUnitFaults(rejectIdentity = IdentityRejection.TLS_ALERT),
+            R.string.dev_bench_expired to HeadUnitFaults(rejectIdentity = IdentityRejection.EXPIRED),
+            R.string.dev_bench_hangs_up to HeadUnitFaults(hangUpAt = SimStage.AUTH),
+            R.string.dev_bench_hangs_up_late to HeadUnitFaults(hangUpAt = SimStage.CHANNELS),
+            R.string.dev_bench_black to HeadUnitFaults(grantFocus = false),
+            R.string.dev_bench_unconfirmed to HeadUnitFaults(acknowledge = false),
+        )
+
         /** Time to start music, press Talk or call the phone. */
         const val ANNOUNCE_AFTER_MS = 5_000L
     }
