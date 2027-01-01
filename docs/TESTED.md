@@ -41,6 +41,17 @@ An empty cell means that nobody has tried it there.
 | Weather, saving places, memory, car data, volume | Yes | | |
 | Copying your setup to a new phone | Only the list of files | | |
 
+## Phone companion
+
+On 1 January 2027 we tried the companion on disposable Android 17 emulators. After App windows connected, we
+opened the phone dashboard, returned through Apps → Autobahn and went into Settings. We tried starting in the
+dashboard and using Autobahn as Android Home, including pressing Home again after returning to the companion.
+We recorded the two routes through Settings at normal speed and slowed down, and interrupted them with Back.
+
+With a simulated car we checked that visiting the companion and coming back kept both apps on the car display.
+We used a test entry for a remembered car to check the layout preview. A name and a photo picked on the phone
+survived a restart. We haven't tried the connection or the switch back to the phone in a real car.
+
 ## The assistant by voice
 
 On the tablet, a synthetic voice played the car's microphone, with the tablet's own speech recognition, Claude Sonnet

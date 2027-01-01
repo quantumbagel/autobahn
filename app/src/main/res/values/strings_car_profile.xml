@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<resources>
+    <string name="car_profile_edit">Edit car</string>
+    <string name="car_profile_name">Car name</string>
+    <string name="car_profile_add">Add photo</string>
+    <string name="car_profile_change">Change photo</string>
+    <string name="car_profile_remove">Remove photo</string>
+    <string name="car_profile_note">Without a photo, you’ll see your dashboard here. Your changes stay on this phone.</string>
+    <string name="car_profile_photo_error">Couldn’t open this photo. Try a smaller JPEG or PNG.</string>
+    <string name="car_profile_save_error">Couldn’t save your changes. Try again.</string>
+    <string name="car_profile_save">Save</string>
+</resources>

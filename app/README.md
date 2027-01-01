@@ -16,7 +16,7 @@ In [the main package](src/main/kotlin/dev/quantumbagel/autobahn/):
 - `app/AppContainer.kt` creates everything and plugs it together. It's long, and it's where you find out who talks to
   whom.
 - `home/HomeController.kt` holds what Home shows and handles what you do there.
-- `render/DeskSurface.kt` draws the windows, for the phone, the car and every preview.
+- `render/DeskSurface.kt` draws the interactive windows on the phone and in the car.
 - `ui/AutobahnApp.kt` is the phone's side, `ui/CarDashboard.kt` the car's.
 - `talk/AssistantHost.kt` gives the assistant all it needs from the app.
 
@@ -36,6 +36,16 @@ it, not even for tests. When you work on the app, expect to start the companion 
 
 Anything that shows an app asks `home/Capabilities.kt` first. If it can't be shown, the user is told why and nothing
 changes.
+
+## Opening Autobahn
+
+After setup, `ui/CarCompanion.kt` is the default. **Open on this phone** opens the dashboard, and the Autobahn
+icon under Apps brings you back. `ui/CarCompanionState.kt` keeps that choice while you visit Settings or rotate the
+phone. Starting from Android Home or opting into **Start in dashboard** takes you straight to your apps.
+
+`ui/SavedDashboardPreview.kt` uses the car's layout and the shared solver to show app icons. Reading the preview
+must never open an app, write a layout or consume a recovery notice. A name and photo you choose in the companion
+belong to the display's key and stay on the phone.
 
 ## The phone in your pocket
 

@@ -30,6 +30,7 @@ DISPLAYS = {
 # Two windows have a line between them, which is there on Home only. New set is there in the set view only.
 HOME = "Arrange windows"
 SETS = "New set"
+OPEN_PHONE = "Open on this phone"
 # The list of settings: no other page has this row.
 SETTINGS = "Setup"
 HOSTED = {"Clock": "com.android.deskclock", "Files": "com.android.documentsui"}
@@ -236,6 +237,7 @@ class Journey:
         self.info = info
         self.steps = []
         self.nodes = []
+        self.companion_first = False
 
     def shell(self, command):
         return output(self.command + ["shell", command], text=True).strip()
@@ -291,7 +293,10 @@ class Journey:
         while (left := deadline - time.monotonic()) > 0:
             self.wait("Autobahn", seconds=left)
             if self.box("Autobahn") == last:
-                return self.step("settings", "Autobahn", SETTINGS)
+                if not self.companion_first:
+                    return self.step("settings", "Autobahn", SETTINGS)
+                self.step("companion", "Autobahn", OPEN_PHONE)
+                return self.step("settings", "Settings", SETTINGS)
             last = self.box("Autobahn")
         raise RuntimeError(f"{self.folder}: the Autobahn icon kept moving")
 
@@ -395,9 +400,11 @@ def setup(j):
     if j.shell(f"pm clear {PACKAGE}") != "Success":
         raise RuntimeError("Could not reset Autobahn on emulator")
     j.shell(f"am start -W -n {PACKAGE}/.MainActivity")
-    # Home with nothing open is the apps to open.
-    j.wait("Clock", seconds=30)
+    # After App windows connects, RC2 goes straight to the empty dashboard's app picker.
+    j.companion_first = j.wait(OPEN_PHONE, "Clock", seconds=30) == OPEN_PHONE
     j.shot("start")
+    if j.companion_first:
+        j.step("open-phone", OPEN_PHONE, "Clock", record=False)
     for name, pkg in HOSTED.items():
         if name != "Clock":
             j.step("apps", "Apps", SETS, record=False)
@@ -457,8 +464,16 @@ def settings(j):
     j.step("apps", "Apps", SETS)
     j.open_settings()
     j.step("display", "Display", "Theme")
-    if j.step("back", "KEY_BACK", [SETTINGS, HOME]) != HOME:
-        j.step("back-again", "KEY_BACK", HOME)
+    destination = OPEN_PHONE if j.companion_first else HOME
+    if j.step("back", "KEY_BACK", [SETTINGS, destination]) == SETTINGS:
+        j.step("back-again", "KEY_BACK", destination)
+    if j.companion_first:
+        j.step(
+            "interrupt-settings", "Settings", OPEN_PHONE,
+            then="KEY_BACK", delay=round(75 * j.info["scale"]),
+        )
+        j.step("open-phone", OPEN_PHONE, HOME, hosted=HOSTED["Clock"])
+        j.wait(HOME, hosted=HOSTED["Files"])
 
 
 def layout(j):

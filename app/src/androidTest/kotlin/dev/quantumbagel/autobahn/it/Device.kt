@@ -143,15 +143,19 @@ object Device {
      * lock the device in the middle of a long test.
      *
      * Home needs App windows, and [home] is ready behind the required page too, so this waits for the companion first.
-     * [appWindows] false is for the tests of that page.
+     * [appWindows] false is for the tests of that page. Leave [dashboard] off to check what the launcher shows.
      */
-    fun launch(appWindows: Boolean = true): ActivityScenario<MainActivity> {
+    fun launch(appWindows: Boolean = true, dashboard: Boolean = appWindows): ActivityScenario<MainActivity> {
         wake()
         answerForNewCars
         if (appWindows) awaitAppWindows()
         val s = ActivityScenario.launch(MainActivity::class.java)
         s.onActivity { it.window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON) }
         instrumentation.waitForIdleSync()
+        if (dashboard) {
+            await("the phone companion or the dashboard") { pastRequiredPage() }
+            if (phoneCompanionShown()) openPhoneDashboard()
+        }
         return s
     }
 
@@ -191,9 +195,9 @@ object Device {
     fun requiredPageShown(): Boolean =
         listOf(R.string.windows_required_title, R.string.windows_required_again).any { node(string(it)) != null }
 
-    private fun pastRequiredPage(): Boolean = edgeShown()
+    private fun pastRequiredPage(): Boolean = edgeShown() || phoneCompanionShown()
 
-    /** The required App windows page is on screen, and not Home. */
+    /** The required App windows page is on screen, with neither the phone companion nor the dashboard. */
     fun awaitRequiredPage(timeoutMs: Long = 10_000) =
         await("the required App windows page, alone", timeoutMs) { requiredPageShown() && !pastRequiredPage() }
 
@@ -568,11 +572,29 @@ object Device {
         awaitDashboard()
     }
 
-    /** Autobahn's own settings are among the apps. */
-    fun openSettings() {
+    fun phoneCompanionShown(): Boolean = node(string(R.string.car_companion_phone_dashboard)) != null
+
+    fun openPhoneDashboard() {
+        val r = awaitStill(string(R.string.car_companion_phone_dashboard))
+        tap(r.exactCenterX(), r.exactCenterY())
+        awaitDashboard()
+    }
+
+    /** Autobahn in All apps leads back to the phone companion. */
+    fun openPhoneCompanion() {
         openApps()
         val r = findApp(string(R.string.app_name))
         tap(r.exactCenterX(), r.exactCenterY())
+        awaitStill(string(R.string.car_companion_phone_dashboard))
+    }
+
+    fun openSettings() {
+        openPhoneCompanion()
+        val name = string(R.string.settings_title)
+        val gear = awaitMatching("the Settings gear") { it.contentDescription?.toString() == name }.bounds()
+        tap(gear.exactCenterX(), gear.exactCenterY())
+        // The gear and the settings list have the same name.
+        await("the settings list") { !phoneCompanionShown() && node(name) != null }
     }
 
     /**
@@ -658,6 +680,15 @@ object Device {
         }
         observe("scrollTo", "'$what' not found; on screen", texts())
         return awaitMatching("'$what' after scrolling", scrollArea(activity, openSurface()), timeoutMs = 2_000, matches).bounds()
+    }
+
+    /** A disclosure may already be open when the app knows which setup method was used. */
+    fun expand(activity: Activity, label: String) {
+        val at = scrollTo(activity, label)
+        val row = awaitMatching(label) { it.matches(label) }.button()
+        if (row.actionList.none { it.id == AccessibilityNodeInfo.ACTION_COLLAPSE }) {
+            tap(at.exactCenterX(), at.exactCenterY())
+        }
     }
 
     fun tapNode(label: String, within: Rect? = null) {

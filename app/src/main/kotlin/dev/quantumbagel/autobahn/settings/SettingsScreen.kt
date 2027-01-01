@@ -249,7 +249,7 @@ private fun CarRow(container: AppContainer, onOpen: () -> Unit) {
 
 /** The name as it is on the sign, in the page's own ink. */
 @Composable
-private fun Wordmark() {
+internal fun Wordmark() {
     val size = Modifier.height(30.dp).aspectRatio(6f)
     Box {
         Icon(painterResource(R.drawable.wordmark_ink), contentDescription = null, size, LocalPalette.current.onSurface.toColor())

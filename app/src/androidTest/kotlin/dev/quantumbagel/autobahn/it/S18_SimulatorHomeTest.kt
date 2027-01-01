@@ -50,11 +50,16 @@ class S18_SimulatorHomeTest {
                     session.host.state.value.surface.phase == SurfacePhase.SHOWING && Device.home.appsOnCar &&
                             app.car.state.value.simulated && (session.sim?.record()?.acksSent ?: 0) > 0
                 }
-                Device.await("$expected matching simulator labels", 20_000) {
+                fun awaitLabels() = Device.await("$expected matching simulator labels", 20_000) {
                     Device.texts().count { it == destination } == expected && interactive() == expected
                 }
+                awaitLabels()
                 assertFalse(Device.string(R.string.app_pane_elsewhere) in Device.texts())
                 Device.observe("S18", "matching simulator labels", expected)
+                // Visiting the phone companion during projection leaves the apps with the simulator.
+                Device.openPhoneCompanion()
+                Device.openPhoneDashboard()
+                awaitLabels()
                 runBlocking {
                     session.sim!!.sendSensors(
                         SensorBatch(

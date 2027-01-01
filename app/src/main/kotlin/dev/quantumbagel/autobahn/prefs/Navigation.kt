@@ -41,8 +41,13 @@ sealed interface Route {
     data object Home : Route
 
     /** The settings list ([page] null) or one page. [from]: where it was opened, if that isn't its parent. */
-    data class Settings(val page: SettingsPage? = null, val from: SettingsPage? = null) : Route {
-        fun open(next: SettingsPage): Settings = Settings(next, page.takeIf { next.parent != null && it != next.parent })
+    data class Settings(
+        val page: SettingsPage? = null,
+        val from: SettingsPage? = null,
+        /** Set up a car opens this page directly, without visiting the settings list. */
+        val carShortcut: Boolean = false,
+    ) : Route {
+        fun open(next: SettingsPage): Settings = Settings(next, page.takeIf { next.parent != null && it != next.parent }, carShortcut)
     }
 
     /**
@@ -53,7 +58,8 @@ sealed interface Route {
         Home -> null
         is Settings -> when {
             page == null -> Home
-            from != null -> Settings(from)
+            from != null -> Settings(from, carShortcut = carShortcut)
+            carShortcut && page == SettingsPage.CAR_SCREEN -> Home
             page.parent != null -> Settings(page.parent)
             twoPane -> Home
             else -> Settings()

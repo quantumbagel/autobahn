@@ -61,6 +61,7 @@ internal fun DisplayPage(ui: HomeUiState, container: AppContainer, onIntent: (Ho
     Note(stringResource(R.string.display_dock_detail))
 
     val screenOn by display.keepScreenOn.collectAsState()
+    val prefs by container.prefs.state.collectAsState()
     SettingsGroup {
         UnitSettings(display)
         SwitchRow(
@@ -68,6 +69,12 @@ internal fun DisplayPage(ui: HomeUiState, container: AppContainer, onIntent: (Ho
             detail = stringResource(if (screenOn) R.string.keep_screen_on_detail else R.string.keep_screen_off_detail),
             onChange = display::setKeepScreenOn,
         )
+        prefs?.let { current ->
+            SwitchRow(
+                stringResource(R.string.start_in_dashboard), current.startInDashboard,
+                detail = stringResource(R.string.start_in_dashboard_detail),
+            ) { on -> container.prefs.update { it.copy(startInDashboard = on) } }
+        }
         HomeAppRows(container.homeApp)
     }
 }

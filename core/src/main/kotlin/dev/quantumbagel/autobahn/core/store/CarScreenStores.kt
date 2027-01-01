@@ -58,6 +58,9 @@ class FileCarScreenStores(directory: Path, private val clock: Clock) : CarScreen
         return FileScreenStore.open(home, clock, first)
     }
 
+    /** What [car] showed last, without opening its store: nothing is made, repaired or written. Null: nothing that can be read. */
+    fun peek(car: String): ScreenDocument? = FileScreenStore.peek(home(car))
+
     override fun forget(car: String) {
         val home = home(car)
         if (!Files.isDirectory(home)) return

@@ -233,8 +233,9 @@ Use a second phone of your own. Try it with the phone unlocked, and with it lock
 
 A stable release has to do all of this on real devices:
 
-1. Clean install. App windows comes first and can't be skipped. Home then opens without a network or account. The same
-   APK connects to a car and survives ten reconnects, one of them after a restart.
+1. Clean install. App windows comes first and can't be skipped. The companion then opens without a network or
+   account. Try **Open on this phone**, return through Apps → Autobahn and try **Start in dashboard** on a fresh
+   launch. The same APK connects to a car and survives ten reconnects, one of them after a restart.
 2. Lost helper. After a turn-off, an update and a restart, the phone shows the setup again and the car says to finish
    there. The helper never starts in the background. Your windows are unchanged afterwards.
 3. Real apps. Two apps run side by side. They keep their state while you resize, swap and leave them, and your typing

@@ -33,7 +33,7 @@ import kotlin.math.abs
 
 /**
  * Scenario 5, part one: a normal launch (App windows ran in S1) with App windows off. Run in its own
- * instrumentation after `adb shell pkill autobahn-appwin`. It ends by starting the companion, which opens Home.
+ * instrumentation after `adb shell pkill autobahn-appwin`. It ends by starting the helper and opening Home on the phone.
  */
 @RunWith(AndroidJUnit4::class)
 class S5a_AppWindowsOffTest {
@@ -60,8 +60,8 @@ class S5a_AppWindowsOffTest {
         assertTrue(guide.command.contains(sourceDir))
 
         observe(name, "turn-on page texts (top)", Device.texts())
-        // The device route (Shizuku) comes first; the computer's steps and command are one tap away.
-        Device.scrollToAndTap(
+        // Without Shizuku the computer route opens by itself on a repeat setup.
+        Device.expand(
             activity,
             Device.string(dev.quantumbagel.autobahn.windows.R.string.windows_guide_use_computer)
         )
@@ -72,7 +72,7 @@ class S5a_AppWindowsOffTest {
 
         val scenario = Device.backAndRelaunchToRequiredPage(blocked)
         Device.startCompanion()
-        Device.awaitDashboard()
+        Device.openPhoneDashboard()
         assertTrue("the required page is gone", !Device.requiredPageShown())
         assertEquals("the layout is untouched", layout, Device.home.document!!.layout)
         scenario.close()
@@ -319,17 +319,15 @@ class S5b_AppWindowsOnTest {
         Device.startCompanion()
         Device.await("the required page is gone") { !Device.requiredPageShown() }
         SystemClock.sleep(600)
-        // It may resume in Settings, where Turn off was. Back to Home: App windows, Apps, (the list, in one column), Home.
-        // Each step is given time to draw before looking for Home, so a wide window (two columns, one step fewer) never
-        // gets a Back too many.
+        // Back from App windows through Setup to the phone companion. A wide window skips the separate list.
         repeat(3) {
-            if (!Device.onDashboard()) {
+            if (!Device.phoneCompanionShown()) {
                 Device.instrumentation.runOnMainSync { activity.onBackPressedDispatcher.onBackPressed() }
                 Device.instrumentation.waitForIdleSync()
                 SystemClock.sleep(600)
             }
         }
-        Device.awaitDashboard()
+        Device.openPhoneDashboard()
         Device.await("Clock interactive after reconnecting", 30_000) { interactive(pane) }
         scenario.close()
     }

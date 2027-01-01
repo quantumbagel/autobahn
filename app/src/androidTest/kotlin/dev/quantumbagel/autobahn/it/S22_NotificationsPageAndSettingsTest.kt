@@ -100,7 +100,10 @@ class S22_NotificationsPageAndSettingsTest {
     fun theDisplayPageHasEverythingOnItself() = onHome { activity ->
         Device.openSettings()
         Device.openSettingsPage(activity, R.string.settings_page_display)
-        for (row in listOf(R.string.theme_high_contrast, R.string.size_largest, R.string.dock_end, R.string.units_title, R.string.keep_screen_title, R.string.home_app))
+        for (row in listOf(
+            R.string.theme_high_contrast, R.string.size_largest, R.string.dock_end, R.string.units_title,
+            R.string.keep_screen_title, R.string.start_in_dashboard, R.string.home_app,
+        ))
             Device.scrollTo(activity, Device.string(row))
         Device.screenshot("native-display", activity)
         // Units open in place. Nothing inside is tapped.

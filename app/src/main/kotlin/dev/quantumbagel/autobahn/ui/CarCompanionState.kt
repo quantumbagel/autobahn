@@ -11,35 +11,35 @@ import androidx.compose.runtime.saveable.listSaver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import dev.quantumbagel.autobahn.app.AppContainer
-import dev.quantumbagel.autobahn.car.wireless.WirelessProjection
 import dev.quantumbagel.autobahn.carlink.CarLinkPhase
 import dev.quantumbagel.autobahn.carlink.CarStatus
 import dev.quantumbagel.autobahn.home.HomeUiState
-import kotlinx.coroutines.flow.collectLatest
-import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.withTimeoutOrNull
 
 /**
- * Which of the two things the phone's Home shows: the companion or the phone dashboard. It opens the companion once
- * per car session, when the car's picture appears, and leaves it when the session is over, unless that failed and the
- * page says why. [showDashboard] holds for the rest of that session, also through a dropped link; [show] goes back.
- *
- * Settings needs no return address here: it is another route. Sheets and Talk are
- * drawn by the phone dashboard: [visible] steps aside while one of them is open and is true again once it closes.
+ * The launcher starts on the companion unless the user chose the dashboard. A real car brings the
+ * companion forward once per session. Disconnecting leaves the phone where the person put it.
  */
 @Stable
 class CarCompanionState internal constructor(
-    open: Boolean = false,
+    open: Boolean = true,
     private var armed: Boolean = true,
+    private var fromCompanion: Boolean = false,
 ) {
     var open: Boolean by mutableStateOf(open)
         private set
 
     fun show() {
         open = true
+        fromCompanion = false
+    }
+
+    fun startDashboard() {
+        open = false
+        fromCompanion = false
     }
 
     fun showDashboard() {
+        fromCompanion = true
         open = false
     }
 
@@ -47,51 +47,33 @@ class CarCompanionState internal constructor(
     fun visible(ui: HomeUiState, phoneTalkOpen: Boolean): Boolean =
         open && !phoneTalkOpen && ui.sheetFor(onCar = false) == null
 
-    /** Whether Back on the bare phone dashboard goes to the companion: only while a car session is there to control. */
-    fun canReturn(car: CarStatus): Boolean = !open && !car.simulated && car.phase != CarLinkPhase.NONE
+    /** The dashboard handles its own windows, sheets and Talk first. */
+    fun canReturn(car: CarStatus): Boolean = !open && (fromCompanion || !car.simulated && car.phase != CarLinkPhase.NONE)
 
-    /** Whether a car display has been on since the last time there was none. */
-    internal val shownCar: Boolean get() = !armed
-
-    /**
-     * A simulated car never opens the page by itself; [show] does. [explains]: the session that is over leaves something to
-     * say. A page opened without a car stays: whoever opened it may be connecting one.
-     */
-    internal fun follow(car: CarStatus, explains: Boolean = false) {
-        when {
-            car.phase == CarLinkPhase.NONE -> {
-                if (shownCar && !explains) open = false
-                armed = true
-            }
-
-            car.projecting -> {
-                if (armed && !car.simulated) open = true
-                armed = false
-            }
+    internal fun follow(car: CarStatus) {
+        if (car.phase == CarLinkPhase.NONE) armed = true
+        if (car.projecting && !car.simulated && armed) {
+            armed = false
+            show()
         }
     }
 
     internal companion object {
         val Saver: Saver<CarCompanionState, Any> = listSaver<CarCompanionState, Boolean>(
-            save = { s -> listOf(s.open, s.armed) },
-            restore = { v -> CarCompanionState(open = v[0], armed = v[1]) },
+            save = { s -> listOf(s.open, s.armed, s.fromCompanion) },
+            restore = { v -> CarCompanionState(open = v[0], armed = v[1], fromCompanion = v.getOrNull(2) == true) },
         )
     }
 }
 
 /** Follows the car for as long as the activity's content exists, also behind Settings and setup. */
 @Composable
-fun rememberCarCompanionState(container: AppContainer): CarCompanionState {
-    val state = rememberSaveable(saver = CarCompanionState.Saver) { CarCompanionState() }
+fun rememberCarCompanionState(container: AppContainer, startInDashboard: Boolean): CarCompanionState {
+    val state = rememberSaveable(saver = CarCompanionState.Saver) {
+        CarCompanionState(open = !startInDashboard).apply { follow(container.car.state.value) }
+    }
     LaunchedEffect(state, container) {
-        container.car.state.collectLatest { car ->
-            if (car.phase != CarLinkPhase.NONE || !state.shownCar) return@collectLatest state.follow(car)
-            // Wireless says a moment after its session whether that failed.
-            withTimeoutOrNull(WIRELESS_ENDS_MILLIS) { WirelessProjection.state.first { !it.active } }
-            state.follow(car, explains = companionStays(container.carSources.value.state.value, WirelessProjection.state.value))
-        }
+        container.car.state.collect { state.follow(it) }
     }
     return state
 }
-
-private const val WIRELESS_ENDS_MILLIS = 1_000L

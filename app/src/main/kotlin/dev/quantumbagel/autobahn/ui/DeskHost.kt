@@ -127,7 +127,7 @@ internal fun edgeState(container: AppContainer, ui: HomeUiState, frame: Workspac
 
 /** The apps of the set view: all of them by name, with where the open ones are. [playing] is the app whose music goes on. */
 @Composable
-private fun deskApps(own: String, container: AppContainer, doc: ScreenDocument, playing: String?, settings: Boolean): DeskApps {
+private fun deskApps(own: String, container: AppContainer, doc: ScreenDocument, playing: String?, companion: Boolean): DeskApps {
     LaunchedEffect(container) { withContext(Dispatchers.IO) { runCatching { container.apps.list() } } }
     val installed by container.apps.apps.collectAsState()
     val recent by container.history.packages.collectAsState()
@@ -135,7 +135,7 @@ private fun deskApps(own: String, container: AppContainer, doc: ScreenDocument, 
     val guiding = turn?.packageName
     val resources = LocalResources.current
     val ownName = stringResource(R.string.app_name)
-    return remember(installed, recent, doc, playing, guiding, resources, settings) {
+    return remember(installed, recent, doc, playing, guiding, resources, companion) {
         val open = doc.openPanes.associate { it.content.key to it.id }
         fun titleOf(content: PaneContent) = container.contentName(content, resources)
 
@@ -155,8 +155,8 @@ private fun deskApps(own: String, container: AppContainer, doc: ScreenDocument, 
         }
         val listed = installed.orEmpty().map { it to PaneContent.App(it.packageName, it.label) }
             .map { (app, content) -> DeskApp(content, app.label, app.packageName in open, where(app.packageName)) }
-        // Autobahn's own settings are among the apps. They are on the phone or tablet only.
-        val ours = if (!settings || listed.isEmpty()) emptyList() else listOf(DeskApp(PaneContent.App(own, ownName), ownName, own = true))
+        // The phone's own launcher entry returns to the companion, even if no other apps are available.
+        val ours = if (!companion) emptyList() else listOf(DeskApp(PaneContent.App(own, ownName), ownName, own = true))
         val known = (listed + ours).associateBy { it.key }
         // What isn't installed any more.
         val others = doc.openPanes.filter { it.content.key !in known && it.content != PaneContent.Empty }
@@ -199,7 +199,7 @@ private fun homeWay(container: AppContainer, car: Boolean): HomeWay? {
 @Composable
 internal fun DeskHost(
     container: AppContainer, ui: HomeUiState, frame: WorkspaceFrame, state: DashboardState, profile: DisplayProfile, talking: Boolean, modifier: Modifier,
-    onOpenSettings: (() -> Unit)? = null,
+    onOpenCompanion: (() -> Unit)? = null,
 ) {
     val car = frame.workspace.car
     val send = frame.send
@@ -214,9 +214,9 @@ internal fun DeskHost(
         send(ShellIntent.CloseSheet)
     }
     DeskSurface(
-        state, profile, container.environment, send, modifier, edge = edge, apps = deskApps(own, container, state.document, edge.playing?.takeIf { it.on }?.packageName, onOpenSettings != null),
+        state, profile, container.environment, send, modifier, edge = edge, apps = deskApps(own, container, state.document, edge.playing?.takeIf { it.on }?.packageName, onOpenCompanion != null),
         car = car, memory = container.controller.deskMemory(if (car) AppDisplay.CAR else AppDisplay.PHONE), ask = workspace.ask, onFar = { workspace.far = it }, covered = talking || edge.open || workspace.center || workspace.bannerDetail,
-        onOwn = { if (it == own) onOpenSettings?.invoke(); it == own },
+        onOwn = { if (it == own) onOpenCompanion?.invoke(); it == own },
         onReveal = workspace::reset,
         onUndo = { ui.offer?.let { send(EditIntent.TakeBack(it)) } },
         way = homeWay(container, car),

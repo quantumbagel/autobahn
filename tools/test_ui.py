@@ -55,6 +55,33 @@ class RecorderTest(unittest.TestCase):
         self.assertEqual(j.point("Autobahn"), (281, 192))
         j.step.assert_called_once_with("settings", "Autobahn", ui.SETTINGS)
 
+    def test_companion_opens_dashboard_and_returns_from_settings(self):
+        j = ui.Journey(ui.adb("emulator-5554"), ui.ROOT, {"scale": 1})
+        phone = "Open on this phone"
+
+        def screen(label, extra=""):
+            node = f'<node package="{ui.PACKAGE}" text="{label}" bounds="[10,20][40,60]"/>'
+            return f'<displays><display id="0">{node}</display>{extra}</displays>'
+
+        files = f'<display id="2"><node package="{ui.HOSTED["Files"]}"/></display>'
+        j.shell = Mock(
+            side_effect=[
+                "Success", "", screen(phone), screen(ui.HOME), screen("Autobahn"), screen("Autobahn"),
+                screen(ui.HOME, files),
+            ]
+        )
+        j.shot = Mock()
+        j.step = Mock(return_value=ui.SETTINGS)
+        ui.setup(j)
+        self.assertEqual(j.step.call_args_list[0].args[1:3], (phone, "Clock"))
+        j.step.reset_mock()
+        ui.settings(j)
+        taps = [step.args[1:3] for step in j.step.call_args_list]
+        self.assertIn(("Autobahn", phone), taps)
+        self.assertIn(("Settings", ui.SETTINGS), taps)
+        self.assertIn(("KEY_BACK", phone), taps)
+        self.assertEqual(taps[-1], (phone, ui.HOME))
+
     def test_irregular_pts_stay_paired_with_decoded_frames(self):
         frames = [
             {"best_effort_timestamp_time": t}

@@ -58,13 +58,6 @@ internal fun companionSession(state: ProjectionState): CompanionSession {
     )
 }
 
-/**
- * Whether the page has something to explain now that the session is over. Otherwise it goes with the car: Stop, a pulled
- * cable and a car that ended it need no words.
- */
-internal fun companionStays(state: ProjectionState, wireless: WirelessStatus): Boolean =
-    wireless.failure != null || (companionSession(state).reason != null && !endedAsExpected(state))
-
 private val EXPECTED_ENDS = setOf(DiagnosisCode.STOPPED_BY_USER.code, DiagnosisCode.DETACHED.code)
 
 @StringRes

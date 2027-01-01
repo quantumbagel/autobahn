@@ -298,6 +298,7 @@ private fun WirelessStart(
 @Composable
 internal fun WirelessSetup(
     container: AppContainer, picker: MutableState<WirelessPicker?>, retry: Boolean, knownOnly: Boolean = false,
+    displayName: String? = null,
     main: Boolean = false, problem: WirelessProblem? = null, tried: MutableState<KnownCar?>? = null,
 ) {
     val context = LocalContext.current
@@ -360,7 +361,15 @@ internal fun WirelessSetup(
     if (picker.value.let { it != null && it != WirelessPicker.Starting }) BackHandler { picker.value = null }
     when (val step = picker.value) {
         null -> if (knownOnly) {
-            KnownCarRows(cars, onConnect = { begin(WirelessPicker.Known(it)) }, onForget = null)
+            // The most recent display may have used a cable. Name a wireless target if it could be another car.
+            val only = cars.singleOrNull()
+            if (cars.size > 1) KnownCarRows(cars, onConnect = { begin(WirelessPicker.Known(it)) }, onForget = null)
+            else PrimaryButton(
+                if (only == null || only.name == displayName) stringResource(R.string.car_wireless_try)
+                else stringResource(R.string.known_car_connect, nameOf(only.name)),
+                { begin(only?.let(WirelessPicker::Known) ?: WirelessPicker.Loading()) },
+                Modifier.fillMaxWidth(),
+            )
         } else {
             WirelessStart(
                 cars, tried?.value, retry, problem, main, WirelessProjection.permitted(context), onBegin = ::begin,

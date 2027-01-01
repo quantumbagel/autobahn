@@ -135,6 +135,10 @@ class FileScreenStoreTest {
         val truncated = bytes.copyOf(bytes.size / 2)
         Files.write(main(), truncated)
 
+        // A look at it finds the same screen, and leaves the repair and its report to whoever opens it.
+        assertEquals(1.15, FileScreenStore.peek(dir)!!.theme.textScale, 0.0)
+        assertArrayEquals(truncated, Files.readAllBytes(main()))
+
         val store = open()
         val report = store.loadReport as LoadReport.Recovered
         assertTrue(report.problem, report.problem.contains("damaged"))

@@ -15,7 +15,8 @@ In [the main package](src/main/kotlin/dev/quantumbagel/autobahn/core/):
 - `geometry/LayoutSolver.kt` turns that document and a display into rectangles, and says what's under a finger.
 - `arrange/Arranger.kt` knows how windows stand together and where the line between them can rest. `SetPlans.kt` turns
   its answers into edits.
-- `store/FileScreenStore.kt` keeps it all on disk.
+- `store/FileScreenStore.kt` keeps it all on disk. For a preview, `FileCarScreenStores.peek` reads the saved layout
+  or its backup and leaves repairs to the next real open.
 
 ## How an edit goes through
 

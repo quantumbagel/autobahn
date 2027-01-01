@@ -25,6 +25,16 @@ the assistant only says that it asked.
 We keep the settings few, and each has one place. There's one theme and one text size for phone and car, and no second
 switch for something that Android already asks about.
 
+### The phone companion
+
+Opening Autobahn to connect a car shouldn't start the apps you last used on your phone. After App windows is ready,
+the app icon opens the companion by default. You can start in the dashboard instead, which is useful on a mounted
+device. Choosing Autobahn as Android Home is a separate choice.
+
+The phone and car keep the same app picker. The phone's Autobahn icon returns to the companion. Arrange windows
+on the dashboard itself. The preview uses the saved layout and icons so it doesn't run apps or show their private
+contents. A personal name or photo changes only how you recognise the car on this phone.
+
 ### The look
 
 Autobahn looked like every other Android app, because it used Android's font and Google's ready-made buttons. Now it has a

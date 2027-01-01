@@ -49,6 +49,10 @@ class S24_SpokenNamesTest {
             Device.openSettings()
             Device.awaitNode(Device.string(R.string.settings_title))
             check("Settings")
+            Device.onMain { activity.onBackPressedDispatcher.onBackPressed() }
+            Device.awaitStill(Device.string(R.string.car_companion_phone_dashboard))
+            check("Phone companion")
+            Device.openPhoneDashboard()
         }
     }
 }
