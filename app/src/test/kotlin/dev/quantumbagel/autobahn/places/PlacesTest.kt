@@ -68,6 +68,30 @@ class PlacesTest {
         assertEquals(listOf("Home"), disk.now.map { it.label })
     }
 
+    @Test
+    fun aRouteThatWasSaidYesToAndDidNotStartIsToldWhereItWasPressed() = runTest {
+        val disk = object : PlacesPersistence {
+            override fun load() = emptyList<Place>()
+            override fun save(places: List<Place>) = Unit
+            override fun keepAside() = "x"
+        }
+        val told = mutableListOf<Pair<String, Boolean>>()
+        val service = PlacesService(
+            disk, NoMaps, backgroundScope, StandardTestDispatcher(testScheduler), routing = { true }, unheard = { place, onCar -> told += place to onCar },
+        )
+        for (onCar in listOf(true, false)) {
+            assertEquals(NavOutcome.Waiting("Library"), service.navigate("Library"))
+            // The second is another press on the same Go.
+            repeat(2) {
+                service.replaceRoute(onCar)
+                testScheduler.runCurrent()
+            }
+        }
+        assertEquals(listOf("Library" to true, "Library" to false), told)
+        assertTrue("who waits for it says it in their own words", service.navigate("Museum", replace = true) is NavOutcome.Failed)
+        assertEquals(2, told.size)
+    }
+
     /** Google's link is the one a map app gets with a stop. Without it nothing goes out, never a route that lost its stops. */
     @Test
     fun aRouteWithStopsIsOneWholeLinkOrNone() {

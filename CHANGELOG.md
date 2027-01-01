@@ -46,6 +46,7 @@ What's in each version, for the people who install it. The [README](README.md) t
 - The notifications make way when you open an app, your sets or Apps from the edge. They used to stay on top.
 - A long message that's cut in the list now ends in "…".
 - In split screen, Apps has room for its tabs, New set and your apps' names.
+- If you replace a route and the new one can't start, Autobahn says so.
 
 ## 0.1.0-rc1 (2026-12-31)
 

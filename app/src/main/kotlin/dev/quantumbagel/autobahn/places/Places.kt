@@ -121,6 +121,8 @@ class PlacesService(
     private val window: suspend (NavDestination, onCar: Boolean) -> WindowRoute? = { _, _ -> null },
     /** Whether a map app is running a route now, as far as Autobahn may know. */
     private val routing: () -> Boolean = { false },
+    /** A route that somebody said yes to didn't start, and the question is gone: say so on the display that was pressed. */
+    private val unheard: (place: String, onCar: Boolean) -> Unit = { _, _ -> },
 ) {
     private val serial = io.limitedParallelism(1)
     private val mutable = MutableStateFlow<PlacesState?>(null)
@@ -191,7 +193,7 @@ class PlacesService(
     /** Yes: end the running route for the place that waits. */
     fun replaceRoute(onCar: Boolean) {
         val waiting = state.value?.instead ?: return
-        scope.launch { start(waiting, onCar) }
+        scope.launch { if (start(waiting, onCar) is NavOutcome.Failed) unheard(waiting.label, onCar) }
     }
 
     fun keepRoute() = publish { it.copy(instead = null) }

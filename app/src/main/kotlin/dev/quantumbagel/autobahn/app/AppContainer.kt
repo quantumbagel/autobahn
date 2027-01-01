@@ -369,6 +369,8 @@ class AppContainer(
                 if (onCar || micPermission != null) routeWindows.open(to, preview = false, onCar) else null
             },
             routing = { routeAhead.running.value != null },
+            // Without a car by then, the phone is where the person can still be told.
+            unheard = { place, onCar -> controller.tell(context.getString(R.string.places_failed, place), onCar && controller.carState.value.document != null) },
         )
     }
 

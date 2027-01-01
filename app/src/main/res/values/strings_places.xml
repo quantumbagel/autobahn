@@ -13,6 +13,7 @@
     <string name="route_replace">Go to %1$s instead?</string>
     <string name="route_keep">Keep route</string>
     <string name="route_go">Go</string>
+    <string name="places_failed">Couldn\'t start a route to %1$s.</string>
 
     <!-- What the two places are called that everybody has. -->
     <string name="place_home">Home</string>
