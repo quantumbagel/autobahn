@@ -1,24 +1,27 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package dev.quantumbagel.autobahn.windows.ui
 
+import android.content.ActivityNotFoundException
 import android.content.ClipData
 import android.content.ClipboardManager
+import android.content.Context
+import android.content.Intent
+import android.util.Log
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -72,10 +75,10 @@ fun appWindowsStateWord(mode: ModeState): String = stringResource(
 )
 
 /**
- * The App windows page: the state and what it means (with Turn off while on). While it is off, set up on this phone with
- * Shizuku ([shizuku]: one sentence and one action). One step away are "What is this?" (what the helper may do, how to
- * stop it without the button, the technical details) and the way from a computer, with this install's command to copy.
- * [onTurnOff] is called by Turn off.
+ * The App windows page: the state and what it means (with Turn off while on). While it is off, the way to the helper on this phone with
+ * Shizuku ([shizuku], [OnDeviceRoute]), each stop drawn by the host's [stop]. What went wrong stands where it happened, with its reason.
+ * One step away are the way from a computer, with this install's command to copy or share, and "What is this?" (what the helper may do and
+ * how to stop it without the button). [onTurnOff] is called by Turn off.
  *
  * [showState]: name the state over its sentence, except Off, whose sentence stands alone. A caller whose own title
  * already says that App windows is needed leaves the name out.
@@ -83,19 +86,23 @@ fun appWindowsStateWord(mode: ModeState): String = stringResource(
  * [shizuku] defaults to one for the real Shizuku; the page attaches it while shown and detaches it when it leaves.
  * The page itself starts the helper only when the person taps Turn on (or Try again). A host may start it too: [starting]
  * says it is about to, and [onAsked] tells it that the person pressed the button of the Shizuku steps, whichever it was.
- * [again]: the helper ran here before. Without Shizuku that was from a computer, so those steps are open from the start.
+ * [again]: the helper ran here before, so only what is left is shown. Without Shizuku that was from a computer, so those steps are open
+ * from the start. [lead] is what the page is for, and [footer] comes last.
  */
 @Composable
 fun TurnOnAppWindowsPage(
     guide: EnableGuide,
     mode: ModeState,
     onTurnOff: () -> Unit,
+    stop: StopDrawing,
     modifier: Modifier = Modifier,
     shizuku: ShizukuController = rememberShizukuController(guide.apkPath),
     showState: Boolean = true,
     starting: Boolean = false,
     onAsked: () -> Unit = {},
     again: Boolean = false,
+    lead: String? = null,
+    footer: @Composable ColumnScope.() -> Unit = {},
 ) {
     val label = mode.label()
     DisposableEffect(shizuku) {
@@ -110,7 +117,9 @@ fun TurnOnAppWindowsPage(
         returning = true
     }
     LaunchedEffect(shizuku, label) { shizuku.onMode(label) }
-    val onDevice by shizuku.state.collectAsState()
+    val looked by shizuku.state.collectAsState()
+    val onDevice = if (starting && looked == ShizukuState.Ready) ShizukuState.Starting else looked
+    val underway = onDevice == ShizukuState.Starting || onDevice == ShizukuState.Started
     val settingUp = label == ModeLabel.OFF || label == ModeLabel.NEEDS_RESTART
     // Kept here, so a helper that connects and is lost again does not close what the person had open.
     var computer by rememberSaveable { mutableStateOf(false) }
@@ -128,17 +137,21 @@ fun TurnOnAppWindowsPage(
             style = MaterialTheme.typography.headlineSmall,
             modifier = Modifier.semantics { heading() },
         )
-        if (mode == ModeState.Connecting) Progress(stringResource(R.string.windows_guide_status_connecting))
-        if (!starting) statusText(mode)?.let { Text(it, style = MaterialTheme.typography.bodyLarge) }
+        lead?.let { Text(it, color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyLarge) }
+        // A new start is under way, so why the last one ended is no longer the news.
+        if (!underway) statusText(mode)?.let {
+            Says(it)
+            reasonOf(mode)?.let { reason -> Detail(stringResource(R.string.windows_guide_details_reason, reason)) }
+        }
         if (mode is ModeState.On) {
             // Not the green: it pauses both displays, so it must not look like the way forward.
             PageButton(stringResource(R.string.windows_guide_turn_off), onTurnOff, Modifier.fillMaxWidth())
         }
 
-        if (settingUp) {
-            if (starting) Progress(stringResource(R.string.windows_shizuku_starting))
-            else OnDeviceRoute(onDevice, shizuku, onAsked)
-        }
+        // Started from here, the line stays until Home takes over. From a computer there is none to show.
+        if (settingUp || mode == ModeState.Connecting && underway) OnDeviceRoute(onDevice, shizuku, again, stop, onAsked)
+        else if (mode == ModeState.Connecting) Says(stringResource(R.string.windows_guide_status_connecting))
+        if (settingUp) ComputerRoute(guide, computer) { computer = it }
         Disclosure(stringResource(R.string.windows_guide_know_heading), about, { about = it }) {
             // No helper runs or can be started where the mode is not supported.
             if (mode !is ModeState.Unsupported) {
@@ -146,15 +159,12 @@ fun TurnOnAppWindowsPage(
                 Heading(stringResource(R.string.windows_guide_off_heading))
                 WaysToStop(guide)
             }
-            val details = details(mode)
-            val shizukuDetails = settingUp && hasShizukuDetails(onDevice)
-            if (details.isNotEmpty() || shizukuDetails) {
+            versionOf(mode)?.let {
                 Heading(stringResource(R.string.windows_guide_details_heading))
-                details.forEach { Detail(it) }
-                if (shizukuDetails) ShizukuDetails(onDevice)
+                Detail(stringResource(R.string.windows_guide_details_version, it))
             }
         }
-        if (settingUp) ComputerRoute(guide, computer) { computer = it }
+        footer()
     }
 }
 
@@ -170,36 +180,25 @@ private fun HelperFacts() {
 
 /** What stands one step away, small as every explanation in the settings. */
 @Composable
-private fun Detail(text: String) = Text(text, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+internal fun Detail(text: String) = Text(text, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
 
 /**
  * Set up from a computer: the steps with this install's command to copy, behind one "Use a computer instead" step.
  */
 @Composable
 private fun ComputerRoute(guide: EnableGuide, open: Boolean, onChange: (Boolean) -> Unit) {
-    val muted = MaterialTheme.colorScheme.onSurfaceVariant
     Disclosure(stringResource(R.string.windows_guide_use_computer), open, onChange) {
-        guide.steps.forEachIndexed { index, step ->
-            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                Text(
-                    "${index + 1}",
-                    style = MaterialTheme.typography.bodyLarge,
-                    color = muted,
-                    modifier = Modifier.widthIn(min = 16.dp),
-                )
-                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    if (guide.command in step) {
-                        step.substringBefore(guide.command).trim().takeIf { it.isNotEmpty() }?.let {
-                            Text(it, style = MaterialTheme.typography.bodyLarge)
-                        }
-                        CommandBlock(guide.command, clipLabel = guide.title)
-                        step.substringAfter(guide.command).trim().takeIf { it.isNotEmpty() }?.let {
-                            Text(it, style = MaterialTheme.typography.bodyLarge)
-                        }
-                    } else {
-                        Text(step, style = MaterialTheme.typography.bodyLarge)
-                    }
+        Steps(guide.steps) { step ->
+            if (guide.command in step) {
+                step.substringBefore(guide.command).trim().takeIf { it.isNotEmpty() }?.let {
+                    Text(it, style = MaterialTheme.typography.bodyLarge)
                 }
+                CommandBlock(guide.command, clipLabel = guide.title)
+                step.substringAfter(guide.command).trim().takeIf { it.isNotEmpty() }?.let {
+                    Text(it, style = MaterialTheme.typography.bodyLarge)
+                }
+            } else {
+                Text(step, style = MaterialTheme.typography.bodyLarge)
             }
         }
     }
@@ -262,7 +261,7 @@ private fun Heading(text: String) {
 
 /**
  * A command in a monospace block that scrolls sideways (the command is never broken into lines a person might type
- * wrongly), selectable, with Copy.
+ * wrongly), selectable. It is for a computer, so Share, which can take it there, comes before Copy.
  */
 @Composable
 private fun CommandBlock(command: String, clipLabel: String) {
@@ -284,17 +283,31 @@ private fun CommandBlock(command: String, clipLabel: String) {
                     modifier = Modifier.horizontalScroll(rememberScrollState()),
                 )
             }
-            val description = stringResource(R.string.windows_guide_copy_description)
-            PageButton(
-                stringResource(if (copied) R.string.windows_guide_copied else R.string.windows_guide_copy),
-                {
-                    val clipboard = context.getSystemService(ClipboardManager::class.java)
-                    clipboard?.setPrimaryClip(ClipData.newPlainText(clipLabel, command))
-                    copied = true
-                },
-                Modifier.align(Alignment.End).semantics { contentDescription = description },
-            )
+            val copies = stringResource(R.string.windows_guide_copy_description)
+            val shares = stringResource(R.string.windows_guide_share_description)
+            FlowRow(Modifier.align(Alignment.End), Arrangement.spacedBy(8.dp, Alignment.End), Arrangement.spacedBy(8.dp)) {
+                PageButton(stringResource(R.string.windows_guide_share), { share(context, command) }, Modifier.semantics { contentDescription = shares })
+                PageButton(
+                    stringResource(if (copied) R.string.windows_guide_copied else R.string.windows_guide_copy),
+                    {
+                        val clipboard = context.getSystemService(ClipboardManager::class.java)
+                        clipboard?.setPrimaryClip(ClipData.newPlainText(clipLabel, command))
+                        copied = true
+                    },
+                    Modifier.semantics { contentDescription = copies },
+                )
+            }
         }
+    }
+}
+
+/** Android's own sheet. It says itself when no app can take a text. */
+private fun share(context: Context, text: String) {
+    val send = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, text)
+    try {
+        context.startActivity(Intent.createChooser(send, null).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+    } catch (e: ActivityNotFoundException) {
+        Log.w("AutobahnWindows", "no share sheet: ${e.javaClass.simpleName}")
     }
 }
 
@@ -314,27 +327,20 @@ private fun lostText(reason: LostReason): String = when (reason) {
     is LostReason.HandshakeFailed -> stringResource(R.string.windows_lost_handshake)
 }
 
-/** The technical facts, last and muted: the helper's version, and the reason it stopped or cannot run here. */
-@Composable
-private fun details(mode: ModeState): List<String> {
-    fun reason(detail: String): String? = detail.takeIf { it.isNotBlank() }
-    return when (mode) {
-        is ModeState.On -> listOf(stringResource(R.string.windows_guide_details_version, mode.companionVersion))
-        is ModeState.Lost -> {
-            val r = mode.reason
-            val version = (r as? LostReason.CompanionOutdated)?.companionVersion
-            val detail = when (r) {
-                is LostReason.CompanionStopped -> r.detail
-                is LostReason.CompanionOutdated -> r.detail
-                is LostReason.HandshakeFailed -> r.detail
-            }
-            listOfNotNull(
-                version?.let { stringResource(R.string.windows_guide_details_version, it) },
-                reason(detail)?.let { stringResource(R.string.windows_guide_details_reason, it) },
-            )
-        }
-
-        is ModeState.Unsupported -> listOf(stringResource(R.string.windows_guide_details_reason, mode.reason))
-        ModeState.Off, ModeState.Connecting -> emptyList()
+/** Why the helper stopped or can't run here, in its own words. */
+private fun reasonOf(mode: ModeState): String? = when (mode) {
+    is ModeState.Lost -> when (val r = mode.reason) {
+        is LostReason.CompanionStopped -> r.detail
+        is LostReason.CompanionOutdated -> r.detail
+        is LostReason.HandshakeFailed -> r.detail
     }
+
+    is ModeState.Unsupported -> mode.reason
+    else -> null
+}?.takeIf { it.isNotBlank() }
+
+private fun versionOf(mode: ModeState): String? = when (mode) {
+    is ModeState.On -> mode.companionVersion
+    is ModeState.Lost -> (mode.reason as? LostReason.CompanionOutdated)?.companionVersion
+    else -> null
 }

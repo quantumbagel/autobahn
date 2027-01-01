@@ -2,10 +2,12 @@
 package dev.quantumbagel.autobahn.ui
 
 import android.content.ActivityNotFoundException
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -16,10 +18,12 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -43,11 +47,14 @@ import dev.quantumbagel.autobahn.carlink.CarStatus
 import dev.quantumbagel.autobahn.home.HomeApp
 import dev.quantumbagel.autobahn.prefs.AppPrefs
 import dev.quantumbagel.autobahn.render.FocusSurface
+import dev.quantumbagel.autobahn.settings.ReportPage
 import dev.quantumbagel.autobahn.theme.Dash
 import dev.quantumbagel.autobahn.theme.LocalPalette
 import dev.quantumbagel.autobahn.theme.toColor
 import dev.quantumbagel.autobahn.windows.ModeState
 import dev.quantumbagel.autobahn.windows.R as WindowsR
+import dev.quantumbagel.autobahn.windows.ui.HelperStop
+import dev.quantumbagel.autobahn.windows.ui.StopProgress
 import dev.quantumbagel.autobahn.windows.ui.TurnOnAppWindowsPage
 
 /** Both displays wait for the handshake and for Home to apply it. Safe start has its own recovery-only layout. */
@@ -104,20 +111,44 @@ internal fun RequiredOnPhone(container: AppContainer, mode: ModeState) {
     }
 }
 
+/** A stop on the way to the helper, on the road line of every other setup. */
+@Composable
+internal fun HelperRoadStop(stop: HelperStop, content: @Composable ColumnScope.() -> Unit) = Stop(
+    stringResource(stop.title),
+    when (stop.progress) {
+        StopProgress.DONE -> StopState.DONE
+        StopProgress.NOW -> StopState.NOW
+        StopProgress.LATER -> StopState.LATER
+    },
+    number = stop.number, last = stop.last, content = content,
+)
+
 @Composable
 internal fun RequiredWindows(container: AppContainer, mode: ModeState, car: CarStatus) {
     val context = LocalContext.current
     val prefs by container.prefs.state.collectAsState()
-    val again = startsAgain(mode, prefs)
+    // While the helper connects, the page stays the one that led there. By then it has run, also the first time.
+    val comes = mode == ModeState.Connecting
+    val now = startsAgain(mode, prefs)
+    var before by remember { mutableStateOf(now) }
+    if (!comes) SideEffect { before = now }
+    val again = if (comes) before else now
+    var reporting by rememberSaveable { mutableStateOf(false) }
+    if (reporting) {
+        BackHandler { reporting = false }
+        Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
+            Box(Modifier.safeDrawingPadding()) { PlainPage(stringResource(R.string.report_title), { reporting = false }) { ReportPage(container) } }
+        }
+        return
+    }
     CompositionLocalProvider(LocalOnPaper provides false) { Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
         Column(Modifier.safeDrawingPadding(), horizontalAlignment = Alignment.CenterHorizontally) {
             val width = Modifier.widthIn(max = 640.dp).fillMaxWidth()
             Text(
-                stringResource(if (again) R.string.windows_required_again else R.string.windows_required_title),
+                stringResource(if (again || mode is ModeState.Lost) R.string.windows_required_again else R.string.windows_required_title),
                 style = MaterialTheme.typography.headlineSmall,
                 modifier = width.padding(horizontal = 20.dp, vertical = 12.dp).semantics { heading() },
             )
-            if (again) Body(stringResource(R.string.windows_required_again_detail), width.padding(horizontal = 20.dp))
             val turnOn = container.windowTurnOn
             val starting by turnOn.startingItself.collectAsState()
             LifecycleResumeEffect(turnOn) {
@@ -128,12 +159,20 @@ internal fun RequiredWindows(container: AppContainer, mode: ModeState, car: CarS
                 guide = container.windows.guide,
                 mode = mode,
                 onTurnOff = turnOn::turnOff,
+                stop = { stop, content -> HelperRoadStop(stop, content) },
                 shizuku = turnOn.shizuku,
                 modifier = width.weight(1f),
                 showState = false,
                 starting = starting,
                 onAsked = turnOn::asked,
                 again = again,
+                lead = when {
+                    again -> stringResource(R.string.windows_required_again_detail)
+                    mode == ModeState.Off || comes -> stringResource(R.string.windows_required_detail)
+                    else -> null
+                },
+                // Nothing else opens without the helper, so a helper that doesn't start is reported from here.
+                footer = { SecondaryButton(stringResource(R.string.report_title), { reporting = true }, Modifier.fillMaxWidth()) },
             )
             if (car.projecting) {
                 val stop = if (car.simulated) container.developer?.stopSimulated else ({ CarProjection.stop(context) })

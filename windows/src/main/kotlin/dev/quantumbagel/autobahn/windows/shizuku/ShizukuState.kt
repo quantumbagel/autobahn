@@ -6,7 +6,7 @@ import dev.quantumbagel.autobahn.windows.wire.Wire
 /**
  * Where the on-device route to the helper stands: starting the companion through Shizuku, with no computer. Plain
  * Kotlin (no Android or Shizuku classes), so every state is tested with a fake [ShizukuGateway]. [ShizukuController]
- * holds the current one; the App windows page shows one sentence and one action per state.
+ * holds the current one; the App windows page shows the way there as stops, with one action per state.
  */
 sealed interface ShizukuState {
     /** Not looked at yet (the page just opened). */
@@ -69,6 +69,9 @@ sealed interface StartFailure {
     data class Refused(val reason: String) : StartFailure {
         override val detail: String get() = reason
     }
+
+    /** Shizuku runs, but asking it how it stands went wrong. */
+    data class NoAnswer(override val detail: String) : StartFailure
 
     /** Shizuku could not run the starter at all (bind failed, no answer, a remote error). */
     data class CouldNotRun(override val detail: String) : StartFailure

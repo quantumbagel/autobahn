@@ -74,6 +74,7 @@ import dev.quantumbagel.autobahn.theme.Palette
 import dev.quantumbagel.autobahn.theme.toColor
 import dev.quantumbagel.autobahn.ui.CarLink
 import dev.quantumbagel.autobahn.ui.CarScreenContent
+import dev.quantumbagel.autobahn.ui.HelperRoadStop
 import dev.quantumbagel.autobahn.ui.IconAction
 import dev.quantumbagel.autobahn.ui.LocalPageBesideList
 import dev.quantumbagel.autobahn.ui.Page
@@ -391,7 +392,7 @@ private fun PageFor(
             val guide = remember { container.windows.guide }
             TurnOnAppWindowsPage(
                 guide, mode, onTurnOff = container.windowTurnOn::turnOff, shizuku = container.windowTurnOn.shizuku,
-                onAsked = container.windowTurnOn::asked,
+                stop = { stop, content -> HelperRoadStop(stop, content) }, onAsked = container.windowTurnOn::asked,
             )
         }
 

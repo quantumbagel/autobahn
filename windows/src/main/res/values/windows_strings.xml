@@ -18,11 +18,26 @@
     <string name="windows_guide_status_unsupported">App windows doesn\'t work on this Android version.</string>
     <string name="windows_guide_turn_off">Turn off</string>
 
-    <!-- Set up on this phone, with Shizuku: one sentence and at most one action per state. -->
+    <!-- Set up on this phone, with Shizuku: three stops the first time, two after that. -->
+    <string name="windows_stop_get">Get Shizuku</string>
+    <string name="windows_stop_start">Start it</string>
+    <string name="windows_stop_allow">Allow Autobahn</string>
+    <string name="windows_stop_start_again">Start Shizuku</string>
+    <string name="windows_stop_back">Your apps come back</string>
+    <!-- The first start, by Shizuku's own guide. The names of buttons are Android's and Shizuku's. -->
+    <string name="windows_pair_intro">Have you started Shizuku before? Then open it and tap Start. If not, you need Wi-Fi and a few minutes, but only once:</string>
+    <string name="windows_pair_developer">In Android’s settings, search for “Build number” and tap it seven times.</string>
+    <string name="windows_pair_wireless">Open Developer options there. Turn on USB debugging and Wireless debugging.</string>
+    <string name="windows_pair_open">In Shizuku, tap Pairing and allow its notifications.</string>
+    <string name="windows_pair_code">Back in Developer options, tap Wireless debugging, then Pair device with pairing code. Leave the code open, pull down your notifications and type it into Shizuku’s.</string>
+    <string name="windows_pair_start">In Shizuku, tap Start.</string>
+    <string name="windows_pair_guide">Shizuku’s own guide</string>
+
+    <!-- One sentence and at most one action per state. -->
     <string name="windows_shizuku_checking">Checking Shizuku.</string>
-    <string name="windows_shizuku_not_installed">Install Shizuku, then come back.</string>
-    <string name="windows_shizuku_not_running">Open Shizuku and start it.</string>
-    <string name="windows_shizuku_too_old">Update Shizuku, then come back.</string>
+    <string name="windows_shizuku_not_installed">Install it, then come back.</string>
+    <string name="windows_shizuku_start_again">In Shizuku, tap Start. You need Wi-Fi for that, but you don’t have to pair again. If it doesn’t start, turn Wireless debugging off and on in Developer options.</string>
+    <string name="windows_shizuku_too_old">Update Shizuku and start it again, then come back.</string>
     <string name="windows_shizuku_needs_permission">Allow Autobahn to use Shizuku.</string>
     <string name="windows_shizuku_denied">Autobahn needs access to Shizuku.</string>
     <string name="windows_shizuku_denied_final">Shizuku won\'t ask again. Allow Autobahn in Shizuku, then come back.</string>
@@ -34,6 +49,7 @@
     <string name="windows_shizuku_failed_exited">The helper couldn\'t start.</string>
     <string name="windows_shizuku_failed_timed_out">Shizuku didn\'t answer in time.</string>
     <string name="windows_shizuku_failed_stopped">Shizuku stopped before the helper started.</string>
+    <string name="windows_shizuku_failed_no_answer">Shizuku didn’t answer.</string>
     <string name="windows_shizuku_failed_could_not_run">Shizuku couldn\'t start the helper.</string>
     <string name="windows_shizuku_failed_not_connected">The helper started but didn\'t connect.</string>
     <string name="windows_shizuku_allow">Allow</string>
@@ -55,14 +71,16 @@
     <string name="windows_guide_step_developer_options">Turn on Developer options: in Settings, open About phone and tap Build number seven times.</string>
     <string name="windows_guide_step_usb_debugging">In Developer options, turn on USB debugging.</string>
     <string name="windows_guide_step_connect">Connect the phone by USB to a computer with adb (Android SDK Platform Tools). Allow the computer when asked.</string>
-    <string name="windows_guide_step_run">Run this on the computer:\n%1$s\nWhen App windows is on, you can unplug the cable.</string>
+    <string name="windows_guide_step_run">Share this with the computer and run it there:\n%1$s\nWhen App windows is on, you can unplug the cable.</string>
     <string name="windows_guide_step_repeat">After every phone restart or Autobahn update, run the command shown here again. Updates change it.</string>
     <string name="windows_guide_copy">Copy</string>
     <string name="windows_guide_copied">Copied</string>
     <string name="windows_guide_copy_description">Copy the command</string>
+    <string name="windows_guide_share">Share</string>
+    <string name="windows_guide_share_description">Share the command</string>
 
-    <!-- What turning it on means. The first line stands over the button, the rest is one step away. -->
-    <string name="windows_guide_access">App windows runs a helper with Android debugging (adb) access.</string>
+    <!-- What turning it on means. The first one stands over the button that allows it, the rest is one step away. -->
+    <string name="windows_guide_access">The helper can do what a computer with a USB cable can (adb). It only listens to Autobahn, and you can turn it off.</string>
     <string name="windows_guide_know_heading">What is this?</string>
     <string name="windows_guide_know_purpose">App windows runs your other apps inside Autobahn. Android only allows that with a helper.</string>
     <string name="windows_guide_know_privileges">The helper has Android debugging (adb) privileges until you turn it off or restart the phone.</string>

@@ -187,7 +187,9 @@ object Device {
         awaitAppWindows()
     }
 
-    fun requiredPageShown(): Boolean = node(string(R.string.windows_required_title)) != null
+    /** By its title the first time, or the one after an update, a restart or a helper that stopped. */
+    fun requiredPageShown(): Boolean =
+        listOf(R.string.windows_required_title, R.string.windows_required_again).any { node(string(it)) != null }
 
     private fun pastRequiredPage(): Boolean = edgeShown()
 

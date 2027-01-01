@@ -199,7 +199,7 @@ class ShizukuController(
     } catch (e: RuntimeException) {
         // Shizuku's calls throw when its binder died between two of them.
         if (runCatching { gateway.binderAlive() }.getOrDefault(false)) {
-            ShizukuState.Failed(StartFailure.CouldNotRun(e.toString()))
+            ShizukuState.Failed(StartFailure.NoAnswer(e.toString()))
         } else {
             ShizukuState.NotRunning
         }

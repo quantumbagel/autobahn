@@ -95,7 +95,7 @@ class PaneTestActivity : ComponentActivity() {
             val host = WindowHost.get(this)
             val mode by host.mode.collectAsState()
             Column(Modifier.fillMaxSize().background(androidx.compose.ui.graphics.Color.White)) {
-                TurnOnAppWindowsPage(host.guide, mode, onTurnOff = { host.stopCompanion() })
+                TurnOnAppWindowsPage(host.guide, mode, onTurnOff = { host.stopCompanion() }, stop = { _, content -> Column(content = content) })
             }
             return
         }
