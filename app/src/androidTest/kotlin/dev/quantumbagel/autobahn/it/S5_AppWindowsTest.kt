@@ -2,6 +2,8 @@
 package dev.quantumbagel.autobahn.it
 
 import android.os.SystemClock
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.semantics.getOrNull
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import dev.quantumbagel.autobahn.R
 import dev.quantumbagel.autobahn.car.service.SurfacePhase
@@ -15,6 +17,7 @@ import dev.quantumbagel.autobahn.headunit.HeadUnitProfile
 import dev.quantumbagel.autobahn.home.EditIntent
 import dev.quantumbagel.autobahn.home.OnDisplay
 import dev.quantumbagel.autobahn.it.Device.observe
+import dev.quantumbagel.autobahn.link.message.KeyCode
 import dev.quantumbagel.autobahn.link.message.SensorBatch
 import dev.quantumbagel.autobahn.vehicle.policy.DrivingDecision
 import dev.quantumbagel.autobahn.vehicle.policy.GearDeliverySetting
@@ -153,7 +156,10 @@ class S5b_AppWindowsOnTest {
         val controls = Device.container.appPaneControls
         val display = checkNotNull(Device.onMain { controls.displayFor(Device.CLOCK_APP) })
         fun sameClock() {
-            Device.await("Clock returned interactive") { interactive(target) }
+            // Home keeps an app interactive while its window takes a new size. It has a display to open things on once it can be used again.
+            Device.await("Clock returned interactive, on a display") {
+                interactive(target) && Device.onMain { controls.displayFor(Device.CLOCK_APP) } != null
+            }
             assertEquals(slot.generation, Device.home.appPanes.getValue(target).generation)
             assertEquals(display, Device.onMain { controls.displayFor(Device.CLOCK_APP) })
         }
@@ -396,6 +402,42 @@ class S5c_RelaunchAndLostTest {
         assertTrue("the required page is gone", !Device.requiredPageShown())
         Device.await("interactive after reconnecting", 30_000) { Device.home.appPanes[pane]?.state == PaneState.INTERACTIVE }
         assertEquals("every launch reached Interactive", cycles, reached)
+        scenario.close()
+    }
+
+    /** The dashboard's edge goes with the dashboard, and Exit with it: the car must not be left without a way out. */
+    @Test
+    fun aStoppedCompanionLeavesTheCarAnExplanationAndAWorkingExit() {
+        Device.await("App windows on", 15_000) { Device.container.windows.mode.value is ModeState.On }
+        val scenario = Device.launch()
+        Device.await("Home ready") { Device.home.ready && Device.home.document != null }
+        val profile = HeadUnitProfile.WIDE
+        val words = Device.string(dev.quantumbagel.autobahn.windows.R.string.windows_pane_needs_restart)
+        val exit = Device.string(R.string.page_exit)
+        fun node(text: String) = Device.carNodes().firstOrNull { n -> n.config.getOrNull(SemanticsProperties.Text).orEmpty().any { it.text == text } }
+        fun lit() = Device.onMain { node(exit)?.config?.getOrNull(SemanticsProperties.Focused) == true }
+        try {
+            assertTrue(Device.developer.bench.connect(profile))
+            val bench = Device.developer.bench.active!!
+            Device.await("car showing", 30_000) {
+                Device.container.car.state.value.profile != null && bench.host.state.value.surface.phase == SurfacePhase.SHOWING
+            }
+            Device.shell(Device.container.windows.guide.stopCommand.removePrefix("adb shell "))
+            Device.await("the car says what happened, and has Exit", 10_000) { Device.onMain { node(words) != null && node(exit) != null } }
+
+            // A press that was meant for the dashboard only shows where the focus is.
+            runBlocking { bench.sim!!.key(KeyCode.DPAD_CENTER) }
+            Device.await("the knob reaches Exit") { lit() }
+            assertEquals("still connected", SurfacePhase.SHOWING, bench.host.state.value.surface.phase)
+
+            val at = Device.onMain { node(exit)!!.boundsInRoot.center }
+            runBlocking { bench.sim!!.tapFrame(profile.visible.x + at.x.toInt(), profile.visible.y + at.y.toInt()) }
+            Device.await("Exit ends the connection", 15_000) { Device.container.car.state.value.phase == CarLinkPhase.NONE }
+        } finally {
+            Device.developer.bench.stop()
+            if (!Device.companionRunning()) Device.startCompanion()
+        }
+        Device.awaitDashboard()
         scenario.close()
     }
 }

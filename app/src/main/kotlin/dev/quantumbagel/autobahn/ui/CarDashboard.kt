@@ -97,13 +97,12 @@ fun CarDashboard(container: AppContainer) {
     AutobahnTheme(palette, theme) {
         KeyFocusHost(Modifier.fillMaxSize().background(palette.background.toColor())) {
             val appWindows by container.windows.mode.collectAsState()
-            if (requiredWindowSetup(appWindows, ui.appWindowsOn, container.safeStart) != null) {
-                Box(Modifier.fillMaxSize().padding(Dash.space6), contentAlignment = Alignment.Center) {
-                    Text(
-                        stringResource(R.string.windows_required_on_phone),
-                        color = palette.onSurface.toColor(), style = MaterialTheme.typography.headlineSmall,
-                    )
-                }
+            val missing = requiredWindowSetup(appWindows, ui.appWindowsOn, container.safeStart)
+            if (missing != null) {
+                CompositionLocalProvider(
+                    LocalDashSurface provides DashSurface.CAR,
+                    LocalEdgeHost provides EdgeHost(stopSimulated = container.developer?.stopSimulated),
+                ) { RequiredOnPhone(container, missing) }
                 return@KeyFocusHost
             }
             val doc = ui.document ?: return@KeyFocusHost

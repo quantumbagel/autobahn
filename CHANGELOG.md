@@ -37,6 +37,7 @@ What's in each version, for the people who install it. The [README](README.md) t
 - When you turn the phone, each app shows its last picture or its icon until it has its new size. No more black beside it.
 - An app in a window doesn't start over anymore when the phone was asleep for just a moment.
 - An app that's slow to take its new size gets another chance each time, and the phone's lock doesn't count against it.
+- When App windows stops, the car's screen says so and keeps Exit.
 
 ## 0.1.0-rc1 (2026-12-31)
 

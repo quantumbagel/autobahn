@@ -31,8 +31,8 @@ The other packages: `panes/` has the windows with apps, `banners/` notifications
 ## App windows comes first
 
 Autobahn can't show apps without [App windows](../windows/README.md), so Home and the car's screen wait behind a setup
-page until it's on (`ui/RequiredWindows.kt`). Don't add a way around it, not even for tests. When you work on the app,
-expect to start the companion again after every install.
+page until it's on (`ui/RequiredWindows.kt`). The car's page says what's wrong and keeps Exit. Don't add a way around
+it, not even for tests. When you work on the app, expect to start the companion again after every install.
 
 Anything that shows an app asks `home/Capabilities.kt` first. If it can't be shown, the user is told why and nothing
 changes.
