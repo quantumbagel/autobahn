@@ -51,6 +51,7 @@ What's in each version, for the people who install it. The [README](README.md) t
 - You can close a message that offers Undo, so it doesn't stay over what you want to press.
 - After you pick an app for an automation, the page stays where you can see it. Beside the settings, the list shows the page you're on.
 - If something the assistant does takes too long, it doesn't try the same again, because the first try may have worked.
+- When you say no to something, the assistant takes that for the whole request and doesn't ask the same again.
 
 ## 0.1.0-rc1 (2026-12-31)
 

@@ -656,6 +656,22 @@ class RecoveryTest {
     }
 
     @Test
+    fun aNoIsNotAskedAgainInTheSameTurnButANewRequestMayAsk() = runTest {
+        val note = step(call("send_note", "to" to "Sam", "text" to "On my way"))
+        val notes = SendNoteTool()
+        val confirmations = ScriptedConfirmations(ConfirmationAnswer.DECLINED, ConfirmationAnswer.APPROVED)
+        val r = rig(provider = ScriptedProvider(listOf(note, note, say("Sent."), note, say("Sent."))), confirmations = confirmations, extraTools = listOf(notes))
+        val no = r.session.submit(UserInput.Typed("tell Sam I'm coming"))
+        assertEquals(1, confirmations.asked.size)
+        assertEquals(listOf(ResultStatus.DECLINED, ResultStatus.DECLINED), no.executions.map { it.result.status })
+        assertTrue(notes.sent.isEmpty())
+
+        r.session.submit(UserInput.Typed("tell Sam I'm coming after all"))
+        assertEquals(2, confirmations.asked.size)
+        assertEquals(1, notes.sent.size)
+    }
+
+    @Test
     fun aRetriedCallIdReturnsTheRecordedResultWithoutSecondExecution() = runTest {
         val provider = ScriptedProvider(listOf(step(call("window_close", "window" to "p2").copy(id = "same")), say("ok")))
         val r = rig(screen = listOf("tile:clock", "tile:trip", "tile:media"), provider = provider)

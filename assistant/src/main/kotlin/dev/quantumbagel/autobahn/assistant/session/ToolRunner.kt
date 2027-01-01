@@ -96,6 +96,9 @@ internal class Errand(
     /** Those that never answered, by the same. They may have worked. */
     val unsure = HashSet<String>()
 
+    /** Those the person was asked about without a yes, and how that ended. */
+    val refused = HashMap<String, GateVerdict.Blocked>()
+
     /** Words the person agreed to send off the phone. */
     val agreed = HashSet<String>()
 
@@ -306,11 +309,15 @@ internal class ToolRunner(
             metrics.count(Counter.DUPLICATES_SUPPRESSED)
             return call.ended(ResultStatus.REJECTED, "I can't tell whether that worked the first time, so I didn't repeat it.")
         }
+        errand.refused[key]?.let {
+            metrics.count(Counter.DUPLICATES_SUPPRESSED)
+            return call.ended(it.status, it.reason, blockedAt = it.stage, unanswered = it.unanswered)
+        }
         if (gate.availability(tool) is Availability.Available) prepared(call, tool, chosen)?.let { early ->
             record(errand.selection, early)
             return ToolExecution(call.callId, tool.name, raw, early, definition = tool, onPhone = onPhone.keeps(tool))
         }
-        val (args, stopped) = asked(call, tool, chosen)
+        val (args, stopped) = asked(call, tool, chosen, key)
         if (stopped != null) return stopped
         if (!errand.isCurrent()) throw CancellationException("task replaced before execution")
         val result = execute(call, tool, args, key)
@@ -318,6 +325,10 @@ internal class ToolRunner(
             if (result.status.succeeded) errand.done += key
             val took = result.status == ResultStatus.OK || result.status == ResultStatus.PARTIAL
             if (took && tool.changed(result) && call.callId !in errand.committed) changed(errand, result)
+        }
+        // The tool asked by itself.
+        if (result.status == ResultStatus.DECLINED && tool.capability != ToolCapability.APP_CONTROL) {
+            errand.refused[key] = GateVerdict.Blocked(GateStage.CONFIRMATION, result.status, result.message)
         }
         record(errand.selection, result)
         return ToolExecution(call.callId, tool.name, args.raw, result, definition = tool, onPhone = onPhone.keeps(tool))
@@ -385,7 +396,7 @@ internal class ToolRunner(
      * Asks the gate, and through it the person. Returns what the call runs with, a message's text as the person last saw it, and
      * the end of the call when it may not run.
      */
-    private suspend fun asked(call: Call, tool: Tool, args: ToolArgs): Pair<ToolArgs, ToolExecution?> {
+    private suspend fun asked(call: Call, tool: Tool, args: ToolArgs, key: String): Pair<ToolArgs, ToolExecution?> {
         val errand = call.errand
         val assessment = tool.assess(args, call)
         val out = tool.wordsOut
@@ -401,9 +412,11 @@ internal class ToolRunner(
             )
         }
         when (verdict) {
-            is GateVerdict.Blocked -> return args to call.ended(
-                verdict.status, verdict.reason, blockedAt = verdict.stage, unanswered = verdict.unanswered,
-            )
+            is GateVerdict.Blocked -> {
+                // Inside an app the same words can mean another step on another screen.
+                if (verdict.stage == GateStage.CONFIRMATION && tool.capability != ToolCapability.APP_CONTROL) errand.refused[key] = verdict
+                return args to call.ended(verdict.status, verdict.reason, blockedAt = verdict.stage, unanswered = verdict.unanswered)
+            }
 
             is GateVerdict.Pass -> {
                 val final = verdict.text?.let { args.with(assessment.consequence!!.draft!!.param, it) } ?: args
