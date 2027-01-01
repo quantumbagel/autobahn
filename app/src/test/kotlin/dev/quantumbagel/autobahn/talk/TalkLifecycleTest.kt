@@ -14,9 +14,13 @@ import dev.quantumbagel.autobahn.assistant.android.audio.SuppliedAudioSupport
 import dev.quantumbagel.autobahn.assistant.android.settings.SettingsIntent
 import dev.quantumbagel.autobahn.assistant.android.settings.SettingsPage
 import dev.quantumbagel.autobahn.assistant.android.ui.ConversationEntry
+import dev.quantumbagel.autobahn.assistant.android.ui.TalkAvailability
 import dev.quantumbagel.autobahn.assistant.android.ui.TalkIntent
+import dev.quantumbagel.autobahn.assistant.android.ui.TalkUiState
 import dev.quantumbagel.autobahn.assistant.android.ui.stateWord
+import dev.quantumbagel.autobahn.assistant.provider.InputMode
 import dev.quantumbagel.autobahn.assistant.provider.ModelMessage
+import dev.quantumbagel.autobahn.assistant.session.TurnStatus
 import dev.quantumbagel.autobahn.assistant.voice.AudioEvent
 import dev.quantumbagel.autobahn.assistant.voice.MicState
 import dev.quantumbagel.autobahn.car.audio.InterruptReason
@@ -159,6 +163,17 @@ class TalkLifecycleTest {
         r.host.onTalkIntent(TalkIntent.Written)
         r.step()
         assertNull(r.runtime.talk.value.write)
+    }
+
+    @Test
+    fun aShortAnswerStaysOnlyWhereSomethingIsMissing() {
+        fun answer(status: TurnStatus, text: String = "Music is open.") = TalkUiState(
+            TalkAvailability.READY,
+            entries = listOf(ConversationEntry.You(1, "open Music and Maps", InputMode.SPEECH), ConversationEntry.Reply(2, text, status, listOf("window_place: ok - Music is open."), false)),
+        )
+        assertFalse(toRead(answer(TurnStatus.COMPLETED)))
+        for (status in listOf(TurnStatus.PARTIAL, TurnStatus.NOT_DONE, TurnStatus.BOUNDED)) assertTrue("$status", toRead(answer(status)))
+        assertTrue("without a word of the model's", toRead(answer(TurnStatus.PARTIAL, "")))
     }
 
     @Test

@@ -150,7 +150,7 @@ private fun talkInSight(): Boolean {
 
 /**
  * Whether Talk has something that needs eyes or an answer, also the words that are being heard. What it was asked to do can be seen to
- * happen, so a short word about that doesn't count. That nothing happened can't be seen, so it does.
+ * happen, so a short word about that doesn't count. What didn't happen can't be seen, so that does, be it all or a part.
  */
 internal fun toRead(s: TalkUiState): Boolean {
     if (s.availability != TalkAvailability.READY || s.confirmation != null || s.clarification != null || s.failure != null) return true
@@ -160,9 +160,11 @@ internal fun toRead(s: TalkUiState): Boolean {
     val said = s.entries.drop(s.entries.indexOfLast { it is ConversationEntry.You } + 1)
     return said.any { it is ConversationEntry.Shown } ||
             said.filterIsInstance<ConversationEntry.Reply>().any {
-                it.text.isNotBlank() && !it.streaming && (it.report.isEmpty() || it.text.length > SHORT || it.status == TurnStatus.NOT_DONE)
+                it.status in UNFINISHED || it.text.isNotBlank() && !it.streaming && (it.report.isEmpty() || it.text.length > SHORT)
             }
 }
+
+private val UNFINISHED = setOf(TurnStatus.PARTIAL, TurnStatus.NOT_DONE, TurnStatus.BOUNDED)
 
 private const val SHORT = 80
 private const val OVER_MILLIS = 1_500L
