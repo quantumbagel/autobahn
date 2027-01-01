@@ -230,6 +230,19 @@ class CarSession(
     var videoAcknowledged: Long = 0
         private set
 
+    /** How often a finger went down on the car's screen, and how often a key did or the knob was turned. */
+    @Volatile
+    var touches: Int = 0
+        private set
+
+    @Volatile
+    var keyPresses: Int = 0
+        private set
+
+    @Volatile
+    var microphoneUse: MicrophoneUse = MicrophoneUse()
+        private set
+
     private val ackDelays = AckDelays(clock)
 
     /**
@@ -720,6 +733,7 @@ class CarSession(
                     )
                     return
                 }
+                facts = facts.copy(answeredVersion = answer)
                 send(
                     VersionResponse(answer.major, answer.minor, VersionResponse.STATUS_MATCH),
                     CONTROL_CHANNEL,
@@ -733,7 +747,6 @@ class CarSession(
                 setStage(SessionStage.HANDSHAKE)
             }
 
-                facts = facts.copy(answeredVersion = answer)
             ControlId.ENCAPSULATED_SSL -> {
                 val channel = secure
                 if (stage != SessionStage.HANDSHAKE) return ignore { copy(duplicate = duplicate + 1) }
@@ -1158,6 +1171,7 @@ class CarSession(
                 report.touch?.let { t ->
                     if (t.action !in TouchAction.KNOWN) return@let
                     touchSeen = true
+                    if (t.action == TouchAction.DOWN) touches++
                     val points = t.pointers.map { p ->
                         val mapped = touchMapper?.map(p.x, p.y)
                         TouchPoint(p.pointerId, mapped?.x ?: p.x, mapped?.y ?: p.y, mapped?.outside ?: false)
@@ -1166,10 +1180,13 @@ class CarSession(
                     if (hintRaised) clearHintIfResolved()
                 }
                 for (k in report.keys) {
+                    if (k.down) keyPresses++
                     emit(CarEvent.Key(CarKey.of(k.keycode), k.keycode, k.down, k.longPress, report.timestamp))
                 }
                 for (r in report.relative) {
-                    if (r.keycode == KeyCode.ROTARY_CONTROLLER && r.delta != 0) emit(CarEvent.Turn(r.delta, report.timestamp))
+                    if (r.keycode != KeyCode.ROTARY_CONTROLLER || r.delta == 0) continue
+                    keyPresses++
+                    emit(CarEvent.Turn(r.delta, report.timestamp))
                 }
             }
 
@@ -1285,6 +1302,7 @@ class CarSession(
         micPending?.complete(MicrophoneResult.Refused(-1))
         micPending = reply
         micAskedAt = clock.nowMillis()
+        microphoneUse = microphoneUse.let { it.copy(asked = it.asked + 1) }
         send(MicrophoneRequest(open = true, maxUnacked = 1), micChannel)
     }
 
@@ -1299,8 +1317,10 @@ class CarSession(
                 r.sessionId?.let { micSessionId = it }
                 if (r.status == 0) {
                     _micOpen.value = true
+                    microphoneUse = microphoneUse.let { it.copy(opened = it.opened + 1) }
                     pending.complete(MicrophoneResult.Opened(micFormat(), micSessionId))
                 } else {
+                    microphoneUse = microphoneUse.copy(refusal = r.status)
                     pending.complete(MicrophoneResult.Refused(r.status))
                 }
             }
@@ -1308,11 +1328,13 @@ class CarSession(
             ControlId.UNEXPECTED_MESSAGE -> {
                 val pending = micPending ?: return ignore { copy(unhandled = unhandled + 1) }
                 micPending = null
+                microphoneUse = microphoneUse.copy(refusal = -1)
                 pending.complete(MicrophoneResult.Refused(-1))
             }
 
             MediaId.DATA -> {
                 if (!_micOpen.value) return ignore { copy(closedChannel = closedChannel + 1) }
+                microphoneUse = microphoneUse.let { it.copy(pieces = it.pieces + 1) }
                 val d = MediaData.decode(m.body)
                 send(MediaAck(micSessionId ?: 0, 1), m.channel)
                 emit(CarEvent.MicrophoneAudio(d.timestampMicros, d.payload.toByteArray(), micFormat()))
@@ -1520,6 +1542,7 @@ class CarSession(
         micPending?.let {
             if (now - micAskedAt >= t.negotiationStep) {
                 micPending = null
+                microphoneUse = microphoneUse.copy(refusal = -2)
                 it.complete(MicrophoneResult.Refused(-2))
             }
         }

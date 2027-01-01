@@ -106,14 +106,25 @@ data class TlsOffer(
     }
 }
 
+/** What became of the car's microphone in one session. Nothing that was said. */
+data class MicrophoneUse(
+    /** How often the phone asked for it, and how often the car then opened it. */
+    val asked: Int = 0,
+    val opened: Int = 0,
+    /** The status in the car's last answer that wasn't a yes; -1 when it didn't know the request, -2 when it never answered. */
+    val refusal: Int? = null,
+    /** Pieces of sound that came while it was open. */
+    val pieces: Long = 0,
+)
+
 /** What one session learned about the car and the connection, readable at any time and after the end. */
 data class SessionFacts(
     /** The protocol version the car asked for. */
     val versionMajor: Int? = null,
     val versionMinor: Int? = null,
+    /** The one it got as the answer; null when it was refused. */
+    val answeredVersion: ProtocolVersion? = null,
     val tlsOffer: TlsOffer? = null,
     /** The car's whole service list, its texts included; [ServiceDiscoveryResponse.shape] is what may be stored. */
     val services: ServiceDiscoveryResponse? = null,
 )
-    /** The one it got as the answer; null when it was refused. */
-    val answeredVersion: ProtocolVersion? = null,
