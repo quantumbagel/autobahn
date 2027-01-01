@@ -29,7 +29,8 @@ What's in each version, for the people who install it. The [README](README.md) t
 - Answers are shorter. What worked isn't listed again below them, and notes meant for the AI don't show up anymore.
 - Notifications and the assistant only take the room they need now. They open as a small card beside the button you
   pressed, and your windows stay in sight around it.
-- Each notification is one short row, with Hear it and Reply as icons at its end.
+- Each notification is one short row, with Hear it, Reply and a cross to dismiss it as icons at its end. On a narrow
+  phone, press and hold the row for Hear it.
 - The assistant's text field has no second microphone anymore. The one on the edge is right beside it.
 - Back from "Report a problem" takes you to the page you came from.
 - After you open an app with the car's knob, the next turn moves on from there. It used to get stuck.

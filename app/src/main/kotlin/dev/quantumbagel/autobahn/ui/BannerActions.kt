@@ -124,7 +124,7 @@ internal fun MessageReader.offers(item: HomeBanner): Boolean =
     item.spoken != null || reads(item)
 
 @Composable
-private fun MessageReader.reads(item: HomeBanner): Boolean {
+internal fun MessageReader.reads(item: HomeBanner): Boolean {
     val now by state.collectAsState()
     return now?.let { it.problem == null && it.key == item.key } == true
 }

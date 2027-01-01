@@ -53,6 +53,9 @@ class S19_NotificationContextTest {
                 Device.openNotifications()
                 Device.swipeAway(show())
                 Device.await("dismissed") { Device.onMain { homeBanners.history.value.isEmpty() } }
+                show()
+                Device.tapNode(Device.string(R.string.home_banner_dismiss))
+                Device.await("dismissed by its cross") { Device.onMain { homeBanners.history.value.isEmpty() } }
                 assertEquals(0, launches)
                 // Reply opens in the page, which scrolls to the last answer. The next post leaves it again.
                 val answers = List(12) { "Answer ${it + 1}" }

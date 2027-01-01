@@ -9,6 +9,7 @@ import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.PaddingValues
@@ -39,13 +40,18 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.InputMode
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalInputModeManager
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
@@ -53,6 +59,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.core.graphics.drawable.toBitmap
 import androidx.lifecycle.Lifecycle
@@ -66,6 +73,7 @@ import dev.quantumbagel.autobahn.banners.MessageReader
 import dev.quantumbagel.autobahn.banners.conversations
 import dev.quantumbagel.autobahn.banners.homeBanners
 import dev.quantumbagel.autobahn.render.EdgePlace
+import dev.quantumbagel.autobahn.render.enter
 import dev.quantumbagel.autobahn.theme.Dash
 import dev.quantumbagel.autobahn.theme.LocalPalette
 import dev.quantumbagel.autobahn.theme.labelLines
@@ -205,7 +213,7 @@ internal fun BoxScope.HomeNotificationBanner(
     EdgePage(
         slide, out, if (inside == null) stringResource(R.string.home_banner_center) else detailTitle(inside, answers),
         still, { if (centerOpen) closeCenter() else closeDetail() }, from = EdgePlace.NOW, back = if (inside == null) null else ::stepBack,
-        asks = answering.takeIf { it }, tag = "page_now", most = if (LocalDashSurface.current == DashSurface.CAR) CAR_WIDTH else PAGE_WIDTH,
+        asks = answering.takeIf { it }, tag = "page_now", most = if (LocalDashSurface.current == DashSurface.CAR) CAR_WIDTH else PHONE_WIDTH,
     ) {
         told?.let { ToldLine(it) { told = null } }
         // BannerActions scrolls by itself.
@@ -216,6 +224,16 @@ internal fun BoxScope.HomeNotificationBanner(
             val access = remember(context, centerOpen) { BannerAccess(context).run { bannerAvailability(enabled, granted) } }
             val now by minuteClock()
             val groups = remember(history) { history.conversations() }
+            // What was dismissed and the one beside it, by their keys.
+            var left by remember(centerOpen) { mutableStateOf<Pair<String?, String?>?>(null) }
+            fun dismiss(item: HomeBanner) {
+                val all = groups.flatten()
+                val at = all.indexOf(item)
+                left = item.key to (all.getOrNull(at + 1) ?: all.getOrNull(at - 1))?.key
+                homeBanners.dismiss(item)
+            }
+            // The list follows a moment later, and its rows are made anew then.
+            val goOn = left?.takeIf { (gone, _) -> history.none { it.key == gone } }?.second
             // Only as wide as its one sentence.
             if (groups.isEmpty()) Column(Modifier.width(IntrinsicSize.Max)) {
                 ConnectionLine(container)
@@ -224,7 +242,7 @@ internal fun BoxScope.HomeNotificationBanner(
             } else {
                 LazyColumn(Modifier.weight(1f, fill = false).fillMaxWidth(), list, contentPadding = PaddingValues(vertical = Dash.space1)) {
                     item { ConnectionLine(container) }
-                    notificationRows(groups, now, reader, open = { open(it) }, reply = { options(it, reply = true) }, options = { options(it) })
+                    notificationRows(groups, now, reader, open = { open(it) }, reply = { options(it, reply = true) }, options = { options(it) }, dismiss = ::dismiss, goOn = goOn) { left = null }
                 }
                 ExitButton(container)
             }
@@ -242,8 +260,12 @@ internal fun BoxScope.HomeNotificationBanner(
     }
 }
 
-/** A row in the car has two large keys beside its words. */
-private val CAR_WIDTH = 420.dp
+/** A row has up to three keys beside its words, which are larger in the car. */
+private val CAR_WIDTH = 496.dp
+private val PHONE_WIDTH = 440.dp
+
+/** The words of a message have at least this much beside the keys, or Hear it is only in its options: who holds a small phone can read. */
+private val WORDS = 160.dp
 
 private const val TOLD_MILLIS = 5_000L
 
@@ -318,6 +340,10 @@ private fun LazyListScope.notificationRows(
     open: (HomeBanner) -> Unit,
     reply: (HomeBanner) -> Unit,
     options: (HomeBanner) -> Unit,
+    dismiss: (HomeBanner) -> Unit,
+    /** The one beside what was just dismissed, by its key. The knob goes on from there, and not from the top. */
+    goOn: String?,
+    wentOn: () -> Unit,
 ) {
     for (group in groups) {
         if (group.size > 1) item {
@@ -329,9 +355,16 @@ private fun LazyListScope.notificationRows(
         items(group) { banner ->
             key(banner) {
                 LaunchedEffect(banner) { homeBanners.markRead(banner) }
+                val cross = remember { FocusRequester() }
+                val byKeys = LocalInputModeManager.current.inputMode == InputMode.Keyboard
+                if (goOn != null && goOn == banner.key) LaunchedEffect(goOn) {
+                    withFrameNanos { }
+                    if (byKeys) cross.enter()
+                    wentOn()
+                }
                 BannerRow(
-                    banner, reader, age = age(now - banner.receivedAt),
-                    open = { open(banner) }, reply = { reply(banner) }, options = { options(banner) })
+                    banner, reader, age = age(now - banner.receivedAt), cross = cross,
+                    open = { open(banner) }, reply = { reply(banner) }, options = { options(banner) }, dismiss = { dismiss(banner) })
             }
         }
     }
@@ -350,8 +383,8 @@ private fun age(elapsed: Long): String {
 
 @Composable
 private fun BannerRow(
-    item: HomeBanner, reader: MessageReader, age: String? = null,
-    open: () -> Unit, reply: () -> Unit, options: () -> Unit,
+    item: HomeBanner, reader: MessageReader, age: String? = null, cross: FocusRequester? = null,
+    open: () -> Unit, reply: () -> Unit, options: () -> Unit, dismiss: () -> Unit = { homeBanners.dismiss(item) },
 ) {
     val palette = LocalPalette.current
     val app = bannerApp(item.packageName)
@@ -386,11 +419,12 @@ private fun BannerRow(
             onLongClickLabel = more, onLongClick = options,
             onClick = if (item.open != null) open else options,
         ).padding(start = Dash.space3, end = Dash.space1).padding(vertical = if (car) 0.dp else Dash.space1)
-        val dismiss: @Composable () -> Unit = {
+        val away: @Composable () -> Unit = {
             val both = homeBanners.carSession
             IconAction(
                 R.drawable.ic_close, stringResource(if (both) R.string.home_banner_dismiss_both else R.string.home_banner_dismiss),
-            ) { homeBanners.dismiss(item) }
+                if (cross == null) Modifier else Modifier.focusRequester(cross), onClick = dismiss,
+            )
         }
         if (age == null) Row(press, verticalAlignment = Alignment.CenterVertically) {
             BannerIdentity(item, app, Modifier.weight(1f), problem = problem)
@@ -399,19 +433,24 @@ private fun BannerRow(
             if (answer && car) {
                 IconAction(R.drawable.ic_reply, stringResource(R.string.home_banner_reply_voice), onClick = reply)
             }
-            dismiss()
-        } else {
+            away()
+        } else BoxWithConstraints(press) {
             // Beside large letters they would leave a word or two to a line.
             val under = labelLines() > 1
+            val icon = iconSize()
+            val tight = !under && answer && maxWidth - icon - Dash.space3 - targetSize() * 3 < WORDS
+            val reading = reader.reads(item)
             val keys: @Composable () -> Unit = {
-                if (hear) HearIcon(item, reader)
+                // What is being read can always be stopped here.
+                if (hear && (!tight || reading)) HearIcon(item, reader)
                 // On the car display Reply starts to listen, and shows so before it is pressed.
                 if (answer) IconAction(
                     if (car) R.drawable.ic_mic else R.drawable.ic_reply,
                     stringResource(if (car) R.string.home_banner_reply_voice else R.string.home_banner_reply), onClick = reply,
                 )
+                away()
             }
-            Column(press) {
+            Column {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Row(Modifier.weight(1f).padding(vertical = Dash.space2), horizontalArrangement = Arrangement.spacedBy(Dash.space3)) {
                         AppIcon(app)
@@ -432,7 +471,7 @@ private fun BannerRow(
                     }
                     if (!under) keys()
                 }
-                if (under && (hear || answer)) Row(Modifier.align(Alignment.End)) { keys() }
+                if (under) Row(Modifier.align(Alignment.End)) { keys() }
             }
         }
     }
@@ -480,8 +519,11 @@ private fun bannerText(item: HomeBanner, who: String? = item.sender): String =
     )
 
 @Composable
+private fun iconSize(): Dp = if (LocalDashSurface.current == DashSurface.CAR) 48.dp else 36.dp
+
+@Composable
 private fun AppIcon(app: BannerApp) {
-    val size = Modifier.size(if (LocalDashSurface.current == DashSurface.CAR) 48.dp else 36.dp)
+    val size = Modifier.size(iconSize())
     if (app.icon != null) Image(app.icon, contentDescription = null, modifier = size)
     else Icon(painterResource(R.drawable.ic_window), contentDescription = null, modifier = size)
 }
