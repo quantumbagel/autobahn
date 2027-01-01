@@ -867,8 +867,6 @@ class WindowHost private constructor(private val appContext: Context) {
         val finger = intArrayOf(0)
         val at = floatArrayOf(from.first, from.second, 1f, 0.1f)
         session.touch(android.view.MotionEvent.ACTION_DOWN, began, began, finger, at.copyOf())
-        // As for a finger: the keyboard's focus follows, after the down on the same lane.
-        session.focus()
         var end = android.view.MotionEvent.ACTION_CANCEL
         try {
             delay(staysMs)

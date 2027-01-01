@@ -221,6 +221,7 @@ internal class CompanionServer(
             declined = { reason, why -> inputDeclined(this, reason, why) },
             ledger = ledgerOf(id),
             firstDown = { delivered -> reportFirstTouch(this, delivered) },
+            focus = { focusOnLane(this) },
             log = log,
         )
     }
@@ -552,9 +553,11 @@ internal class CompanionServer(
     /**
      * Gives [pane]'s display a new size, on its input lane: the gesture in progress is cancelled, and the pane is
      * settling (touch-downs declined) until the monitor sees the app's window settled on the new size.
+     *
+     * The monitor looks at any moment, so the order matters: a look counts as later than the resize only once the display and the size
+     * the window is judged by are the new ones, and [tell] has told the app of the resize before anything can be reported about it.
      */
-    private fun applySize(pane: Pane, width: Int, height: Int, dpi: Int, why: String): Boolean {
-        pane.readiness.resized(why)
+    private fun applySize(pane: Pane, width: Int, height: Int, dpi: Int, why: String, tell: () -> Unit = {}): Boolean {
         val otherSize = width != pane.width || height != pane.height
         synchronized(lock) {
             val display = pane.display ?: return false
@@ -563,6 +566,8 @@ internal class CompanionServer(
             pane.height = height
             pane.dpi = dpi
             pane.lastTop = null
+            pane.readiness.resized(why)
+            tell()
         }
         pane.input.cancelGesture(why)
         // The window's frame tells an old size from a new one. A new density alone leaves it as it was, so then the
@@ -592,30 +597,30 @@ internal class CompanionServer(
                 return status(paneId, generation)
             }
         }
-        val resized = pane.input.onLane(GestureRules.LANE_CALL_MS) {
+        pane.input.onLane(GestureRules.LANE_CALL_MS) {
             val resize = surface != null && (width != pane.width || height != pane.height || densityDpi != pane.dpi)
-            if (resize) applySize(pane, width, height, densityDpi, "the pane got a surface of another size")
             if (surface == null) pane.input.cancelGesture("the pane was suspended")
+            // As one, so that the monitor reports nothing about the new size before the app was told of it.
             synchronized(lock) {
                 val display = pane.display ?: return@onLane null
+                if (resize) applySize(pane, width, height, densityDpi, "the pane got a surface of another size")
                 val shown = surface.takeIf { heldByLock(pane) == null }
                 if (shown == null) display.surface = null else platform.change { display.surface = shown }
                 if (pane.surface !== surface) pane.surface?.release()
                 pane.surface = surface
                 // Without a surface nothing is seen of it, so it keeps the display it has for when it comes back.
                 if (surface != null) pane.onCar = onCar
+                send(pane, if (surface == null) Wire.EV_SUSPENDED else Wire.EV_RESUMED) {
+                    putInt(Wire.KEY_WIDTH, pane.width)
+                    putInt(Wire.KEY_HEIGHT, pane.height)
+                    putInt(Wire.KEY_DPI, pane.dpi)
+                    if (resize) putBoolean(Wire.KEY_SETTLING, true)
+                }
             }
             if (goesOn(pane) != pane.unlocked) wake.release()
-            resize
         } ?: run {
             if (synchronized(lock) { pane.display } == null) surface?.release()
             return error(paneId, generation, Wire.ERR_FAILED, "the pane's input did not take the new surface in time")
-        }
-        send(pane, if (surface == null) Wire.EV_SUSPENDED else Wire.EV_RESUMED) {
-            putInt(Wire.KEY_WIDTH, pane.width)
-            putInt(Wire.KEY_HEIGHT, pane.height)
-            putInt(Wire.KEY_DPI, pane.dpi)
-            if (resized) putBoolean(Wire.KEY_SETTLING, true)
         }
         return Wire.OK
     }
@@ -626,16 +631,17 @@ internal class CompanionServer(
         }
         val pane = synchronized(lock) { current(paneId, generation) } ?: return status(paneId, generation)
         val done = pane.input.onLane(GestureRules.LANE_CALL_MS) {
-            applySize(pane, width, height, densityDpi, "the display is being resized")
+            // Told from here, so also when this call stopped waiting and the resize came late.
+            applySize(pane, width, height, densityDpi, "the display is being resized") {
+                send(pane, Wire.EV_RESIZED) {
+                    putInt(Wire.KEY_WIDTH, width)
+                    putInt(Wire.KEY_HEIGHT, height)
+                    putInt(Wire.KEY_DPI, densityDpi)
+                    putBoolean(Wire.KEY_SETTLING, true)
+                }
+            }
         } ?: return error(paneId, generation, Wire.ERR_FAILED, "the pane's input did not take the resize in time")
-        if (!done) return status(paneId, generation)
-        send(pane, Wire.EV_RESIZED) {
-            putInt(Wire.KEY_WIDTH, width)
-            putInt(Wire.KEY_HEIGHT, height)
-            putInt(Wire.KEY_DPI, densityDpi)
-            putBoolean(Wire.KEY_SETTLING, true)
-        }
-        return Wire.OK
+        return if (done) Wire.OK else status(paneId, generation)
     }
 
     override fun touch(
@@ -776,6 +782,9 @@ internal class CompanionServer(
             platform.moveTask(task.taskId, to.displayId)
             val pkg = movedPackage
             synchronized(lock) {
+                // Again: a look during the move saw both as they were, and may have found the old app ready.
+                to.readiness.resized("a task moved onto the display")
+                from.readiness.resized("its task moved away")
                 to.packageName = pkg
                 if (from.packageName == pkg) from.packageName = null
                 to.lastTop = null
@@ -784,17 +793,18 @@ internal class CompanionServer(
                 to.relayoutFrom = from.displayId
                 to.relayoutPackage = pkg
                 to.relayoutCheckAt = SystemClock.uptimeMillis() + RELAYOUT_CHECK_MS
+                // Before the monitor can report either pane again.
+                for (pane in listOf(from, to)) {
+                    send(pane, Wire.EV_TASK_MOVED) {
+                        putInt(Wire.KEY_TASK_ID, task.taskId)
+                        putString(Wire.KEY_PACKAGE, pkg)
+                        putInt(Wire.KEY_DISPLAY_ID, to.displayId)
+                        putBoolean(Wire.KEY_SETTLING, true)
+                    }
+                }
             }
             wake.release()
             log("moved task ${task.taskId} ($pkg) from pane ${from.id} to pane ${to.id}")
-            for (pane in listOf(from, to)) {
-                send(pane, Wire.EV_TASK_MOVED) {
-                    putInt(Wire.KEY_TASK_ID, task.taskId)
-                    putString(Wire.KEY_PACKAGE, pkg)
-                    putInt(Wire.KEY_DISPLAY_ID, to.displayId)
-                    putBoolean(Wire.KEY_SETTLING, true)
-                }
-            }
             Wire.OK
         } catch (e: UnsupportedOperationException) {
             error(from.id, from.generation, Wire.ERR_UNSUPPORTED, "move: ${e.message}")
@@ -1355,21 +1365,22 @@ internal class CompanionServer(
                 // A resize during this look: its own EV_RESIZED said settling; this older picture is not reported.
                 if (panes[pane.id] !== pane || pane.lastTop == key || pane.readiness.epoch != epochAtStart) false else {
                     pane.lastTop = key
+                    // Sent before the lock is given up: a resize that comes next is told after this, never before it.
+                    send(pane, Wire.EV_TOP) {
+                        putString(Wire.KEY_COMPONENT, component)
+                        putBoolean(Wire.KEY_VISIBLE, visible)
+                        putInt(Wire.KEY_TASK_ID, top?.taskId ?: -1)
+                        putBoolean(Wire.KEY_INPUT_READY, inputReady)
+                        inputReason?.let { putString(Wire.KEY_INPUT_REASON, it) }
+                        putBoolean(Wire.KEY_SETTLING, settling)
+                        putBoolean(Wire.KEY_INTENDED_TASK, intendedTask)
+                        putBoolean(Wire.KEY_TOP_DENIED, topDenied)
+                    }
                     true
                 }
             }
             if (changed) {
                 log("pane ${pane.id}/${pane.generation}: top ${LogText.packageOf(component) ?: "nothing"} (visible $visible, input ${if (inputReady) "ready" else "not ready${if (settling) ", settling" else ""}: $inputReason"}, intended app's task ${if (intendedTask) "present" else "gone"}${if (topDenied) ", top is a denied surface" else ""})")
-                send(pane, Wire.EV_TOP) {
-                    putString(Wire.KEY_COMPONENT, component)
-                    putBoolean(Wire.KEY_VISIBLE, visible)
-                    putInt(Wire.KEY_TASK_ID, top?.taskId ?: -1)
-                    putBoolean(Wire.KEY_INPUT_READY, inputReady)
-                    inputReason?.let { putString(Wire.KEY_INPUT_REASON, it) }
-                    putBoolean(Wire.KEY_SETTLING, settling)
-                    putBoolean(Wire.KEY_INTENDED_TASK, intendedTask)
-                    putBoolean(Wire.KEY_TOP_DENIED, topDenied)
-                }
             }
         }
     }

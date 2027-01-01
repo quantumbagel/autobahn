@@ -456,8 +456,7 @@ class AppPaneView @JvmOverloads constructor(context: Context, attrs: AttributeSe
 
     /**
      * Gives the app in the pane key focus (the keyboard opens inside the pane), if the interaction gate allows it now.
-     * Also done once per forwarded gesture, right after its touch-down (the companion skips it when the pane's display
-     * already has focus).
+     * The companion does it by itself after every touch-down that reached the app.
      */
     fun focusApp() {
         val s = session ?: return
@@ -601,11 +600,7 @@ class AppPaneView @JvmOverloads constructor(context: Context, attrs: AttributeSe
             FloatArray(n) { event.getSize(it) },
         )
         s.touch(event.action, event.downTime, event.eventTime, ids, coords)
-        // The one focus request of this gesture, after its down on the same lane (it never delays the down).
-        if (event.actionMasked == MotionEvent.ACTION_DOWN) {
-            s.focus()
-            OneFocus.give(this)
-        }
+        if (event.actionMasked == MotionEvent.ACTION_DOWN) OneFocus.give(this)
         lastIds = ids
         lastCoords = coords
         if (event.actionMasked == MotionEvent.ACTION_UP || event.actionMasked == MotionEvent.ACTION_CANCEL) forwarding =

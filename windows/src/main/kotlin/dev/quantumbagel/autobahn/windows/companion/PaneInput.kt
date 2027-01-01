@@ -83,6 +83,8 @@ internal class PaneInput(
     private val declined: (DeclineReason, String) -> Unit,
     val ledger: InputLedger = InputLedger(),
     private val firstDown: (Boolean) -> Unit = {},
+    /** Gives the app the key focus, on the lane right after a touch-down that reached it: nothing can put it before that. */
+    private val focus: () -> Unit = {},
     private val log: (String) -> Unit = {},
 ) {
     private enum class Phase { DOWN, DROPPED, ENDED }
@@ -173,6 +175,7 @@ internal class PaneInput(
         g.lastIds = t.ids
         g.lastCoords = t.coords
         ledger.started()
+        focus()
     }
 
     private fun move(t: TouchIn) {
