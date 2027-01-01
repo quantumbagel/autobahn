@@ -2,9 +2,14 @@
 package dev.quantumbagel.autobahn.car.usb
 
 import dev.quantumbagel.autobahn.car.output.OutputProblem
+import dev.quantumbagel.autobahn.car.service.ConnectionStep
 import dev.quantumbagel.autobahn.car.service.ForegroundRefusal
+import dev.quantumbagel.autobahn.car.service.IdentityAtStart
+import dev.quantumbagel.autobahn.link.state.Cause
 import dev.quantumbagel.autobahn.link.state.Diagnosis
 import dev.quantumbagel.autobahn.link.state.DiagnosisCode
+import dev.quantumbagel.autobahn.link.state.SessionStage
+import dev.quantumbagel.autobahn.link.state.TlsAlert
 
 /** The strings a projection head unit announces. Kept in sync with `res/xml/car_accessory_filter.xml` (tested). */
 object AccessoryFilter {
@@ -45,10 +50,10 @@ sealed interface UsbObservation {
 
 /**
  * A user-facing explanation: [title] says what happened in a few words, [sentence] in one plain sentence, [actions]
- * what to do, each one short sentence. [code] is kept apart from the words: the app shows it only in Recent connections
+ * what to do, each one short sentence. [worked] goes on from the title, with how far it came; null: [sentence] does. [code] is kept apart from the words: the app shows it only in Recent connections
  * and among a car's technical details.
  */
-data class Explanation(val code: String, val title: String, val sentence: String, val actions: List<String>)
+data class Explanation(val code: String, val title: String, val sentence: String, val actions: List<String>, val worked: String? = null)
 
 /**
  * Turns how a link ended plus the USB steps observed into words for the phone screen. The point is that the early USB
@@ -58,12 +63,19 @@ data class Explanation(val code: String, val title: String, val sentence: String
 object UsbExplainer {
     private const val REPORT =
         "If it keeps happening, use Report a problem under Recent connections."
+    private const val NO_PICTURE = "No picture came"
+    private const val TOOK_CERTIFICATE = "Your car took the certificate."
 
-    /** [otherHandlers]: labels of other installed apps that declare the accessory intent (package visibility permitting). */
+    /**
+     * [otherHandlers]: labels of other installed apps that declare the accessory intent (package visibility permitting).
+     * [step]: where it got stuck, null when it worked until then or was broken off. [identity]: the certificate it started with.
+     */
     fun explain(
         diagnosis: Diagnosis,
         observations: List<UsbObservation>,
-        otherHandlers: List<String> = emptyList()
+        otherHandlers: List<String> = emptyList(),
+        step: ConnectionStep? = null,
+        identity: IdentityAtStart? = null,
     ): Explanation {
         val code = diagnosis.code.code
         return when (diagnosis.code) {
@@ -71,45 +83,101 @@ object UsbExplainer {
             DiagnosisCode.PERMISSION_DENIED -> permission(code, diagnosis, observations)
 
             DiagnosisCode.NO_VERSION_REQUEST -> Explanation(
-                code, "Your car didn't start", diagnosis.sentence,
-                listOf(
-                    "Check that phone projection is enabled in your car's settings.",
-                    "Unplug, wait a few seconds, then plug in again.",
-                ),
+                code, "Your car never started", diagnosis.sentence,
+                listOf("Turn on phone projection in your car's settings, then plug in again."),
+                worked = "The cable works, but your car didn't say a word.",
             )
 
-            DiagnosisCode.IDENTITY_REJECTED -> Explanation(
-                code, "Certificate rejected", diagnosis.sentence,
-                listOf("Check that you imported the right certificate for your car."),
+            DiagnosisCode.IDENTITY_REJECTED -> refused(code, diagnosis)
+            DiagnosisCode.NO_IDENTITY -> noIdentity(code, diagnosis, identity)
+
+            DiagnosisCode.DISPLAY_NEVER_READY -> Explanation(
+                code, NO_PICTURE, diagnosis.sentence, listOf("Send us the report. It says what your car offers."),
+                worked = "$TOOK_CERTIFICATE Then it didn't make its display available.",
             )
 
-            DiagnosisCode.NO_IDENTITY -> Explanation(
-                code, "No certificate", diagnosis.sentence,
-                listOf("Import a valid certificate, then connect again."),
+            DiagnosisCode.FRAMES_NOT_ACKNOWLEDGED -> {
+                val again = listOf("Unplug, wait a few seconds, then plug in again. If it happens again, send us the report.")
+                if (diagnosis.cause?.what == Cause.What.PICTURE_NO_LONGER_CONFIRMED) {
+                    Explanation(code, "The picture stopped", "Your car stopped confirming the picture.", again)
+                } else Explanation(code, NO_PICTURE, diagnosis.sentence, again, worked = "$TOOK_CERTIFICATE Then it never confirmed a picture.")
+            }
+
+            DiagnosisCode.NEGOTIATION_STALLED -> Explanation(
+                code, "Your car stopped answering", diagnosis.sentence, listOf("Unplug and plug in again. $REPORT"),
             )
 
-            DiagnosisCode.FRAMES_NOT_ACKNOWLEDGED -> Explanation(
-                code, "Picture not confirmed", diagnosis.sentence,
-                listOf("Connect again. $REPORT"),
-            )
-
-            DiagnosisCode.DETACHED, DiagnosisCode.STOPPED_BY_USER, DiagnosisCode.HEAD_UNIT_ENDED ->
-                Explanation(code, "Disconnected", diagnosis.sentence, emptyList())
+            DiagnosisCode.DETACHED, DiagnosisCode.STOPPED_BY_USER, DiagnosisCode.HEAD_UNIT_ENDED -> ended(code, diagnosis, step)
 
             else -> Explanation(code, "Connection problem", diagnosis.sentence, listOf("Unplug and plug in again."))
         }
     }
 
+    /** The car (or this phone) ended the handshake. Only the car's own word about the certificate is told as being about its date. */
+    private fun refused(code: String, diagnosis: Diagnosis): Explanation = when {
+        diagnosis.cause?.alert == TlsAlert.CERTIFICATE_EXPIRED -> Explanation(
+            code, EXPIRED, "Your car says that the certificate has expired.",
+            listOf("Import a newer one. If yours is still valid, check the date in your car."),
+        )
+
+        // Nobody refused anything: the two sides found no encryption they share.
+        diagnosis.cause?.what == Cause.What.TLS_FAILED_HERE -> Explanation(
+            code, "Encryption didn't work", "Your car and your phone couldn't agree on encryption.",
+            listOf("Send us the report. It says what your car offered."),
+        )
+
+        else -> Explanation(
+            code, "Your car refused the certificate", diagnosis.sentence,
+            listOf("Nothing else will change that, only another certificate."),
+            worked = "The cable and the first hello worked.",
+        )
+    }
+
+    private fun noIdentity(code: String, diagnosis: Diagnosis, identity: IdentityAtStart?): Explanation = when (identity) {
+        IdentityAtStart.EXPIRED -> Explanation(
+            code, EXPIRED, "It's past its date, so your car wouldn't take it.", listOf("Import one that's still valid."),
+        )
+
+        IdentityAtStart.NOT_YET_VALID -> Explanation(
+            code, "Your certificate isn't valid yet", "It starts later than today's date on this phone.",
+            listOf("Check your phone's date, or import another certificate."),
+        )
+
+        else -> Explanation(code, "No certificate", diagnosis.sentence, listOf("Import a valid certificate, then connect again."))
+    }
+
+    private const val EXPIRED = "Your certificate has expired"
+
+    /** Nobody reported a fault. Before there was a picture that is one all the same, and [step] says how far it came. */
+    private fun ended(code: String, diagnosis: Diagnosis, step: ConnectionStep?): Explanation {
+        if (step == null) return Explanation(code, "Disconnected", diagnosis.sentence, emptyList())
+        val byCar = diagnosis.code == DiagnosisCode.HEAD_UNIT_ENDED
+        // A cable that is pulled out of a black screen looks like a car that hangs up there. The black screen is what matters.
+        if (!byCar && step == ConnectionStep.PICTURE && diagnosis.stage.let { it == null || it >= SessionStage.DISPLAY }) return Explanation(
+            code, NO_PICTURE, "Your car never showed the picture.",
+            listOf("Next time, open Android Auto on your car's screen. If it stays black, send us the report."), worked = TOOK_CERTIFICATE,
+        )
+        val until = when (step) {
+            ConnectionStep.CABLE, ConnectionStep.HELLO -> "before saying a word"
+            ConnectionStep.CERTIFICATE -> "while checking the certificate"
+            ConnectionStep.PICTURE -> "before the first picture"
+        }
+        val report = listOf("Send us the report. It says exactly where it stopped.")
+        // Without a goodbye or a stream that ended, Android only said that the car is gone.
+        return if (byCar || diagnosis.cause != null) Explanation(code, "Your car hung up", "Your car ended the connection $until.", report, worked = "It stopped $until.")
+        else Explanation(code, "The connection broke off", "Your car hung up $until, or the cable came out.", report)
+    }
+
     /** The car refused a certificate that was made on this phone, which is what most cars are expected to do. */
     fun selfMadeRefused(): Explanation = Explanation(
-        DiagnosisCode.IDENTITY_REJECTED.code, "Certificate rejected",
+        DiagnosisCode.IDENTITY_REJECTED.code, "Your car refused the certificate",
         "Your car doesn't accept the certificate made on this phone.",
         listOf("Production cars usually refuse one. Import a certificate you're allowed to use."),
     )
 
     /** [e] told as a connection that dropped and could not be brought back; [again] is what to do when [e] has no advice. */
     fun notReconnected(e: Explanation, again: String): Explanation = e.copy(
-        title = "Connection lost", sentence = "${e.sentence} Reconnecting didn't work.", actions = e.actions.ifEmpty { listOf(again) },
+        title = "Connection lost", worked = null, sentence = "${e.sentence} Reconnecting didn't work.", actions = e.actions.ifEmpty { listOf(again) },
     )
 
     /**

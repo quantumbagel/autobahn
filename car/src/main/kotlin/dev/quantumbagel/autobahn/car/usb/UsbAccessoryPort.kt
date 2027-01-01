@@ -173,9 +173,8 @@ class UsbAccessoryPort(
             }
         }
 
-        /** Labels of other installed apps that may take the car's accessory (one of them may be the default handler). */
-        fun otherHandlers(context: Context): List<String> =
-            otherApps(context)?.filter { it.mayTakeCar }?.map { it.label }?.distinct().orEmpty()
+        /** Other installed apps that may take the car's accessory (one of them may be the default handler). */
+        fun otherHandlers(context: Context): List<OtherHandler> = otherApps(context)?.filter { it.mayTakeCar }.orEmpty()
 
         /**
          * What the pre-flight check can see now, with no special access: whether the phone has USB accessory mode,

@@ -53,6 +53,10 @@ An error while handling a touch or key loses just that one.
 When the phone gets hot, `LoadGovernor` makes the picture cheaper step by step, and takes its time going back.
 `BitrateControl` sends less when the car is slow to confirm.
 
+Every try is kept in `history/`, the last 50 of them, and one that showed no picture counts as failed, whoever ended it.
+`ConnectionStep.kt` says at which step it broke: the cable, the car's hello, the certificate or the picture. The phone
+draws its line from that, and the report has the details of each failed try.
+
 If a working connection drops, we try again up to three times, without opening the microphone. We don't when the user
 pressed Stop, the cable came out, the car said goodbye or it refused the certificate.
 
@@ -93,7 +97,8 @@ Leave out `-e headUnit real` for the simpler one. USB itself can't be tried on a
   for itself.
 - Android may hand a second session the unread bytes of the first one. So we don't open the same accessory twice. The
   user has to plug in again, and we tell them.
-- If another app, such as Android Auto, is the default for the car, Android never tells us about the car at all.
+- If another app, such as Android Auto, is the default for the car, Android never tells us about the car at all, nor which
+  app it gave it to. The report can only list the ones that could have taken it.
   `CarProjection.preflight` looks for that. We can't change the default ourselves.
 - The car only takes H.264 Baseline. Some encoders ignore what you asked for, so `StreamCheck` reads what they really
   make before anything goes out.

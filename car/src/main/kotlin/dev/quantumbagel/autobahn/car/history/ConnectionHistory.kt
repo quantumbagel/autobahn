@@ -58,7 +58,7 @@ class ConnectionHistory internal constructor(private val storage: VaultStorage) 
     }
 
     companion object {
-        const val LIMIT: Int = 20
+        const val LIMIT: Int = 50
 
         @Volatile
         private var instance: ConnectionHistory? = null

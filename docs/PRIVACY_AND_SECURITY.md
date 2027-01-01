@@ -307,7 +307,7 @@ All of it is private to Autobahn. If a file can't be read, it's set aside and no
 | Recordings, if you turned them on | `no_backup/assistant-journal/` |
 | Automations, and when they ran | `no_backup/automations/` |
 | How each car reports its gear | `no_backup/vehicle/` |
-| The last 20 connections to a car, without names or addresses | `no_backup/car-history/` |
+| The last 50 connections to a car, without names or addresses | `no_backup/car-history/` |
 | The last 20 crashes, with code lines and no messages | `no_backup/health/` |
 | Settings, your answers for each car, the last eight wireless cars with their Bluetooth address, picture corrections, and the apps you chose for maps and music | Android's shared preferences |
 
@@ -378,6 +378,10 @@ minutes.
 change and share. Nothing is sent by itself. It names your phone, the Android and Autobahn versions, the make, model,
 year and head unit of your cars, the last connections, and recent crashes. If App windows didn't start, it also says
 at which step.
+
+For each connection that failed, it has the first and last day of your certificate, how often you touched the car's
+screen, whether the car opened its microphone, and the sizes and times of messages. If another app may have taken the
+cable, it names the apps that could have.
 
 It has no names, messages, places, addresses, keys, or IDs of a car. What you add yourself is up to you.
 

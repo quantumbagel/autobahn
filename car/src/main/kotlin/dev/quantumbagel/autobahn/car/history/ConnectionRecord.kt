@@ -1,13 +1,17 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package dev.quantumbagel.autobahn.car.history
 
+import dev.quantumbagel.autobahn.car.identity.VaultMetadata
 import dev.quantumbagel.autobahn.car.output.LoadReason
 import dev.quantumbagel.autobahn.car.output.LoadStep
 import dev.quantumbagel.autobahn.car.output.OutputProblem
 import dev.quantumbagel.autobahn.car.service.IdentityAtStart
+import dev.quantumbagel.autobahn.car.usb.PermissionOutcome
+import dev.quantumbagel.autobahn.car.usb.UsbObservation
 import dev.quantumbagel.autobahn.car.wireless.WirelessProblem
 import dev.quantumbagel.autobahn.car.wireless.WirelessStage
 import dev.quantumbagel.autobahn.link.message.ServiceDiscoveryResponse
+import dev.quantumbagel.autobahn.link.session.MicrophoneUse
 import dev.quantumbagel.autobahn.link.session.TlsOffer
 import dev.quantumbagel.autobahn.link.session.TracedMessage
 import dev.quantumbagel.autobahn.link.state.Cause
@@ -60,6 +64,47 @@ data class PictureFacts(
 /** One step down or up for heat or memory, [atMs] from the start, and what was held back from then on. */
 data class LoadFact(val atMs: Long, val reason: LoadReason, val step: LoadStep, val memoryLow: Boolean)
 
+/** What the phone saw of the cable, one word for each thing Android told us. */
+enum class CableStep {
+    /** Android opened Autobahn for a car that was plugged in. Without this another app may have got it. */
+    HANDED_OVER,
+    HANDED_OVER_WITHOUT_CAR,
+    LOOKED_FOUND_CAR, LOOKED_FOUND_OTHER_DEVICE, LOOKED_FOUND_NOTHING,
+    ASKED, ALLOWED, DENIED, NOT_ANSWERED, NOT_ASKED,
+    OPENED, NOT_OPENED, NEEDS_NEW_PLUG_IN,
+    UNPLUGGED, RECONNECTS_TOO_OFTEN, SECOND_ATTACH;
+
+    companion object {
+        fun of(o: UsbObservation): CableStep? = when (o) {
+            is UsbObservation.AttachIntent -> if (o.facts == null) HANDED_OVER_WITHOUT_CAR else HANDED_OVER
+            is UsbObservation.Scan ->
+                if (o.found.any { it.matches }) LOOKED_FOUND_CAR else if (o.found.isEmpty()) LOOKED_FOUND_NOTHING else LOOKED_FOUND_OTHER_DEVICE
+            UsbObservation.PermissionRequested -> ASKED
+            is UsbObservation.PermissionAnswered -> when (o.outcome) {
+                PermissionOutcome.GRANTED -> ALLOWED
+                PermissionOutcome.DENIED -> DENIED
+                PermissionOutcome.TIMED_OUT -> NOT_ANSWERED
+                PermissionOutcome.REQUEST_FAILED -> NOT_ASKED
+                // The unplugging has its own word, and a Stop is how the attempt ended.
+                PermissionOutcome.DETACHED, PermissionOutcome.ABANDONED -> null
+            }
+            is UsbObservation.OpenResult -> if (o.opened) OPENED else if (o.reuseRefused) NEEDS_NEW_PLUG_IN else NOT_OPENED
+            UsbObservation.DetachBroadcast -> UNPLUGGED
+            UsbObservation.AttachThrottled -> RECONNECTS_TOO_OFTEN
+            is UsbObservation.AttachIgnored -> SECOND_ATTACH
+        }
+    }
+}
+
+/** The first and the last day a certificate is good for, counted from 1970. */
+data class CertificateDays(val from: Long, val until: Long) {
+    companion object {
+        private const val DAY_SECONDS = 86_400L
+        internal fun of(m: VaultMetadata): CertificateDays =
+            CertificateDays(Math.floorDiv(m.notBefore.epochSecond, DAY_SECONDS), Math.floorDiv(m.notAfter.epochSecond, DAY_SECONDS))
+    }
+}
+
 /** What the car calls itself and its head unit, in its own words. Never the name somebody gave it, or anything that tells it from another of its kind. */
 data class CarName(val make: String?, val model: String?, val year: String?, val headUnit: String? = null) {
     override fun toString(): String = "CarName(redacted)"
@@ -67,7 +112,7 @@ data class CarName(val make: String?, val model: String?, val year: String?, val
 
 /**
  * One attempt to connect, successful or not. Every field but [car] is a number, a fixed word of Autobahn's or of the
- * protocol, or a codec name: no text of the car's, the phone's network's or an exception's can be put in here.
+ * protocol, a codec name or the package name of an app: no text of the car's, the phone's network's or an exception's can be put in here.
  */
 data class ConnectionRecord(
     /** Wall-clock time of the start, ms since 1970. */
@@ -98,9 +143,24 @@ data class ConnectionRecord(
     val lastMessages: List<TracedMessage> = emptyList(),
     val car: CarName? = null,
     val load: List<LoadFact> = emptyList(),
+    val certificateDays: CertificateDays? = null,
+    /** The latest things Android said about the cable, oldest first. */
+    val cable: List<CableStep> = emptyList(),
+    /** Packages of the apps that may take a car's cable too, when this attempt never got it. Android doesn't say which one did. */
+    val otherApps: List<String> = emptyList(),
+    /** The version this phone answered with; [version] is what the car asked for. */
+    val answered: Pair<Int, Int>? = null,
+    val microphone: MicrophoneUse? = null,
+    /** How often a finger went down on the car's screen, and a key or the knob was used. Null without a session, and in old records. */
+    val touches: Int? = null,
+    val keyPresses: Int? = null,
 ) {
-    /** Not a failure: the person or the car ended it, or the cable was pulled. */
-    val expectedEnd: Boolean get() = code?.failure == false && pictureProblem == null && wirelessProblem == null
+    /**
+     * Not a failure: a picture had come before the person or the car ended it or the cable was pulled, or it was stopped before the
+     * car was reached at all. A car that hangs up earlier, or stays black until somebody gives up, is one.
+     */
+    val expectedEnd: Boolean
+        get() = code?.failure == false && pictureProblem == null && wirelessProblem == null && (hadPicture || reached < Reached.VERSION)
 
     /** The car confirmed a picture. [PictureFacts.confirmed] can count what comes before the first one. */
     val hadPicture: Boolean get() = marks.any { it.first == Mark.FIRST_FRAME_ACKNOWLEDGED }
@@ -157,6 +217,20 @@ data class ConnectionRecord(
                 bool(4, l.memoryLow)
             }
         }
+        certificateDays?.let { d -> message(24) { varint(1, d.from); varint(2, d.until) } }
+        cable.forEach { string(25, it.name) }
+        otherApps.forEach { string(26, it) }
+        answered?.let { v -> message(27) { int32(1, v.first); int32(2, v.second) } }
+        microphone?.let { m ->
+            message(28) {
+                int32(1, m.asked)
+                int32(2, m.opened)
+                m.refusal?.let { sint32(3, it) }
+                varint(4, m.pieces)
+            }
+        }
+        touches?.let { int32(29, it) }
+        keyPresses?.let { int32(30, it) }
         car?.let { c ->
             message(21) {
                 c.make?.let { string(1, it) }
@@ -228,6 +302,15 @@ data class ConnectionRecord(
                         LoadFact(l.long(1) ?: 0, reason, step, l.bool(4) ?: false)
                     }
                 }.filterNotNull(),
+                certificateDays = f.message(24) { b -> Fields(b).let { CertificateDays(it.long(1) ?: 0, it.long(2) ?: 0) } },
+                cable = f.messages(25) { named<CableStep>(it.decodeToString()) }.filterNotNull(),
+                otherApps = f.messages(26) { it.decodeToString() },
+                answered = f.message(27) { b -> Fields(b).let { (it.int(1) ?: 0) to (it.int(2) ?: 0) } },
+                microphone = f.message(28) { b ->
+                    Fields(b).let { MicrophoneUse(it.int(1) ?: 0, it.int(2) ?: 0, it.sint32(3), it.long(4) ?: 0) }
+                },
+                touches = f.int(29),
+                keyPresses = f.int(30),
             )
         }
     }

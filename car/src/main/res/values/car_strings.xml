@@ -10,6 +10,7 @@
     <string name="car_status_connecting">Connecting</string>
     <string name="car_status_projecting">Showing on your car display</string>
     <string name="car_status_car_shows_own_screen">Connected. Waiting for your car to switch back.</string>
+    <string name="car_status_no_picture">Connected, but no picture yet.</string>
     <string name="car_status_reconnecting">Reconnecting</string>
     <string name="car_status_reconnected">Reconnected. Showing on your car display.</string>
     <string name="car_action_cable">Switch to USB</string>

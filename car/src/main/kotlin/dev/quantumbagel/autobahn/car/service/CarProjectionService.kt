@@ -377,7 +377,7 @@ class CarProjectionService : Service() {
                 val code = link.diagnosis.code
                 val dropped = !stopping && code in setOf(DiagnosisCode.DETACHED, DiagnosisCode.TRANSPORT_FAILURE)
                 val loss = if (dropped) WirelessProjection.obstacle(applicationContext) ?: wireless?.problem else null
-                val failed = code.failure || loss != null || st.outputProblem != null || link.attempts > 0
+                val failed = code.failure || st.brokenAt != null || loss != null || st.outputProblem != null || link.attempts > 0
                 endWireless(config, WirelessStage.SESSION.takeIf { failed }, loss)
             } else {
                 // Keep the result notification briefly, not the ended host. A manual retry or
@@ -510,7 +510,10 @@ class CarProjectionService : Service() {
     }
 
     private fun notification(link: LinkState, config: CarProjectionConfig?, waitingForCarScreen: Boolean = false): Notification {
-        val text = if (waitingForCarScreen && link.isLive) getString(R.string.car_status_car_shows_own_screen) else when (link) {
+        val state = host?.state?.value
+        val text = if (waitingForCarScreen && link.isLive) {
+            getString(if (state?.stillBlack == true) R.string.car_status_no_picture else R.string.car_status_car_shows_own_screen)
+        } else when (link) {
             LinkState.Idle, LinkState.WaitingForAccessory -> getString(when (WirelessProjection.state.value.stage) {
                 WirelessStage.BLUETOOTH -> R.string.car_setup_radio
                 WirelessStage.NEGOTIATING -> R.string.car_setup_offer
@@ -530,7 +533,7 @@ class CarProjectionService : Service() {
             is LinkState.Reconnecting -> getString(R.string.car_status_reconnecting)
             is LinkState.Stopping -> getString(R.string.car_status_stopping)
             // What happened, in words; the code is for the app's report, not the notification.
-            is LinkState.Ended -> host?.state?.value?.explanation?.sentence ?: link.diagnosis.sentence
+            is LinkState.Ended -> state?.explanation?.sentence ?: link.diagnosis.sentence
         }
         val b = NotificationCompat.Builder(this, CHANNEL_ID)
             .setSmallIcon(R.drawable.car_ic_projection)

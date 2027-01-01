@@ -6,10 +6,12 @@ import dev.quantumbagel.autobahn.link.message.MediaSinkService
 import dev.quantumbagel.autobahn.link.message.ServiceDescriptor
 import dev.quantumbagel.autobahn.link.message.ServiceDiscoveryResponse
 import dev.quantumbagel.autobahn.link.message.otherFieldNumbers
+import dev.quantumbagel.autobahn.link.session.MicrophoneUse
 import dev.quantumbagel.autobahn.link.session.TlsOffer
 import dev.quantumbagel.autobahn.link.session.TracedMessage
 import dev.quantumbagel.autobahn.link.timeline.Mark
 import java.time.Instant
+import java.time.LocalDate
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 
@@ -43,22 +45,59 @@ object ConnectionReport {
         "${at(r, zone)} ${way(r.transport)}$again: ${came(r.hadPicture)}, ended by ${end(r)} at ${r.reached} after ${r.durationMs} ms"
     }
 
-    /** Everything about the attempt that says the most: the last one that failed, else the last. */
-    fun details(records: List<ConnectionRecord>, zone: ZoneId = ZoneId.systemDefault()): List<String> = buildList {
-        val r = records.firstOrNull { !it.expectedEnd } ?: records.firstOrNull() ?: return@buildList
-        add("Details of ${at(r, zone)}:")
+    /**
+     * Everything about each attempt that failed and about the last one that had a picture, or else about the last one, as they come.
+     * What an earlier block already has, such as the same list of services, is only referred to. Newest first, older ones are left
+     * out once it is [most] characters long: GitHub takes 65,536 in one report.
+     */
+    fun details(records: List<ConnectionRecord>, zone: ZoneId = ZoneId.systemDefault(), most: Int = MOST_CHARACTERS): List<String> {
+        val worked = records.firstOrNull { it.hadPicture }
+        val chosen = records.filter { !it.expectedEnd || it === worked }.ifEmpty { records.take(1) }
+        val lines = ArrayList<String>()
+        val said = HashMap<Any, String>()
+        var length = 0
+        for ((i, r) in chosen.withIndex()) {
+            val block = details(r, zone, said)
+            length += block.sumOf { it.length + 1 }
+            if (i > 0 && length > most) {
+                lines += "${chosen.size - i} older ones are left out here."
+                break
+            }
+            if (i > 0) lines += ""
+            lines += block
+        }
+        return lines
+    }
+
+    /** [said]: what was written out before, with the time of the attempt it stands at. */
+    private fun details(r: ConnectionRecord, zone: ZoneId, said: MutableMap<Any, String>): List<String> = buildList {
+        val time = at(r, zone)
+        fun once(what: Any, name: String, full: () -> List<String>) {
+            val before = said.putIfAbsent(what, time)
+            if (before == null) addAll(full()) else add("$name: as at $before")
+        }
+        add("Details of $time, ${if (r.expectedEnd) "which worked" else "which failed"}:")
         r.cause?.let { add("Cause: $it") }
-        r.certificate?.let { add("Certificate: $it" + if (r.selfMade) ", made on this phone" else "") }
+        r.certificate?.let { c ->
+            val days = r.certificateDays?.let { ", valid ${LocalDate.ofEpochDay(it.from)} to ${LocalDate.ofEpochDay(it.until)}" }.orEmpty()
+            add("Certificate: $c$days" + if (r.selfMade) ", made on this phone" else "")
+        }
+        if (r.cable.isNotEmpty()) add("Cable: " + r.cable.joinToString())
+        r.otherApps.filter(PACKAGE::matches).takeIf { it.isNotEmpty() }?.let { add("Apps that may have taken the cable: " + it.joinToString()) }
         if (r.setup.isNotEmpty()) add("Wireless setup, ms: " + r.setup.joinToString { (k, ms) -> "$k $ms" })
         if (r.marks.isNotEmpty()) add("Timings, ms: " + r.marks.joinToString { (k, ms) -> "$k $ms" })
-        r.version?.let { add("Version asked for: ${it.first}.${it.second}") }
-        r.tlsOffer?.let { add(tls(it)) }
-        r.picture?.let { add(picture(it)) }
-        if (r.load.isNotEmpty()) add("Held back, ms: " + r.load.joinToString { load(it) })
-        // One that failed early never heard what the car offers. Another may have.
-        (listOf(r) + records).firstOrNull { it.services != null }?.let { heard ->
-            services(heard.services!!, if (heard == r) "" else " of ${at(heard, zone)}")
+        r.version?.let { v ->
+            add("Version asked for: ${v.first}.${v.second}" + (r.answered?.takeIf { it != v }?.let { ", answered with ${it.first}.${it.second}" }.orEmpty()))
         }
+        r.tlsOffer?.let { once(it, "TLS offer") { listOf(tls(it)) } }
+        r.picture?.let { p ->
+            add(picture(p))
+            if (r.marks.none { it.first == Mark.DISPLAY_READY }) add("The car never switched its screen to us")
+        }
+        if (r.touches != null) add("Touches: ${r.touches}, keys and knob: ${r.keyPresses ?: 0}")
+        r.microphone?.takeIf { it.asked > 0 }?.let { add(microphone(it)) }
+        if (r.load.isNotEmpty()) add("Held back, ms: " + r.load.joinToString { load(it) })
+        r.services?.let { once(it, "Services") { buildList { services(it) } } }
         if (r.firstMessages.isNotEmpty()) {
             add("Messages (ms from session start, < from car, channel, id, bytes):")
             r.firstMessages.forEach { add(message(it)) }
@@ -66,6 +105,9 @@ object ConnectionReport {
             r.lastMessages.forEach { add(message(it)) }
         }
     }
+
+    private fun microphone(m: MicrophoneUse): String =
+        "Microphone: asked ${m.asked}, opened ${m.opened}, pieces of sound ${m.pieces}" + (m.refusal?.let { ", last refusal $it" }.orEmpty())
 
     private fun at(r: ConnectionRecord, zone: ZoneId) = TIME.format(Instant.ofEpochMilli(r.startedAt).atZone(zone))
 
@@ -90,6 +132,8 @@ object ConnectionReport {
         WORD.matches(w) && w.count(Char::isDigit) < MANY_DIGITS && !(w.count(Char::isLetterOrDigit) >= MIXED && w.any(Char::isDigit))
     }.joinToString(" ").ifEmpty { null }
 
+    private val PACKAGE = Regex("[A-Za-z]\\w*(\\.[A-Za-z]\\w*){1,12}")
+    private const val MOST_CHARACTERS = 40_000
     private const val UNNAMED = "Car that didn't say its name"
     private val SPACE = Regex("\\s+")
     private val WORD = Regex("[\\p{L}\\p{N}.,'&+/()_-]{1,32}")
@@ -114,8 +158,8 @@ object ConnectionReport {
     private fun message(m: TracedMessage): String =
         "  ${m.atMs} ${if (m.sent) ">" else "<"} ${m.channel} %04x ${m.bytes}".format(m.id)
 
-    private fun MutableList<String>.services(list: ServiceDiscoveryResponse, of: String) {
-        add("Services$of: ${list.services.size}, unreadable ${list.skippedServices}")
+    private fun MutableList<String>.services(list: ServiceDiscoveryResponse) {
+        add("Services: ${list.services.size}, unreadable ${list.skippedServices}")
         list.services.forEach { add("  ${it.id}: ${service(it)}") }
         list.driverPosition?.let { add("Driver position: $it") }
     }

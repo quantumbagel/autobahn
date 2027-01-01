@@ -14,6 +14,7 @@ import dev.quantumbagel.autobahn.car.audio.MicFrame
 import dev.quantumbagel.autobahn.car.audio.PcmConverter
 import dev.quantumbagel.autobahn.car.audio.ReplyOutcome
 import dev.quantumbagel.autobahn.car.history.AttemptRecorder
+import dev.quantumbagel.autobahn.car.history.CertificateDays
 import dev.quantumbagel.autobahn.car.history.ConnectionHistory
 import dev.quantumbagel.autobahn.car.history.SetupFacts
 import dev.quantumbagel.autobahn.car.history.Transport
@@ -37,6 +38,7 @@ import dev.quantumbagel.autobahn.car.output.OutputProblem
 import dev.quantumbagel.autobahn.car.output.VideoSink
 import dev.quantumbagel.autobahn.car.output.VideoStats
 import dev.quantumbagel.autobahn.car.usb.Explanation
+import dev.quantumbagel.autobahn.car.usb.OtherHandler
 import dev.quantumbagel.autobahn.car.usb.UsbExplainer
 import dev.quantumbagel.autobahn.car.usb.UsbObservation
 import dev.quantumbagel.autobahn.link.MonotonicClock
@@ -107,6 +109,8 @@ data class ProjectionState(
     val identity: IdentityAtStart? = null,
     /** That certificate was made on this phone (`IdentityVault.create`): a refusal then means something else. */
     val selfMadeCertificate: Boolean = false,
+    /** From when until when it is valid, also when it no longer is. */
+    val certificateDays: CertificateDays? = null,
     /** Set once the link ended: what happened and what to do. */
     val explanation: Explanation? = null,
     val outputFailure: String? = null,
@@ -178,7 +182,7 @@ class CarProjectionHost(
     private val clock: MonotonicClock = ELAPSED_REALTIME,
     reconnect: ReconnectPolicy = ReconnectPolicy.NONE,
     private val wake: WakeHold? = null,
-    private val otherHandlers: () -> List<String> = { emptyList() },
+    private val otherHandlers: () -> List<OtherHandler> = { emptyList() },
     /** Null: nothing is watched and nothing held back (tests). */
     private val loadSignals: LoadSignals? = null,
     /** Where sensor batches and "heard" signals go; the service passes `CarProjection`'s, so the app sees them. */
@@ -253,7 +257,8 @@ class CarProjectionHost(
     private val recorder = history?.let { h ->
         val over = if (port.handoff == Mark.WIRELESS_HANDOFF) Transport.WIRELESS else Transport.USB
         // Not in this host's scope: the last attempt is recorded while the host is being closed.
-        AttemptRecorder(over, clock, setup = setup) { record -> CarProjection.processScope.launch(Dispatchers.IO) { h.add(record) } }
+        val others = { runCatching { otherHandlers() }.getOrDefault(emptyList()).map { it.packageName }.distinct() }
+        AttemptRecorder(over, clock, setup = setup, otherApps = others) { record -> CarProjection.processScope.launch(Dispatchers.IO) { h.add(record) } }
     }
 
     // The class and place only: an exception's text may quote what the app was showing.
@@ -457,8 +462,16 @@ class CarProjectionHost(
             is IdentityLookup.Ok -> if (lookup.expiringSoon) IdentityAtStart.OK_EXPIRING_SOON else IdentityAtStart.OK
         }
         _state.update {
-            val selfMade = (lookup as? IdentityLookup.Ok)?.metadata?.madeHere == true
-            it.copy(identity = kind, selfMadeCertificate = selfMade, explanation = null, outputFailure = null, outputProblem = null).forgettingTheLastCar()
+            val metadata = when (lookup) {
+                is IdentityLookup.Ok -> lookup.metadata
+                is IdentityLookup.Expired -> lookup.metadata
+                is IdentityLookup.NotYetValid -> lookup.metadata
+                IdentityLookup.None, is IdentityLookup.Unreadable -> null
+            }
+            val selfMade = lookup is IdentityLookup.Ok && lookup.metadata.madeHere
+            it.copy(
+                identity = kind, selfMadeCertificate = selfMade, certificateDays = metadata?.let(CertificateDays::of), explanation = null, outputFailure = null, outputProblem = null,
+            ).forgettingTheLastCar()
         }
     }
 
@@ -600,24 +613,27 @@ class CarProjectionHost(
             signals.onEvent(CarEvent.Ended(st.diagnosis))
             dropIdentity()
         }
+        val marks = link.timeline.recorded()
         val explanation = (st as? LinkState.Ended)?.let {
             val now = _state.value
-            explainEnd(it, now.outputProblem, port.handoff == Mark.WIRELESS_HANDOFF, now.selfMadeCertificate, ::explain)
+            val step = brokenStep(it.diagnosis, it.attempts, marks.any { (mark, _) -> mark == Mark.FIRST_FRAME_ACKNOWLEDGED }, now.outputProblem)
+            explainEnd(it, now.outputProblem, port.handoff == Mark.WIRELESS_HANDOFF, now.selfMadeCertificate, step, now.identity) { d -> explain(d, step, now.identity) }
         }
         _state.update {
             // Video focus can change while this is published, so the phase is derived from the state it is written to.
             it.copy(
-                phase = phaseOf(st, it.waitingForCarScreen), link = st, generation = link.generation,
+                // The marks go with the state: whether a picture had come decides how its end is told.
+                phase = phaseOf(st, it.waitingForCarScreen), link = st, generation = link.generation, timeline = marks,
                 explanation = explanation ?: if (st.isLive) null else it.explanation,
             )
         }
         publish()
     }
 
-    private fun explain(d: Diagnosis): Explanation =
+    private fun explain(d: Diagnosis, step: ConnectionStep?, identity: IdentityAtStart?): Explanation =
         UsbExplainer.explain(d, usbLog.toList(), if (d.code == DiagnosisCode.ACCESSORY_NOT_OFFERED) {
-            runCatching { otherHandlers() }.getOrDefault(emptyList())
-        } else emptyList())
+            runCatching { otherHandlers() }.getOrDefault(emptyList()).map { it.label }.distinct()
+        } else emptyList(), step, identity)
 
     private suspend fun startParts(format: VideoFormat) {
         val session = link.session.value ?: return

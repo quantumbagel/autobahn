@@ -8,6 +8,7 @@ import dev.quantumbagel.autobahn.link.MonotonicClock
 import dev.quantumbagel.autobahn.link.message.HeadUnitIdentity
 import dev.quantumbagel.autobahn.link.session.CarSession
 import dev.quantumbagel.autobahn.link.state.Diagnosis
+import dev.quantumbagel.autobahn.link.state.DiagnosisCode
 import dev.quantumbagel.autobahn.link.state.LinkState
 import dev.quantumbagel.autobahn.link.timeline.LinkTimeline
 
@@ -23,6 +24,8 @@ internal class AttemptRecorder(
     private val clock: MonotonicClock,
     private val wall: () -> Long = System::currentTimeMillis,
     private val setup: () -> SetupFacts? = { null },
+    /** Packages of the other apps that may take a car's cable. Asked only when Android never gave it to us. */
+    private val otherApps: () -> List<String> = { emptyList() },
     private val save: (ConnectionRecord) -> Unit,
 ) {
     private class Open(val at: Long, val wallAt: Long, val number: Int, var reached: Reached)
@@ -87,6 +90,13 @@ internal class AttemptRecorder(
                 load = if (session == null) emptyList() else state.loadChanges.filter { it.atMs >= o.at }.map {
                     LoadFact(it.atMs - o.at + lead, it.reason, it.load.step, it.load.memoryLow)
                 },
+                certificateDays = state.certificateDays,
+                cable = state.usb.mapNotNull(CableStep::of).takeLast(MOST_CABLE_STEPS),
+                otherApps = if (end.code == DiagnosisCode.ACCESSORY_NOT_OFFERED && transport == Transport.USB) otherApps().take(MOST_APPS) else emptyList(),
+                answered = facts?.answeredVersion?.let { it.major to it.minor },
+                microphone = session?.microphoneUse,
+                touches = session?.touches,
+                keyPresses = session?.keyPresses,
             ),
         )
     }
@@ -102,6 +112,9 @@ internal class AttemptRecorder(
     }
 
     companion object {
+        private const val MOST_CABLE_STEPS = 16
+        private const val MOST_APPS = 8
+
         fun nameOf(i: HeadUnitIdentity): CarName? {
             fun clean(s: String?) = s?.filterNot(Char::isISOControl)?.trim()?.take(HeadUnitIdentity.MAX_PART)?.ifEmpty { null }
             val headUnit = clean(listOfNotNull(clean(i.headUnitMake), clean(i.headUnitModel)).joinToString(" "))
