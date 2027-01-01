@@ -79,11 +79,14 @@ internal class PanePlaceholder(context: Context, look: PaneLook) : ScrollView(co
     }
 
     override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
-        val room = MeasureSpec.getSize(heightMeasureSpec) >= look.targetPx * ICON_FROM_TARGETS
-        if (icon.isVisible != room) icon.isVisible = room
         val beside = MeasureSpec.getSize(widthMeasureSpec) >= look.targetPx * BESIDE_FROM_TARGETS
         val orientation = if (beside) LinearLayout.HORIZONTAL else LinearLayout.VERTICAL
         if (buttons.orientation != orientation) buttons.orientation = orientation
+        // The icon goes where the words and buttons would not all fit under it.
+        column.measure(widthMeasureSpec, MeasureSpec.makeMeasureSpec(0, MeasureSpec.UNSPECIFIED))
+        val withIcon = column.measuredHeight + if (icon.isVisible) 0 else look.iconPx + look.spacePx
+        val room = withIcon <= MeasureSpec.getSize(heightMeasureSpec)
+        if (icon.isVisible != room) icon.isVisible = room
         super.onMeasure(widthMeasureSpec, heightMeasureSpec)
     }
 
@@ -139,9 +142,6 @@ internal class PanePlaceholder(context: Context, look: PaneLook) : ScrollView(co
     }
 
     private companion object {
-        /** The icon is drawn from a window this many button heights tall. */
-        const val ICON_FROM_TARGETS = 4
-
         /** Two buttons go beside each other from a window this many button heights wide. */
         const val BESIDE_FROM_TARGETS = 6
     }

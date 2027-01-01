@@ -33,6 +33,7 @@ What's in each version, for the people who install it. The [README](README.md) t
 - If your car switches off its touch while you're holding something, that touch ends instead of getting stuck.
 - After a reconnect, your phone no longer says it's waiting for the car while your apps are already on its display.
 - When a window gets smaller, its app no longer shows with black above and below it for a moment.
+- In a small window, the buttons under "Couldn't start this app" stay in sight.
 
 ## 0.1.0-rc1 (2026-12-31)
 
