@@ -84,6 +84,7 @@ import dev.quantumbagel.autobahn.core.screen.AppSet
 import dev.quantumbagel.autobahn.core.screen.DockPosition
 import dev.quantumbagel.autobahn.core.screen.PaneContent
 import dev.quantumbagel.autobahn.core.screen.PaneId
+import dev.quantumbagel.autobahn.theme.Appearance
 import dev.quantumbagel.autobahn.theme.LocalPalette
 import dev.quantumbagel.autobahn.theme.iconScale
 import dev.quantumbagel.autobahn.theme.labelLines
@@ -158,6 +159,8 @@ internal fun SetPicture(
     val paper = palette.surface.toColor()
     val held = palette.surfaceRaised.toColor()
     val ink = palette.onSurface.toColor()
+    // In high contrast paper has the color of what it lies on.
+    val line = palette.outline.toColor().takeIf { palette.appearance == Appearance.HIGH_CONTRAST }
     val c = plan.content
     Box(
         Modifier.layoutId(c).graphicsLayer { stripped(strip, key, plan) }.clearAndSetSemantics { }.drawBehind {
@@ -165,7 +168,9 @@ internal fun SetPicture(
                 val r = pose.rect
                 val at = Rect(Offset(((r.x - c.x) * density).toFloat(), ((r.y - c.y) * density).toFloat()), Size((r.width * density).toFloat(), (r.height * density).toFloat()))
                 if (at.width < 1 || at.height < 1) continue
-                picture(at, if (id == mine) null else pictures[id], if (id == mine) held else paper)
+                val last = if (id == mine) null else pictures[id]
+                picture(at, last, if (id == mine) held else paper)
+                if (last == null && line != null) drawRoundRect(line, at.topLeft, at.size, androidx.compose.ui.geometry.CornerRadius(WINDOW_CORNER.toPx()), style = Stroke(4.dp.toPx()))
                 if (id == mine) drawRoundRect(ink, at.topLeft, at.size, androidx.compose.ui.geometry.CornerRadius(WINDOW_CORNER.toPx()), style = Stroke(6.dp.toPx()))
             }
         },
