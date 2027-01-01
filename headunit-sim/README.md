@@ -58,7 +58,8 @@ adb reverse tcp:5277 tcp:5277
 Then open `:car`'s test screen in a debug build and choose TCP. No button in the app leads there, so start
 `CarBench.launchIntent(context)` from your own code. The simulator waits for video, taps the middle, says goodbye and
 prints `RESULT: PASS` or `FAIL`. It gives up after a minute if nobody connects, and only listens on your own computer.
-Try `--profile real-shaped`, or `--no-focus` and `--silent-from STAGE` to see how the phone copes. `TcpRunner.kt`
+Try `--profile real-shaped`, or `--no-focus`, `--silent-from STAGE`, `--hang-up-at STAGE`, `--reject-identity expired` and
+`--ask-version 6.1` to see how the phone copes. `TcpRunner.kt`
 lists the other options.
 
 The certificate generator here (`ThrowawayIdentity`) is for tests only. It's in this module so that a release can't

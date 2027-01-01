@@ -88,8 +88,8 @@ sealed interface LinkState {
         val attempt: Int, val delayMillis: Long, val after: Diagnosis, val latest: Diagnosis = after,
     ) : LinkState
 
-    /** Goodbye sent, waiting for the answer. A hint raised while streaming is kept for the end. */
-    data class Stopping(val hint: Diagnosis? = null) : LinkState
+    /** Goodbye sent, waiting for the answer. A hint raised while streaming is kept for the end, and so is the [stage] it was stopped in. */
+    data class Stopping(val hint: Diagnosis? = null, val stage: SessionStage? = null) : LinkState
 
     /** [attempts]: how many reconnects were tried for [diagnosis] before giving up; [latest] is how the last one ended. */
     data class Ended(

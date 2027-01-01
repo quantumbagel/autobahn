@@ -81,6 +81,9 @@ enum class IdentityRejection {
     /** The TLS client refuses the phone's certificate and sends a fatal alert. */
     TLS_ALERT,
 
+    /** As [TLS_ALERT], with the alert a car sends for a certificate that is past its date. */
+    EXPIRED,
+
     /** The handshake completes but auth complete carries status -3. */
     AUTH_STATUS,
 }
@@ -89,6 +92,8 @@ enum class IdentityRejection {
 data class HeadUnitFaults(
     val rejectIdentity: IdentityRejection? = null,
     val silentFrom: SimStage? = null,
+    /** Close the connection without a word on reaching this stage, as a car does that has had enough. */
+    val hangUpAt: SimStage? = null,
     val grantFocus: Boolean = true,
     val acknowledge: Boolean = true,
     val answerKeyBinding: Boolean = true,
@@ -311,8 +316,7 @@ class SimulatedHeadUnit(
 
     suspend fun run(): HeadUnitRecord {
         try {
-            if (faults.silentFrom == SimStage.VERSION) silent = true
-            changed { stage = SimStage.VERSION }
+            enter(SimStage.VERSION)
             if (!silent) {
                 if (faults.unknownBeforeVersion) sendMessage(CONTROL_CHANNEL, 0x0018, byteArrayOf(0x08, 0x01))
                 changed { versionRequestAt = clock.nowMillis() }
@@ -345,6 +349,10 @@ class SimulatedHeadUnit(
     private fun enter(s: SimStage) {
         changed { stage = s }
         if (faults.silentFrom == s) silent = true
+        if (faults.hangUpAt == s) {
+            changed { if (ended == null) ended = "hung up" }
+            transport.close()
+        }
     }
 
     private fun logIn(m: RawMessage) =
@@ -395,6 +403,11 @@ class SimulatedHeadUnit(
             ControlId.ENCAPSULATED_SSL -> {
                 val s = secure ?: return
                 if (s.isEstablished) return
+                if (faults.rejectIdentity == IdentityRejection.EXPIRED) {
+                    send(EncapsulatedSsl(EXPIRED_ALERT.toBlob()), CONTROL_CHANNEL, encrypt = false)
+                    changed { ended = "refused the phone's identity" }
+                    return
+                }
                 val out = try {
                     s.handshake(EncapsulatedSsl.decode(m.body).records.toByteArray())
                 } catch (e: SecureChannelException) {
@@ -802,6 +815,9 @@ class SimulatedHeadUnit(
     companion object {
         /** How long a microphone that matches acknowledgements waits for one before it stops sending. */
         const val MIC_ACK_WAIT_MILLIS: Long = 1_000
+
+        /** TLS 1.2, a fatal alert, certificate_expired (RFC 5246 7.2). */
+        private val EXPIRED_ALERT = byteArrayOf(21, 3, 3, 0, 2, 2, 45)
 
         /** Ids no message of `:link` has, sent by [HeadUnitBehavior.unsolicitedNotifications]. */
         const val UNKNOWN_CONTROL_ID: Int = 0x0018

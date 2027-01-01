@@ -150,7 +150,7 @@ class LinkMachine(private val policy: ReconnectPolicy = ReconnectPolicy.DEFAULT)
                 )
 
                 is LinkEvent.SessionEnded -> sessionEnded(event.diagnosis, state.attempt, state.after, state)
-                LinkEvent.StopPressed -> LinkStep(LinkState.Stopping(), listOf(LinkEffect.StopSession))
+                LinkEvent.StopPressed -> LinkStep(LinkState.Stopping(stage = stageOf(state)), listOf(LinkEffect.StopSession))
                 else -> LinkStep(state)
             }
 
@@ -159,7 +159,7 @@ class LinkMachine(private val policy: ReconnectPolicy = ReconnectPolicy.DEFAULT)
                 is LinkEvent.Hint -> LinkStep(state.copy(hint = event.hint))
                 is LinkEvent.SessionEnded -> sessionEnded(event.diagnosis, state.attempt, null, state)
                 LinkEvent.Settled -> LinkStep(state.copy(attempt = 0))
-                LinkEvent.StopPressed -> LinkStep(LinkState.Stopping(state.hint), listOf(LinkEffect.StopSession))
+                LinkEvent.StopPressed -> LinkStep(LinkState.Stopping(state.hint, stageOf(state)), listOf(LinkEffect.StopSession))
                 else -> LinkStep(state)
             }
 
@@ -167,14 +167,14 @@ class LinkMachine(private val policy: ReconnectPolicy = ReconnectPolicy.DEFAULT)
                 LinkEvent.ReconnectDue -> reopen(state)
                 // The car came back by itself: no reason to wait any longer.
                 is LinkEvent.AccessoryAttached -> if (event.permitted) reopen(state) else LinkStep(state)
-                LinkEvent.StopPressed -> end(Diagnosis(DiagnosisCode.STOPPED_BY_USER), state)
+                LinkEvent.StopPressed -> end(Diagnosis(DiagnosisCode.STOPPED_BY_USER, stageOf(state)), state)
                 else -> LinkStep(state)
             }
 
             is LinkState.Stopping -> when (event) {
                 is LinkEvent.SessionEnded, LinkEvent.StopTimedOut -> end(
                     Diagnosis(
-                        DiagnosisCode.STOPPED_BY_USER,
+                        DiagnosisCode.STOPPED_BY_USER, stageOf(state),
                         detail = (event as? LinkEvent.SessionEnded)?.diagnosis?.toString(),
                         cause = (event as? LinkEvent.SessionEnded)?.diagnosis?.cause,
                     ), state
@@ -216,9 +216,12 @@ class LinkMachine(private val policy: ReconnectPolicy = ReconnectPolicy.DEFAULT)
         return LinkStep(LinkState.Ended(d, hint, attempts, latest), listOf(LinkEffect.CloseAll))
     }
 
+    /** How far the connection had come. A reconnect that was broken off says nothing about the connection it was for. */
     private fun stageOf(state: LinkState): SessionStage? = when (state) {
-        is LinkState.Connecting -> state.stage
+        is LinkState.Connecting -> state.stage.takeIf { state.attempt == 0 }
         is LinkState.Streaming -> SessionStage.STREAMING
+        is LinkState.Reconnecting -> state.after.stage.takeIf { state.attempt == 1 }
+        is LinkState.Stopping -> state.stage
         else -> null
     }
 }

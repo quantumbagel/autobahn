@@ -1603,7 +1603,8 @@ class CarSession(
         audioGate.update { it.copy(ended = true) }
         val step = machine.next(
             _state.value,
-            if (d.code == DiagnosisCode.DETACHED) LinkEvent.Detached else LinkEvent.SessionEnded(d)
+            // Without a cause Android or the owner said so. With one the stream ended, and how is worth keeping.
+            if (d.code == DiagnosisCode.DETACHED && d.cause == null) LinkEvent.Detached else LinkEvent.SessionEnded(d)
         )
         _state.value = step.state
         val final = (step.state as? LinkState.Ended)?.diagnosis ?: d

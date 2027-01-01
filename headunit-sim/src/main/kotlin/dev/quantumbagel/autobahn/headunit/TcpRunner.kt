@@ -117,12 +117,14 @@ class TcpRunner(private val options: Options, private val out: (String) -> Unit 
             """usage: headunit-sim [--port N] [--profile wide|compact|wide-no-home|wide-no-touch|real-shaped] [--connections N]
        [--accept-seconds N] [--stream-seconds N] [--hold-ms N] [--no-tap]
        [--silent-from VERSION|HANDSHAKE|AUTH|DISCOVERY|CHANNELS|DISPLAY|STREAMING]
-       [--reject-identity tls|auth] [--no-focus] [--no-ack] [--no-key-binding]
+       [--hang-up-at VERSION|HANDSHAKE|AUTH|DISCOVERY|CHANNELS|DISPLAY|STREAMING] [--ask-version MAJOR.MINOR]
+       [--reject-identity tls|expired|auth] [--no-focus] [--no-ack] [--no-key-binding]
 Listens on 127.0.0.1 only. A simulator PASS is not evidence of car compatibility."""
 
         fun parse(args: List<String>): Options {
             var o = Options()
             var f = HeadUnitFaults()
+            var version: List<Int>? = null
             var i = 0
             fun value(): String = args.getOrNull(++i) ?: throw IllegalArgumentException("${args[i - 1]} needs a value")
             while (i < args.size) {
@@ -141,8 +143,16 @@ Listens on 127.0.0.1 only. A simulator PASS is not evidence of car compatibility
                     "--hold-ms" -> o = o.copy(holdMillis = value().toLong())
                     "--no-tap" -> o = o.copy(tap = false)
                     "--silent-from" -> f = f.copy(silentFrom = SimStage.valueOf(value().uppercase()))
-                    "--reject-identity" -> f =
-                        f.copy(rejectIdentity = if (value() == "auth") IdentityRejection.AUTH_STATUS else IdentityRejection.TLS_ALERT)
+                    "--hang-up-at" -> f = f.copy(hangUpAt = SimStage.valueOf(value().uppercase()))
+                    "--ask-version" -> version = value().split('.').map { it.toInt() }.also { require(it.size == 2) { "a version is MAJOR.MINOR" } }
+                    "--reject-identity" -> f = f.copy(
+                        rejectIdentity = when (value()) {
+                            "auth" -> IdentityRejection.AUTH_STATUS
+                            "expired" -> IdentityRejection.EXPIRED
+                            else -> IdentityRejection.TLS_ALERT
+                        },
+                    )
+
 
                     "--no-focus" -> f = f.copy(grantFocus = false)
                     "--no-ack" -> f = f.copy(acknowledge = false)
@@ -151,6 +161,8 @@ Listens on 127.0.0.1 only. A simulator PASS is not evidence of car compatibility
                 }
                 i++
             }
+            // Last, so that it holds whichever side of --profile it stands on.
+            version?.let { (major, minor) -> o = o.copy(profile = o.profile.copy(protocolMajor = major, protocolMinor = minor)) }
             return o.copy(faults = f)
         }
     }

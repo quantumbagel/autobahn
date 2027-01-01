@@ -68,6 +68,12 @@ When a connection fails, the app shows a sentence and a code. They're in `Diagno
 | L15 | The cable came out |
 | L16 | The user stopped it |
 
+A car that hangs up without a goodbye also ends as L15. Then the diagnosis has the cause `STREAM_ENDED`, which a cable that
+Android reported as gone doesn't have. Pulling the cable can look the same, so don't claim to know.
+
+For a refusal, `Cause` has the car's own TLS alert, such as `CERTIFICATE_EXPIRED`. We read it from the bytes, because Java and
+Android's TLS library word it differently.
+
 After the end you can still read `CarSession.facts` and `CarSession.trace`. The trace has ids, sizes and times of
 messages, never their contents.
 
