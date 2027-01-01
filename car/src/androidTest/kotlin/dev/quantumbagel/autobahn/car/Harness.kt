@@ -172,6 +172,21 @@ class Harness(
         awaitStreaming(timeoutMs)
     }
 
+    /** The host's own coroutines begin on other threads: returns once their number has stopped changing. */
+    suspend fun awaitIdleHost() {
+        var count = -1
+        var since = 0L
+        eventually(what = "the host's coroutines to settle") {
+            val now = System.currentTimeMillis()
+            val live = host.liveCoroutines
+            if (live != count) {
+                count = live
+                since = now
+            }
+            now - since >= 500
+        }
+    }
+
     suspend fun awaitStreaming(timeoutMs: Long = 20_000) {
         eventually(timeoutMs, "first acknowledged frame") {
             val tl = host.currentTimeline

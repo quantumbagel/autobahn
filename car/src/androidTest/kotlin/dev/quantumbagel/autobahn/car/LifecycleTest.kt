@@ -34,6 +34,7 @@ class LifecycleTest {
     @Test
     fun tenConnectStreamEndReconnectCyclesLeakNothing() = runBlocking {
         Harness(HeadUnitProfile.WIDE).use { h ->
+            h.awaitIdleHost()
             val baseline = h.host.liveCoroutines
             for (cycle in 1..10) {
                 h.connectAndStream()
@@ -83,6 +84,7 @@ class LifecycleTest {
     @Test
     fun fortyCyclesDoNotGrowTheCoroutineCount() = runBlocking {
         Harness(HeadUnitProfile.WIDE).use { h ->
+            h.awaitIdleHost()
             val baseline = h.host.liveCoroutines
             val baselineNames = h.host.liveCoroutineNames()
             val after = ArrayList<Int>()
