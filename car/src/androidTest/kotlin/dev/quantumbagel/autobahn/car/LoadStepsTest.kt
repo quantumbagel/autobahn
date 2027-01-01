@@ -32,6 +32,8 @@ class LoadStepsTest {
         val heat = Heat()
         Harness(HeadUnitProfile.WIDE.copy(frameRate = VideoFrameRate.FPS_60), loadSignals = heat).use { h ->
             h.connectAndStream()
+            // A confirmed picture can come before the host publishes what the encoder runs at.
+            eventually(what = "the encoder's first rate") { h.host.state.value.output?.encoderFps != null }
             val before = h.host.state.value.output!!
             assumeTrue("this phone's encoder makes 60", before.encoderFps == 60)
             heat.thermal.value = LoadGovernor.MODERATE
