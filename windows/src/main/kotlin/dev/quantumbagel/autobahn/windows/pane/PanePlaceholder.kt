@@ -21,7 +21,7 @@ import android.widget.TextView
 import androidx.core.view.isVisible
 
 /**
- * The words over a pane that does not show its app: the app's icon and name, one line, at most one more, and up to two
+ * The words over a pane that does not show its app: the app's icon and name, one line, at most one more, and up to three
  * buttons. Drawn in the host's [PaneLook]. It takes every touch on it, so none reaches an app underneath. In a small
  * window the icon goes first and the rest scrolls, so a button can always be reached.
  */
@@ -29,6 +29,7 @@ import androidx.core.view.isVisible
 internal class PanePlaceholder(context: Context, look: PaneLook) : ScrollView(context) {
     var onAction: (() -> Unit)? = null
     var onSecondAction: (() -> Unit)? = null
+    var onThirdAction: (() -> Unit)? = null
 
     private val icon = ImageView(context).apply { importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO }
     private val name = line().apply {
@@ -39,6 +40,7 @@ internal class PanePlaceholder(context: Context, look: PaneLook) : ScrollView(co
     private val detail = line()
     private val first = button { onAction?.invoke() }
     private val second = button { onSecondAction?.invoke() }
+    private val third = button { onThirdAction?.invoke() }
     private val buttons = LinearLayout(context).apply { gravity = Gravity.CENTER }
     private val column = LinearLayout(context).apply {
         orientation = LinearLayout.VERTICAL
@@ -59,7 +61,7 @@ internal class PanePlaceholder(context: Context, look: PaneLook) : ScrollView(co
         // It can hold the focus while its app is away. Only its buttons are something to press.
         defaultFocusHighlightEnabled = false
         listOf(icon, name, message, detail).forEach { column.addView(it) }
-        listOf(first, second).forEach { buttons.addView(it) }
+        listOf(first, second, third).forEach { buttons.addView(it) }
         column.addView(buttons, LinearLayout.LayoutParams(WRAP_CONTENT, WRAP_CONTENT))
         addView(column, LayoutParams(LayoutParams.MATCH_PARENT, WRAP_CONTENT))
         dress()
@@ -70,7 +72,8 @@ internal class PanePlaceholder(context: Context, look: PaneLook) : ScrollView(co
         put(detail, words.detail)
         put(first, words.action)
         put(second, words.secondAction)
-        buttons.isVisible = first.isVisible || second.isVisible
+        put(third, words.thirdAction)
+        buttons.isVisible = first.isVisible || second.isVisible || third.isVisible
     }
 
     fun identify(label: CharSequence, picture: Drawable?) {
@@ -79,7 +82,7 @@ internal class PanePlaceholder(context: Context, look: PaneLook) : ScrollView(co
     }
 
     override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
-        val beside = MeasureSpec.getSize(widthMeasureSpec) >= look.targetPx * BESIDE_FROM_TARGETS
+        val beside = MeasureSpec.getSize(widthMeasureSpec) >= look.targetPx * BESIDE_FROM_TARGETS * (if (third.isVisible) 3 else 2) / 2
         val orientation = if (beside) LinearLayout.HORIZONTAL else LinearLayout.VERTICAL
         if (buttons.orientation != orientation) buttons.orientation = orientation
         // The icon goes where the words and buttons would not all fit under it.
@@ -101,6 +104,7 @@ internal class PanePlaceholder(context: Context, look: PaneLook) : ScrollView(co
         (buttons.layoutParams as LinearLayout.LayoutParams).topMargin = l.spacePx
         style(first, l.button, l.buttonText)
         style(second, l.secondButton, l.secondButtonText)
+        style(third, l.secondButton, l.secondButtonText)
         requestLayout()
     }
 
@@ -142,7 +146,7 @@ internal class PanePlaceholder(context: Context, look: PaneLook) : ScrollView(co
     }
 
     private companion object {
-        /** Two buttons go beside each other from a window this many button heights wide. */
+        /** Two buttons go beside each other from a window this many button heights wide, and three from half as much again. */
         const val BESIDE_FROM_TARGETS = 6
     }
 }

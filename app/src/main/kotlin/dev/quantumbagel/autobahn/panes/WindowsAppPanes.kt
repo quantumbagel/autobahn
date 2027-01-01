@@ -208,6 +208,7 @@ class WindowsAppPanes(
                     cover = words,
                     onCoverAction = { cover?.action?.let(press) },
                     onCoverSecondAction = { cover?.secondAction?.let(press) },
+                    onCoverThirdAction = { cover?.thirdAction?.let(press) },
                     // Settings, the companion page or no car display: the app goes on. A closed window closes it.
                     keepWhenReleased = { hasWindow(render.number, render.generation) },
                     onCar = car,
@@ -286,7 +287,7 @@ private fun CoveredBanner(reason: AppLeftReason, onPhone: (() -> Unit)?, onBack:
             if (onPhone != null) Row(
                 Modifier.padding(top = Dash.space1), horizontalArrangement = Arrangement.spacedBy(Dash.space2),
             ) {
-                SecondaryButton(stringResource(R.string.app_pane_open_on_phone), onPhone)
+                SecondaryButton(stringResource(R.string.app_pane_open_full_screen), onPhone)
                 back()
             }
         }

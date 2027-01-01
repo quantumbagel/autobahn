@@ -5,15 +5,16 @@ import android.graphics.Color
 import android.graphics.Typeface
 
 /**
- * What the host says over a pane instead of showing its app, and up to two things to do about it there. It covers the
+ * What the host says over a pane instead of showing its app, and up to three things to do about it there. It covers the
  * app and takes its touches; the pane underneath is not touched, so taking the cover away shows the app as it was.
- * The buttons call `AppPaneView.onCoverAction` and `onCoverSecondAction`.
+ * The buttons call `AppPaneView.onCoverAction`, `onCoverSecondAction` and `onCoverThirdAction`.
  */
 data class PaneCover(
     val message: CharSequence,
     val detail: CharSequence? = null,
     val action: CharSequence? = null,
     val secondAction: CharSequence? = null,
+    val thirdAction: CharSequence? = null,
 )
 
 /**

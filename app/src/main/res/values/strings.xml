@@ -18,11 +18,11 @@
     <string name="app_pane_elsewhere">On your car display</string>
     <string name="app_pane_simulator">On the simulator</string>
     <string name="app_pane_starting">Starting…</string>
-    <string name="app_pane_open_on_phone">Open on phone</string>
+    <string name="app_pane_open_full_screen">Open full screen</string>
     <string name="app_pane_covered">This app opened another screen</string>
     <string name="app_pane_covered_system">System screens can\'t be used here.</string>
     <!-- On the phone, above a permission question or another screen of Android's in an app's window. -->
-    <string name="app_pane_covered_system_open">System screens can\'t be used here. Open the app on your phone for that.</string>
+    <string name="app_pane_covered_system_open">System screens can\'t be used here. Open the app full screen for that.</string>
     <string name="app_pane_back">Back</string>
     <string name="app_pane_declined_not_interactive">This app isn\'t ready yet.</string>
     <string name="app_pane_declined_app_left">Waiting for the app. Press Back.</string>

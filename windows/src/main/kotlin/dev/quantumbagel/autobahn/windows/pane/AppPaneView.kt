@@ -78,6 +78,7 @@ class AppPaneView @JvmOverloads constructor(context: Context, attrs: AttributeSe
     /** The buttons of [cover]. */
     var onCoverAction: (() -> Unit)? = null
     var onCoverSecondAction: (() -> Unit)? = null
+    var onCoverThirdAction: (() -> Unit)? = null
 
     /**
      * Asked when the view is released: true while the host still has a place for this pane and only stopped drawing it.
@@ -252,6 +253,7 @@ class AppPaneView @JvmOverloads constructor(context: Context, attrs: AttributeSe
     private val placeholder = PanePlaceholder(context, PaneLook.plain(resources.displayMetrics.density)).apply {
         onAction = { if (cover != null) onCoverAction?.invoke() else onOpenGuide?.invoke() }
         onSecondAction = { onCoverSecondAction?.invoke() }
+        onThirdAction = { onCoverThirdAction?.invoke() }
     }
 
     /** The host's colours and sizes for what the view says itself. */

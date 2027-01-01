@@ -31,7 +31,7 @@ import dev.quantumbagel.autobahn.windows.pane.PaneLook
 /** A button in a window that does not show its app. [home] is what Home does for it; the others are the helper's. */
 enum class CoverAction(@get:StringRes val label: Int, val home: AppPaneAction? = null) {
     TRY_AGAIN(R.string.action_retry, AppPaneAction.RETRY),
-    OPEN_ON_PHONE(R.string.app_pane_open_on_phone, AppPaneAction.OPEN_ON_PHONE),
+    OPEN_ON_PHONE(R.string.app_pane_open_full_screen, AppPaneAction.OPEN_ON_PHONE),
     TURN_ON(WindowsR.string.windows_pane_open_guide),
     BACK(R.string.app_pane_back, AppPaneAction.BACK),
     DETAILS(WindowsR.string.windows_pane_details_guide),
@@ -46,6 +46,7 @@ data class WindowCover(
     val sentence: String? = null,
     val action: CoverAction? = null,
     val secondAction: CoverAction? = null,
+    val thirdAction: CoverAction? = null,
 )
 
 /** What decides, besides the window itself, whether its app can run on this display. */
@@ -105,7 +106,7 @@ object WindowCovers {
 
     /** For an app that only the phone's own screen can show: [here] is what can be done in the window itself. */
     private fun WindowCover.offering(here: CoverAction, now: WindowSituation) =
-        if (now.onPhone) copy(action = CoverAction.OPEN_ON_PHONE, secondAction = here)
+        if (now.onPhone) copy(action = CoverAction.OPEN_ON_PHONE, secondAction = here, thirdAction = CoverAction.CLOSE)
         else copy(action = here, secondAction = CoverAction.CLOSE)
 
     private fun onlyOnPhone(render: AppPaneRender): Boolean = render.covered == AppLeftReason.DENIED_SURFACE ||
@@ -124,7 +125,8 @@ object WindowCovers {
         )
         return says.copy(
             action = if (mode is ModeState.Unsupported) CoverAction.DETAILS else CoverAction.TURN_ON,
-            secondAction = if (render.offerOpenOnPhone) CoverAction.OPEN_ON_PHONE else CoverAction.CLOSE,
+            secondAction = CoverAction.OPEN_ON_PHONE.takeIf { render.offerOpenOnPhone },
+            thirdAction = CoverAction.CLOSE,
         )
     }
 }
@@ -136,6 +138,7 @@ internal fun WindowCover.words(): PaneCover = PaneCover(
     detail = detail?.let { stringResource(it) } ?: sentence,
     action = action?.let { stringResource(it.label) },
     secondAction = secondAction?.let { stringResource(it.label) },
+    thirdAction = thirdAction?.let { stringResource(it.label) },
 )
 
 /** The theme and the sizes of the display being drawn, for what `:windows` writes in a window itself. */

@@ -96,8 +96,8 @@ fun rememberAppPaneController(): AppPaneController = remember { AppPaneControlle
  * [onCar]: this is drawn in the car's picture, whose apps may go on while the phone is locked
  * ([dev.quantumbagel.autobahn.windows.WindowHost.carConnected]). It stays what it was first.
  *
- * [cover] is what the host says over the pane instead of showing its app, with up to two buttons ([onCoverAction],
- * [onCoverSecondAction]); [look] is how that and the pane's own words are drawn.
+ * [cover] is what the host says over the pane instead of showing its app, with up to three buttons ([onCoverAction],
+ * [onCoverSecondAction], [onCoverThirdAction]); [look] is how that and the pane's own words are drawn.
  */
 @Composable
 fun AppPane(
@@ -116,6 +116,7 @@ fun AppPane(
     cover: PaneCover? = null,
     onCoverAction: () -> Unit = {},
     onCoverSecondAction: () -> Unit = {},
+    onCoverThirdAction: () -> Unit = {},
     keepWhenReleased: () -> Boolean = { false },
     onCar: Boolean = false,
     interactionAllowedProvider: (() -> Boolean)? = null,
@@ -127,6 +128,7 @@ fun AppPane(
     val latestNotice by rememberUpdatedState(onNotice)
     val latestAction by rememberUpdatedState(onCoverAction)
     val latestSecond by rememberUpdatedState(onCoverSecondAction)
+    val latestThird by rememberUpdatedState(onCoverThirdAction)
     val latestKeep by rememberUpdatedState(keepWhenReleased)
     val shown = remember { arrayOfNulls<AppPaneView>(1) }
     AndroidView(
@@ -138,6 +140,7 @@ fun AppPane(
                 this.onNotice = { latestNotice(it) }
                 this.onCoverAction = { latestAction() }
                 this.onCoverSecondAction = { latestSecond() }
+                this.onCoverThirdAction = { latestThird() }
                 this.keepWhenReleased = { latestKeep() }
             }
         },
