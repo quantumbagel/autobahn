@@ -213,13 +213,20 @@ interface ChunkEngine {
 /**
  * A [SpeechOutput] over a [ChunkEngine]: a reply is spoken as consecutive sentences ([SpeechChunks]), and [speak]'s `onDone`
  * runs once, after the last part, or at once when a part is refused or fails (the rest is stopped, never spoken out of order).
+ * An engine reports the parts of a stopped reply late, and that stops nothing of the reply after it.
  */
 class ChunkedSpeechOutput(private val engine: ChunkEngine) : SpeechOutput {
+    /** The reply being spoken. Null once it was stopped. */
+    @Volatile
+    private var current: Any? = null
+
     override val available: Boolean get() = engine.available
 
     override fun voices(): List<String> = engine.voices()
 
     override fun speak(text: String, voice: String?, onHeard: (Int) -> Unit, onDone: () -> Unit) {
+        val mine = Any()
+        current = mine
         val parts = SpeechChunks.sentences(text, engine.maxInputLength.coerceAtLeast(1))
         val ended = java.util.concurrent.atomic.AtomicBoolean(false)
         val end = { if (ended.compareAndSet(false, true)) onDone() }
@@ -228,18 +235,21 @@ class ChunkedSpeechOutput(private val engine: ChunkEngine) : SpeechOutput {
             val last = i == parts.lastIndex
             val accepted = engine.speakChunk(part.text, voice, first = i == 0, whole = text) { completed ->
                 if (completed && !ended.get()) onHeard(part.end)
-                if (!completed && !last) engine.stop()
+                if (!completed && !last && current === mine) stop()
                 if (last || !completed) end()
             }
             if (!accepted) {
-                if (i > 0) engine.stop()
+                if (i > 0) stop()
                 end()
                 return
             }
         }
     }
 
-    override fun stop() = engine.stop()
+    override fun stop() {
+        current = null
+        engine.stop()
+    }
 
     override fun shutdown() = engine.shutdown()
 }

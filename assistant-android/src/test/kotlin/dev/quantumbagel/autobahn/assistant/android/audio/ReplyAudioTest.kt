@@ -285,6 +285,32 @@ class ReplyAudioTest {
         assertTrue("what was learned is kept", service.open)
     }
 
+    @Test
+    fun `the late end of a stopped reply doesn't silence the next one`() {
+        val ends = ArrayList<(Boolean) -> Unit>()
+        var stops = 0
+        val output = ChunkedSpeechOutput(object : ChunkEngine {
+            override val available = true
+            override val maxInputLength = 4_000
+            override fun voices() = emptyList<String>()
+            override fun speakChunk(text: String, voice: String?, first: Boolean, whole: String, onDone: (Boolean) -> Unit) = ends.add(onDone)
+            override fun stop() {
+                stops++
+            }
+
+            override fun shutdown() = Unit
+        })
+        output.speak("The first sentence is here. The second one comes after it.", null) {}
+        output.stop()
+        val old = ends.toList()
+        var done = 0
+        output.speak("This is another reply. It has two sentences as well.", null) { done++ }
+        old.forEach { it(false) }
+        assertEquals("only the one that was asked for", 1, stops)
+        ends.drop(old.size).forEach { it(true) }
+        assertEquals(1, done)
+    }
+
     private companion object {
         const val RATE = 22_050
     }
