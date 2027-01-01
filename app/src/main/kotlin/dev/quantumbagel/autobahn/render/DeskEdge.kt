@@ -245,7 +245,14 @@ private fun ColumnScope.Said(edge: EdgeState, place: EdgePlace, at: RectDp, vert
             edge.last.take(2).forEach { ContentIcon(it, images, grown(if (vertical) 26f else 18f, room = (wide - 15) / 2)) }
         }
 
-        EdgePlace.TALK -> Glyph(if (edge.talk == RailTalk.BUSY) R.drawable.ic_more else R.drawable.ic_mic, ink, glyph)
+        EdgePlace.TALK -> Glyph(
+            when (edge.talk) {
+                RailTalk.BUSY -> R.drawable.ic_more
+                RailTalk.ASKING -> R.drawable.ic_question
+                else -> R.drawable.ic_mic
+            },
+            ink, glyph,
+        )
         EdgePlace.APPS -> Glyph(if (edge.open) R.drawable.ic_close else R.drawable.ic_apps, ink, glyph)
     }
 }
@@ -256,7 +263,7 @@ private fun label(edge: EdgeState, place: EdgePlace): String = when (place) {
     EdgePlace.TURN -> listOfNotNull(stringResource(R.string.edge_turn), edge.turn?.distance, edge.turn?.road).joinToString()
     EdgePlace.PLAY -> listOfNotNull(stringResource(if (edge.playing?.call == true) R.string.edge_call else if (edge.playing?.on == true) R.string.edge_pause else R.string.edge_play), edge.playing?.title).joinToString()
     EdgePlace.LAST -> stringResource(if (edge.back) R.string.action_back else R.string.edge_last)
-    EdgePlace.TALK -> stringResource(R.string.edge_talk)
+    EdgePlace.TALK -> stringResource(if (edge.talk == RailTalk.ASKING) R.string.edge_talk_asks else R.string.edge_talk)
     EdgePlace.APPS -> stringResource(if (edge.open) R.string.edge_close else R.string.edge_apps)
 }
 

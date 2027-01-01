@@ -62,8 +62,10 @@ import dev.quantumbagel.autobahn.panes.AppPaneSlot
 import dev.quantumbagel.autobahn.panes.CoverAction
 import dev.quantumbagel.autobahn.panes.WindowCovers
 import dev.quantumbagel.autobahn.panes.WindowSituation
+import dev.quantumbagel.autobahn.render.RailTalk
 import dev.quantumbagel.autobahn.talk.RigPhone
 import dev.quantumbagel.autobahn.talk.TalkRig
+import dev.quantumbagel.autobahn.ui.onEdge
 import dev.quantumbagel.autobahn.ui.opensOnPhone
 import dev.quantumbagel.autobahn.vehicle.automation.RunStatus
 import dev.quantumbagel.autobahn.vehicle.policy.DrivingDecision
@@ -221,6 +223,7 @@ class ProductTest {
         val question = app.talk.runtime.talk.value.confirmation!!
         assertTrue(question.whatWillHappen, "on your phone" in question.whatWillHappen)
 
+        assertEquals("a question doesn't look like work", RailTalk.ASKING, onEdge(app.talk.runtime.talk.value))
         host.closeTalk()
         app.after(40_000)
         assertTrue("the edge shows that something waits", host.questionWaits.value)
@@ -230,6 +233,7 @@ class ProductTest {
         assertEquals("the same question, and the time to read it", question, app.talk.runtime.talk.value.confirmation)
         assertEquals("nothing happened yet", phone, app.home.state.document!!.layout)
         host.onTalkIntent(TalkIntent.Answer(question.id, approved = true))
+        assertEquals("it goes on", RailTalk.BUSY, onEdge(app.talk.runtime.talk.value.copy(confirmation = null)))
         app.after(300)
         assertNotEquals("the phone starts over", phone, app.home.state.document!!.layout)
         assertEquals("the car keeps its windows", car, app.home.onCar.document!!.layout)

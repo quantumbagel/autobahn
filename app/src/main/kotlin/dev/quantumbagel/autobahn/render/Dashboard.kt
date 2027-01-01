@@ -36,6 +36,9 @@ enum class RailTalk {
 
     /** The assistant is working or speaking. */
     BUSY,
+
+    /** It goes on only with an answer. */
+    ASKING,
 }
 
 /** What the dashboard renderer needs about the moment, all immutable. Any host builds one. */

@@ -69,6 +69,7 @@
     <string name="edge_call">Call</string>
     <string name="edge_last">Last set</string>
     <string name="edge_talk">Talk</string>
+    <string name="edge_talk_asks">Talk has a question for you</string>
     <string name="edge_apps">Apps</string>
     <string name="edge_close">Close</string>
     <string name="page_exit">Exit</string>

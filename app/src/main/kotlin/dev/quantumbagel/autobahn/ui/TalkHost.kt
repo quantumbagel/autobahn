@@ -49,6 +49,7 @@ import dev.quantumbagel.autobahn.assistant.voice.MicState
 import dev.quantumbagel.autobahn.core.screen.DockPosition
 import dev.quantumbagel.autobahn.prefs.SettingsPage
 import dev.quantumbagel.autobahn.render.EdgePlace
+import dev.quantumbagel.autobahn.render.RailTalk
 import dev.quantumbagel.autobahn.talk.AssistantHost
 import dev.quantumbagel.autobahn.talk.TalkMicrophone
 import dev.quantumbagel.autobahn.talk.TalkSurfaceKind
@@ -165,6 +166,14 @@ internal fun toRead(s: TalkUiState): Boolean {
 }
 
 private val UNFINISHED = setOf(TurnStatus.PARTIAL, TurnStatus.NOT_DONE, TurnStatus.BOUNDED)
+
+/** What the edge shows of Talk while it is open. What goes ahead by itself in a moment isn't asked about. */
+internal fun onEdge(s: TalkUiState): RailTalk = when {
+    s.mic == MicState.LISTENING || s.mic == MicState.HEARING_SPEECH -> RailTalk.LISTENING
+    s.confirmation?.goes == false -> RailTalk.ASKING
+    s.busy || s.mic == MicState.REQUESTING -> RailTalk.BUSY
+    else -> RailTalk.IDLE
+}
 
 private const val SHORT = 80
 private const val OVER_MILLIS = 1_500L

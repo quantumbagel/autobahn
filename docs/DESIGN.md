@@ -122,6 +122,9 @@ The rules for all this are in `arrange/Arranger` in `:core`. Take limits from th
 Talk is as big as what it says, and you can see your apps around it. It has no title and no button that repeats the
 one on the edge. It gets wider before it scrolls. The answers to a question stay right under it and never scroll away.
 
+On the edge, three dots mean that it's working. A speech bubble with a question mark means that it waits for your
+answer.
+
 Show what people can say, and don't explain it. In the car, show only as many examples as fit.
 
 ## The knob and the keyboard

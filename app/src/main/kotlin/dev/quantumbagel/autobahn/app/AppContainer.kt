@@ -178,6 +178,7 @@ import dev.quantumbagel.autobahn.ui.CarPictureHost
 import dev.quantumbagel.autobahn.ui.PhonePages
 import dev.quantumbagel.autobahn.ui.Workspace
 import dev.quantumbagel.autobahn.ui.appVersion
+import dev.quantumbagel.autobahn.ui.onEdge
 import dev.quantumbagel.autobahn.vehicle.automation.BootClock
 import dev.quantumbagel.autobahn.vehicle.policy.DrivingMonitor
 import dev.quantumbagel.autobahn.vehicle.policy.FileGearDeliveryStore
@@ -613,13 +614,9 @@ class AppContainer(
         if (dictating != null) return RailTalk.LISTENING
         val open by a.openOn.collectAsStateWithLifecycle()
         val waits by a.questionWaits.collectAsStateWithLifecycle()
-        if (open == null) return if (waits) RailTalk.BUSY else RailTalk.IDLE
+        if (open == null) return if (waits) RailTalk.ASKING else RailTalk.IDLE
         val talk by a.runtime.talk.collectAsStateWithLifecycle()
-        return when {
-            talk.mic == MicState.LISTENING || talk.mic == MicState.HEARING_SPEECH -> RailTalk.LISTENING
-            talk.busy || talk.mic == MicState.REQUESTING -> RailTalk.BUSY
-            else -> RailTalk.IDLE
-        }
+        return onEdge(talk)
     }
 
     private val installed = InstalledPackages { pkg -> context.packageManager.getLaunchIntentForPackage(pkg) != null }
