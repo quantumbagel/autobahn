@@ -39,10 +39,19 @@ val PaneContent.key: String
  * On an upright display it is an ordinary [grid] instead: from left to right and then down, from the top, and what doesn't fit is scrolled to. In large
  * letters ([font]) there are fewer columns, so that names have room, and the icons are larger too.
  *
+ * Over it is a line [line] high with the two tabs and New set, or two of them where those don't fit beside each other.
+ *
  * [apps] are in the order of their names, [first] the ones to pick from, most wanted first. All of it is in dp of the display.
  */
 @Immutable
-internal class AppRun(plan: FarPlan, apps: List<DeskApp>, first: List<String>, sets: Boolean, head: Double, foot: Double = 0.0, font: Float = 1f) {
+internal class AppRun(plan: FarPlan, apps: List<DeskApp>, first: List<String>, sets: Boolean, line: Double, foot: Double = 0.0, font: Float = 1f) {
+    /** New set has a line of its own, over the tabs. */
+    val twoLines: Boolean
+
+    /** How high what stands over the apps is, and how wide each tab. */
+    val head: Double
+    val tab: Double
+
     /** Where the run and the list of open apps go. */
     val view: RectDp
 
@@ -76,6 +85,10 @@ internal class AppRun(plan: FarPlan, apps: List<DeskApp>, first: List<String>, s
         val upright = plan.upright
         val beside = if (!sets) FarPlan.INSET else FarPlan.INSET + plan.small * plan.long + if (upright) ICONS + SHUT + 32 else SHUT + 8
         val box = plan.at(beside, if (upright) 0.0 else 4.0, plan.long - beside - 8, if (upright) plan.cross else plan.cross - 8)
+        val wanted = TAB * font.coerceIn(1f, 1.4f)
+        twoLines = box.width < 2 * wanted + NEW_SET
+        head = if (twoLines) 2 * line else line
+        tab = if (twoLines) wanted.coerceAtMost(maxOf(box.width / 2, LEAST_TAB * font.coerceIn(1f, 1.4f))) else wanted
         view = RectDp(box.x, box.y + head, box.width, (box.height - head - UNDER - foot).coerceAtLeast(1.0))
         val start = view.x - plan.content.x
         seen = if (plan.dock == DockPosition.END) view.width + 8 else plan.content.width - start
@@ -106,7 +119,8 @@ internal class AppRun(plan: FarPlan, apps: List<DeskApp>, first: List<String>, s
         } else {
             tall = 0.0
             val columns = maxOf(2, floor((seen - PART) / ((if (upright) 108 else 84) * wider) - 0.5).toInt())
-            cellWidth = (seen - PART) / (columns + 0.5)
+            // Where little is left beside the sets less of it is in sight, and moving along it shows the rest.
+            cellWidth = maxOf(NARROWEST, (seen - PART) / (columns + 0.5))
             icon = iconIn(cellWidth)
             // Large letters take a row less rather than being made small again.
             val whole = if (font > 1) icon + AROUND + NAME * font * labelLines(font) else 0.0
@@ -143,6 +157,12 @@ internal class AppRun(plan: FarPlan, apps: List<DeskApp>, first: List<String>, s
         const val ICONS = 84.0
         const val SHUT = 60.0
         const val FLICK = 250.0
+
+        /** New set as an icon alone. */
+        const val NEW_SET = 72.0
+        private const val TAB = 84.0
+        private const val LEAST_TAB = 60.0
+        private const val NARROWEST = 84.0
         private const val UNDER = 10.0
         private const val PART = 24.0
 

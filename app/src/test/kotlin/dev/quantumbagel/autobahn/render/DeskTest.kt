@@ -209,6 +209,20 @@ class DeskTest {
         assertTrue(!AppRun(FarPlan(RectDp(112.0, 0.0, 1051.0, 480.0), DockPosition.START), apps, emptyList(), sets = false, HEAD_DP).grid)
     }
 
+    /** A tablet in split screen, and an upright phone with the buttons at its side: little is left beside the sets until they are out of the way. */
+    @Test
+    fun besideTheSetsOfANarrowWindowTheAppsKeepTheirSizeAndNewSetItsPlace() {
+        val apps = (1..40).map { DeskApp(PaneContent.App("app.$it"), "Name $it") }
+        for (content in listOf(RectDp(112.0, 0.0, 528.0, 800.0), RectDp(112.0, 0.0, 299.0, 842.0), RectDp(112.0, 0.0, 688.0, 480.0))) for (font in listOf(1f, 1.4f)) {
+            val plan = FarPlan(content, DockPosition.START)
+            val run = AppRun(plan, apps, emptyList(), sets = true, HEAD_DP, font = font)
+            assertTrue("$content at $font: ${run.cellWidth}", run.cellWidth >= 84)
+            val tabs = RectDp(run.view.x, run.view.y - HEAD_DP, 2 * run.tab, HEAD_DP)
+            val fresh = newSetAt(plan, run).let { it.copy(x = it.right - AppRun.NEW_SET, width = AppRun.NEW_SET) }
+            assertTrue("$content at $font: $tabs and $fresh", tabs.right <= fresh.x || fresh.bottom <= tabs.y)
+        }
+    }
+
     /** What a cell has around the icon and the name: 6 dp twice and the mark of an open app. A line of a name is 1.2 times its letters. */
     @Test
     fun iconsGrowWithTheLettersAndLeaveWholeNamesTheirRoomOnEveryDisplay() {

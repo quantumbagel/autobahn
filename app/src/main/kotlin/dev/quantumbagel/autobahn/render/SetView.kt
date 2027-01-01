@@ -395,6 +395,7 @@ internal fun nameOf(content: PaneContent): String = content.named(LocalAppNames.
 private fun Head(strip: Strip, plan: FarPlan, run: AppRun, actions: SetActions, aimed: Boolean, several: Boolean) {
     val palette = LocalPalette.current
     val y = run.view.y - HEAD_DP
+    val top = run.view.y - run.head
     val c = plan.content
     // How far the sets are gone, near the end of their way.
     fun gone() = if (run.sets < 1) 0f else ((strip.run.value / run.sets - 0.55) / 0.45).coerceIn(0.0, 1.0).toFloat()
@@ -403,7 +404,7 @@ private fun Head(strip: Strip, plan: FarPlan, run: AppRun, actions: SetActions, 
     val ink = palette.onSurface.toColor()
     val muted = palette.onSurfaceMuted.toColor()
     if (back) Pressed(
-        RectDp(c.x + 8, y, 112.0, HEAD_DP), Modifier.beside(strip, plan, run).graphicsLayer { alpha = gone() }, stringResource(R.string.sets_back), actions.sets, tag = "sets_back",
+        RectDp(c.x + 8, top, 112.0, HEAD_DP), Modifier.beside(strip, plan, run).graphicsLayer { alpha = gone() }, stringResource(R.string.sets_back), actions.sets, tag = "sets_back",
     ) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             Icon(painterResource(R.drawable.ic_back), null, Modifier.size(22.dp), ink)
@@ -411,7 +412,7 @@ private fun Head(strip: Strip, plan: FarPlan, run: AppRun, actions: SetActions, 
         }
     }
     val tight = run.view.width < 400 || LocalDensity.current.fontScale > 1.3f
-    val tab = TAB_DP * LocalDensity.current.fontScale.coerceIn(1f, 1.4f)
+    val tab = run.tab
     val start = run.view.x
     // They keep clear of Sets, wherever the run is.
     fun Modifier.tabs() = graphicsLayer {
@@ -419,10 +420,10 @@ private fun Head(strip: Strip, plan: FarPlan, run: AppRun, actions: SetActions, 
         translationX = ((to - start) * density).toFloat()
     }
     val taken = actions.taken
-    val wide = if (tight) 72.0 else 148.0
+    val wide = if (tight) AppRun.NEW_SET else 148.0
     val ground = if (plan.dock == DockPosition.END) run.view.right - wide else c.right - wide - 4
     if (strip.picking || taken != null) Box(
-        Modifier.layoutId(RectDp(start, y, maxOf(TAB_DP, ground - maxOf(start, c.x + 124)), HEAD_DP)).then(Modifier.beside(strip, plan, run)).tabs().padding(start = 12.dp),
+        Modifier.layoutId(RectDp(start, y, maxOf(tab, (if (run.twoLines) c.right else ground) - maxOf(start, c.x + 124)), HEAD_DP)).then(Modifier.beside(strip, plan, run)).tabs().padding(start = 12.dp),
         contentAlignment = Alignment.CenterStart,
     ) {
         Text(
@@ -452,7 +453,7 @@ private fun Head(strip: Strip, plan: FarPlan, run: AppRun, actions: SetActions, 
     if (strip.bare || strip.leaving) return
     val word = stringResource(if (strip.picking) R.string.action_cancel else R.string.sets_new)
     val fill by animateFloatAsState(if (aimed) 1f else 0f, tween(120), label = "new")
-    Pressed(RectDp(ground, y, wide, HEAD_DP), Modifier.beside(strip, plan, run), word, actions.newSet, tag = "new_set") {
+    Pressed(RectDp(ground, top, wide, HEAD_DP), Modifier.beside(strip, plan, run), word, actions.newSet, tag = "new_set") {
         Box(Modifier.matchParentSize().padding(vertical = 4.dp).clip(RoundedCornerShape(14.dp)).background(ink.copy(alpha = fill)))
         val on = if (aimed) palette.background.toColor() else ink
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -464,7 +465,7 @@ private fun Head(strip: Strip, plan: FarPlan, run: AppRun, actions: SetActions, 
 
 /** Where a new set starts, on the display: on New set. */
 internal fun newSetAt(plan: FarPlan, run: AppRun): RectDp = RectDp(
-    (if (plan.dock == DockPosition.END) run.view.right else plan.content.right - 4) - 148, run.view.y - HEAD_DP, 148.0, HEAD_DP,
+    (if (plan.dock == DockPosition.END) run.view.right else plan.content.right - 4) - 148, run.view.y - run.head, 148.0, HEAD_DP,
 )
 
 /**
@@ -651,5 +652,3 @@ internal fun HandIcon(carry: Carry, images: DashboardImages, words: Pair<String,
         }
     }
 }
-
-private const val TAB_DP = 84.0

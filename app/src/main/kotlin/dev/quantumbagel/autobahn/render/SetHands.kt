@@ -124,7 +124,7 @@ internal fun Modifier.setHands(hands: Hands): Modifier {
                 hold = Hold.STOPPED
             }
             if (hold != null) down.consume()
-            val inRows = y0 >= hands.run.view.y - HEAD_DP && y0 < hands.run.view.bottom
+            val inRows = y0 >= hands.run.view.y - hands.run.head && y0 < hands.run.view.bottom
             val app = if (strip.open && !onEdge && !strip.picking) hands.appAt(x0, y0) else null
             val icon = if (strip.open && !onEdge && app == null && !strip.picking) hands.iconAt(x0, y0) else null
             val set = if (strip.open && !onEdge && app == null && icon == null) hands.setAt(x0, y0) else null
