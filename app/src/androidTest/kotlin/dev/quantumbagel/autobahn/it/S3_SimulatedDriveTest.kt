@@ -9,7 +9,6 @@ import dev.quantumbagel.autobahn.it.Device.observe
 import dev.quantumbagel.autobahn.vehicle.policy.DrivingDecision
 import dev.quantumbagel.autobahn.vehicle.policy.sentence
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -27,6 +26,8 @@ class S3_SimulatedDriveTest {
         // Without Clock, so that opening it is a change.
         Device.reset()
         val before = Device.home.document!!.layout
+        // The reset itself has one, with its Undo.
+        val said = Device.home.notice
         val monitor = Device.container.deviceMonitor
         assertTrue(Device.developer.drive.start())
         Device.await("driving", timeoutMs = 20_000) { monitor.decision.value is DrivingDecision.Driving }
@@ -37,7 +38,7 @@ class S3_SimulatedDriveTest {
         val opened = Device.home.document!!.layout
         observe(name, "window opened while driving", monitor.decision.value.sentence)
         assertTrue("the drive goes on", monitor.decision.value.restricted)
-        assertNull("nothing on Home says otherwise", Device.home.notice)
+        assertEquals("nothing on Home says otherwise", said, Device.home.notice)
 
         // The stop at the light and the parking close nothing either.
         Device.await("parked again", timeoutMs = 40_000) { monitor.decision.value is DrivingDecision.VerifiedPark }

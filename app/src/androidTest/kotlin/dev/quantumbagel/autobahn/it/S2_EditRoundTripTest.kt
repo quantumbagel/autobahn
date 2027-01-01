@@ -4,6 +4,7 @@ package dev.quantumbagel.autobahn.it
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import dev.quantumbagel.autobahn.core.screen.PaneContent
 import dev.quantumbagel.autobahn.core.screen.ScreenLayout
+import dev.quantumbagel.autobahn.home.EditIntent
 import dev.quantumbagel.autobahn.it.Device.observe
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotEquals
@@ -45,6 +46,14 @@ class S2_EditRoundTripTest {
         Device.await("Clock in a window again") { Device.home.document!!.layout.hasClock }
         observe(name, "after opening", Device.home.document!!.layout.panes.map { "${it.id.value}=${it.content}" })
         Device.screenshot("s2-opened", activity)
+
+        // On an upright phone three windows with an app among them have no room to spare. Two do.
+        if (Device.lineOrNull(activity) == null) {
+            val now = Device.home.document!!
+            val other = now.layout.panes.first { it.content !is PaneContent.App }.id
+            Device.container.controller.onIntent(EditIntent.TakeOut(other, now.sets.current))
+            Device.await("two windows") { Device.home.document!!.layout.let { it.hasClock && it.panes.size == now.layout.panes.size - 1 } }
+        }
 
         // Resize: drag the first line to the nearest other place it can rest at.
         val before = Device.home.document!!

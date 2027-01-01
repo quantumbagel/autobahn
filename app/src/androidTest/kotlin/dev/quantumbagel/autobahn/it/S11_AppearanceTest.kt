@@ -199,9 +199,9 @@ class S11_AppearanceTest {
         // The places there are now, in their order along the edge.
         val rail = Device.container.solver.solve(doc, profile).rail
         val vertical = rail.dock == DockPosition.START || rail.dock == DockPosition.END
-        val talkEnabled = Device.container.assistant.runtime.settings.value.settings.enabled
+        val talkOffered = Device.container.assistant.offered.value
         val bounds = Device.screenRect(activity, rail.boundsPx)
-        val named = listOfNotNull(R.string.edge_last, R.string.edge_talk.takeIf { talkEnabled }, R.string.edge_apps)
+        val named = listOfNotNull(R.string.edge_last, R.string.edge_talk.takeIf { talkOffered }, R.string.edge_apps)
             .map { Device.string(it) }
         val labels = listOf(Device.string(R.string.edge_now)) + named
         val items = listOf(Device.awaitNotificationsPlace()) + named.map { Device.awaitNode(it, within = bounds) }

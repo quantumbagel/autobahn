@@ -68,6 +68,8 @@ class S13_CoveredPaneAndHintTest {
         c.onIntent(EditIntent.Reset)
         c.onIntent(EditIntent.ChooseContent(pane, PaneContent.App(appPackage, appLabel)))
         Device.await("Clock interactive", 30_000) { Device.home.appPanes[pane]?.state == PaneState.INTERACTIVE }
+        // On an upright phone the message with its Undo lies over the foot of the app.
+        Device.await("no message over the app", 20_000) { Device.home.notice == null }
         return scenario to activity
     }
 
@@ -132,8 +134,8 @@ class S13_CoveredPaneAndHintTest {
         assertEquals("not relaunched meanwhile", before.generation, Device.home.appPanes.getValue(pane).generation)
         assertEquals("the same Clock process while covered", pid, clockPid())
 
-        // Taps on the covering screen do not reach it; the pane says why, briefly.
-        Device.tap(r.left + r.width() * 0.5f, r.top + r.height() * 0.5f)
+        // Taps on the covering screen do not reach it; the pane says why, briefly. In a low window the banner's buttons are in the middle.
+        Device.tap(r.left + r.width() * 0.08f, r.top + r.height() * 0.65f)
         SystemClock.sleep(700)
         observe(name, "t1 texts after a tap on the covering screen", Device.texts())
 

@@ -94,10 +94,10 @@ class S1_FirstLaunchTest {
             observe(name, "edge $place solved vs drawn", "$expected vs $drawn")
             assertTrue("$place at its own place on the edge", expected.contains(drawn.centerX(), drawn.centerY()))
         }
-        // There is only one set yet, and the assistant is off.
+        // There is only one set yet. Talk is there before the assistant was set up, because that's where somebody finds it.
         val edge = Device.screenRect(activity, solved.rail.boundsPx)
         assertNull(Device.node(Device.string(R.string.edge_last), within = edge))
-        assertNull(Device.node(Device.string(R.string.edge_talk), within = edge))
+        assertNotNull(Device.node(Device.string(R.string.edge_talk), within = edge))
 
         // A person's first launch opens with the apps to open. This suite's starts with windows to press
         // (`testLayout`), so the empty one is put there first.
@@ -146,8 +146,7 @@ class S1_FirstLaunchTest {
         val scenario = Device.launch()
         Device.await("Home ready") { Device.home.ready }
         Device.openApps(accessibilityClick = true)
-        assertNull(Device.node(Device.string(R.string.edge_talk)))
-        // A direct request can still arrive even when there is no on-screen shortcut.
+        assertNotNull(Device.node(Device.string(R.string.edge_talk)))
         Device.container.controller.onIntent(SurfaceIntent.RailTapped(RailItem.Talk))
         Device.await("Talk open on the phone without a sheet") {
             Device.container.assistant.openOn.value == TalkSurfaceKind.PHONE && Device.home.sheet == null

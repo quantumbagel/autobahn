@@ -742,23 +742,28 @@ object Device {
      */
     class WindowLine(val row: Boolean, val at: Rect, val rests: List<Float>)
 
-    /** The first line, or the first that touches the window [beside], from the rules the dashboard itself asks. */
-    fun line(activity: Activity, beside: PaneId? = null): WindowLine {
+    /**
+     * The first line that can be moved, or the first of those that touch the window [beside], from the rules the dashboard itself asks. Where
+     * three windows share an upright phone, a line between two small ones has nowhere else to rest.
+     */
+    fun line(activity: Activity, beside: PaneId? = null): WindowLine = checkNotNull(lineOrNull(activity, beside)) { "no line has anywhere else to rest" }
+
+    fun lineOrNull(activity: Activity, beside: PaneId? = null): WindowLine? {
         val profile = home.profile
         val doc = home.document!!
         val plans = container.environment.plans
         val rules = plans.rules(doc, profile)
         val now = checkNotNull(plans.standing(doc, doc.allSets.first { it.id == doc.sets.current }, rules, profile))
-        val line = rules.lines(now).first { it.ref != null && (beside == null || beside in it.before || beside in it.after) }
-        val row = line.axis == Axis.ROW
-        fun end(places: Map<PaneId, RectDp>) =
-            line.before.maxOf { id -> places.getValue(id).let { if (row) it.right else it.bottom } }
-        val here = end(rules.places(now))
-        val rests = rules.rests(now, line).filter { it.brink == null }
-            .map { ((end(rules.places(it.next)) - here) * profile.density).toFloat() }
-            .filter { abs(it) > dp(8f) }.sortedBy { abs(it) }
-        check(rests.isNotEmpty()) { "The line at ${line.bounds} has nowhere else to rest" }
-        return WindowLine(row, screenRect(activity, line.bounds.toPx(profile.density)), rests)
+        return rules.lines(now).filter { it.ref != null && (beside == null || beside in it.before || beside in it.after) }.firstNotNullOfOrNull { line ->
+            val row = line.axis == Axis.ROW
+            fun end(places: Map<PaneId, RectDp>) =
+                line.before.maxOf { id -> places.getValue(id).let { if (row) it.right else it.bottom } }
+            val here = end(rules.places(now))
+            val rests = rules.rests(now, line).filter { it.brink == null }
+                .map { ((end(rules.places(it.next)) - here) * profile.density).toFloat() }
+                .filter { abs(it) > dp(8f) }.sortedBy { abs(it) }
+            if (rests.isEmpty()) null else WindowLine(row, screenRect(activity, line.bounds.toPx(profile.density)), rests)
+        }
     }
 
     /** Drags [line] by [by] px and keeps it there while [held] runs. Let go without speed, it settles at the nearest place. */

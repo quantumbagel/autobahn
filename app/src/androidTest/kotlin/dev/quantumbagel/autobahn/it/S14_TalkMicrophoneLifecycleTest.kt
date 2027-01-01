@@ -246,11 +246,12 @@ class S14_TalkMicrophoneLifecycleTest {
     }
 
     @Test
-    fun t1_theCloseControlReleasesTheMicrophone() = Device.launch().use { scenario ->
+    fun t1_aPressBesideThePageReleasesTheMicrophone() = Device.launch().use { scenario ->
         val activity = Device.activity(scenario)
         listenOnThePhone(activity, pull = true)
-        Device.tapNode(Device.string(R.string.action_close))
-        assertReleased("Close", talkOpen = null, activity)
+        // Talk has no Close of its own. A press on the windows around its page closes it.
+        Device.tapNode(Device.string(R.string.panel_outside))
+        assertReleased("a press beside the page", talkOpen = null, activity)
         assertTrue("the recognizer was cancelled", recognizer.cancels.get() >= 1)
     }
 
@@ -283,14 +284,14 @@ class S14_TalkMicrophoneLifecycleTest {
         listenOnThePhone(activity)
         val starts = recognizer.starts.get()
         val cancels = recognizer.cancels.get()
-        assertNull("Talk opens without its page", Device.node(listening))
+        // Who never asked anything gets the page with the examples at once. Pulled at, it stays out.
         pullOut(activity) { Device.awaitNode(listening) }
         Device.awaitNode(listening)
         assertTrue(recognizer.open)
         assertEquals(starts, recognizer.starts.get())
         assertEquals(cancels, recognizer.cancels.get())
-        Device.tapNode(Device.string(R.string.action_close))
-        assertReleased("Close after pulling it out", talkOpen = null, activity)
+        Device.tapNode(Device.string(R.string.panel_outside))
+        assertReleased("a press beside the page after pulling it out", talkOpen = null, activity)
     }
 
     @Test
