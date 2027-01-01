@@ -477,10 +477,10 @@ private fun MainPage(state: AssistantSettingsUiState, onIntent: (SettingsIntent)
     val s = state.settings
     // A test that runs or failed keeps the form here, with what it said, also when the assistant was on before.
     val unfinished = state.testing || state.testResult.let { it != null && it != ConnectionTestResult.Ok }
-    val settingUp = !state.taskConfigured || unfinished
+    val settingUp = !state.isSetUp || unfinished
     Column {
         // Whatever is wrong with its setup, an assistant that is on can be turned off.
-        if (s.enabled || !settingUp) Rows {
+        if (s.enabled || state.taskConfigured && !unfinished) Rows {
             SwitchRow(
                 stringResource(R.string.assistant_settings_switch),
                 stringResource(

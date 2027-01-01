@@ -22,6 +22,7 @@ import dev.quantumbagel.autobahn.assistant.android.ports.ResolvedComponent
 import dev.quantumbagel.autobahn.core.edit.CapabilityCheck
 import dev.quantumbagel.autobahn.core.edit.ScreenEditor
 import dev.quantumbagel.autobahn.assistant.android.settings.CarNeed
+import dev.quantumbagel.autobahn.assistant.android.settings.isSetUp
 import dev.quantumbagel.autobahn.assistant.android.ui.TalkIntent
 import dev.quantumbagel.autobahn.assistant.bridge.ScreenEditorActionExecutor
 import dev.quantumbagel.autobahn.assistant.dashboard.DashboardHost
@@ -198,7 +199,7 @@ class AssistantHost(
     /** Show shortcuts without forcing the runtime to start on the UI thread. */
     val enabled: StateFlow<Boolean> = talkEnabled.asStateFlow()
 
-    /** Talk has a place on the phone's edge: also before the assistant was set up, because there somebody finds it. It says so then, and leads there. */
+    /** Talk has a place on the phone's edge: also until the assistant has worked once, because there somebody finds it. It says so then, and leads there. */
     val offered: StateFlow<Boolean> = talkOffered.asStateFlow()
 
     /** Talk has a question that nobody answered yet, also while it is closed. As [enabled], it starts nothing. */
@@ -425,7 +426,7 @@ class AssistantHost(
         editorScope.launchKept {
             runtime.settings.collectKept {
                 talkEnabled.value = it.settings.enabled
-                talkOffered.value = it.settings.enabled || it.settings.provider.endpoint.isBlank()
+                talkOffered.value = it.settings.enabled || !it.isSetUp
             }
         }
         editorScope.launchKept {

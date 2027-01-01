@@ -63,6 +63,8 @@ enum class WebSearch { AI_KEY, SEARXNG, TAVILY, OFF }
 data class AssistantSettings(
     val enabled: Boolean = false,
     val provider: ProviderSettings = ProviderSettings(),
+    /** The provider passed a test with the key it has now. Until then the assistant isn't set up, whatever is saved. */
+    val tested: Boolean = false,
     val webSearch: WebSearch = WebSearch.AI_KEY,
     /** The person's own SearXNG. */
     val searchEndpoint: String = "",
@@ -159,6 +161,8 @@ class AssistantSettingsStore(private val kv: KeyValueStore) {
                 model = kv.get(MODEL).orEmpty(),
                 voice = kv.get(VOICE),
             ),
+            // Nobody wrote it down before 0.1.0-rc2. An assistant that is on, or was asked something, has worked.
+            tested = (kv.get(TESTED) ?: kv.get(ENABLED).takeIf { it == "true" } ?: kv.get(ASKED)) == "true",
             webSearch = WebSearch.entries.firstOrNull { it.name == kv.get(SEARCH) } ?: WebSearch.AI_KEY,
             searchEndpoint = kv.get(SEARCH_ENDPOINT).orEmpty(),
             grants = loadGrants(GRANT),
@@ -177,6 +181,7 @@ class AssistantSettingsStore(private val kv: KeyValueStore) {
         kv.put(ENDPOINT, s.provider.endpoint.ifBlank { null })
         kv.put(MODEL, s.provider.model.ifBlank { null })
         kv.put(VOICE, s.provider.voice)
+        kv.put(TESTED, s.tested.toString())
         kv.put(SOUNDS, s.sounds.toString())
         kv.put(SPEECH_LANGUAGE, s.speechLanguage)
         kv.put(ASKED, if (s.asked) "true" else null)
@@ -199,6 +204,7 @@ class AssistantSettingsStore(private val kv: KeyValueStore) {
         private const val ENABLED = "enabled"
         private const val ENDPOINT = "provider.endpoint"
         private const val MODEL = "provider.model"
+        private const val TESTED = "provider.tested"
         private const val VOICE = "provider.voice"
         private const val SEARCH = "search.by"
         private const val SEARCH_ENDPOINT = "search.endpoint"

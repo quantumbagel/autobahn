@@ -90,7 +90,10 @@ import dev.quantumbagel.autobahn.assistant.port.RoutePort
 import dev.quantumbagel.autobahn.assistant.port.SavedPlacesPort
 import dev.quantumbagel.autobahn.assistant.port.TextingPort
 import dev.quantumbagel.autobahn.assistant.prompt.HereAndNow
+import dev.quantumbagel.autobahn.assistant.provider.ModelEvent
 import dev.quantumbagel.autobahn.assistant.provider.ModelProvider
+import dev.quantumbagel.autobahn.assistant.provider.ModelRequest
+import dev.quantumbagel.autobahn.assistant.provider.ModelSink
 import dev.quantumbagel.autobahn.assistant.provider.chat.HttpPort
 import dev.quantumbagel.autobahn.assistant.provider.chat.reasoningEffort
 import dev.quantumbagel.autobahn.assistant.rail.RailCommands
@@ -806,7 +809,17 @@ class AssistantRuntime(private val platform: AssistantPlatform, scope: Coroutine
         val confirmations = UiConfirmationPort(lost = deps.questionLost) { c ->
             talk.confirmationChanged(c)
         }
-        val provider = chatProvider()
+        // An answer is as good as a test, for who turned it on without one.
+        var answered = false
+        val chat = chatProvider()
+        val provider = object : ModelProvider {
+            override suspend fun respond(request: ModelRequest, sink: ModelSink) = chat.respond(request, object : ModelSink by sink {
+                override fun emit(event: ModelEvent) {
+                    if (event == ModelEvent.EndOfTurn) answered = true
+                    sink.emit(event)
+                }
+            })
+        }
         val session = AssistantSession(
             provider, registry, deps.monitor, confirmations, deps.clock, scope, dashboard, catalog, deps.tiles, audio,
             perms, memory, metrics, media = media, now = ::hereAndNow, savedPlaces = deps.savedPlaces,
@@ -816,10 +829,13 @@ class AssistantRuntime(private val platform: AssistantPlatform, scope: Coroutine
             ways = ways,
         )
         session.addTurnListener {
-            if (it.status == TurnStatus.COMPLETED && !store.state.value.asked) {
-                store.update { s -> s.copy(asked = true) }
+            val now = store.state.value
+            val then = if (it.status == TurnStatus.COMPLETED) now.copy(asked = true, tested = now.tested || answered) else now
+            if (then != now) {
+                store.update { s -> s.copy(asked = then.asked, tested = then.tested) }
                 settingsController.refresh()
             }
+            answered = false
         }
         session.mic?.captureAllowed = deps.captureAllowed
         if (policyMuted) session.mic?.setPolicyMuted(true)
@@ -869,7 +885,7 @@ class AssistantRuntime(private val platform: AssistantPlatform, scope: Coroutine
     }
 
     private fun stopLive() {
-        off.update { it.copy(setUp = setUp(store.state.value)) }
+        off.update { it.copy(setUp = store.state.value.let { s -> s.tested && setUp(s) }) }
         val l = live ?: run {
             talkFlow.value = off.value
             return

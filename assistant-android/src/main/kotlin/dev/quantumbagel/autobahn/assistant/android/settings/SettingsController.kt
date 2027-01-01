@@ -317,6 +317,7 @@ class SettingsController(
                         lastTestFailure = it.lastTestFailure.takeIf { intent.field != CredentialField.PROVIDER_KEY },
                     )
                 }
+                if (problem == null && intent.field == CredentialField.PROVIDER_KEY) store.update { it.copy(tested = false) }
                 refresh()
                 // A key appearing or going away changes whether Talk can be used.
                 onChanged(store.state.value)
@@ -324,6 +325,7 @@ class SettingsController(
 
             is SettingsIntent.RemoveCredential -> {
                 vaults.getValue(intent.field).remove()
+                if (intent.field == CredentialField.PROVIDER_KEY) store.update { it.copy(tested = false) }
                 mutable.update {
                     it.copy(
                         credentialProblem = it.credentialProblem?.takeUnless { p -> p.first == intent.field },
@@ -427,7 +429,12 @@ class SettingsController(
         if (key.isNotEmpty() || store.state.value.provider.let { it.endpoint != address || it.model != model }) {
             mutable.update { it.copy(lastTestFailure = null) }
         }
-        store.update { it.copy(provider = it.provider.copy(endpoint = address, model = model)) }
+        store.update {
+            it.copy(
+                provider = it.provider.copy(endpoint = address, model = model),
+                tested = it.tested && key.isEmpty() && it.provider.endpoint.trim() == address,
+            )
+        }
         if (key.isNotEmpty()) {
             val stored = saveKey(CredentialField.PROVIDER_KEY, key)
             if (stored != null) {
@@ -451,7 +458,7 @@ class SettingsController(
                     lastTestFailure = result.takeUnless { r -> r == ConnectionTestResult.Ok },
                 )
             }
-            if (result == ConnectionTestResult.Ok) change { it.copy(enabled = true) }
+            if (result == ConnectionTestResult.Ok) change { it.copy(enabled = true, tested = true) }
         }
     }
 
@@ -489,7 +496,7 @@ class SettingsController(
         if (field == EndpointField.PROVIDER) mutable.update { it.copy(lastTestFailure = null) }
         change {
             when (field) {
-                EndpointField.PROVIDER -> it.copy(provider = it.provider.copy(endpoint = t))
+                EndpointField.PROVIDER -> it.copy(provider = it.provider.copy(endpoint = t), tested = it.tested && it.provider.endpoint.trim() == t)
                 EndpointField.SEARCH -> it.copy(searchEndpoint = t)
             }
         }

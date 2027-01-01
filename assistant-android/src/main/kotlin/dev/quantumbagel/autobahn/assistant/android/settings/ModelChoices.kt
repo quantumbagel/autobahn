@@ -76,6 +76,10 @@ internal val AssistantSettingsUiState.searchesWithKey: Boolean
 internal val AssistantSettingsUiState.taskConfigured: Boolean
     get() = settings.provider.target() != null && credentials[CredentialField.PROVIDER_KEY] is VaultState.Configured
 
+/** It has a service and a key, and has worked with them. Whether it is on is the person's choice. */
+val AssistantSettingsUiState.isSetUp: Boolean
+    get() = taskConfigured && settings.tested
+
 // Even an unreadable or partially removed key could reappear after a restart. A first address binds a key saved first.
 internal fun ProviderSettings.addressLocked(key: VaultState?): Boolean =
     endpoint.isNotBlank() && key != VaultState.Empty

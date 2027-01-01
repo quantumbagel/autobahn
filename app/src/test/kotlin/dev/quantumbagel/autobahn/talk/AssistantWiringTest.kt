@@ -32,6 +32,7 @@ import dev.quantumbagel.autobahn.assistant.android.settings.CredentialField
 import dev.quantumbagel.autobahn.assistant.android.settings.KeyValueStore
 import dev.quantumbagel.autobahn.assistant.android.settings.SearchKind
 import dev.quantumbagel.autobahn.assistant.android.settings.SettingsIntent
+import dev.quantumbagel.autobahn.assistant.android.settings.isSetUp
 import dev.quantumbagel.autobahn.assistant.android.settings.SettingsPage
 import dev.quantumbagel.autobahn.assistant.android.settings.SpecialAccessControls
 import dev.quantumbagel.autobahn.assistant.android.settings.SystemScreens
@@ -237,7 +238,43 @@ class AssistantWiringTest {
 
         s.host.runtime.onSettingsIntent(SettingsIntent.SetEndpoint(EndpointField.PROVIDER, "https://llm.example.test/v1/chat/completions"))
         runCurrent()
-        assertFalse("set up and off, it is gone from there", s.host.offered.value)
+        assertTrue("an address alone is no assistant yet", s.host.offered.value)
+    }
+
+    @Test
+    fun aKeyThatIsRefusedLeavesTalkWhereItWasAndOnlyAGoodTestSetsTheAssistantUp() = runTest {
+        val service = ScriptedEndpoint().apply { fail = true }
+        val s = TalkRig(this, temp.root.toPath(), phone = RigPhone(model = service))
+        s.home.controller.start()
+        s.host.start()
+        s.step()
+        fun setUp() = s.runtime.settings.value.isSetUp
+        fun connect(key: String) {
+            s.runtime.onSettingsIntent(SettingsIntent.Connect("https://llm.example.test/v1/chat/completions", "model-x", key))
+            s.step()
+        }
+        connect(RIG_KEY)
+        assertEquals(listOf(true, false, false), listOf(s.host.offered.value, s.host.enabled.value, setUp()))
+
+        service.fail = false
+        connect("")
+        assertEquals(listOf(true, true, true), listOf(s.host.offered.value, s.host.enabled.value, setUp()))
+        s.runtime.onSettingsIntent(SettingsIntent.SetEnabled(false))
+        s.step()
+        assertFalse("set up and off, it is gone from the edge", s.host.offered.value)
+        assertTrue(setUp())
+
+        // Another key has to show first that it works.
+        service.fail = true
+        connect("$RIG_KEY-2")
+        assertEquals(listOf(true, false), listOf(s.host.offered.value, setUp()))
+        // Turned on without a test, its first answer is one.
+        service.fail = false
+        s.runtime.onSettingsIntent(SettingsIntent.SetEnabled(true))
+        s.step()
+        s.host.onTalkIntent(TalkIntent.Send("what's new?"))
+        s.step()
+        assertTrue(setUp())
     }
 
     @Test

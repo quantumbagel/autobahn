@@ -25,12 +25,10 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import dev.quantumbagel.autobahn.R
 import dev.quantumbagel.autobahn.app.AppContainer
-import dev.quantumbagel.autobahn.assistant.android.provider.VaultState
-import dev.quantumbagel.autobahn.assistant.android.settings.AssistantSettingsUiState
-import dev.quantumbagel.autobahn.assistant.android.settings.CredentialField
 import dev.quantumbagel.autobahn.assistant.android.settings.NeedRow
 import dev.quantumbagel.autobahn.assistant.android.settings.NeedStep
 import dev.quantumbagel.autobahn.assistant.android.settings.SettingsIntent
+import dev.quantumbagel.autobahn.assistant.android.settings.isSetUp
 import dev.quantumbagel.autobahn.assistant.android.settings.needsWaiting
 import dev.quantumbagel.autobahn.car.identity.IdentityStatus
 import dev.quantumbagel.autobahn.prefs.SettingsPage
@@ -60,7 +58,7 @@ internal fun SetupPage(container: AppContainer, onOpen: (SettingsPage) -> Unit) 
     LaunchedEffect(certificate) { runtime.onSettingsIntent(SettingsIntent.Refresh) }
     val ask = rememberPermissionQuestions { runtime.onSettingsIntent(SettingsIntent.PermissionsAnswered(it)) }
     val car = certificate != null && certificate !is IdentityStatus.Ready
-    val assistant = !state.assistantReady
+    val assistant = !state.isSetUp
     // Music comes with the notifications, so nobody who allows those is asked for it as well.
     val waiting = state.needsWaiting.sortedBy { it.need.id == "music" }
     val done = state.needs.filter { it.step == NeedStep.READY }
@@ -114,12 +112,8 @@ internal fun setupLeft(container: AppContainer): Int? {
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { container.assistant.runtime.onSettingsIntent(SettingsIntent.Refresh) }
     LaunchedEffect(certificate) { container.assistant.runtime.onSettingsIntent(SettingsIntent.Refresh) }
     val known = certificate ?: return null
-    return listOf(known !is IdentityStatus.Ready, !state.assistantReady).count { it } + state.needsWaiting.size
+    return listOf(known !is IdentityStatus.Ready, !state.isSetUp).count { it } + state.needsWaiting.size
 }
-
-/** It has a service and a key. Whether it is on is the person's choice, on its own page. */
-private val AssistantSettingsUiState.assistantReady: Boolean
-    get() = settings.provider.target() != null && credentials[CredentialField.PROVIDER_KEY] is VaultState.Configured
 
 @get:StringRes
 private val NeedStep.button: Int
