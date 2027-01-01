@@ -60,7 +60,7 @@ When a connection fails, the app shows a sentence and a code. They're in `Diagno
 | L08 | The car stopped answering while we were setting up |
 | L09 | There was no display we can use |
 | L10 | We sent pictures and the car confirmed none for 20 seconds |
-| L11 | Only a hint: the picture runs, but no touch has come yet |
+| L11 | Only a hint: the picture runs, but no touch has come yet, or the car closed its input |
 | L12 | The car answered pings before, and then went silent |
 | L13 | The car said goodbye |
 | L14 | The car sent something we can't read |

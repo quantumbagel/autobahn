@@ -961,7 +961,13 @@ class CarSession(
                 sensorsGone(SensorUnavailableReason.CHANNEL_CLOSED)
             }
 
-            Kind.INPUT -> Unit
+            // Nothing more will come, not even the end of what is held down now: said as for a car that never had any.
+            Kind.INPUT -> {
+                val worked = inputBound
+                inputBound = false
+                // There is nothing to wait for. Before the picture the timer says it.
+                if (worked && stage == SessionStage.STREAMING) raiseHint()
+            }
         }
     }
 
@@ -1163,6 +1169,19 @@ class CarSession(
 
             else -> ignore { copy(unhandled = unhandled + 1) }
         }
+    }
+
+    private fun raiseHint() {
+        hintRaised = true
+        val why = when {
+            inputBound -> "no touch received"
+            timeline.at(Mark.INPUT_BOUND) != null -> "the car closed its input"
+            else -> "input never bound"
+        }
+        val cause = Cause(if (inputBound) Cause.What.NO_TOUCH_YET else Cause.What.INPUT_NOT_BOUND)
+        val hint = Diagnosis(DiagnosisCode.INPUT_NOT_WORKING, stage, why, cause)
+        transition(LinkEvent.Hint(hint))
+        emit(CarEvent.Hint(hint))
     }
 
     /** Bound, and touched once if the car has a touchscreen: a knob nobody turned yet says nothing about the link. */
@@ -1479,17 +1498,7 @@ class CarSession(
             }
         }
         if (stage == SessionStage.STREAMING) {
-            if (!hintRaised && !inputWorks() && now - streamingSince >= t.inputHint) {
-                hintRaised = true
-                val hint = Diagnosis(
-                    DiagnosisCode.INPUT_NOT_WORKING,
-                    stage,
-                    if (!inputBound) "input never bound" else "no touch received",
-                    Cause(if (!inputBound) Cause.What.INPUT_NOT_BOUND else Cause.What.NO_TOUCH_YET),
-                )
-                transition(LinkEvent.Hint(hint))
-                emit(CarEvent.Hint(hint))
-            }
+            if (!hintRaised && !inputWorks() && now - streamingSince >= t.inputHint) raiseHint()
         }
         if (sensorOpenChannel >= 0 && now - sensorOpenAskedAt >= t.sensorStart) {
             opening.remove(sensorOpenChannel)

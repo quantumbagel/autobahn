@@ -52,6 +52,7 @@ import dev.quantumbagel.autobahn.link.session.MicrophoneResult
 import dev.quantumbagel.autobahn.link.session.SessionConfig
 import dev.quantumbagel.autobahn.link.session.VideoFormat
 import dev.quantumbagel.autobahn.link.state.AccessoryPort
+import dev.quantumbagel.autobahn.link.state.Cause
 import dev.quantumbagel.autobahn.link.state.Diagnosis
 import dev.quantumbagel.autobahn.link.state.DiagnosisCode
 import dev.quantumbagel.autobahn.link.state.LinkController
@@ -521,6 +522,14 @@ class CarProjectionHost(
             is CarEvent.MicrophoneAudio, is CarEvent.MicrophoneClosed -> parts?.mic?.deliver(e)
             is CarEvent.AudioFocus -> parts?.reply?.onFocusChange(e.gained)
             is CarEvent.Sensors, is CarEvent.SensorChannel -> signals.onEvent(e)
+            // The car closed its input: whatever is held down now is never let go of.
+            is CarEvent.Hint -> if (e.hint.cause?.what == Cause.What.INPUT_NOT_BOUND) parts?.let { p ->
+                keys.reset()
+                withContext(Dispatchers.Main) {
+                    p.input.cancel()
+                    p.focus.cancel()
+                }
+            }
             is CarEvent.Ended -> {
                 keys.reset()
                 signals.onEvent(e)

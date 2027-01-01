@@ -1,8 +1,14 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package dev.quantumbagel.autobahn.headunit
 
+import dev.quantumbagel.autobahn.link.message.ControlId
+import dev.quantumbagel.autobahn.link.message.Pointer
+import dev.quantumbagel.autobahn.link.message.TouchAction
 import dev.quantumbagel.autobahn.link.session.AudioResult
+import dev.quantumbagel.autobahn.link.session.CarEvent
 import dev.quantumbagel.autobahn.link.session.VideoResult
+import dev.quantumbagel.autobahn.link.state.DiagnosisCode
+import dev.quantumbagel.autobahn.link.state.LinkState
 import dev.quantumbagel.autobahn.link.transport.MemoryLink
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -20,7 +26,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.junit.runners.Parameterized
 
-/** Something is broken off in the middle: a reply that is being sent, or the whole session. */
+/** Something is broken off in the middle: a reply that is being sent, the whole session, or the car's input. */
 @OptIn(ExperimentalCoroutinesApi::class)
 @RunWith(Parameterized::class)
 class InterruptedLinkTest(private val flavor: SimFlavor) {
@@ -72,5 +78,22 @@ class InterruptedLinkTest(private val flavor: SimFlavor) {
         assertTrue(phone.isClosed)
         assertTrue(rig.session.result.isCompleted)
         owner.cancel()
+    }
+
+    @Test
+    fun aCarThatClosesItsInputIsSaidToHaveNone() = runTest {
+        val rig = Rig(this, flavor.profile).start()
+        rig.awaitStreaming()
+        rig.sim.touch(TouchAction.DOWN, 0, listOf(Pointer(400, 300, 0)))
+        delay(100)
+        assertEquals(1, rig.log.ofType<CarEvent.Touch>().size)
+        assertEquals(null, (rig.session.state.value as LinkState.Streaming).hint)
+
+        rig.sim.sendMessage(flavor.profile.inputService, ControlId.CHANNEL_CLOSE_NOTIFICATION, ByteArray(0), control = true)
+        delay(100)
+        assertEquals(DiagnosisCode.INPUT_NOT_WORKING, (rig.session.state.value as LinkState.Streaming).hint?.code)
+        assertEquals(1, rig.log.ofType<CarEvent.Hint>().size)
+        assertFalse("the picture goes on", rig.session.result.isCompleted)
+        rig.session.stop()
     }
 }

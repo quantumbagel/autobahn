@@ -30,6 +30,7 @@ What's in each version, for the people who install it. The [README](README.md) t
   3 GB never runs hidden ones, except for what guides you or plays. They load again when you go back to them.
 - If Autobahn can't confirm that your car certificate was removed, it no longer uses what's left of it.
 - Interrupting a spoken answer in the car no longer risks ending the connection.
+- If your car switches off its touch while you're holding something, that touch ends instead of getting stuck.
 
 ## 0.1.0-rc1 (2026-12-31)
 
