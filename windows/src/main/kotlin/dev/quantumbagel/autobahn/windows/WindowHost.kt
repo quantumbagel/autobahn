@@ -918,8 +918,9 @@ class WindowHost private constructor(private val appContext: Context) {
         call(session, "key") { c, wire -> c.key(session.paneId, wire, action, began, at, code, meta) }
     }
 
-    internal fun close(session: PaneSession) {
-        call(session, "close") { c, wire -> c.closePane(session.paneId, wire) }
+    /** [unneeded]: nobody waits for the app any more, as opposed to one that failed or is tried again. */
+    internal fun close(session: PaneSession, unneeded: Boolean = false) {
+        call(session, "close") { c, wire -> c.closePane(session.paneId, wire, unneeded) }
     }
 
     /**

@@ -49,6 +49,35 @@ internal class Evictions(private val maxAttempts: Int = 3) {
     val tracked: Int get() = settled.size + attempts.size
 }
 
+/**
+ * Apps whose window was closed while they were starting. Closing it ends their task, but a start they have asked for already goes on, and
+ * Android shows that one in front of Autobahn. Whoever goes somewhere else on the phone by themselves gets there. Pure.
+ */
+internal class LateStarts(private val own: String, private val watchMs: Long = 6_000) {
+    private val until = HashMap<String, Long>()
+    private var ownInFront = false
+
+    val watches: Boolean get() = until.isNotEmpty()
+
+    /** The window of [app] was closed. [front]: whose task the phone shows in front. */
+    fun closed(app: String, front: String?, now: Long) {
+        if (until.isEmpty()) ownInFront = front == own
+        if (ownInFront) until[app] = now + watchMs
+    }
+
+    /** Whether Autobahn must come back to the front, which [front] has now. [wanted]: the apps that have a window again. */
+    fun look(front: String?, wanted: Set<String>, now: Long): Boolean {
+        until.entries.removeAll { it.value <= now || it.key in wanted }
+        when {
+            front == own -> ownInFront = true
+            front in until.keys -> return ownInFront
+            // The home screen, say: what is opened from there is meant.
+            front != null -> until.clear()
+        }
+        return false
+    }
+}
+
 /** Releasing a pane's display. */
 internal object PaneRelease {
     /**

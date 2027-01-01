@@ -87,6 +87,9 @@ internal class CompanionServer(
     /** Foreign tasks on our displays: removed, retried, given up (monitor thread). */
     private val evictions = Evictions()
     private var evictionFailures = 0
+
+    /** Apps that may still open in front of Autobahn after their window was closed (under [lock]). */
+    private val lateStarts = LateStarts(app.packageName)
     private var stale = 0
     private var polls = 0
 
@@ -854,15 +857,35 @@ internal class CompanionServer(
         log("pane ${pane.id}/${pane.generation}: display ${pane.displayId} resized 1 px for a moment so the moved app lays out (${if (listed == null) "input text unreadable" else "$pkg still listed on display $old"}; $relayouts so far)")
     }
 
-    override fun closePane(paneId: Int, generation: Int): Int {
+    override fun closePane(paneId: Int, generation: Int, unneeded: Boolean): Int {
         val pane = synchronized(lock) { current(paneId, generation) } ?: return status(paneId, generation)
         // A finger still down in the app gets its cancel before the display goes.
         pane.input.cancelGesture("the pane closed")
         pane.input.onLane(CLOSE_CANCEL_MS) { }
+        val front = if (unneeded) inFront()?.second else null
         synchronized(lock) {
-            if (current(paneId, generation) === pane) closeLocked(pane)
+            if (current(paneId, generation) === pane) {
+                if (unneeded) pane.packageName?.let { lateStarts.closed(it, front, SystemClock.uptimeMillis()) }
+                closeLocked(pane)
+            }
         }
+        wake.release()
         return Wire.OK
+    }
+
+    /** The task in front on the phone's own display, and whose it is. */
+    private fun inFront(): Pair<Int, String?>? =
+        safeTasks(Display.DEFAULT_DISPLAY).firstOrNull { it.visible }?.let { it.taskId to (it.baseActivity ?: it.topActivity)?.packageName }
+
+    /** See [LateStarts]. The app itself is left alone: its task may be one the person has had open for long. */
+    private fun keepInFront(now: Long) {
+        if (!synchronized(lock) { lateStarts.watches }) return
+        val front = inFront()?.second
+        val back = synchronized(lock) { lateStarts.look(front, panes.values.mapNotNull { it.packageName }.toSet(), now) }
+        if (!back) return
+        val own = safeTasks(Display.DEFAULT_DISPLAY).firstOrNull { (it.baseActivity ?: it.topActivity)?.packageName == app.packageName } ?: return
+        log("$front opened in front of Autobahn after its window was closed; back to Autobahn")
+        platform.focusTask(own.taskId)
     }
 
     override fun liveCounts(): Bundle {
@@ -1066,6 +1089,7 @@ internal class CompanionServer(
     fun awaitPoll() {
         val ms = synchronized(lock) {
             when {
+                lateStarts.watches && panes.values.none { it.readiness.settlesSoon() } -> POLL_FAST_MS
                 panes.isEmpty() && car == null -> POLL_IDLE_MS
                 panes.values.any { it.readiness.settlesSoon() } -> POLL_SETTLING_MS
                 panes.values.any { it.wantsLooks } -> POLL_FAST_MS
@@ -1294,6 +1318,7 @@ internal class CompanionServer(
     fun poll() {
         val now = SystemClock.uptimeMillis()
         lookAtLock(now)
+        keepInFront(now)
         val list = synchronized(lock) { panes.values.filter { it.display != null }.toList() }
         // What may not go on goes dark at once, all of it before anything else that takes its time.
         val behind = list.filter { it.unlocked && !goesOn(it) }

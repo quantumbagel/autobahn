@@ -20,7 +20,7 @@ class ForeignCallerService : Service() {
             val companion = IWindowsCompanion.Stub.asInterface(data.readStrongBinder())
             val outcomes = listOf(
                 attempt { companion.liveCounts(); "answered" },
-                attempt { "status ${companion.closePane(1, 1)}" },
+                attempt { "status ${companion.closePane(1, 1, false)}" },
             )
             reply?.writeInt(Process.myUid())
             reply?.writeStringList(outcomes)

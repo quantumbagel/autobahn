@@ -244,7 +244,7 @@ internal class PaneSession(
 
     /** The caller closed the pane. */
     fun close() {
-        if (opened && !isFinished && host.isOn()) host.close(this)
+        if (opened && !isFinished && host.isOn()) host.close(this, unneeded = true)
         emit(machine.closed())
         host.forget(this)
     }

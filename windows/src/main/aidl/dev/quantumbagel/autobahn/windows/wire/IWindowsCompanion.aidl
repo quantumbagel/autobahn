@@ -49,8 +49,11 @@ interface IWindowsCompanion {
     /** Moves the task on top of one pane's display onto another pane's display. */
     int moveTask(int fromPaneId, int fromGeneration, int toPaneId, int toGeneration);
 
-    /** Removes the pane's tasks and its display. */
-    int closePane(int paneId, int generation);
+    /**
+     * Removes the pane's tasks and its display. [unneeded]: nobody waits for the app any more. If it was just starting and opens
+     * in front of Autobahn on the phone instead, Autobahn comes back to the front (protocol 10).
+     */
+    int closePane(int paneId, int generation, boolean unneeded);
 
     /** Live displays, panes and tasks of this companion, and how many calls it refused (Wire.KEY_*). */
     Bundle liveCounts();
