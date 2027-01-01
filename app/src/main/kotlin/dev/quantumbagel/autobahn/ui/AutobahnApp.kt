@@ -193,7 +193,7 @@ fun AutobahnApp(container: AppContainer) {
         val result = snackbar.showSnackbar(
             message = message,
             actionLabel = if (notice.offerUndo) undoLabel else null,
-            withDismissAction = !notice.offerUndo,
+            withDismissAction = true,
             duration = if (notice.kind.name.startsWith("REJECTED") || notice.offerUndo || notice.kind == NoticeKind.MESSAGE)
                 SnackbarDuration.Long else SnackbarDuration.Short,
         )
