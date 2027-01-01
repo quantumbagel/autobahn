@@ -49,6 +49,7 @@ What's in each version, for the people who install it. The [README](README.md) t
 - If you replace a route and the new one can't start, Autobahn says so.
 - Apps no longer lists the few apps that Android won't let Autobahn open.
 - You can close a message that offers Undo, so it doesn't stay over what you want to press.
+- After you pick an app for an automation, the page stays where you can see it. Beside the settings, the list shows the page you're on.
 
 ## 0.1.0-rc1 (2026-12-31)
 

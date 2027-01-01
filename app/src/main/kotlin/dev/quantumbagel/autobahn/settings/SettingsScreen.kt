@@ -27,6 +27,8 @@ import androidx.compose.foundation.layout.systemBars
 import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Icon
@@ -41,6 +43,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -315,9 +318,16 @@ private fun SideRow(
     onClick: () -> Unit,
 ) {
     val palette = LocalPalette.current
+    // The page may have been opened from somewhere else, and on a low screen its row may be further down.
+    val place = remember { BringIntoViewRequester() }
+    if (selected) LaunchedEffect(Unit) {
+        withFrameNanos {}
+        place.bringIntoView()
+    }
     Row(
         Modifier
             .fillMaxWidth()
+            .bringIntoViewRequester(place)
             .clip(Dash.control)
             .background(if (selected) palette.surface.toColor() else Color.Transparent)
             .clickable(role = Role.Tab, onClick = onClick)

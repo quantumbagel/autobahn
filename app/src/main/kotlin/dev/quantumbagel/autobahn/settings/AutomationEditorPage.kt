@@ -12,6 +12,8 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.text.KeyboardOptions
@@ -30,6 +32,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -459,7 +462,15 @@ private fun ActionPart(action: ActionSpec, options: EditorOptions, onRemove: () 
 private fun AppAction(title: String, chosen: Map<String, String>, apps: List<LaunchableApp>?, onRemove: () -> Unit, onPick: (LaunchableApp) -> Unit) {
     var open by rememberSaveable { mutableStateOf(chosen["package"] == null) }
     var search by rememberSaveable { mutableStateOf("") }
-    SettingsGroup {
+    // The long list closes with the pick, and the app that was picked would be somewhere above.
+    val place = remember { BringIntoViewRequester() }
+    var picked by remember { mutableStateOf(false) }
+    if (picked) LaunchedEffect(Unit) {
+        withFrameNanos {}
+        place.bringIntoView()
+        picked = false
+    }
+    SettingsGroup(Modifier.bringIntoViewRequester(place)) {
         SettingRow(
             title, icon = ActionChoice.OPEN_APP.icon, detail = chosen["label"] ?: chosen["package"] ?: stringResource(R.string.automation_choose_app),
             end = {
@@ -480,6 +491,7 @@ private fun AppAction(title: String, chosen: Map<String, String>, apps: List<Lau
         found.take(MAX_APPS).forEach { app ->
             ChoiceRow(app.label, selected = app.packageName == chosen["package"]) {
                 open = false
+                picked = true
                 onPick(app)
             }
         }
