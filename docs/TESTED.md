@@ -108,8 +108,8 @@ couldn't confirm the date.
 - The same day it ran on a Motorola Moto G Pure with 3 GB and an unofficial LineageOS with Android 17. A map and a music
   app ran side by side, a game ran alone, and Android never closed Autobahn. Apps out of sight closed when we switched
   sets, so they load again when you go back. Heavy ones were still loading after 12 seconds.
-- If you switch sets while an app is still starting, its window closes, but the app can go on and open over Autobahn on
-  the phone. Amazon Music did that twice on the Moto G, with and without the changes for little memory.
+- On the Moto G, Amazon Music twice opened over Autobahn when we switched sets while it was still starting. Autobahn now
+  comes back to the front. We've seen that work on the emulator, with an app we started ourselves.
 
 ## Adding a result
 

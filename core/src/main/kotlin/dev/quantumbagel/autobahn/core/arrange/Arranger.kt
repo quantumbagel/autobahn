@@ -246,6 +246,13 @@ class Arranger(val room: ArrangeRoom, private val least: (PaneId) -> DpSize = { 
         return Seat(s.with(t.replacing(old, id), ground = if (old == g) id else g), Outcome.Instead(old))
     }
 
+    /** Where a plain tap puts a second app beside the only one in [s], as [seat] does. Null when there is no such room, or something is tucked. */
+    fun placeForSecond(s: Standing): RectDp? {
+        if (s.tree !is Leaf || s.tucked.isNotEmpty()) return null
+        val second = PaneId("second")
+        return seat(s, second).takeIf { it.outcome is Outcome.Beside }?.let { places(it.next)[second] }
+    }
+
     /** [s] without [id], which leaves the set, or null when it was the only one. */
     fun without(s: Standing, id: PaneId): Standing? = s.tree.leaving(id)?.let { s.with(it) }
 

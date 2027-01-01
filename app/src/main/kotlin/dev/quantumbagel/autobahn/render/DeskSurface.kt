@@ -73,6 +73,7 @@ import dev.quantumbagel.autobahn.theme.Dash
 import dev.quantumbagel.autobahn.theme.TextScaling
 import dev.quantumbagel.autobahn.theme.androidFontScale
 import dev.quantumbagel.autobahn.theme.toColor
+import dev.quantumbagel.autobahn.theme.labelLines
 import dev.quantumbagel.autobahn.ui.animationsOn
 import dev.quantumbagel.autobahn.windows.pane.AppPaneController
 import kotlinx.coroutines.async
@@ -142,7 +143,13 @@ fun DeskSurface(
     // The strip learns of the first window a moment later than this.
     val alone = bare || strip.bare || strip.leaving
     val textScale = TextScaling.effective(doc.theme.textScale, androidFontScale())
-    val run = remember(plan, apps, alone, way != null, textScale) { AppRun(plan, apps.all, apps.first, sets = !alone, HEAD_DP, foot = if (alone && way != null) WAY_DP else 0.0, font = textScale) }
+    val first = bare && apps.all.none { it.open }
+    val run = remember(plan, apps, alone, way != null, textScale, first) {
+        AppRun(
+            plan, apps.all, apps.first, sets = !alone, HEAD_DP, foot = if (alone && way != null) WAY_DP else 0.0, font = textScale,
+            hint = if (first) HINT_DP * textScale * labelLines(textScale) else 0.0,
+        )
+    }
 
     // Fewer apps or smaller letters: there may be nothing left where it was scrolled to.
     if (run.grid && !strip.listing) LaunchedEffect(run) { if (strip.rows.target > run.tall) strip.rows.to(run.tall) }
@@ -652,8 +659,11 @@ fun DeskSurface(
                         if (visible || (calm === version && shown.version !== version)) {
                             val plates = remember(sets, aim, hand, content) { sets.associate { set -> set.id to seenIn(set, aim, hand, content) } }
                             val stands = remember(standings, rules) { standings.mapNotNull { (key, now) -> now?.let { key to placesIn(it) } }.toMap() }
+                            val place = remember(standings, rules, current) { standings[current]?.let(rules::placeForSecond) }
                             shown.version = version
-                            shown.sets = remember(plan, run, apps, alone, sets, current, plates, hand, way, stands) { SetsSeen(plan, run, apps, if (alone) emptyList() else sets, current, plates, hand, way.takeIf { alone }, stands) }
+                            shown.sets = remember(plan, run, apps, alone, sets, current, plates, hand, way, stands, place) {
+                                SetsSeen(plan, run, apps, if (alone) emptyList() else sets, current, plates, hand, way.takeIf { alone }, stands, place)
+                            }
                         }
                         val latest by rememberUpdatedState(
                             SetActions(

@@ -136,6 +136,8 @@ internal class Member(val id: PaneId, val content: PaneContent, val tucked: Bool
 internal class SetsSeen(
     val plan: FarPlan, val run: AppRun, val apps: DeskApps, val sets: List<AppSet>, val current: Int, val plates: Map<Int, List<Member>>, val carry: Carry?,
     val way: HomeWay? = null, val stands: Map<Int, Map<PaneId, RectDp>> = emptyMap(),
+    /** Where the next app goes in the set on screen, while that has only one. */
+    val place: RectDp? = null,
 )
 
 /** One line under the apps while nothing is open: something that isn't set up yet, and the way there. [close]: what the person doesn't want can go. */
@@ -146,6 +148,9 @@ internal const val HEAD_DP = 60.0
 
 /** The room for a [HomeWay], and the line itself. */
 internal const val WAY_DP = 72.0
+
+/** One line under Apps before the first app, in letters of the usual size. */
+internal const val HINT_DP = 30.0
 
 /** What stands beside the sets comes in with them, and nothing crosses. */
 internal fun Strip.farness(): Float = ((zoom.value - 0.4) / 0.45).coerceIn(0.0, 1.0).toFloat()
@@ -195,6 +200,29 @@ internal fun SetPicture(
     }
 }
 
+/** The room the next app gets, at [at] in the set's picture: dashes, as for all that is still ahead. The app there now makes that much room. */
+@Composable
+private fun androidx.compose.foundation.layout.BoxScope.Place(at: RectDp, plan: FarPlan) {
+    val palette = LocalPalette.current
+    val ground = palette.background.toColor()
+    val ink = palette.onSurfaceMuted.toColor()
+    val c = plan.content
+    Box(
+        Modifier.align(Alignment.TopStart).offset(((at.x - c.x) * plan.small).dp, ((at.y - c.y) * plan.small).dp).size((at.width * plan.small).dp, (at.height * plan.small).dp)
+            .clearAndSetSemantics { }.drawBehind {
+                // To the rim of the set and a little into the gap, so nothing of the app shows around it.
+                drawRect(ground, Offset(-2.dp.toPx(), -2.dp.toPx()), Size(size.width + 4.dp.toPx(), size.height + 4.dp.toPx()))
+                val inset = 5.dp.toPx()
+                val dash = androidx.compose.ui.graphics.PathEffect.dashPathEffect(floatArrayOf(6.dp.toPx(), 5.dp.toPx()))
+                drawRoundRect(
+                    ink, Offset(inset, inset), Size(size.width - 2 * inset, size.height - 2 * inset), androidx.compose.ui.geometry.CornerRadius(6.dp.toPx()),
+                    style = Stroke(2.dp.toPx(), cap = androidx.compose.ui.graphics.StrokeCap.Round, pathEffect = dash),
+                )
+            },
+        contentAlignment = Alignment.Center,
+    ) { Icon(painterResource(R.drawable.ic_add), null, Modifier.size(22.dp), ink) }
+}
+
 /** An app's last picture in a window that may have another shape by now: as large as fills it, from the corner the eye starts at. */
 internal fun DrawScope.picture(at: Rect, picture: Pictures.Picture?, paper: Color) {
     val radius = androidx.compose.ui.geometry.CornerRadius(WINDOW_CORNER.toPx())
@@ -240,7 +268,7 @@ internal fun SetView(strip: Strip, shown: SetsSeen, images: DashboardImages, act
     val inside = remember { FocusRequester() }
     if (strip.open && strip.seen) FocusSurface(here, inside)
     Desktop(modifier.semantics { paneTitle = title; isTraversalGroup = true }.focusRequester(inside).focusGroup()) {
-        for (set in sets) key(set.id) { SetMarks(set, set.id == shown.current, shown.plates[set.id].orEmpty(), shown.stands[set.id].orEmpty(), strip, plan, images, sets.size > 1, actions, target, here, calm = carry == null && actions.taken == null) }
+        for (set in sets) key(set.id) { SetMarks(set, set.id == shown.current, shown.plates[set.id].orEmpty(), shown.stands[set.id].orEmpty(), strip, plan, images, sets.size > 1, actions, target, here, calm = carry == null && actions.taken == null, place = shown.place.takeIf { set.id == shown.current && !strip.picking }) }
         Head(strip, plan, run, actions, carry?.held == true && carry.aim == Aim(null), several = !(strip.bare || strip.leaving) || strip.bare && shown.apps.all.any { it.open })
         if (strip.listing) OpenApps(strip, plan, run, shown.apps.all.filter { it.open }, images, carry, actions)
         else Run(strip, plan, run, images, carry, actions)
@@ -274,7 +302,7 @@ internal fun SetView(strip: Strip, shown: SetsSeen, images: DashboardImages, act
 @Composable
 private fun SetMarks(
     set: AppSet, here: Boolean, members: List<Member>, stands: Map<PaneId, RectDp>, strip: Strip, plan: FarPlan, images: DashboardImages, several: Boolean, actions: SetActions, target: Double,
-    focus: FocusRequester, calm: Boolean,
+    focus: FocusRequester, calm: Boolean, place: RectDp?,
 ) {
     val palette = LocalPalette.current
     val title = setTitle(set, members.map { it.content })
@@ -303,6 +331,7 @@ private fun SetMarks(
         RectDp(0.0, 0.0, w, h), Modifier.follow(false).then(if (here) Modifier.focusRequester(focus) else Modifier).whenFocused { strip.run.to(0.0); strip.show(set.id, plan) }, stringResource(R.string.sets_here, title).takeIf { here } ?: title, { actions.visit(set.id) },
         onHold = { actions.holdSet(set.id) }, tag = "set_${set.id}", quiet = true,
     ) {
+        if (calm && place != null) Place(place, plan)
         if (here) Box(Modifier.matchParentSize().padding(0.dp).border(3.dp, outline, RoundedCornerShape((WINDOW_CORNER.value * plan.small).dp + 3.dp)))
     }
     val tucked = members.count { it.tucked }
@@ -340,6 +369,10 @@ private fun SetMarks(
             }
         }
     }
+    // With more sets there is no room for it, and whoever has more knows.
+    if (calm && place != null && !plan.upright && !several) Box(
+        Modifier.layoutId(RectDp(w + 20, h / 2 - 48, plan.content.width - w - 44, 96.0)).then(Modifier.follow(true)), contentAlignment = Alignment.CenterStart,
+    ) { Text(stringResource(R.string.sets_next), style = MaterialTheme.typography.titleMedium, color = outline, maxLines = 3, overflow = TextOverflow.Ellipsis) }
     val cells = plan.iconCells(members.size, several)
     members.zip(cells).forEach { (member, cell) ->
         key(member.id.value, "icon") {
@@ -394,7 +427,7 @@ internal fun nameOf(content: PaneContent): String = content.named(LocalAppNames.
 @Composable
 private fun Head(strip: Strip, plan: FarPlan, run: AppRun, actions: SetActions, aimed: Boolean, several: Boolean) {
     val palette = LocalPalette.current
-    val y = run.view.y - HEAD_DP
+    val y = run.view.y - run.hint - HEAD_DP
     val top = run.view.y - run.head
     val c = plan.content
     // How far the sets are gone, near the end of their way.
@@ -433,6 +466,10 @@ private fun Head(strip: Strip, plan: FarPlan, run: AppRun, actions: SetActions, 
     }
     else if (!several) Box(Modifier.layoutId(RectDp(start, y, run.view.width, HEAD_DP)).then(Modifier.beside(strip, plan, run)).padding(start = 12.dp), contentAlignment = Alignment.CenterStart) {
         Text(stringResource(R.string.sets_apps), Modifier.semantics { heading() }, style = large, color = ink, maxLines = 1)
+    }.also {
+        if (run.hint > 0) Box(Modifier.layoutId(RectDp(start, y + HEAD_DP - 8, run.view.width, run.hint)).then(Modifier.beside(strip, plan, run)).padding(horizontal = 12.dp)) {
+            Text(stringResource(R.string.sets_first), style = MaterialTheme.typography.bodyLarge, color = muted, maxLines = labelLines(), overflow = TextOverflow.Ellipsis)
+        }
     }
     else listOf(false to R.string.sets_apps, true to R.string.sets_open).forEach { (open, word) ->
         val on = strip.listing == open

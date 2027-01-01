@@ -40,6 +40,15 @@ class DeskTest {
     )
 
     @Test
+    fun theEmptyPlaceIsWhereTheNextAppReallyGoes() {
+        val one = rules.standing(LayoutNode.Leaf(maps), maps)
+        assertEquals(rules.places(rules.seat(one, music).next)[music], rules.placeForSecond(one))
+        assertEquals("there is a second one already", null, rules.placeForSecond(start))
+        val narrow = Arranger(ArrangeRoom(RectDp(0.0, 0.0, 200.0, 200.0), Side.BOTTOM, listOf(100.0), 100.0, 1))
+        assertEquals("no room", null, narrow.placeForSecond(narrow.standing(LayoutNode.Leaf(maps), maps)))
+    }
+
+    @Test
     fun aLineIsThrownCaughtAndTurnedRoundWithoutAJump() = runTest {
         val clock = BroadcastFrameClock()
         val desk = Desk()

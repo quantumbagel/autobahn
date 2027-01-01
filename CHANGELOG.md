@@ -17,6 +17,7 @@ What's in each version, for the people who install it. The [README](README.md) t
   edge to put it away. The page with all the sizes is gone. Drag the line for those.
 - An app you put away stays in its set now, and the line at the edge brings back the one from this set, where it was.
 - You can take an app out of any set: tap Apps, then the cross on its window.
+- With one app open, a dashed place under Apps shows where the next one goes.
 - The keyboard no longer starts over when you tap around in an app on a Samsung tablet with Android 17.
 - You can ask for more at once. "Open 15 apps" used to stop at 11.
 - Answers are shorter. What worked isn't listed again below them, and notes meant for the AI don't show up anymore.
@@ -34,6 +35,7 @@ What's in each version, for the people who install it. The [README](README.md) t
 - No more black around an app while its window gets smaller or you turn the phone. You see its last picture or its icon.
 - An app no longer starts over when the phone was asleep for just a moment, or when it's slow to take a new size.
 - In a small window, the buttons under "Couldn't start this app" stay in sight.
+- An app that was still starting no longer opens over Autobahn after you went to another set.
 - With the buttons on the right, your apps no longer lie over your sets.
 - When Android interrupts you while you drag something, everything stays where it was.
 - The notifications make way when you open an app, your sets or Apps from the edge.

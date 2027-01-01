@@ -28,6 +28,7 @@ joined or follow each other:
 - the words Talk has heard so far
 - your phone and the person on a call: dashes while it rings, and whole once you've answered. We can't see when
   somebody picks up a call you placed, so that line stays dashed
+- the place for the next app, in the picture of a set that has only one
 
 It moves when something has really happened, and never to pass the time. Don't use it as decoration. A short solid piece
 marks the tab you're on and the apps that are open.

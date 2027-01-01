@@ -39,12 +39,13 @@ val PaneContent.key: String
  * On an upright display it is an ordinary [grid] instead: from left to right and then down, from the top, and what doesn't fit is scrolled to. In large
  * letters ([font]) there are fewer columns, so that names have room, and the icons are larger too.
  *
- * Over it is a line [line] high with the two tabs and New set, or two of them where those don't fit beside each other.
+ * Over it is a line [line] high with the two tabs and New set, or two of them where those don't fit beside each other. [hint]: and how
+ * much room the words under it need.
  *
  * [apps] are in the order of their names, [first] the ones to pick from, most wanted first. All of it is in dp of the display.
  */
 @Immutable
-internal class AppRun(plan: FarPlan, apps: List<DeskApp>, first: List<String>, sets: Boolean, line: Double, foot: Double = 0.0, font: Float = 1f) {
+internal class AppRun(plan: FarPlan, apps: List<DeskApp>, first: List<String>, sets: Boolean, line: Double, foot: Double = 0.0, font: Float = 1f, val hint: Double = 0.0) {
     /** New set has a line of its own, over the tabs. */
     val twoLines: Boolean
 
@@ -87,7 +88,7 @@ internal class AppRun(plan: FarPlan, apps: List<DeskApp>, first: List<String>, s
         val box = plan.at(beside, if (upright) 0.0 else 4.0, plan.long - beside - 8, if (upright) plan.cross else plan.cross - 8)
         val wanted = TAB * font.coerceIn(1f, 1.4f)
         twoLines = box.width < 2 * wanted + NEW_SET
-        head = if (twoLines) 2 * line else line
+        head = (if (twoLines) 2 * line else line) + hint
         tab = if (twoLines) wanted.coerceAtMost(maxOf(box.width / 2, LEAST_TAB * font.coerceIn(1f, 1.4f))) else wanted
         view = RectDp(box.x, box.y + head, box.width, (box.height - head - UNDER - foot).coerceAtLeast(1.0))
         val start = view.x - plan.content.x
