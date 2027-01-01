@@ -430,7 +430,7 @@ class AssistantSession(
             // A failed voice turn says briefly what failed instead of ending in silence; the screen shows more.
             val words = when {
                 failure?.changedBeforeFailure == true -> "${FailureWords.spoken(failure)} ${outcome.reply}"
-                failure != null -> listOfNotNull(FailureWords.spoken(failure), doneBefore(outcome)).joinToString(" ")
+                failure != null -> listOfNotNull(FailureWords.spoken(failure), doneBefore(task, outcome)).joinToString(" ")
                 outcome.status == TurnStatus.BOUNDED -> task.lastWords ?: FailureWords.BOUNDED
                 else -> outcome.clarification?.let { "${OnPhone.told(outcome.executions)} ${it.aloud()}".trim() } ?: outcome.reply
             }
@@ -482,9 +482,9 @@ class AssistantSession(
     private fun ToolExecution.changedState(): Boolean =
         (result.status == ResultStatus.OK || result.status == ResultStatus.PARTIAL) && definition?.changed(result) != false
 
-    private fun doneBefore(outcome: TurnOutcome): String? = outcome.executions
+    private fun doneBefore(task: Task, outcome: TurnOutcome): String? = (outcome.executions
         .filter { it.result.status.succeeded && (it.onPhone || it.definition?.sensitivity != Sensitivity.READ) }
-        .mapNotNull(::toldBy).distinct().takeLast(3).takeIf { it.isNotEmpty() }?.joinToString(" ", "Before that: ")
+        .mapNotNull(::toldBy) + task.onlyCommitted().map { it.second }).distinct().takeLast(3).takeIf { it.isNotEmpty() }?.joinToString(" ", "Before that: ")
 
     private fun toldBy(e: ToolExecution): String? =
         (if (e.onPhone) OnPhone.told(listOf(e)) else e.definition?.told(e.result) ?: e.result.message).ifBlank { null }
@@ -1353,11 +1353,13 @@ class AssistantSession(
     private fun madeGood(call: ToolExecution, later: List<ToolExecution>): Boolean = call.result.status == ResultStatus.REJECTED &&
             later.any { it.tool == call.tool && it.arguments == call.arguments && it.result.status == ResultStatus.OK }
 
+    /** Changes that are in effect, of tools that had no time left to report them. */
+    private fun Task.onlyCommitted() = executions.map { it.callId }.toSet().let { ran -> errand.committed.filterKeys { it !in ran }.values }
+
     private fun report(task: Task): List<String> {
-        val ran = task.executions.map { it.callId }.toSet()
         // What didn't work is told as the person is told it: the message may be advice for the model.
         return task.executions.map { "${it.tool}: ${it.result.status.name.lowercase()} - ${if (it.result.status.succeeded) it.result.message else toldBy(it) ?: it.result.message}" } +
-                task.errand.committed.filterKeys { it !in ran }.values.map { (tool, message, _) -> "$tool: committed - $message" }
+                task.onlyCommitted().map { (tool, message, _) -> "$tool: committed - $message" }
     }
 
     /**

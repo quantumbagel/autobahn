@@ -23,6 +23,7 @@ import dev.quantumbagel.autobahn.assistant.provider.ModelEvent
 import dev.quantumbagel.autobahn.assistant.provider.ModelMessage
 import dev.quantumbagel.autobahn.assistant.provider.Move
 import dev.quantumbagel.autobahn.assistant.provider.ScriptedProvider
+import dev.quantumbagel.autobahn.assistant.session.SessionLimits
 import dev.quantumbagel.autobahn.assistant.session.TurnStatus
 import dev.quantumbagel.autobahn.assistant.session.UserInput
 import dev.quantumbagel.autobahn.assistant.support.call
@@ -669,6 +670,18 @@ class RecoveryTest {
         r.session.submit(UserInput.Typed("tell Sam I'm coming after all"))
         assertEquals(2, confirmations.asked.size)
         assertEquals(1, notes.sent.size)
+    }
+
+    @Test
+    fun aTurnThatRunsOutOfTimeSaysWhatIsAlreadyInEffect() = runTest {
+        val r = rig(
+            provider = ScriptedProvider(listOf(step(call("switch_sign")))), extraTools = listOf(HangingTool("switch_sign", commits = true)),
+            limits = SessionLimits(turnTimeoutMs = 5_000),
+        )
+        r.hears("switch the sign on")
+        settle()
+        assertEquals(TurnStatus.TIMED_OUT, r.session.lastOutcome!!.status)
+        assertTrue(r.audio.spoken.last(), "The sign is on." in r.audio.spoken.last())
     }
 
     @Test
