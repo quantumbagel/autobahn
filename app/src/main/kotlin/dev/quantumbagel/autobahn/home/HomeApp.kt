@@ -8,6 +8,7 @@ import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.provider.Settings
+import dev.quantumbagel.autobahn.HomeActivity
 import java.util.Collections
 import java.util.WeakHashMap
 
@@ -23,18 +24,18 @@ enum class HomeAppState {
 
 /**
  * Autobahn as the home app, only when the person turns it on. A home app is an activity Android can send Home to, so
- * `.HomeActivity` (an alias of the main activity) is disabled in the manifest, and enabled here before Android is asked.
+ * `.HomeActivity` is disabled in the manifest, and enabled here before Android is asked.
  */
 class HomeApp(private val context: Context) {
     private val roles: RoleManager? = context.getSystemService(RoleManager::class.java)
-    private val alias = ComponentName(context.packageName, "dev.quantumbagel.autobahn.HomeActivity")
+    private val component = ComponentName(context, HomeActivity::class.java)
 
     val held: Boolean get() = roles?.isRoleHeld(RoleManager.ROLE_HOME) == true
 
     val state: HomeAppState
         get() = when {
             held -> HomeAppState.HELD
-            context.packageManager.getComponentEnabledSetting(alias) == PackageManager.COMPONENT_ENABLED_STATE_ENABLED ->
+            context.packageManager.getComponentEnabledSetting(component) == PackageManager.COMPONENT_ENABLED_STATE_ENABLED ->
                 HomeAppState.OFFERED
 
             else -> HomeAppState.OFF
@@ -51,7 +52,7 @@ class HomeApp(private val context: Context) {
     fun withdraw() = enable(false)
 
     private fun enable(on: Boolean) = context.packageManager.setComponentEnabledSetting(
-        alias,
+        component,
         if (on) PackageManager.COMPONENT_ENABLED_STATE_ENABLED else PackageManager.COMPONENT_ENABLED_STATE_DEFAULT,
         PackageManager.DONT_KILL_APP,
     )

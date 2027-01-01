@@ -18,6 +18,8 @@ data class AppPrefs(
     val appWindowsRan: Boolean = false,
     /** The line on Home that leads to the car's certificate was put away. */
     val carLineClosed: Boolean = false,
+    /** Start from the app icon in the dashboard. Android Home always opens the dashboard. */
+    val startInDashboard: Boolean = false,
 )
 
 /**
@@ -32,7 +34,10 @@ class AppPreferences(open: () -> SharedPreferences) {
     /** Reads what is stored, once. Call off the main thread. */
     @Synchronized
     fun preload(): AppPrefs = known.value ?: AppPrefs(
-        file.getBoolean(KEEP_WINDOWS, false), file.getBoolean(WINDOWS_RAN, false), file.getBoolean(CAR_LINE_CLOSED, false),
+        keepAppWindowsOn = file.getBoolean(KEEP_WINDOWS, false),
+        appWindowsRan = file.getBoolean(WINDOWS_RAN, false),
+        carLineClosed = file.getBoolean(CAR_LINE_CLOSED, false),
+        startInDashboard = file.getBoolean(START_IN_DASHBOARD, false),
     ).also { known.value = it }
 
     @Synchronized
@@ -45,6 +50,7 @@ class AppPreferences(open: () -> SharedPreferences) {
             putBoolean(KEEP_WINDOWS, new.keepAppWindowsOn)
             putBoolean(WINDOWS_RAN, new.appWindowsRan)
             putBoolean(CAR_LINE_CLOSED, new.carLineClosed)
+            putBoolean(START_IN_DASHBOARD, new.startInDashboard)
         }
     }
 
@@ -53,5 +59,6 @@ class AppPreferences(open: () -> SharedPreferences) {
         private const val KEEP_WINDOWS = "keep_app_windows_on"
         private const val WINDOWS_RAN = "app_windows_ran"
         private const val CAR_LINE_CLOSED = "car_line_closed"
+        private const val START_IN_DASHBOARD = "start_in_dashboard"
     }
 }

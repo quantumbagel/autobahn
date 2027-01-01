@@ -17,6 +17,12 @@ Home, with groups of rows where Home has windows. Amber is for warnings and red 
 There's one green, the one in the logo. Each screen has at most one button in it: the next thing to do. Small marks and
 the knob's ring use a darker green by day, because the bright one can't be read on white.
 
+## The phone companion
+
+Show the saved car, its connection and the next action. The preview uses the apps' icons in their actual places.
+A photo can take its place. The connection text is enough on its own. Keep **Open on this phone** easy to reach,
+and keep Stop in view during a connection. The dashboard's app grid already has an Autobahn icon for getting back.
+
 ## The road line
 
 The road line is our own sign. Dashes are what's still ahead, and green is what's done. Use it only where things are

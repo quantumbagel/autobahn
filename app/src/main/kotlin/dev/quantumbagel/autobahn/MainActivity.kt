@@ -34,7 +34,7 @@ import kotlinx.coroutines.withContext
  * assistant show Android's microphone prompt (only ever on a Talk the person pressed). It calls `reportFullyDrawn()`
  * after the first frame drawn with the saved screens and logs the startup phases once ([STARTUP_TAG]).
  */
-class MainActivity : ComponentActivity() {
+open class MainActivity : ComponentActivity() {
     private val app get() = application as AutobahnApplication
     private val container get() = app.container
 
@@ -100,7 +100,7 @@ class MainActivity : ComponentActivity() {
             container.recovery.homeDrawn()
         }
         setContent {
-            AutobahnApp(container)
+            AutobahnApp(container, asHome = isHome)
             val ui by container.controller.state.collectAsState()
             ReportDrawnWhen { ui.ready && ui.document != null }
         }
@@ -162,3 +162,6 @@ class MainActivity : ComponentActivity() {
         const val STARTUP_TAG = "AutobahnStartup"
     }
 }
+
+/** Only this entry handles repeated Android Home intents in the same activity. */
+class HomeActivity : MainActivity()

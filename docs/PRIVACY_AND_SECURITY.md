@@ -40,6 +40,10 @@ While it's connected, by cable or its own Wi-Fi, your car gets the picture of th
 says. It sends back touches, its microphone, and readings such as speed, gear, fuel and temperature. Autobahn can't
 check [who the car really is](#the-car-isnt-verified).
 
+The phone companion shows the last car's layout with app icons. If you choose a photo, Autobahn keeps a smaller
+copy without the original metadata. The name and photo you choose stay on this phone. Forgetting the car removes
+both. Cars that give no identifying details and have the same display profile can share a layout and its picture.
+
 ### Your AI provider
 
 You choose the provider and enter your own key. Autobahn comes with none and never switches by itself. What your
@@ -301,6 +305,7 @@ All of it is private to Autobahn. If a file can't be read, it's set aside and no
 | --- | --- |
 | Windows, sets and up to 20 steps of Undo, for the phone and each car | `files/screens/` |
 | Saved places | `files/places/places.json` |
+| The car names and photos you choose | `no_backup/car-profiles/` |
 | Your certificate and its key, encrypted | `no_backup/car-identity/` |
 | Keys for AI and search services, encrypted | `no_backup/assistant/` |
 | What the assistant remembers, what you call people, how often you wrote to or called them with it, and ways through apps that worked | `no_backup/assistant/` |

@@ -22,7 +22,12 @@ certificate that the car accepts. Autobahn comes with neither.
    asks whether your browser may install apps. If you'd rather use a computer, run
    `adb install -r autobahn-<version>.apk`.
 2. Open Autobahn and turn on [App windows](#app-windows). You can't skip that.
-3. Home opens with your apps. You don't need an account.
+3. Choose **Open on this phone** to use your apps here, or **Set up a car** to connect a display. You don't need an
+   account.
+
+To get back to the companion from your phone dashboard, tap the grid and choose **Autobahn**. Settings is in the
+top right. If you usually use this device as a dashboard, turn on **Settings → Display → Start in dashboard**.
+You can still choose a different Android home app.
 
 To update, install the newer APK over the old one. Your sets, settings and key stay, but you have to start App windows
 again. Autobahn doesn't look for updates itself. To hear about them, open
@@ -104,6 +109,9 @@ ask yet about buttons it doesn't know.
 Your car checks a certificate before it lets a phone use its screen. Autobahn doesn't include one. Under Settings →
 Car, you can import one that you have permission to use, or create one on the phone. Production cars will probably
 refuse a certificate that isn't theirs, so yours may not let Autobahn in.
+
+After a drive, the companion shows the car's saved windows with their app icons. Tap the car name to change it or
+choose a photo. To switch from the car display to the phone dashboard, confirm that you want to disconnect.
 
 While you're parked, plug in the phone. If Android asks, choose Autobahn and tick **Always**. Wireless works from the
 same page and never starts by itself. [An hour with a car](docs/DEVICE_CHECKS.md#an-hour-with-a-car) takes you through

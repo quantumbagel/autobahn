@@ -103,6 +103,13 @@ class FileScreenStore private constructor(
             return FileScreenStore(directory, initial, LoadReport.Fresh)
         }
 
+        /**
+         * The screen [open] would give, or null when there is none that can be read. It changes nothing: a damaged file stays where it
+         * is, for [open] to repair and report.
+         */
+        fun peek(directory: Path): ScreenDocument? =
+            (readState(directory.resolve(MAIN)).valueOrNull() ?: readState(directory.resolve(BACKUP)).valueOrNull())?.head?.document
+
         private fun recover(
             directory: Path,
             clock: Clock,

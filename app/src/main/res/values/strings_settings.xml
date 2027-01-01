@@ -32,6 +32,8 @@
     <string name="dock_auto">Automatic</string>
     <string name="dock_start">Left</string>
     <string name="dock_end">Right</string>
+    <string name="start_in_dashboard">Start in dashboard</string>
+    <string name="start_in_dashboard_detail">Show your windows on this device when you start Autobahn from its icon.</string>
 
     <!-- Apps. -->
     <string name="settings_app_windows">App windows</string>

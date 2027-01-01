@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<!-- The small picture of a car's saved windows on the phone. -->
+<resources>
+    <!-- What a screen reader says. %1$s is the list of apps, such as "Maps and Music". -->
+    <string name="saved_dashboard_windows">Car display with %1$s</string>
+    <string name="saved_dashboard_empty">Apps you open in the car show up here.</string>
+</resources>

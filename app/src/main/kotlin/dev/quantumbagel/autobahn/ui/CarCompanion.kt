@@ -1,25 +1,23 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package dev.quantumbagel.autobahn.ui
 
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -32,50 +30,46 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
-import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.paneTitle
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.quantumbagel.autobahn.R
 import dev.quantumbagel.autobahn.app.AppContainer
 import dev.quantumbagel.autobahn.car.CarProjection
+import dev.quantumbagel.autobahn.car.identity.IdentityStatus
 import dev.quantumbagel.autobahn.car.wireless.WirelessProblem
 import dev.quantumbagel.autobahn.car.wireless.WirelessProjection
 import dev.quantumbagel.autobahn.car.wireless.WirelessStage
 import dev.quantumbagel.autobahn.car.wireless.WirelessStatus
+import dev.quantumbagel.autobahn.carlink.CarLinkPhase
 import dev.quantumbagel.autobahn.settings.OpensPage
+import dev.quantumbagel.autobahn.settings.Wordmark
 import dev.quantumbagel.autobahn.theme.Dash
 import dev.quantumbagel.autobahn.theme.LocalPalette
 import dev.quantumbagel.autobahn.theme.toColor
 import kotlinx.coroutines.delay
 
-/**
- * The phone's Home while a car display runs: how the connection is, Stop, and the ways to Settings and to the phone's own
- * dashboard. Without a car it says why the last connection failed and offers the ways to connect.
- *
- * Stop is outside the scrolling part, and nothing else ever takes its place. Nothing here depends on whether the car is
- * moving.
- *
- * Call it inside `AutobahnTheme` where [CarCompanionState.visible] is true. [onStopSimulated] ends a simulated session,
- * which `CarProjection` does not own; without it the page has no Stop for one.
- */
+/** The phone's starting page. Only the dashboard opens app windows. */
 @Composable
 fun CarCompanion(
     container: AppContainer,
     state: CarCompanionState,
     onOpenSettings: () -> Unit,
+    onOpenCar: () -> Unit,
     modifier: Modifier = Modifier,
     onStopSimulated: (() -> Unit)? = null,
 ) {
@@ -99,78 +93,165 @@ fun CarCompanion(
     val title = stringResource(R.string.car_companion_title)
     val words = companionWords(link, session.phase, transport, wireless, session.black, lasting(session.black))
     val lines = listOfNotNull(words.step, R.string.car_touch_off.takeIf { session.touchOff }).map { stringResource(it) }
-    val find: () -> Unit = {
-        val idle = !container.carSources.value.state.value.link.isLive && !WirelessProjection.state.value.active
-        // A start Android refuses comes back as the session's reason.
-        if (idle) CarProjection.lookForCar(context)
+    val liveKey = connectedKey(status)
+    val live = link != CompanionLink.NONE
+    val previous by container.carDisplays.lastDisplay.collectAsStateWithLifecycle()
+    val last = previous?.car
+    // Never show the previous car's name or photo over a connection to a different car.
+    val key = if (live) liveKey else last?.key
+    val autoName = if (live) status.carName else last?.name
+    val certificate by container.certificate.collectAsStateWithLifecycle()
+    val ready = certificate is IdentityStatus.Ready
+    val palette = LocalPalette.current
+    var asking by remember(link) { mutableStateOf(false) }
+    var moving by rememberSaveable { mutableStateOf(false) }
+    fun stopDisplay() {
+        if (container.carSources.value.simulated) onStopSimulated?.invoke()
+        else CarProjection.stop(context)
+        stop.asked()
     }
+    // Only the explicit handoff opens a phone dashboard on disconnect. Wait for the car to let go.
+    LaunchedEffect(moving, link, status.phase) {
+        if (moving && !live && status.phase == CarLinkPhase.NONE) {
+            moving = false
+            state.showDashboard()
+        }
+    }
+    // Keep the handoff state above the loading gate. No setup action should flash while a saved car is loading.
+    if (!live && !container.safeStart && (previous == null || certificate == null)) return
+    val profile = rememberCarProfile(context, key.takeUnless { source.simulated || container.safeStart })
+    if (!live && profile.key != null && !profile.ready) return
+    if (asking) Question(
+        stringResource(R.string.companion_move_title),
+        stringResource(R.string.companion_move_detail),
+        confirm = stringResource(R.string.companion_move_confirm),
+        dismiss = stringResource(R.string.action_cancel),
+        onConfirm = { asking = false; moving = true; stopDisplay() },
+        onDismiss = { asking = false },
+    )
 
-    CompositionLocalProvider(LocalOnPaper provides false) { BoxWithConstraints(
-        modifier
-            .fillMaxSize()
-            .background(LocalPalette.current.background.toColor())
-            .safeDrawingPadding()
-            .semantics { paneTitle = title },
-    ) {
-        // From the window alone, so Stop keeps its place and size while the session changes what is above it.
-        val short = maxHeight < SHORT
-        val page = Modifier.widthIn(max = Dash.pageWidth).fillMaxWidth().padding(horizontal = Dash.space6)
-        Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally) {
-            Column(
-                Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()),
-                horizontalAlignment = Alignment.CenterHorizontally,
-            ) {
+    CompositionLocalProvider(LocalOnPaper provides true) {
+        BoxWithConstraints(
+            modifier.fillMaxSize().background(palette.surface.toColor()).safeDrawingPadding().semantics { paneTitle = title },
+        ) {
+            val short = maxHeight < SHORT
+            val width = Modifier.widthIn(max = Dash.pageWidth).fillMaxWidth().padding(horizontal = Dash.space6)
+            val idle = !live && key == null && session.reason == null && wireless.failure == null && !ready
+            Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally) {
                 Column(
-                    page.padding(
-                        top = if (short) Dash.space3 else Dash.space6,
-                        bottom = if (short) Dash.space3 else Dash.space4,
-                    ),
-                    verticalArrangement = Arrangement.spacedBy(if (short) Dash.space3 else Dash.space6),
+                    Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()),
+                    horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
-                    Header(
-                        title = status.carName.takeIf { link != CompanionLink.NONE } ?: title,
-                        status = stringResource(words.status),
-                        live = link == CompanionLink.CONNECTED,
-                        microphoneOpen = session.microphoneOpen,
-                        short = short,
-                        onOpenSettings = onOpenSettings,
-                    )
-                    if (link == CompanionLink.NONE) {
-                        NoCar(container, session, wireless, find)
+                    Column(width.padding(vertical = Dash.space3), verticalArrangement = Arrangement.spacedBy(Dash.space4)) {
+                        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
+                            Wordmark()
+                            IconAction(R.drawable.ic_settings, stringResource(R.string.settings_title), onClick = onOpenSettings)
+                        }
+                        if (idle) {
+                            CarLink(0f, false, Modifier.padding(vertical = if (short) Dash.space2 else Dash.space8))
+                            Text(
+                                stringResource(R.string.companion_choose), Modifier.semantics { heading() },
+                                style = MaterialTheme.typography.headlineMedium, color = palette.onSurface.toColor(),
+                            )
+                            ListRow(
+                                stringResource(R.string.companion_set_up), icon = R.drawable.ic_car,
+                                ground = palette.surface.toColor(), onClick = onOpenCar, trailing = { OpensPage() },
+                            )
+                            OpenOnPhone(false, true, state::showDashboard)
+                        } else {
+                            if (key != null) CarPortrait(
+                                container, key, autoName ?: stringResource(R.string.companion_my_car),
+                                profile, short,
+                            ) else {
+                                val look = linkLook(projection.value, wireless, ready)
+                                if (!short) CarLink(look.done, look.there, broken = look.broken != null)
+                                Text(
+                                    autoName ?: title, Modifier.semantics { heading() },
+                                    style = MaterialTheme.typography.headlineMedium, color = palette.onSurface.toColor(),
+                                )
+                            }
+                            Text(
+                                stringResource(if (!live && key != null) R.string.car_phase_idle else words.status),
+                                Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+                                style = MaterialTheme.typography.bodyLarge, color = palette.onSurfaceMuted.toColor(),
+                            )
+                            if (session.microphoneOpen) Row(
+                                Modifier.semantics(mergeDescendants = true) { }, verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(Dash.space2),
+                            ) {
+                                Icon(painterResource(R.drawable.ic_mic), null, Modifier.size(20.dp), palette.onSurface.toColor())
+                                Text(stringResource(R.string.control_center_microphone_car), color = palette.onSurface.toColor())
+                            }
+                            if (!live) Connect(container, session, wireless, ready, autoName, onOpenCar)
+                            if (lines.isNotEmpty()) Notice(lines)
+                            if (cable && live) CableOffer()
+                            if (stoppable) OpenOnPhone(
+                                transfer = !source.simulated, enabled = !moving && link != CompanionLink.STOPPING,
+                            ) {
+                                if (source.simulated) state.showDashboard() else asking = true
+                            }
+                        }
                     }
-                    if (lines.isNotEmpty()) Notice(lines)
-                    if (cable && link != CompanionLink.NONE) {
-                        Column(verticalArrangement = Arrangement.spacedBy(Dash.space3)) { CableOffer() }
+                }
+                if (stoppable) Dock(
+                    width, short,
+                    text = stringResource(when (link) {
+                        CompanionLink.CONNECTING -> R.string.car_companion_cancel
+                        CompanionLink.STOPPING -> if (stop.late) R.string.car_companion_stop else R.string.car_companion_stopping
+                        else -> R.string.car_companion_stop
+                    }),
+                    enabled = link != CompanionLink.STOPPING || stop.late,
+                    note = if (stop.late) stringResource(R.string.car_companion_stop_late) else null,
+                    onClick = ::stopDisplay,
+                ) else if (!idle) {
+                    Column(width.padding(bottom = Dash.space4)) {
+                        Line()
+                        OpenOnPhone(false, true, state::showDashboard)
                     }
-                    ListRow(
-                        title = stringResource(R.string.car_companion_phone_dashboard),
-                        icon = R.drawable.ic_phone,
-                        onClick = { state.showDashboard() },
-                        trailing = { OpensPage() },
-                    )
                 }
             }
+        }
+    }
+}
 
-            if (stoppable) Dock(
-                page, short,
-                text = stringResource(
-                    when {
-                        link == CompanionLink.CONNECTING -> R.string.car_companion_cancel
-                        link == CompanionLink.STOPPING && !stop.late -> R.string.car_companion_stopping
-                        else -> R.string.car_companion_stop
-                    },
-                ),
-                enabled = link != CompanionLink.STOPPING || stop.late,
-                note = if (stop.late) stringResource(R.string.car_companion_stop_late) else null,
-                onClick = {
-                    // Never gated. The source is read now: a cable can replace a simulated session at any moment.
-                    if (container.carSources.value.simulated) onStopSimulated?.invoke()
-                    else CarProjection.stop(context)
-                    stop.asked()
-                },
+@Composable
+private fun OpenOnPhone(transfer: Boolean, enabled: Boolean, onClick: () -> Unit) {
+    ListRow(
+        title = stringResource(if (transfer) R.string.companion_move else R.string.car_companion_phone_dashboard),
+        icon = R.drawable.ic_phone, enabled = enabled, onClick = onClick, trailing = { OpensPage() },
+        ground = if (transfer) LocalPalette.current.surfaceRaised.toColor() else LocalPalette.current.surface.toColor(),
+    )
+}
+
+@Composable
+private fun CarPortrait(container: AppContainer, key: String, autoName: String, profile: CarProfile, short: Boolean) {
+    var editing by rememberSaveable(key) { mutableStateOf(false) }
+    if (profile.key != null && !profile.ready) return
+    val edit = stringResource(R.string.car_profile_edit)
+    val palette = LocalPalette.current
+    val canEdit = profile.ready
+    val click = if (canEdit) Modifier.clickable(role = Role.Button, onClickLabel = edit) { editing = true } else Modifier
+    Column(Modifier.fillMaxWidth().then(click), verticalArrangement = Arrangement.spacedBy(Dash.space6)) {
+        if (!short) {
+            val photo = profile.photo
+            if (photo == null) SavedDashboardPreview(container, key)
+            else Image(
+                photo, null, Modifier.fillMaxWidth().aspectRatio(1.96f).clip(Dash.group),
+                contentScale = ContentScale.Crop,
             )
         }
-    } }
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Dash.space3)) {
+            Text(
+                profile.name ?: autoName,
+                Modifier.weight(1f, fill = false).semantics { heading() },
+                color = palette.onSurface.toColor(), style = MaterialTheme.typography.headlineMedium,
+            )
+            if (canEdit) Icon(painterResource(R.drawable.ic_edit), null, Modifier.size(20.dp), palette.onSurfaceMuted.toColor())
+        }
+    }
+    if (editing && canEdit) CarProfileEditor(profile, autoName, onDismiss = { editing = false }) {
+        SavedDashboardPreview(container, key)
+    }
 }
 
 /** Below this height the page gives up spacing before it gives up what is in sight. */
@@ -208,83 +289,22 @@ private fun rememberStopCheck(link: CompanionLink): StopCheck {
 
 private const val STOP_LATE_MILLIS = 5_000L
 
+/** The normal cable path starts on attachment. Manual USB diagnosis and alternate cars stay on the Car page. */
 @Composable
-private fun Header(
-    title: String,
-    status: String,
-    live: Boolean,
-    microphoneOpen: Boolean,
-    short: Boolean,
-    onOpenSettings: () -> Unit,
-) {
-    val palette = LocalPalette.current
-    Row(Modifier.heightIn(min = Dash.TARGET), verticalAlignment = Alignment.CenterVertically) {
-        Column(Modifier.weight(1f)) {
-            Text(
-                title,
-                style = if (short) MaterialTheme.typography.headlineSmall else MaterialTheme.typography.headlineMedium,
-                color = palette.onSurface.toColor(),
-                maxLines = if (short) 1 else Int.MAX_VALUE,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.semantics { heading() },
-            )
-            FlowRow(
-                Modifier.padding(top = if (short) 0.dp else Dash.space1),
-                horizontalArrangement = Arrangement.spacedBy(Dash.space4),
-            ) {
-                Row(
-                    Modifier.semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Polite },
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    if (live) {
-                        Box(Modifier.size(8.dp).background(palette.accent.toColor(), CircleShape))
-                        Spacer(Modifier.width(Dash.space2))
-                    }
-                    Text(
-                        status,
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = palette.onSurfaceMuted.toColor(),
-                    )
-                }
-                // Not said when it appears: the microphone that opens would hear it.
-                if (microphoneOpen) Row(
-                    Modifier.semantics(mergeDescendants = true) { }, verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Icon(
-                        painterResource(R.drawable.ic_mic), contentDescription = null,
-                        tint = palette.accent.toColor(), modifier = Modifier.size(20.dp),
-                    )
-                    Spacer(Modifier.width(Dash.space1))
-                    Text(
-                        stringResource(R.string.control_center_microphone_car),
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = palette.onSurface.toColor(),
-                    )
-                }
-            }
-        }
-        SecondaryButton(stringResource(R.string.settings_title), onOpenSettings, icon = R.drawable.ic_settings)
-    }
-}
-
-/** Without a car: what went wrong with its first step, and the ways to connect. */
-@Composable
-private fun NoCar(
-    container: AppContainer,
-    session: CompanionSession,
-    wireless: WirelessStatus,
-    onFind: () -> Unit,
+private fun Connect(
+    container: AppContainer, session: CompanionSession, wireless: WirelessStatus, ready: Boolean, displayName: String?, onOpenCar: () -> Unit,
 ) {
     val lines = listOfNotNull(wirelessFailure(wireless, session) ?: session.reason, session.fixes.firstOrNull())
-    Column(verticalArrangement = Arrangement.spacedBy(Dash.space3)) {
-        if (lines.isNotEmpty()) Notice(lines)
-        if (!wireless.active) {
-            WirelessFixButton(wireless.problem)
-            WirelessSetup(container, remember(wireless) { mutableStateOf(null) }, retry = false, knownOnly = true)
-        }
-        PrimaryButton(
-            stringResource(R.string.car_find), onFind, Modifier.fillMaxWidth(), icon = R.drawable.ic_cable,
-        )
+    if (lines.isNotEmpty()) Notice(lines)
+    if (!ready) {
+        PrimaryButton(stringResource(R.string.companion_certificate), onOpenCar, Modifier.fillMaxWidth())
+        return
+    }
+    val picker = remember { mutableStateOf<WirelessPicker?>(null) }
+    WirelessFixButton(wireless.problem)
+    WirelessSetup(container, picker, retry = false, knownOnly = true, displayName = displayName, main = true)
+    if (lines.isNotEmpty() && picker.value == null) {
+        SecondaryButton(stringResource(R.string.car_help_title), onOpenCar, Modifier.fillMaxWidth())
     }
 }
 

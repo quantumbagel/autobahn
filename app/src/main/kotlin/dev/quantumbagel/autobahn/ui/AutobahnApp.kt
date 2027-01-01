@@ -2,8 +2,11 @@
 package dev.quantumbagel.autobahn.ui
 
 import android.content.ActivityNotFoundException
+import android.content.Intent
 import android.os.SystemClock
+import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
+import androidx.activity.compose.LocalActivity
 import androidx.compose.foundation.background
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Box
@@ -17,6 +20,7 @@ import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SnackbarResult
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -31,6 +35,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import androidx.core.util.Consumer
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.quantumbagel.autobahn.R
 import dev.quantumbagel.autobahn.app.AppContainer
@@ -42,6 +47,7 @@ import dev.quantumbagel.autobahn.display.KeepsScreenOn
 import dev.quantumbagel.autobahn.home.AppLaunchGuard
 import dev.quantumbagel.autobahn.home.AppLauncher
 import dev.quantumbagel.autobahn.home.EditIntent
+import dev.quantumbagel.autobahn.home.HomeApp
 import dev.quantumbagel.autobahn.home.HomeEffect
 import dev.quantumbagel.autobahn.home.Notice
 import dev.quantumbagel.autobahn.home.NoticeKind
@@ -63,18 +69,23 @@ private val RouteSaver = Saver<Route, String>(
     save = {
         when (it) {
             Route.Home -> "home"
-            is Route.Settings -> "settings:" + (it.page?.name ?: "")
+            is Route.Settings -> if (it.carShortcut && it.page == SettingsPage.CAR_SCREEN) "car"
+            else "settings:" + (it.page?.name ?: "")
         }
     },
     restore = { s ->
         // A page this build does not know (renamed or removed since) opens the list.
-        if (s.startsWith("settings:")) Route.Settings(SettingsPage.fromSavedName(s.removePrefix("settings:"))) else Route.Home
+        when {
+            s == "car" -> Route.Settings(SettingsPage.CAR_SCREEN, carShortcut = true)
+            s.startsWith("settings:") -> Route.Settings(SettingsPage.fromSavedName(s.removePrefix("settings:")))
+            else -> Route.Home
+        }
     },
 )
 
 /** The activity's content: routes, theme from the document, notices, Back, and launching apps. */
 @Composable
-fun AutobahnApp(container: AppContainer) {
+fun AutobahnApp(container: AppContainer, asHome: Boolean = false) {
     val controller = container.controller
     val ui by controller.state.collectAsStateWithLifecycle()
     val hostDark = isSystemInDarkTheme()
@@ -87,8 +98,24 @@ fun AutobahnApp(container: AppContainer) {
     val resources = LocalResources.current
 
     val car by container.car.state.collectAsStateWithLifecycle()
-    val companion = rememberCarCompanionState(container)
     SystemBarsFollow(palette)
+    // Read once for a new task. A change in Display doesn't navigate away from Settings.
+    val prefs = container.prefs.state.collectAsState().value ?: return
+    val companion = rememberCarCompanionState(container, asHome || prefs.startInDashboard || container.safeStart)
+    // Android may deliver Home to an existing task, including after All apps → Autobahn.
+    val activity = LocalActivity.current as? ComponentActivity
+    DisposableEffect(activity, companion, container) {
+        val launch = Consumer<Intent> { intent ->
+            if (intent.action == Intent.ACTION_MAIN && (HomeApp.isHome(intent) || intent.hasCategory(Intent.CATEGORY_LAUNCHER))) {
+                route = Route.Home
+                val dashboard = HomeApp.isHome(intent) || container.prefs.state.value?.startInDashboard == true
+                if ((dashboard || container.safeStart) && !container.car.state.value.projecting) companion.startDashboard()
+                else companion.show()
+            }
+        }
+        activity?.addOnNewIntentListener(launch)
+        onDispose { activity?.removeOnNewIntentListener(launch) }
+    }
     // Keep the destination across reconnects, but don't compose it or handle its Back actions while blocked.
     val mode by container.windows.mode.collectAsState()
     val setup = requiredWindowSetup(mode, ui.appWindowsOn, container.safeStart)
@@ -114,7 +141,7 @@ fun AutobahnApp(container: AppContainer) {
         RecoverHardwareKeyboard()
     }
 
-    if (route == Route.Home || car.projecting) KeepsScreenOn(carRuns = car.projecting)
+    if (route == Route.Home && !onCompanion || car.projecting) KeepsScreenOn(carRuns = car.projecting)
     AutobahnTheme(palette) {
         // The field that the windows sit on, and the groups of every page.
         Box(Modifier.fillMaxSize().background(palette.background.toColor())) {
@@ -124,6 +151,7 @@ fun AutobahnApp(container: AppContainer) {
                         CarCompanion(
                             container, companion,
                             onOpenSettings = { route = Route.Settings() },
+                            onOpenCar = { route = Route.Settings(SettingsPage.CAR_SCREEN, carShortcut = true) },
                             onStopSimulated = container.developer?.stopSimulated,
                         )
                     }
@@ -137,6 +165,7 @@ fun AutobahnApp(container: AppContainer) {
                         HomeScreen(
                             ui, container, palette, forced,
                             onOpenSettings = { route = Route.Settings() },
+                            onOpenCompanion = { companion.show() },
                         )
                     }
                 }

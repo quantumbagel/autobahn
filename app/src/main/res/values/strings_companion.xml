@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- SPDX-License-Identifier: GPL-3.0-or-later -->
-<!-- The phone's page while a car display is running: the connection, Stop, and the way to the phone's own dashboard. -->
+<!-- The phone companion, with or without a car. -->
 <resources>
     <string name="car_companion_title">Car display</string>
 
@@ -14,9 +14,17 @@
 
     <string name="car_companion_none">No car connected</string>
 
-    <string name="car_companion_phone_dashboard">Phone dashboard</string>
+    <string name="car_companion_phone_dashboard">Open on this phone</string>
     <string name="car_companion_stop">Stop car display</string>
     <string name="car_companion_stopping">Stopping car display</string>
     <string name="car_companion_cancel">Cancel connection</string>
     <string name="car_companion_stop_late">Not stopped yet. Try again, or disconnect your phone from the car.</string>
+    <string name="companion_choose">Where do you want to use Autobahn?</string>
+    <string name="companion_set_up">Set up a car</string>
+    <string name="companion_my_car">My car</string>
+    <string name="companion_move">Switch to this phone</string>
+    <string name="companion_move_title">Disconnect the car display?</string>
+    <string name="companion_move_detail">Your car’s layout will stay saved. This opens the phone’s own dashboard.</string>
+    <string name="companion_move_confirm">Disconnect and open here</string>
+    <string name="companion_certificate">Set up a certificate</string>
 </resources>

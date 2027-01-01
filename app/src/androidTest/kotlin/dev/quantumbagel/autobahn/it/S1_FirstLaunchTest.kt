@@ -2,8 +2,11 @@
 package dev.quantumbagel.autobahn.it
 
 import android.Manifest
+import android.content.Intent
 import android.content.pm.PackageManager
+import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import dev.quantumbagel.autobahn.MainActivity
 import dev.quantumbagel.autobahn.R
 import dev.quantumbagel.autobahn.core.screen.DefaultScreens
 import dev.quantumbagel.autobahn.core.screen.PaneContent
@@ -36,7 +39,7 @@ class S1a_FirstLaunchBlockedTest {
     private val name = "S1a"
 
     @Test
-    fun homeWaitsForAppWindowsAndComesWhenTheCompanionConnects() {
+    fun thePhoneCompanionWaitsForAppWindows() {
         Device.requireNoCompanion()
         val blocked = Device.launch(appWindows = false)
         Device.awaitRequiredPage()
@@ -49,10 +52,10 @@ class S1a_FirstLaunchBlockedTest {
         val scenario = Device.backAndRelaunchToRequiredPage(blocked)
         assertEquals(ModeState.Off, Device.container.windows.mode.value)
 
-        // The same activity goes on to Home, with no tap and no question.
+        // The same activity shows the phone companion as soon as App windows is ready.
         Device.startCompanion()
-        Device.awaitDashboard()
-        Device.await("the required page is gone") { !Device.requiredPageShown() }
+        Device.await("the phone companion replaces setup") { Device.phoneCompanionShown() && !Device.requiredPageShown() }
+        Device.openPhoneDashboard()
         scenario.close()
     }
 }
@@ -70,19 +73,20 @@ class S1_FirstLaunchTest {
     private val name = "S1"
 
     @Test
-    fun t1_homeAtOnceWithItsEdgeAndWindowsAndARealCounterTap() {
+    fun t1_openOnThisPhoneShowsHomeWithItsEdgeAndWindowsAndARealCounterTap() {
         val ctx = Device.instrumentation.targetContext
         for (p in listOf(Manifest.permission.RECORD_AUDIO, Manifest.permission.POST_NOTIFICATIONS)) {
             val granted = ctx.checkSelfPermission(p) == PackageManager.PERMISSION_GRANTED
             observe(name, "permission $p granted", granted)
             assertFalse("$p must not be granted on a fresh install: run `adb shell pm clear dev.quantumbagel.autobahn` first (the test never revokes a permission)", granted)
         }
-        val scenario = Device.launch()
+        val scenario = Device.launch(dashboard = false)
         val activity = Device.activity(scenario)
         assertFalse("App windows is on: no required page", Device.requiredPageShown())
         Device.await("Home ready with a document") { Device.home.ready && Device.home.document != null }
+        assertFalse("Start in dashboard is off on a fresh install", Device.container.prefs.preload().startInDashboard)
 
-        Device.awaitDashboard()
+        Device.openPhoneDashboard()
         val solved = Device.solved()
         observe(name, "profile", solved.profile)
         observe(name, "edge", solved.rail.dock)
@@ -139,6 +143,11 @@ class S1_FirstLaunchTest {
         Device.awaitNode("1", within = counterRect)
         observe(name, "counter after one tap", Device.developer.testTiles.count(counterPane))
         scenario.close()
+
+        // Send Home to this activity explicitly, without changing the device's home app.
+        val home = Intent(ctx, MainActivity::class.java).setAction(Intent.ACTION_MAIN)
+            .addCategory(Intent.CATEGORY_HOME).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        ActivityScenario.launch<MainActivity>(home).use { Device.awaitDashboard() }
     }
 
     @Test

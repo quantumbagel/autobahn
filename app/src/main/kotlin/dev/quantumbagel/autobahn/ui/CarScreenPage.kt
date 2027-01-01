@@ -91,6 +91,7 @@ import dev.quantumbagel.autobahn.link.state.Cause
 import dev.quantumbagel.autobahn.link.state.DiagnosisCode
 import dev.quantumbagel.autobahn.link.state.LinkState
 import dev.quantumbagel.autobahn.onboarding.rememberNotificationPermission
+import dev.quantumbagel.autobahn.prefs.forgetCarProfile
 import dev.quantumbagel.autobahn.settings.ChoiceRow
 import dev.quantumbagel.autobahn.settings.ExpandMark
 import dev.quantumbagel.autobahn.settings.Note
@@ -665,6 +666,7 @@ private fun forget(container: AppContainer, context: Context, row: CarRow, heard
     container.carsWhileLocked.forget(row.key.takeUnless { row.unnamed })
     row.key?.let { key ->
         container.controller.onIntent(CarScreenIntent.Forget(key))
+        forgetCarProfile(context, key)
         if (!row.unnamed) container.gearSettings.forgetCar(key)
     }
     val picture = if (row.unnamed) heard?.let { CarPictures.key(it.carIdentity, it.pictureOffer) } else row.key
