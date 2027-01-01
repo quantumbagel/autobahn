@@ -30,6 +30,7 @@ import dev.quantumbagel.autobahn.assistant.support.exec
 import dev.quantumbagel.autobahn.assistant.support.rig
 import dev.quantumbagel.autobahn.assistant.support.say
 import dev.quantumbagel.autobahn.assistant.support.step
+import dev.quantumbagel.autobahn.assistant.tool.Card
 import dev.quantumbagel.autobahn.assistant.tool.ConsequenceKind
 import dev.quantumbagel.autobahn.assistant.tool.OutsideText
 import dev.quantumbagel.autobahn.assistant.tool.PrivateData
@@ -240,6 +241,31 @@ class DriveTest {
     }
 
     // ---- places
+
+    @Test
+    fun whatIsKeptIsShownAsItWasStoredAndItsUndoTakesBackThatAlone() = runTest {
+        val r = drive()
+        fun TurnOutcome.cards() = executions.mapNotNull { it.result.shown }
+        // Some services give every call the same id.
+        fun save(name: String, place: String) = call("place_keep", "action" to "save", "name" to name, "place" to place).copy(id = "call_0")
+        val both = r.ask(
+            "Save 5 Example Lane as Anna's, and remember that I like jazz", save("Anna's", "5 Example Lane"), call("remember_preference", "key" to "favourite_music", "value" to "jazz"),
+        ).cards()
+        assertEquals(listOf("Anna's" to "5 Example Lane", "Favourite music" to "jazz"), both.map { it.title to (it.shape as Card.Text).text })
+        assertEquals("a model that only says so", emptyList<Card>(), r.ask("Save 7 Example Lane as Ben's").cards())
+        val second = r.ask("Save 9 Example Lane as Cleo's", save("Cleo's", "9 Example Lane")).cards().single()
+
+        suspend fun press(card: Card) = r.session.submit(UserInput.Pressed(card.action!!)).exec("undo").result
+        val saved = press(both.first())
+        assertEquals("The new place is forgotten again.", saved.message)
+        assertEquals("the one on the card, and not the last one", listOf("Cleo's"), r.savedPlaces.kept.map { it.name })
+        assertEquals("the rest of that request stays", "jazz", r.memory.view().single().value)
+        assertEquals("That can't be undone any more.", press(both.first()).message)
+        // By voice it is the last request, whose card goes with it.
+        assertEquals(1, r.ask("Undo that", call("undo")).exec("undo").result.gone.size)
+        assertEquals("That can't be undone any more.", press(second).message)
+        assertEquals(emptyList<String>(), r.confirmations.asked.map { it.whatWillHappen })
+    }
 
     @Test
     fun aPlaceIsSavedCorrectedRenamedAndForgottenAndNothingSavedIsLostUnasked() = runTest {

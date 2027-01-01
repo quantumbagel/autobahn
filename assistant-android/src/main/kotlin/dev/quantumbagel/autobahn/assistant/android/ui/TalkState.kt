@@ -251,7 +251,9 @@ object TalkReducer {
         // One about the same thing is out of date, in this turn as well.
         val kept = cards.filterIndexed { i, c -> c.card.about == null || cards.drop(i + 1).none { it.card.about == c.card.about } }
         val current = kept.mapNotNull { it.card.about }.toSet()
-        val entries = base.filterNot { it is ConversationEntry.Shown && it.shown.card.about in current } + reply +
+        // What was taken back is no longer so, and has nothing left to undo.
+        val gone = outcome.executions.flatMap { it.result.gone }.toSet()
+        val entries = base.filterNot { it is ConversationEntry.Shown && (it.shown.card.about in current || it.shown.resultId in gone) } + reply +
                 kept.map { ConversationEntry.Shown(next++, it) }
         return bounded(
             select(

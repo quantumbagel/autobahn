@@ -64,6 +64,8 @@ What's in each version, for the people who install it. The [README](README.md) t
 - When two apps have the same name, each choice shows which one it is.
 - Closing Talk right after you opened it can no longer leave the microphone on. Talk also no longer gets stuck when the
   phone's voice stops in the middle of a sentence, or when you answer a question by tapping or typing.
+- When the assistant saves something for you, such as a place, an automation or what you told it to remember, a card shows
+  what was really stored. Undo is right on it.
 - When only part of what you asked for worked, Talk stays and says what's missing. It used to close.
 - "Try again" asks the same again, so you don't have to say it twice. It isn't there when that could do something a
   second time.

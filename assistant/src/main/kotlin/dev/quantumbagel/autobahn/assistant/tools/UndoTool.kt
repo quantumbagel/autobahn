@@ -8,6 +8,7 @@ import dev.quantumbagel.autobahn.assistant.port.MediaControlResponse
 import dev.quantumbagel.autobahn.assistant.port.PlayerAnswer
 import dev.quantumbagel.autobahn.assistant.port.PlayerPort
 import dev.quantumbagel.autobahn.assistant.tool.ChangeAware
+import dev.quantumbagel.autobahn.assistant.tool.ONLY
 import dev.quantumbagel.autobahn.assistant.tool.Param
 import dev.quantumbagel.autobahn.assistant.tool.PlainWords
 import dev.quantumbagel.autobahn.assistant.tool.ResultStatus
@@ -17,6 +18,7 @@ import dev.quantumbagel.autobahn.assistant.tool.ToolArgs
 import dev.quantumbagel.autobahn.assistant.tool.ToolContext
 import dev.quantumbagel.autobahn.assistant.tool.ToolResult
 import dev.quantumbagel.autobahn.assistant.tool.Topic
+import dev.quantumbagel.autobahn.assistant.tool.UNDO
 import dev.quantumbagel.autobahn.assistant.tool.result
 import dev.quantumbagel.autobahn.core.edit.EditOp
 import dev.quantumbagel.autobahn.core.edit.EditRequest
@@ -45,7 +47,7 @@ class UndoTool(
     /** The tools that take back their own changes, by name. */
     private val others: () -> Map<String, TakesBack> = { emptyMap() },
 ) : EditTool(host, log), ChangeAware {
-    override val name = "undo"
+    override val name = UNDO
     override val sayings = Sayings(Topic.WINDOWS, "Undo that")
     override val plain = PlainWords("The change is undone.", "undoing the change")
     override val laterStepsNeedIt = true
@@ -69,13 +71,17 @@ class UndoTool(
         /** By app; null is the player the person's playback keys are for. */
         val playback = ArrayList<Pair<String?, MediaAction>>()
 
-        /** By tool, what it calls the change. */
-        val others = ArrayList<Pair<TakesBack, String>>()
+        val others = ArrayList<Own>()
         val stays = LinkedHashSet<String>()
 
         /** What there is to say about it can hold a name. */
         var named = false
+
+        val empty get() = displays.isEmpty() && playback.isEmpty() && others.isEmpty() && stays.isEmpty()
     }
+
+    /** What a [tool] calls a change of its own, and the [result] that told of it. */
+    private class Own(val tool: TakesBack, val token: String, val result: String)
 
     private val requests = ArrayDeque<Request>()
 
@@ -90,7 +96,7 @@ class UndoTool(
         }
         val other = others()[result.tool]
         if (other != null && result.undo != null) {
-            request.others += other to result.undo
+            request.others += Own(other, result.undo, result.resultId)
             request.named = true
             // The theme and the text size are settings, and part of what these displays show.
             request.displays.values.forEach { it.after = it.editor.live }
@@ -144,11 +150,24 @@ class UndoTool(
         return true
     }
 
+    /** The one change that a card tells of, whenever that was, and nothing else of its request. */
+    private suspend fun only(result: String, ctx: ToolContext): ToolResult {
+        val request = requests.lastOrNull { r -> r.others.any { it.result == result } }
+            ?: return ctx.result(this, ResultStatus.REJECTED, "That can't be undone any more.")
+        val own = request.others.first { it.result == result }
+        val back = own.tool.takeBack(own.token)
+        request.others -= own
+        if (request.empty) requests -= request
+        return ctx.result(this, if (back.done) ResultStatus.OK else ResultStatus.REJECTED, back.words, outsideWords = true)
+            .copy(gone = if (back.done) setOf(result) else emptySet())
+    }
+
     override suspend fun execute(args: ToolArgs, ctx: ToolContext): ToolResult {
+        (args.raw[ONLY] as? JsonPrimitive)?.let { return only(it.content, ctx) }
         val request = requests.lastOrNull() ?: return if (restored[host.editor] == host.editor.live.revision) {
             ctx.result(this, ResultStatus.REJECTED, "There's nothing more to undo.")
         } else edit(ctx, args, EditOp.Undo, said = Said(LAST_UNDONE, outsideWords = false), undoable = false)
-        val (here, gone) = request.displays.values.partition { host.isOpen(it.editor) }
+        val (here, away) = request.displays.values.partition { host.isOpen(it.editor) }
         here.firstOrNull { !same(it) && !leadsBack(it) }?.let { other ->
             return edit(
                 ctx, NOTHING, EditOp.Undo, said = Said("Your windows were changed since then, so only that last change is undone", outsideWords = false),
@@ -157,7 +176,7 @@ class UndoTool(
         }
         val done = ArrayList<String>()
         val stays = ArrayList(request.stays)
-        gone.forEach { stays += "What changed on ${it.display ?: "the other display"} stays: it isn't connected." }
+        away.forEach { stays += "What changed on ${it.display ?: "the other display"} stays: it isn't connected." }
         var result: ToolResult? = null
         for (changed in here) {
             val back = screenBefore(ctx, changed)
@@ -169,7 +188,11 @@ class UndoTool(
             if (playbackBack(ctx, app, action)) done += "Playback is back." else stays += MUSIC_STAYS
         }
         val left = host.editor.live.revision
-        for ((tool, token) in request.others.asReversed()) tool.takeBack(token).let { (if (it.done) done else stays) += it.words }
+        val gone = HashSet<String>()
+        for (own in request.others.asReversed()) own.tool.takeBack(own.token).let {
+            (if (it.done) done else stays) += it.words
+            if (it.done) gone += own.result
+        }
         // The theme and the text size went back as an edit of the phone's.
         if (host.editor.live.revision != left) restored[host.editor] = host.editor.live.revision
         requests.removeLast()
@@ -185,8 +208,8 @@ class UndoTool(
             else -> words
         }
         val outsideWords = request.named || result?.outsideWords == true
-        return result?.copy(status = status, message = text, outsideWords = outsideWords)
-            ?: ctx.result(this, status, text, outsideWords = outsideWords)
+        return (result?.copy(status = status, message = text, outsideWords = outsideWords)
+            ?: ctx.result(this, status, text, outsideWords = outsideWords)).copy(gone = gone)
     }
 
     /** The display still shows what the request left there. A theme that is another display's does not count. */

@@ -37,6 +37,7 @@ import dev.quantumbagel.autobahn.assistant.tool.ToolGroup
 import dev.quantumbagel.autobahn.assistant.tool.ToolResult
 import dev.quantumbagel.autobahn.assistant.tool.Topic
 import dev.quantumbagel.autobahn.assistant.tool.result
+import dev.quantumbagel.autobahn.assistant.tool.saved
 import dev.quantumbagel.autobahn.assistant.tool.sentenceOf
 import kotlinx.serialization.json.JsonObject
 
@@ -305,6 +306,9 @@ class ContactNameTool internal constructor(private val port: ContactsPort, priva
             return ctx.result(this, ResultStatus.REJECTED, sentenceOf(e.message ?: "I can't remember that"))
         }
         val facts = obj("called" to n.called, "name" to n.contact?.name)
-        return ctx.result(this, ResultStatus.OK, if (n.contact == null) "I forgot who ${n.called} is." else "${n.called} is ${n.contact.name}. I'll remember that.", facts = facts)
+        if (n.contact == null) return ctx.result(this, ResultStatus.OK, "I forgot who ${n.called} is.", facts = facts)
+        val stored = desk.book.known(n.called) ?: return ctx.result(this, ResultStatus.ERROR, "That couldn't be saved.")
+        return ctx.result(this, ResultStatus.OK, "${n.called} is ${n.contact.name}. I'll remember that.", facts = facts)
+            .saved(stored.called.replaceFirstChar { it.uppercase() }, stored.name, "Remembered", about = "called:${stored.called}")
     }
 }

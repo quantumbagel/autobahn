@@ -87,6 +87,13 @@ class TalkCardsTest {
     }
 
     @Test
+    fun theCardOfWhatWasTakenBackGoes() {
+        val (place, other) = result(Card("Anna's", Card.Text("5 Example Lane"))) to result(Card("Music", Card.Text("jazz")))
+        val undone = TalkUiState().after(place, other).after(result().copy(gone = setOf(place.resultId)))
+        assertEquals(listOf("Music"), undone.cards.map { it.card.title })
+    }
+
+    @Test
     fun underAnAnswerStandsOnlyWhatDidntWork() = runTest {
         val r = AssistantRig(
             { 1_000_000L + testScheduler.currentTime }, backgroundScope, provider = ScriptedProvider(

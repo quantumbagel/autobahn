@@ -32,6 +32,7 @@ import dev.quantumbagel.autobahn.assistant.tool.ToolGroup
 import dev.quantumbagel.autobahn.assistant.tool.ToolResult
 import dev.quantumbagel.autobahn.assistant.tool.Topic
 import dev.quantumbagel.autobahn.assistant.tool.result
+import dev.quantumbagel.autobahn.assistant.tool.saved
 import dev.quantumbagel.autobahn.assistant.tool.sentenceOf
 import dev.quantumbagel.autobahn.vehicle.automation.ApprovalState
 import dev.quantumbagel.autobahn.vehicle.automation.ActionSpec
@@ -386,9 +387,10 @@ class AutomationProposeTool(
     }
 
     /** What it does, for whoever wasn't asked: "When you park: Open Tunes. Only if the fuel level is below 20 %." */
-    private fun Draft.says(): String =
-        (listOf("${preview.trigger}: ${preview.actions.joinToString(", ")}") + preview.conditions + listOfNotNull(RulePreview.ONCE.takeIf { preview.once }))
-            .joinToString(" ") { sentenceOf(it) }
+    private fun Draft.says(): String = preview.says()
+
+    private fun RulePreview.says(): String =
+        (listOf("$trigger: ${actions.joinToString(", ")}") + conditions + listOfNotNull(RulePreview.ONCE.takeIf { once })).joinToString(" ") { sentenceOf(it) }
 
     override suspend fun execute(args: ToolArgs, ctx: ToolContext): ToolResult {
         if (args.string("rule") != null) ruleOrAsk(host, args, ctx).second?.let { return it }
@@ -458,7 +460,17 @@ class AutomationProposeTool(
             "once" to JsonPrimitive(d.preview.once),
         ),
         outsideWords = true,
-    ).copy(undo = undo)
+    ).copy(undo = undo).let { done ->
+        // As the engine has it now.
+        val stored = host.engine.rule(d.rule.id) ?: return@let done
+        val preview = host.units.say(host.engine.preview(stored))
+        val state = when (preview.state) {
+            ApprovalState.APPROVED -> "on"
+            ApprovalState.PAUSED -> "paused"
+            ApprovalState.UNAPPROVED -> "off"
+        }
+        done.saved(stored.name, preview.says(), "Automation, $state", about = "automation:${stored.id}")
+    }
 
     private fun edit(to: AutomationRule) = host.engine.edit(to.id, RuleEdit(to.name, to.trigger, to.conditions, to.actions, to.once))
 

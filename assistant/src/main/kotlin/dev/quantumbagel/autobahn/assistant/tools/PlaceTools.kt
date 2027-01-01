@@ -41,6 +41,7 @@ import dev.quantumbagel.autobahn.assistant.tool.ToolResult
 import dev.quantumbagel.autobahn.assistant.tool.Topic
 import dev.quantumbagel.autobahn.assistant.tool.fact
 import dev.quantumbagel.autobahn.assistant.tool.result
+import dev.quantumbagel.autobahn.assistant.tool.saved
 import dev.quantumbagel.autobahn.assistant.tool.sentenceOf
 import dev.quantumbagel.autobahn.assistant.tool.sha
 import kotlin.math.cos
@@ -166,14 +167,14 @@ class PlaceKeepTool(private val places: SavedPlacesPort, private val here: HereP
     /** [now] is what the change left, and [before] its name until then; null: it wasn't there. */
     private fun ToolResult.canGoBack(ctx: ToolContext, now: SavedPlace, before: String? = null): ToolResult {
         if (status != ResultStatus.OK) return this
-        changes[ctx.callId] = now to before
-        return copy(undo = ctx.callId)
+        // Not the call's own id, which a service can give to another call later.
+        changes[ctx.requestId] = now to before
+        return copy(undo = ctx.requestId)
     }
 
     override suspend fun takeBack(token: String): TakenBack {
         val (place, before) = changes.remove(token) ?: return TakenBack(false, "Your saved places stay as they are.")
-        // As it is kept: the app writes Home its own way.
-        val now = places.list().firstOrNull { it.name == place.name || place.role != null && it.role == place.role }
+        val now = places.list().kept(place)
             ?.takeIf { it.address == place.address && it.latitude == place.latitude && it.longitude == place.longitude }
         val done = now?.let { if (before == null) places.forget(it) else places.rename(it, before) }
         return if (done == PlaceChange.DONE) TakenBack(true, if (before == null) "The new place is forgotten again." else "The place has its name back.")
@@ -221,12 +222,9 @@ class PlaceKeepTool(private val places: SavedPlacesPort, private val here: HereP
         )
         if (!ctx.confirm(asked)) return declined(ctx, facts)
         val named = facts + listOfNotNull("name" to JsonPrimitive(name), place.address?.let { "address" to JsonPrimitive(it) })
-        val done = end(
-            ctx, places.keep(place, losing), "Saved ${place.whole()}.", named,
-            Card(name, Card.Text(place.address ?: "Saved by its position on the map."), about = "places"),
-        )
+        val done = end(ctx, places.keep(place, losing), "Saved ${place.whole()}.", named)
         // What it replaced can't come back, so neither can this go.
-        return if (losing.isEmpty()) done.canGoBack(ctx, place) else done
+        return (if (losing.isEmpty()) done.canGoBack(ctx, place) else done).shown(ctx, place)
     }
 
     private suspend fun rename(args: ToolArgs, ctx: ToolContext, facts: Map<String, JsonElement>): ToolResult {
@@ -240,7 +238,21 @@ class PlaceKeepTool(private val places: SavedPlacesPort, private val here: HereP
         return end(ctx, places.rename(place, name), "\"${place.name}\" is now called \"$name\".$role", facts + ("name" to JsonPrimitive(name)))
             // A place that was only its name keeps that as what the map app looks for, and stays so.
             .let { if (place.address == null && place.latitude == null) it else it.canGoBack(ctx, place.copy(name = name), before = place.name) }
+            .shown(ctx, place.copy(name = name))
     }
+
+    /** With [place] as the list has it now. */
+    private suspend fun ToolResult.shown(ctx: ToolContext, place: SavedPlace): ToolResult {
+        if (status != ResultStatus.OK) return this
+        val stored = places.list().kept(place) ?: return ctx.result(
+            this@PlaceKeepTool, ResultStatus.PARTIAL, "I saved ${place.name}, but it isn't among your places. Look there when you can.",
+            verified = false, unverifiedReason = "It isn't among your saved places.", facts = facts, outsideWords = true,
+        )
+        return saved(stored.name, stored.address ?: "Saved by its position on the map.", "Saved place", about = "place:${stored.name}")
+    }
+
+    /** As it is kept: the app writes Home its own way. */
+    private fun List<SavedPlace>.kept(place: SavedPlace) = firstOrNull { it.name == place.name || place.role != null && it.role == place.role }
 
     private suspend fun forget(args: ToolArgs, ctx: ToolContext, facts: Map<String, JsonElement>): ToolResult {
         val place = find(args, places.list()) ?: return unknown(args, ctx, facts)
@@ -268,8 +280,8 @@ class PlaceKeepTool(private val places: SavedPlacesPort, private val here: HereP
         return ctx.result(this, ResultStatus.REJECTED, words, facts = facts, outsideWords = true)
     }
 
-    private fun end(ctx: ToolContext, done: PlaceChange, words: String, facts: Map<String, JsonElement>, card: Card? = null) = when (done) {
-        PlaceChange.DONE -> ctx.result(this, ResultStatus.OK, words, facts = facts, outsideWords = true, card = card)
+    private fun end(ctx: ToolContext, done: PlaceChange, words: String, facts: Map<String, JsonElement>) = when (done) {
+        PlaceChange.DONE -> ctx.result(this, ResultStatus.OK, words, facts = facts, outsideWords = true)
         PlaceChange.GONE -> ctx.result(this, ResultStatus.REJECTED, "Nothing changed. Your saved places aren't what they were. Ask again.", facts = facts)
         PlaceChange.TAKEN -> ctx.result(this, ResultStatus.REJECTED, "Nothing changed. Another place has that name already.", facts = facts)
         PlaceChange.FULL -> ctx.result(this, ResultStatus.REJECTED, "Nothing was saved. There is no room for another place. Forget one first.", facts = facts)

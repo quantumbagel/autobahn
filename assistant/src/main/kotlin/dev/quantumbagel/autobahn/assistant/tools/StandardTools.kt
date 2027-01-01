@@ -47,6 +47,7 @@ import dev.quantumbagel.autobahn.assistant.tool.ToolRegistry
 import dev.quantumbagel.autobahn.assistant.tool.ToolResult
 import dev.quantumbagel.autobahn.assistant.tool.Topic
 import dev.quantumbagel.autobahn.assistant.tool.result
+import dev.quantumbagel.autobahn.assistant.tool.saved
 import dev.quantumbagel.autobahn.assistant.tool.sentenceOf
 import dev.quantumbagel.autobahn.assistant.ways.SearchDoors
 import dev.quantumbagel.autobahn.assistant.ways.WayBook
@@ -112,6 +113,7 @@ class RememberPreferenceTool(private val memory: LongTermMemory) : Tool, TakesBa
         val kept = runCatching { memory.remember(args.string("key")!!, args.string("value")!!) }.getOrElse {
             return ctx.result(this, ResultStatus.REJECTED, sentenceOf(it.message ?: "Couldn't remember that"))
         }
+        val stored = memory.under(args)?.takeIf { it.value == kept.value } ?: return ctx.result(this, ResultStatus.ERROR, "That couldn't be stored.")
         return ctx.result(
             this,
             ResultStatus.OK,
@@ -120,6 +122,7 @@ class RememberPreferenceTool(private val memory: LongTermMemory) : Tool, TakesBa
             facts = mapOf("key" to JsonPrimitive(kept.key)),
             outsideWords = true,
         ).copy(undo = if (old == null) "${kept.key} ${kept.value}" else null)
+            .saved(stored.key.replace('_', ' ').replaceFirstChar { it.uppercase() }, stored.value, "Remembered", about = "remembered:${stored.key}")
     }
 
     override suspend fun takeBack(token: String): TakenBack {

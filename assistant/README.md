@@ -85,7 +85,8 @@ Think about these:
 
 Read a change back before you say it's done, and set `verified = false` if you can't. Look things up in `prepare`, so
 nobody is asked about something that can't work. Never press twice what could send or pay. To show something, return a
-`Card`, which needs no drawing code.
+`Card`, which needs no drawing code. What you keep for later goes out with `saved(…)`: its card has what you read back,
+with Undo on it if your tool `TakesBack`.
 
 Then add a conversation to the [scenarios](src/test/kotlin/dev/quantumbagel/autobahn/assistant/scenario/). If the
 results can hold somebody else's words, try them in `UntrustedContentTest` too.

@@ -36,6 +36,7 @@ import dev.quantumbagel.autobahn.assistant.tool.ToolGroup
 import dev.quantumbagel.autobahn.assistant.tool.ToolResult
 import dev.quantumbagel.autobahn.assistant.tool.Topic
 import dev.quantumbagel.autobahn.assistant.tool.result
+import dev.quantumbagel.autobahn.assistant.tool.undoable
 import dev.quantumbagel.autobahn.assistant.web.HtmlPage
 import java.time.Instant
 import java.time.LocalDate
@@ -607,7 +608,7 @@ internal class CalendarChangeTool(calendar: CalendarPort) : CalendarTool(calenda
             items = listOf(item), selectable = true, select = item.id,
             facts = mapOf("action" to JsonPrimitive(action), "event" to JsonPrimitive(item.id)),
             outsideWords = true, card = look.card("In your calendar", listOf(e), severalDays = true),
-        ).copy(undo = item.id.takeIf { action == ADD })
+        ).copy(undo = item.id.takeIf { action == ADD }).undoable()
     }
 
     private fun unsure(ctx: ToolContext, action: String, words: String) = ctx.result(

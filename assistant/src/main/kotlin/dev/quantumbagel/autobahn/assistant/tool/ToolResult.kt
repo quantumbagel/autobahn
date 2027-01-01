@@ -103,6 +103,7 @@ data class SourceLink(val url: String, val title: String? = null)
  *   its items are only the person's own words.
  * @param clarification candidates when [status] is [ResultStatus.NEEDS_CLARIFICATION].
  * @param undo what a tool that [TakesBack] calls the change it made. Only code sees it.
+ * @param gone the results whose change this one took back: their cards say what is no longer so.
  * @param question a question of Autobahn's own to end with, said after [message]: "Next, reply or stop?" It stands by itself because
  *   the microphone opens for its answer, and never for a question that somebody else wrote and [message] quotes.
  * @param card what the person sees of it, beside the reply. Never sent to a provider.
@@ -128,6 +129,7 @@ data class ToolResult(
     val outsideWords: Boolean = true,
     val card: Card? = null,
     val undo: String? = null,
+    val gone: Set<String> = emptySet(),
     val question: String? = null,
     val picture: Picture? = null,
     val way: WayTaken? = null,

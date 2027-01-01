@@ -377,7 +377,7 @@ private val WIDE = 640.dp
 fun talkWidth(s: TalkUiState, fontScale: Float): Dp {
     val latest = latestExchange(s)
     val rows = (latest.card?.card?.shape as? Card.Rows)?.rows.orEmpty()
-    val long = (s.confirmation?.draft?.words?.text?.length ?: 0) > 80 || (latest.reply?.text?.length ?: 0) > 120 || latest.card?.card?.shape is Card.Text ||
+    val long = (s.confirmation?.draft?.words?.text?.length ?: 0) > 80 || (latest.reply?.text?.length ?: 0) > 120 || ((latest.card?.card?.shape as? Card.Text)?.text?.length ?: 0) > 120 ||
             rows.any { it.title.length > LONG_NAME } || s.clarification?.candidates.orEmpty().any { it.label.length > LONG_NAME }
     return if (long || labelLines(fontScale) > 1) WIDE else NARROW
 }
