@@ -550,9 +550,11 @@ fun DeskSurface(
                         val seen = remember(desk) { mutableMapOf<PaneId, PaneModel>() }
                         // A route and what plays go on, wherever their app is.
                         val busy = listOfNotNull(edge.turn?.packageName, edge.playing?.packageName)
-                        val parked = remember(model, standing, busy) {
+                        val parked = remember(model, standing, busy, pictures.limited) {
                             model.panes.forEach { seen[it.id] = it }
-                            val near = doc.openPanes.filter { it.content.key in busy }.map { it.id } + doc.layout.ids + doc.lastSet?.layout?.ids.orEmpty() + standing?.tucked?.lastOrNull()?.ids.orEmpty() + listOfNotNull(doc.sets.resting.lastOrNull()?.id)
+                            val active = doc.openPanes.filter { it.content.key in busy }.map { it.id }
+                            val near = if (pictures.limited) active else active + doc.layout.ids + doc.lastSet?.layout?.ids.orEmpty() +
+                                standing?.tucked?.lastOrNull()?.ids.orEmpty() + listOfNotNull(doc.sets.resting.lastOrNull()?.id)
                             environment.mapper.outOfSight(doc, profile, seen).filter { it.id in near }
                         }
                         (parked + if (bare) emptyList() else model.panes).forEach { pane ->

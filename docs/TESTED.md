@@ -102,6 +102,8 @@ couldn't confirm the date.
   among them the car's knob, spoken names, sets, arranging windows and the car session. S1, S2, S2b, S3, S5a, S5b, S11,
   S13 and S14 each have a test that fails, and the same ones failed before the new look. S1 and S11 still expect
   no microphone on the edge while the assistant is off. Nobody has gone through the others yet.
+- On 1 January 2027 we told Autobahn on a tablet with 12 GB that memory was low. The two apps out of sight closed within
+  a second, and Autobahn went from 352 to 154 MB. Nobody has tried a phone with 3 GB yet.
 
 ## Adding a result
 

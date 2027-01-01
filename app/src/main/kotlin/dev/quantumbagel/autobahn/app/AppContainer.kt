@@ -571,6 +571,7 @@ class AppContainer(
 
     /** The composed app panes' controllers, for Back and keyboard focus. */
     val appPaneControls: AppPaneControllers = AppPaneControllers()
+    private var limitBackground = KeptApps.smallPhone(context)
     internal val history = AppHistory()
     internal val phoneWorkspace = Workspace(this, car = false)
     internal val carWorkspace = Workspace(this, car = true)
@@ -589,7 +590,7 @@ class AppContainer(
                 helper = { windowTurnOn },
                 lock = phoneLock::on,
                 hasWindow = { number, generation ->
-                    controller.apps.value[number] == generation && !carLoad.value.fewerApps
+                    controller.apps.value[number] == generation && !limitBackground
                 },
                 onEvent = { controller.onIntent(AppPaneIntent.Event(it)) },
                 onNotice = { controller.onIntent(AppPaneIntent.Notice(it)) },
@@ -716,9 +717,18 @@ class AppContainer(
             windows.paneDeadlines = windows.paneDeadlines.copy(keepMillis = ASLEEP_MS)
             controller.apps.collectKept { windows.keepOnly(it) }
         }
-        val keptApps =
-            KeptApps(windows.keptOutOfSight, KeptApps.lowMemory(context), Dispatchers.IO, { windows.releaseKept() })
-        scope.launchKept { carLoad.collectKept { if (it.fewerApps) windows.releaseKept() } }
+        val keptApps = KeptApps(
+            combine(controller.apps, windows.keptOutOfSight) { apps, kept -> apps.isNotEmpty() || kept > 0 },
+            KeptApps.lowMemory(context), Dispatchers.IO, lowRam = limitBackground,
+        )
+        scope.launchKept {
+            combine(carLoad, keptApps.limited) { load, short -> load.fewerApps || short }
+                .distinctUntilChanged().collectKept { limit ->
+                    limitBackground = limit
+                    for (display in AppDisplay.entries) controller.deskMemory(display).pictures.limited = limit
+                    if (limit) windows.releaseKept()
+                }
+        }
         context.registerComponentCallbacks(keptApps.callbacks())
         scope.launchKept { keptApps.watch() }
         phoneLock.start(CoroutineScope(scope.coroutineContext + Dispatchers.Default))

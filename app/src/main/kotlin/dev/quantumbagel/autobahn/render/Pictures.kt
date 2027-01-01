@@ -2,6 +2,9 @@
 package dev.quantumbagel.autobahn.render
 
 import androidx.compose.runtime.Stable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
@@ -45,6 +48,14 @@ internal class Pictures {
 
     private val taken = mutableStateMapOf<PaneId, Picture>()
 
+    private var conserve by mutableStateOf(false)
+    var limited: Boolean
+        get() = conserve
+        set(value) {
+            conserve = value
+            if (value) clear()
+        }
+
     /** While the phone is locked its apps can't be seen, and neither can what they looked like. */
     var locked = false
         set(value) {
@@ -65,12 +76,12 @@ internal class Pictures {
 
     /** Pictures of the apps in [views] now, for those whose width [widthOf] knows. */
     suspend fun take(views: Map<PaneId, AppPaneController>, widthOf: (PaneId) -> Double?) = coroutineScope {
-        if (locked) return@coroutineScope
+        if (locked || limited) return@coroutineScope
         views.toMap().map { (id, view) ->
             async {
                 val width = widthOf(id) ?: return@async
                 val app = open[id] ?: return@async
-                view.picture(LONGEST_PX)?.takeIf { !locked && open[id] == app }?.let { taken[id] = Picture(it.asImageBitmap(), width) }
+                view.picture(LONGEST_PX)?.takeIf { !locked && !limited && open[id] == app }?.let { taken[id] = Picture(it.asImageBitmap(), width) }
             }
         }.awaitAll()
     }

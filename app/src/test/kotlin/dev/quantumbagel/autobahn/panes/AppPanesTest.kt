@@ -27,6 +27,9 @@ import dev.quantumbagel.autobahn.windows.pane.PaneEvent
 import dev.quantumbagel.autobahn.windows.pane.PaneFailure
 import dev.quantumbagel.autobahn.windows.pane.PaneState as HostState
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runCurrent
@@ -57,6 +60,31 @@ class AppPanesTest {
     }
 
     private fun HomeFixture.lastRequestId(): String = "r1"
+
+    @Test
+    fun memoryPressureIsSeenBeforeAnyAppIsParkedAndDoesNotBounce() = runTest {
+        val open = MutableStateFlow(false)
+        var low = true
+        val io = StandardTestDispatcher(testScheduler)
+        val kept = KeptApps(open, { low }, io, lowRam = false, everyMs = 100)
+        backgroundScope.launch { kept.watch() }
+        runCurrent()
+        assertFalse(kept.limited.value)
+        open.value = true
+        runCurrent()
+        assertTrue(kept.limited.value)
+        low = false
+        advanceTimeBy(101)
+        assertTrue(kept.limited.value)
+        kept.onTrim(KeptApps.RUNNING_LOW)
+        advanceTimeBy(101)
+        assertTrue(kept.limited.value)
+        advanceTimeBy(101)
+        assertFalse(kept.limited.value)
+        assertTrue(KeptApps(open, { false }, io, lowRam = true).limited.value)
+        assertTrue(KeptApps.isSmall(lowRam = false, totalBytes = 3L shl 30))
+        assertFalse(KeptApps.isSmall(lowRam = false, totalBytes = 3_700_000_000))
+    }
 
     @Test
     fun appPaneEventsDriveCoresPaneRuntimeAndTheEditOutcomeResolvesToAppeared() = runTest {

@@ -110,7 +110,8 @@ Two things look alike and aren't:
 
 A set holds up to four windows, more on a large display. Sets save themselves. Phone and car have their own, and an
 app runs on one display at a time. The apps of the last set keep running out of sight, as does whatever guides or
-plays. The others sleep and wake behind their last picture.
+plays. The others sleep and wake behind their last picture. When memory is short, and always on a phone with 3 GB, only
+the apps in sight and what guides or plays keep running (`panes/KeptApps.kt`).
 
 The rules for all this are in `arrange/Arranger` in `:core`. Take limits from there.
 
