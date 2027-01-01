@@ -39,9 +39,11 @@ import android.provider.Settings
 import android.system.Os
 import android.system.OsConstants
 import android.system.StructPollfd
+import android.util.Log
 import android.view.Display
 import android.view.InputEvent
 import android.view.Surface
+import android.view.SurfaceControl
 import dev.quantumbagel.autobahn.windows.wire.Capability
 import java.lang.reflect.InvocationTargetException
 import java.lang.reflect.Method
@@ -187,6 +189,13 @@ internal class Platform private constructor(val context: Context) : PaneTouchscr
     } catch (_: Exception) {
         null
     }
+
+    /** Samsung's: names the apps that keep the whole device at 60 Hz. Null on other phones. See [blank]. */
+    private val limitRefreshRate: Method? = try {
+        SurfaceControl::class.java.getDeclaredMethod("restrictHighRefreshRate", IntArray::class.java).apply { isAccessible = true }
+    } catch (_: NoSuchMethodException) {
+        null
+    }
     private val requestPower: Method? = displayService?.let { findByName(it, "requestDisplayPower", 2) }
     private val keyguardLocked: Method? = windowManager?.let { findByName(it, "isKeyguardLocked", 0) }
     private val power: PowerManager? = context.getSystemService(PowerManager::class.java)
@@ -238,14 +247,34 @@ internal class Platform private constructor(val context: Context) : PaneTouchscr
     /** Changes a display that is there, such as its size or surface: never in the moment in which another goes. */
     fun change(change: () -> Unit) = PACE.change { change() }
 
+    /**
+     * Takes the surface away from [display], which turns it off. Samsung holds the whole device at 60 Hz while certain apps show on any display,
+     * but doesn't notice that they stopped on one that is off. Games then stayed at 60 Hz until a restart. So this lifts that limit, once
+     * Android knows that the display is off: before that it could set it again.
+     */
+    fun blank(display: VirtualDisplay) {
+        val shown = display.surface != null
+        display.surface = null
+        if (shown && limitRefreshRate != null) WATCHDOG.schedule(::liftRefreshLimit, KNOWN_OFF_MS, java.util.concurrent.TimeUnit.MILLISECONDS)
+    }
+
+    /** An app on the phone's own screen that wants the limit loses it too, until it is opened again. */
+    private fun liftRefreshLimit() {
+        try {
+            limitRefreshRate?.let { unwrap { it.invoke(null, IntArray(0)) } }
+        } catch (e: Exception) {
+            Log.w(LOG_TAG, "could not lift the 60 Hz limit: $e")
+        }
+    }
+
     /** Ends [display]. It shows nothing any more at once, and is gone when [DisplayPace] allows it. */
     fun release(display: VirtualDisplay) {
-        display.surface = null
+        blank(display)
         PACE.end(display::release)
     }
 
-    /** Waits until each of them is gone, for a moment at most. */
-    fun awaitReleased() = PACE.awaitAllGone(ALL_GONE_MS)
+    /** Waits until each of them is gone, for a moment at most. The companion may end right after. */
+    fun awaitReleased(): Boolean = PACE.awaitAllGone(ALL_GONE_MS).also { liftRefreshLimit() }
 
     /**
      * The same, for apps that go on behind the phone's lock. Null when Android didn't make it one of those. Android 17 turns
@@ -937,6 +966,9 @@ internal class Platform private constructor(val context: Context) : PaneTouchscr
             WATCHDOG.schedule(then, ms, java.util.concurrent.TimeUnit.MILLISECONDS)
         }
         private const val ALL_GONE_MS = 5_000L
+
+        /** A Galaxy Tab S11 took a few ms. */
+        private const val KNOWN_OFF_MS = 300L
         private const val TRIAL_DPI = 160
 
         fun create(): Platform = Platform(shellContext())

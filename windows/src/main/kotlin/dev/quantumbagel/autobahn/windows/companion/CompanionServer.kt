@@ -611,7 +611,7 @@ internal class CompanionServer(
                 val display = pane.display ?: return@onLane null
                 if (resize) applySize(pane, width, height, densityDpi, "the pane got a surface of another size")
                 val shown = surface.takeIf { heldByLock(pane) == null }
-                if (shown == null) display.surface = null else platform.change { display.surface = shown }
+                if (shown == null) platform.blank(display) else platform.change { display.surface = shown }
                 if (pane.surface !== surface) pane.surface?.release()
                 pane.surface = surface
                 // Without a surface nothing is seen of it, so it keeps the display it has for when it comes back.
@@ -1179,7 +1179,7 @@ internal class CompanionServer(
             }
             if (!pane.madeAsleep && pane.stillSince == null) {
                 pane.stillSince = now
-                display.surface = null
+                platform.blank(display)
             }
             off
         }
@@ -1199,7 +1199,7 @@ internal class CompanionServer(
      */
     private fun hold(pane: Pane, now: Long) {
         synchronized(lock) {
-            pane.display?.surface = null
+            pane.display?.let(platform::blank)
             if (pane.stillSince == null) pane.stillSince = now
             val since = pane.heldSince ?: now.also { pane.heldSince = it }
             if (whileLocked != WhileLocked.ON && now - since > HELD_MS && panes[pane.id] === pane) closeLocked(pane)
@@ -1271,7 +1271,7 @@ internal class CompanionServer(
         val old = synchronized(lock) { pane.display.takeIf { panes[pane.id] === pane } } ?: return false
         val oldId = pane.displayId
         val nextId = next.display.displayId
-        old.surface = null
+        platform.blank(old)
         if (!platform.awaitUndrawn(old)) log("pane ${pane.id}/${pane.generation}: display $oldId may still draw")
         synchronized(lock) {
             if (panes[pane.id] !== pane) return false

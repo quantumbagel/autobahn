@@ -110,6 +110,8 @@ About windows:
 - Never test a surface by drawing into it yourself. That hung all of Android for a minute.
 - When you move an app to another display, give the new one the surface only when the old one has stopped drawing.
   Otherwise the window sometimes stays black for good.
+- Take a surface away from a display only with `Platform.blank`. Samsung holds the whole device at 60 Hz while some apps
+  show, and forgets to stop when their display goes off. `blank` lifts that.
 - `dumpsys` prints something different in each Android version. If the parser finds nothing, treat it as unknown,
   never as "no".
 

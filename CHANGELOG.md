@@ -6,7 +6,8 @@ What's in each version, for the people who install it. The [README](README.md) t
 
 ## Unreleased
 
-Nothing yet.
+- On a Samsung tablet, games could stay at 60 Hz after you left Autobahn, until you restarted it. Now they get the full
+  refresh rate back.
 
 ## 0.1.0-rc2 (2027-01-01)
 
