@@ -464,6 +464,23 @@ class RecoveryTest {
     }
 
     @Test
+    fun aRecognizerThatHearsNothingAtAllIsAskedToEndToo() = runTest {
+        for (spoke in listOf(false, true)) {
+            val r = rig()
+            val mic = r.session.mic!!
+            r.session.talk()
+            mic.onAudio(AudioEvent.PermissionGranted)
+            mic.onAudio(AudioEvent.CaptureStarted)
+            // Not every recognizer tells the words before the end, so a whole sentence has to fit.
+            if (spoke) mic.onAudio(AudioEvent.SpeechStarted)
+            settle(if (spoke) 19_000 else 11_000)
+            assertFalse("cut off", "finish" in r.audio.log)
+            settle(1_100)
+            assertEquals("finish", r.audio.log.last())
+        }
+    }
+
+    @Test
     fun talkWhileThinkingCancelsTheHungTaskAndItsLateEventsAreDropped() = runTest {
         val provider = ScriptedProvider(
             listOf(

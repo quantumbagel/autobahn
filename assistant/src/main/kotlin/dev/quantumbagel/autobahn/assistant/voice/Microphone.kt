@@ -425,10 +425,17 @@ class Microphone(
         unsettle()
         changedAtMs = clock.nowMillis()
         settle()
-        // A recognizer ends at a pause by itself. This is for one that waits for sound which has stopped, or takes noise for speech.
+        endWithout(WORDLESS_MS)
+    }
+
+    /**
+     * Ends the request unless something new is heard within [ms]. A recognizer ends at a pause by itself. This is for one that waits for
+     * sound which has stopped, or takes noise for speech.
+     */
+    private fun endWithout(ms: Long) {
         wordless?.cancel()
         wordless = scope?.launch {
-            delay(WORDLESS_MS)
+            delay(ms)
             audio.finishUtterance()
         }
     }
@@ -582,6 +589,8 @@ class Microphone(
             delay(ANSWER_MS)
             release(resting)
         } else null
+        if (to == MicState.LISTENING) endWithout(SILENT_START_MS)
+        else if (to == MicState.HEARING_SPEECH && hearingNow.value == null) endWithout(UNTOLD_MS)
         if (!capturing(to)) {
             wordless?.cancel()
             unsettle()
@@ -709,6 +718,12 @@ class Microphone(
 
         /** After the last new word the request is over, whatever the recognizer waits for. Nobody looks for a word for so long. */
         const val WORDLESS_MS: Long = 8_000
+
+        /** The same where nobody has begun to speak. Longer than a recognizer waits by itself, and than the car's own clock. */
+        const val SILENT_START_MS: Long = 12_000
+
+        /** The same where somebody speaks and the recognizer tells no words until it has all of them. */
+        const val UNTOLD_MS: Long = 20_000
 
         /** Opened by a question, the microphone closes again when nobody has begun to speak by then. */
         const val ANSWER_MS: Long = 8_000
