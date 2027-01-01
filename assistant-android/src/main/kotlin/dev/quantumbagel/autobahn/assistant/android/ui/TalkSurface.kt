@@ -61,7 +61,6 @@ import dev.quantumbagel.autobahn.assistant.android.audio.AudioProblem
 import dev.quantumbagel.autobahn.assistant.android.audio.RecognitionMode
 import dev.quantumbagel.autobahn.assistant.port.NavigationShown
 import dev.quantumbagel.autobahn.assistant.provider.FailureKind
-import dev.quantumbagel.autobahn.assistant.provider.InputMode
 import dev.quantumbagel.autobahn.assistant.session.TurnFailure
 import dev.quantumbagel.autobahn.assistant.session.TurnStatus
 import dev.quantumbagel.autobahn.assistant.tool.Card
@@ -204,17 +203,8 @@ internal fun limitedAfterChange(f: TurnFailure?): Boolean =
 fun failureAction(failure: TurnFailure): TalkAction =
     if (limitedAfterChange(failure)) TalkAction.NONE else failureAction(failure.kind)
 
-/**
- * What Try again does after a failed turn: a typed request is sent again, a spoken one is listened for again. Null when a
- * typed request already led to an action, which sending it again could repeat.
- */
-internal fun retryIntent(s: TalkUiState): TalkIntent? {
-    val at = s.entries.indexOfLast { it is ConversationEntry.You }
-    val you = s.entries.getOrNull(at) as? ConversationEntry.You
-    if (you == null || you.mode != InputMode.TYPED) return TalkIntent.Talk
-    val acted = s.entries.drop(at + 1).any { it is ConversationEntry.Reply && it.report.isNotEmpty() }
-    return if (acted) null else TalkIntent.Send(you.text)
-}
+/** What Try again does after a failed turn: it asks the same again, and who spoke hears the answer. Null where that could do something twice. */
+internal fun retryIntent(s: TalkUiState): TalkIntent? = s.again?.let { TalkIntent.Send(it.text, it.aloud) }
 
 /** The action after a microphone problem. */
 fun problemAction(p: AudioProblem): TalkAction = when (p) {

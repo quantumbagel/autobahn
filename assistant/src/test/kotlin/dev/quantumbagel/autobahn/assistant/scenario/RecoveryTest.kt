@@ -533,6 +533,7 @@ class RecoveryTest {
         val out = r.session.lastOutcome!!
         assertEquals(TurnStatus.PROVIDER_FAILED, out.status)
         assertTrue(out.executions.isEmpty())
+        assertEquals("nothing was done, so it can be asked again", UserInput.Speech("navigate home"), out.again)
         assertFalse(r.audio.captureOpen)
         // The partial text is not spoken; the voice turn says briefly that it failed instead of ending silently.
         assertEquals(
@@ -749,6 +750,7 @@ class RecoveryTest {
         r.hears("switch the sign on")
         settle()
         assertEquals(TurnStatus.TIMED_OUT, r.session.lastOutcome!!.status)
+        assertNull("it may have worked", r.session.lastOutcome!!.again)
         assertTrue(r.audio.spoken.last(), "The sign is on." in r.audio.spoken.last())
     }
 

@@ -10,11 +10,14 @@ import dev.quantumbagel.autobahn.assistant.port.InstalledApp
 import dev.quantumbagel.autobahn.assistant.port.SavedPlace
 import dev.quantumbagel.autobahn.assistant.provider.InputMode
 import dev.quantumbagel.autobahn.assistant.provider.ModelMessage
+import dev.quantumbagel.autobahn.assistant.provider.Move
+import dev.quantumbagel.autobahn.assistant.provider.ScriptStep
 import dev.quantumbagel.autobahn.assistant.provider.ScriptedProvider
 import dev.quantumbagel.autobahn.assistant.select.Selection
 import dev.quantumbagel.autobahn.assistant.session.ToolExecution
 import dev.quantumbagel.autobahn.assistant.session.TurnOutcome
 import dev.quantumbagel.autobahn.assistant.session.TurnStatus
+import dev.quantumbagel.autobahn.assistant.session.UserInput
 import dev.quantumbagel.autobahn.assistant.tool.AnswerView
 import dev.quantumbagel.autobahn.assistant.tool.Card
 import dev.quantumbagel.autobahn.assistant.tool.Fact
@@ -27,6 +30,7 @@ import dev.quantumbagel.autobahn.assistant.voice.MicState
 import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.json.JsonPrimitive
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Test
 
@@ -100,6 +104,28 @@ class TalkCardsTest {
         assertEquals(reply.report.toString(), 3, reply.report.size)
         assertEquals("what worked isn't told twice", listOf("The page couldn't be read. The site didn't answer in time."), extraLines(reply))
         assertEquals("without an answer all of it is told", 3, extraLines(reply.copy(text = "", seen = emptySet())).size)
+    }
+
+    @Test
+    fun tryAgainAsksTheSameAgainUnlessSomethingWasBegun() = runTest {
+        val fails = ScriptedProvider.call("installed_apps", obj()) to ScriptStep.Moves(listOf(Move.Die))
+        val provider = ScriptedProvider(
+            listOf(fails.first, fails.second, ScriptedProvider.say("Two apps."), ScriptedProvider.call("undo", obj()), fails.second),
+        )
+        val r = AssistantRig({ 1_000_000L + testScheduler.currentTime }, backgroundScope, provider = provider)
+        val talk = TalkController(r.session, UiConfirmationPort {}, null, backgroundScope)
+        r.session.startTurn(UserInput.Speech("which apps do I have"))
+        settle()
+        talk.onIntent(retryIntent(talk.state.value)!!)
+        settle()
+        assertEquals("which apps do I have", (provider.requests.last().messages.last { it is ModelMessage.User } as ModelMessage.User).text)
+        assertEquals("who spoke hears the answer", "Two apps.", r.audio.spoken.last())
+        assertNull(retryIntent(talk.state.value))
+
+        talk.onIntent(TalkIntent.Send("put that back how it was"))
+        settle()
+        assertNotNull(talk.state.value.failure)
+        assertNull("it could be done twice", retryIntent(talk.state.value))
     }
 
     @Test

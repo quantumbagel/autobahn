@@ -1299,8 +1299,12 @@ class AssistantSession(
             clarification,
             failure = failure,
             answer = if (answered && groundedReply(task, reply) == reply) answerView(task, reply) else null,
+            again = again(task, failure),
         )
     }
+
+    private fun again(task: Task, failure: TurnFailure?): UserInput? =
+        task.input.takeIf { failure != null && it !is UserInput.Pressed && !task.errand.acted && task.errand.refused.isEmpty() }
 
     private fun answerView(task: Task, reply: String): AnswerView? = registry.all.filterIsInstance<AnswerAware>().firstNotNullOfOrNull { tool ->
         // It only adds to what is shown, so whatever goes wrong with it, the answer stands.
@@ -1328,9 +1332,10 @@ class AssistantSession(
         }
         // Somebody who says Stop knows what they stopped.
         val reply = if (task.unanswered && cause == CancelCause.DISCONNECT) "You hadn't answered yet, so that wasn't done." else ""
+        val failure = if (cause == CancelCause.TIMEOUT) TurnFailure(FailureKind.TIMEOUT) else null
         return TurnOutcome(
             task.turnId, task.generation, task.input.mode, status, reply, report(task), task.executions.toList(),
-            null, cause, failure = if (cause == CancelCause.TIMEOUT) TurnFailure(FailureKind.TIMEOUT) else null,
+            null, cause, failure = failure, again = again(task, failure),
         )
     }
 

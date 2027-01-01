@@ -99,6 +99,9 @@ internal class Errand(
     /** Those the person was asked about without a yes, and how that ended. */
     val refused = HashMap<String, GateVerdict.Blocked>()
 
+    /** A tool that changes something was run, whatever came of it. */
+    var acted = false
+
     /** Words the person agreed to send off the phone. */
     val agreed = HashSet<String>()
 
@@ -464,6 +467,7 @@ internal class ToolRunner(
             }
         }
 
+        if (tool.sensitivity != Sensitivity.READ) errand.acted = true
         val result = try {
             errand.withinWorkingTime(tool.mostMs ?: limits.toolTimeoutMs) { run() }
                 ?: outOfTime(call, tool, key)

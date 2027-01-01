@@ -14,6 +14,7 @@ import dev.quantumbagel.autobahn.assistant.session.ToolExecution
 import dev.quantumbagel.autobahn.assistant.session.TurnFailure
 import dev.quantumbagel.autobahn.assistant.session.TurnOutcome
 import dev.quantumbagel.autobahn.assistant.session.TurnStatus
+import dev.quantumbagel.autobahn.assistant.session.UserInput
 import dev.quantumbagel.autobahn.assistant.tool.Candidate
 import dev.quantumbagel.autobahn.assistant.tool.Card
 import dev.quantumbagel.autobahn.assistant.tool.CardAction
@@ -125,6 +126,8 @@ data class TalkUiState(
     val nextId: Long = 1,
     /** The last turn's provider failure, until the next turn starts (both surfaces show it; the car has no reply list). */
     val failure: TurnFailure? = null,
+    /** What Try again asks for after [failure]. Null: it may have done something already. */
+    val again: UserInput? = null,
     /** The app an assisted-control run is operating now (its name), or null. Stop ends the run. */
     val controlling: String? = null,
     /** How many older entries were dropped to keep the list bounded; the surface says that earlier messages are not shown. */
@@ -210,6 +213,7 @@ object TalkReducer {
             clarification = null,
             busy = true,
             failure = null,
+            again = null,
             notice = s.notice?.takeUnless { it.passing },
         ),
     )
@@ -257,6 +261,7 @@ object TalkReducer {
                     busy = false,
                     clarification = outcome.clarification?.let { ClarificationUi(it.question, it.candidates, it.onPhone) },
                     failure = outcome.failure,
+                    again = outcome.again,
                 ),
                 selection,
             )
@@ -282,7 +287,7 @@ object TalkReducer {
     fun ended(s: TalkUiState): TalkUiState =
         s.copy(
             entries = emptyList(), clarification = null, confirmation = null, busy = false,
-            notice = null, hiddenEarlier = 0, failure = null,
+            notice = null, hiddenEarlier = 0, failure = null, again = null,
         )
 
     fun stopped(s: TalkUiState): TalkUiState = confirmation(s, null).copy(busy = false)

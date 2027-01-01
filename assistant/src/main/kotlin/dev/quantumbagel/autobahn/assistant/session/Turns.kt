@@ -125,6 +125,11 @@ data class TurnOutcome(
     val failure: TurnFailure? = null,
     /** The cards made for the answer as a whole, and which results' own cards they stand for. */
     val answer: AnswerView? = null,
+    /**
+     * The request, where the service failed before anything was done about it. So it can be made again as it was. Null where a tool that
+     * changes something had begun, because that may have worked, or where the person had said no to a part of it.
+     */
+    val again: UserInput? = null,
 )
 
 /**
