@@ -53,6 +53,10 @@ class ReplyInterrupted(val reason: InterruptReason) : CancellationException("rep
  */
 class CarReplyAudio(private val session: CarSession, private val scope: CoroutineScope, val format: AudioConfig?) {
     private class Reply(val job: Job, val reason: AtomicReference<InterruptReason?>) {
+        /** The car gave this reply focus. Until then a loss is its answer to a request, and the session may ask once more. */
+        @Volatile
+        var hasFocus = false
+
         fun interrupt(r: InterruptReason) {
             reason.compareAndSet(null, r)
             job.cancel(ReplyInterrupted(r))
@@ -180,16 +184,23 @@ class CarReplyAudio(private val session: CarSession, private val scope: Coroutin
         }
     }
 
-    /** The car changed our audio focus. A loss right after our own release is its answer, not an interruption. */
+    /**
+     * The car changed our audio focus. A loss right after our own release is its answer, not an interruption. Neither is one before
+     * it gave the reply focus: [CarSession.startAudio] says how that ends.
+     */
     fun onFocusChange(gained: Boolean) {
-        if (gained) return
+        val reply = current
+        if (gained) {
+            reply?.hasFocus = true
+            return
+        }
         val pending = releasePending
         val recent = System.nanoTime() - releasedAt < RELEASE_ANSWER_MILLIS * 1_000_000
         if (pending != null && !pending.isCompleted && recent) {
             pending.complete(Unit)
             return
         }
-        current?.interrupt(InterruptReason.FOCUS_LOST)
+        if (reply?.hasFocus == true) reply.interrupt(InterruptReason.FOCUS_LOST)
     }
 
     fun stop() {

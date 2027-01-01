@@ -62,6 +62,8 @@ What's in each version, for the people who install it. The [README](README.md) t
   speech recognition lacks your language.
 - A reply isn't cut off anymore when it follows right after one you stopped.
 - If you pause, change or delete an automation while it runs, or the car leaves, it stops after the step it's on.
+- In cars that won't lower their own sound for a spoken answer, the assistant asks them to pause it instead. Until now you
+  heard nothing there.
 
 ## 0.1.0-rc1 (2026-12-31)
 
