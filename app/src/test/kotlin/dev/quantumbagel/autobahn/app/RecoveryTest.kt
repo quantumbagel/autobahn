@@ -26,6 +26,7 @@ import dev.quantumbagel.autobahn.link.wire.toBlob
 import dev.quantumbagel.autobahn.prefs.SettingsPage
 import dev.quantumbagel.autobahn.windows.LostReason
 import dev.quantumbagel.autobahn.windows.ModeState
+import dev.quantumbagel.autobahn.windows.shizuku.StartFailure
 import java.nio.file.Files
 import java.nio.file.Path
 import java.time.ZoneOffset
@@ -117,14 +118,14 @@ class RecoveryTest {
             ReportFacts(
                 phone = "Maker Phone 9", android = "17 (API 37)", appVersion = "0.1.0", safeStart = false, overWireless = false,
                 projection = ProjectionState(Phase.PROJECTING, LinkState.Streaming(videoFocused = true), carIdentity = identity, timeline = listOf(Mark.FIRST_FRAME_ACKNOWLEDGED to 900L)),
-                windows = ModeState.Lost(LostReason.HandshakeFailed("said by Sam")), failures = recovery.log.read(),
+                windows = ModeState.Lost(LostReason.HandshakeFailed("said by Sam")), helper = StartFailure.HelperExited(3, listOf("said by Sam")), failures = recovery.log.read(),
                 exits = listOf(ProcessExit(now, 7, ExitKind.LOW_MEMORY)),
                 connections = listOf(attempt(Transport.WIRELESS, DiagnosisCode.NEGOTIATION_STALLED, Mark.CODEC_CONFIG_ACKNOWLEDGED), attempt(Transport.USB, DiagnosisCode.STOPPED_BY_USER, Mark.FIRST_FRAME_ACKNOWLEDGED)),
             ),
             ZoneOffset.UTC,
         )
         for (line in listOf(
-            "Phone: Maker Phone 9, Android 17 (API 37)", "Autobahn: 0.1.0",
+            "Phone: Maker Phone 9, Android 17 (API 37)", "Autobahn: 0.1.0", "Last start of the helper: exit status 3",
             "Car now: Acme Roadster 2026, head unit Unit SH-0, cable: picture, PROJECTING",
             "  Acme Roadster 2026, head unit Unit SH-0, wireless: no picture, last error L08 NEGOTIATION_STALLED",
             "  Acme Roadster 2026, head unit Unit SH-0, cable: picture", "  8: other fields 6 15", "  1970-01-01 00:16:40 LOW_MEMORY",

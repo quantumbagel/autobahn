@@ -10,6 +10,7 @@ import dev.quantumbagel.autobahn.link.session.SensorChannelEvent
 import dev.quantumbagel.autobahn.windows.LostReason
 import dev.quantumbagel.autobahn.windows.ModeState
 import dev.quantumbagel.autobahn.windows.label
+import dev.quantumbagel.autobahn.windows.shizuku.StartFailure
 import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
@@ -22,6 +23,8 @@ data class ReportFacts(
     val appVersion: String,
     val safeStart: Boolean,
     val windows: ModeState,
+    /** Why the last start of the helper on this phone failed, while nothing has come after it. */
+    val helper: StartFailure? = null,
     val projection: ProjectionState,
     val overWireless: Boolean,
     /** Newest first. */
@@ -66,6 +69,7 @@ object ProblemReport {
         add("Phone: ${plain(facts.phone)}, Android ${plain(facts.android)}")
         add("Autobahn: ${plain(facts.appVersion)}${if (facts.safeStart) ", in safe start" else ""}")
         add("App windows: ${windows(facts.windows)}")
+        facts.helper?.let { add("Last start of the helper: ${helper(it)}") }
         add("Car now: ${ConnectionReport.now(facts.projection, facts.overWireless) ?: "not connected"}")
         if (facts.load != Load()) add("Held back now: ${facts.load.step}${if (facts.load.memoryLow) ", low memory" else ""}")
 
@@ -110,6 +114,17 @@ object ProblemReport {
     }
 
     private fun plain(text: String) = text.filter { it.isLetterOrDigit() || it in ".-+() " }
+
+    /** What the launcher printed is free text, so it stays on the page. */
+    private fun helper(failure: StartFailure): String = when (failure) {
+        is StartFailure.HelperExited -> "exit status ${failure.status}"
+        is StartFailure.TimedOut -> "not done in time"
+        StartFailure.ShizukuStopped -> "Shizuku stopped"
+        is StartFailure.Refused -> "refused, ${plain(failure.reason.replace('_', ' ').lowercase())}"
+        is StartFailure.NoAnswer -> "no answer from Shizuku"
+        is StartFailure.CouldNotRun -> "Shizuku couldn't run it"
+        StartFailure.NotConnected -> "started, but not connected"
+    }
 
     private fun windows(mode: ModeState): String = when (mode) {
         is ModeState.Lost -> "${mode.label()}, " + when (mode.reason) {

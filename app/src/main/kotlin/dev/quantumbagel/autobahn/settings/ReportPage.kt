@@ -50,6 +50,7 @@ import dev.quantumbagel.autobahn.ui.Body
 import dev.quantumbagel.autobahn.ui.PrimaryButton
 import dev.quantumbagel.autobahn.ui.SecondaryButton
 import dev.quantumbagel.autobahn.ui.appVersion
+import dev.quantumbagel.autobahn.windows.shizuku.ShizukuState
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
@@ -111,6 +112,7 @@ private suspend fun facts(context: Context, container: AppContainer): ReportFact
     return ReportFacts(
         phone = "${Build.MANUFACTURER} ${Build.MODEL}", android = "${Build.VERSION.RELEASE} (API ${Build.VERSION.SDK_INT})",
         appVersion = appVersion(context), safeStart = container.safeStart, windows = container.windows.mode.value,
+        helper = (container.windowTurnOn.shizuku.state.value as? ShizukuState.Failed)?.failure,
         projection = source.state.value, overWireless = WirelessProjection.state.value.active, failures = failures, exits = exits, connections = history.records.value,
         load = container.carLoad.value, carData = source.sensorStatus.value,
     )
