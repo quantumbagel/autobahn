@@ -251,7 +251,7 @@ class ChunkedSpeechOutput(private val engine: ChunkEngine) : SpeechOutput {
  * ([SpeechError.UNAVAILABLE]). Such an error before any speech starts the service for the same Talk, and the service
  * is used from then on, so [mode] (which the Talk surface states) says the service. That holds for the [language] it was asked
  * for: with another one the on-device recognizer is tried again. Other errors are reported as they
- * are. Called on the platform's owner thread, like the inputs it wraps.
+ * are. An error can still come after [cancel], and then starts nothing. Called on the platform's owner thread, like the inputs it wraps.
  */
 class FallbackSpeechInput(
     private val onDevice: SpeechInput,
@@ -260,6 +260,9 @@ class FallbackSpeechInput(
 ) : SpeechInput {
     private val missing = MissingLanguages()
     private var active: SpeechInput? = null
+
+    /** The utterance that is listened to. Null once it was cancelled. */
+    private var current: Any? = null
 
     private val useOnDevice: Boolean get() = language() !in missing && onDevice.mode == RecognitionMode.ON_DEVICE
 
@@ -272,6 +275,8 @@ class FallbackSpeechInput(
             return
         }
         active = onDevice
+        val mine = Any()
+        current = mine
         val asked = language()
         onDevice.start(object : SpeechInputListener {
             private var heard = false
@@ -294,6 +299,7 @@ class FallbackSpeechInput(
             override fun onError(error: SpeechError) {
                 if (error == SpeechError.UNAVAILABLE && !heard && service.mode != RecognitionMode.UNAVAILABLE) {
                     missing += asked
+                    if (current !== mine) return
                     active = service
                     service.start(listener)
                 } else {
@@ -308,6 +314,7 @@ class FallbackSpeechInput(
     }
 
     override fun cancel() {
+        current = null
         active?.cancel()
     }
 }

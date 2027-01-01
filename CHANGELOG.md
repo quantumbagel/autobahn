@@ -58,6 +58,8 @@ What's in each version, for the people who install it. The [README](README.md) t
 - Talk no longer stays on "speaking" when the phone's voice stops in the middle of a sentence.
 - When two apps have the same name and the assistant asks which one you mean, each choice shows its package name, and the
   one you tap opens.
+- Closing Talk right after you opened it can no longer leave the microphone on. That could happen where the phone's own
+  speech recognition lacks your language.
 
 ## 0.1.0-rc1 (2026-12-31)
 

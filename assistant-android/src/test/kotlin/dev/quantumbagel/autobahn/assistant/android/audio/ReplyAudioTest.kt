@@ -264,6 +264,27 @@ class ReplyAudioTest {
         assertEquals(listOf("open…", "open maps", "open naps"), heard)
     }
 
+    private object Nobody : SpeechInputListener {
+        override fun onReady() = Unit
+        override fun onSpeechBegin() = Unit
+        override fun onResult(text: String, others: List<String>) = Unit
+        override fun onNoSpeech() = Unit
+        override fun onError(error: SpeechError) = Unit
+    }
+
+    @Test
+    fun `a recognizer that fails after Talk was closed opens no other microphone`() {
+        val own = FakeSpeechInput(RecognitionMode.ON_DEVICE)
+        val service = FakeSpeechInput(RecognitionMode.RECOGNIZER_SERVICE)
+        val input = FallbackSpeechInput(own, service)
+        input.start(Nobody)
+        input.cancel()
+        own.error(SpeechError.UNAVAILABLE)
+        assertFalse("nobody would close it", service.open)
+        input.start(Nobody)
+        assertTrue("what was learned is kept", service.open)
+    }
+
     private companion object {
         const val RATE = 22_050
     }
