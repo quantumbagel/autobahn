@@ -1355,7 +1355,8 @@ class AssistantSession(
 
     private fun report(task: Task): List<String> {
         val ran = task.executions.map { it.callId }.toSet()
-        return task.executions.map { "${it.tool}: ${it.result.status.name.lowercase()} - ${it.result.message}" } +
+        // What didn't work is told as the person is told it: the message may be advice for the model.
+        return task.executions.map { "${it.tool}: ${it.result.status.name.lowercase()} - ${if (it.result.status.succeeded) it.result.message else toldBy(it) ?: it.result.message}" } +
                 task.errand.committed.filterKeys { it !in ran }.values.map { (tool, message, _) -> "$tool: committed - $message" }
     }
 

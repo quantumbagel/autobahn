@@ -320,6 +320,8 @@ private fun media(item: ResultItem): MediaItem? {
  */
 class MediaControlTool internal constructor(
     private val media: MediaCatalogPort, private val player: PlayerPort?, private val music: MusicApps,
+    /** Why Autobahn can't use apps itself, which plays what an app won't take by name. Null: it can. */
+    private val handsOff: () -> String? = { null },
 ) : Tool, LifecycleAware {
     override val name = "media_control"
     override val sayings = Sayings(Topic.MUSIC, "Play some jazz", "Next song", "What’s playing?")
@@ -336,7 +338,7 @@ class MediaControlTool internal constructor(
     /** As with a search: why an app takes no songs by name is for the model. */
     override fun told(result: ToolResult): String =
         if (result.status != ResultStatus.UNSUPPORTED || "unsupported_reason" !in result.facts) result.message
-        else "I can't play something by name in ${(result.facts[APP_NAME] as? JsonPrimitive)?.content ?: "that app"} from here."
+        else "I can't play something by name in ${(result.facts[APP_NAME] as? JsonPrimitive)?.content ?: "that app"} from here." + handsOff()?.let { " $it" }.orEmpty()
 
     override val description =
         "What plays now, and control of it: now only tells what it is, play, pause, next, previous, or queue. To play or queue something, give its name, without searching first: Autobahn takes the app they use, plays it if it's clear what is meant, and otherwise asks the person. YouTube, Netflix, Moonfin and other video apps take nothing by name: there app_action plays it. Without an app it is about whatever plays now, or for play the player that played last."

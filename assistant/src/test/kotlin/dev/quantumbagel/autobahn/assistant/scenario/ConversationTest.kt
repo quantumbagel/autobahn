@@ -271,7 +271,11 @@ class ConversationTest {
         // Where it plays nothing by name, the model goes on in the same app.
         val closed = fresh()
         closed.player.last = "com.example.bigmusic"
-        assertEquals("I can't play something by name in BigMusic from here.", closed.ask(say("ok")).reply)
+        val refused = closed.ask(say("ok"))
+        assertEquals("I can't play something by name in BigMusic from here.", refused.reply)
+        assertFalse("advice for the model isn't shown to the person: ${refused.report}", refused.report.any { "app_action" in it })
+        closed.control.off = "Allow it in Setup."
+        assertEquals("I can't play something by name in BigMusic from here. Allow it in Setup.", closed.ask(say("ok")).reply)
 
         val unclear = fresh().ask()
         assertEquals("In which app?", unclear.clarification!!.question)

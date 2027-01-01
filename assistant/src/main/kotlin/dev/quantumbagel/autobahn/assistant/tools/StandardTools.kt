@@ -230,7 +230,7 @@ object StandardTools {
         ports.apps?.let { tools += InstalledAppsTool(it) { ports.route?.app()?.label } }
         ports.media?.let {
             tools += MediaSearchTool(it)
-            tools += MediaControlTool(it, ports.player, MusicApps(ports.apps, ports.player) { dashboard?.view() })
+            tools += MediaControlTool(it, ports.player, MusicApps(ports.apps, ports.player) { dashboard?.view() }) { ports.control?.off }
         }
         ports.navigation?.let { nav ->
             val before = RoutesBefore(nav, ports.route, lock)
