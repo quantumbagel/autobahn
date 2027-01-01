@@ -2,6 +2,6 @@
 <!-- SPDX-License-Identifier: GPL-3.0-or-later -->
 <resources>
     <string name="keep_screen_title">Keep the screen on</string>
-    <string name="keep_screen_on_detail">On Home while it charges, and whenever a car display runs. It doesn\'t lock itself then.</string>
+    <string name="keep_screen_on_detail">On Home while it charges, and in the car. It doesn\'t lock itself then.</string>
     <string name="keep_screen_off_detail">When this screen turns off, your apps stop, also in the car.</string>
 </resources>

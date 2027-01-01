@@ -114,9 +114,8 @@ fun AutobahnApp(container: AppContainer) {
 
     if (route == Route.Home || car.projecting) KeepsScreenOn(carRuns = car.projecting)
     AutobahnTheme(palette) {
-        // Home is the field the windows sit on; every other screen is a page of paper.
-        val ground = if (route == Route.Home) palette.background else palette.surface
-        Box(Modifier.fillMaxSize().background(ground.toColor())) {
+        // The field that the windows sit on, and the groups of every page.
+        Box(Modifier.fillMaxSize().background(palette.background.toColor())) {
             when (val r = route) {
                 Route.Home -> if (onCompanion) {
                     PersonalTextSize(theme) {
@@ -309,5 +308,7 @@ private fun SystemBarsFollow(palette: dev.quantumbagel.autobahn.theme.Palette) {
             isAppearanceLightStatusBars = light
             isAppearanceLightNavigationBars = light
         }
+        // The page reaches to the foot of the screen, and its tone is light or dark as a whole.
+        window.isNavigationBarContrastEnforced = false
     }
 }

@@ -24,6 +24,10 @@ class PaletteTest {
             for (ground in listOf(p.background, p.surface, p.surfaceRaised)) for ((what, ink) in inks)
                 assertTrue("$what in ${p.appearance}: ${contrast(ink, ground)}", contrast(ink, ground) >= 4.5)
             assertTrue("on the accent in ${p.appearance}", contrast(p.onAccent, p.accent) >= 4.5)
+            assertTrue("on the main button in ${p.appearance}", contrast(p.onSignal, p.signal) >= 4.5)
+            assertTrue("on the button that deletes in ${p.appearance}", contrast(p.onDanger, p.danger) >= 4.5)
+            assertTrue("deleting as a word in ${p.appearance}", contrast(p.dangerInk, p.surface) >= 4.5)
+            assertTrue("what can't be pressed yet in ${p.appearance}", contrast(p.onSurfaceMuted, p.sunk) >= 4.5)
             assertTrue("the edge of a control in ${p.appearance}", contrast(p.control, p.surface) >= 3)
         }
     }

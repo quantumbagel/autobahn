@@ -4,18 +4,21 @@ package dev.quantumbagel.autobahn.settings
 import android.content.Context
 import android.content.pm.PackageManager
 import androidx.annotation.StringRes
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.selection.selectableGroup
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Text
+import androidx.compose.foundation.shape.CornerSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -27,6 +30,8 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
@@ -52,9 +57,11 @@ import dev.quantumbagel.autobahn.onboarding.openAppInfo
 import dev.quantumbagel.autobahn.prefs.SettingsPage
 import dev.quantumbagel.autobahn.render.NamedAppFace
 import dev.quantumbagel.autobahn.theme.Dash
+import dev.quantumbagel.autobahn.theme.LocalPalette
+import dev.quantumbagel.autobahn.theme.toColor
 import dev.quantumbagel.autobahn.ui.Body
+import dev.quantumbagel.autobahn.ui.Field
 import dev.quantumbagel.autobahn.ui.IconAction
-import dev.quantumbagel.autobahn.ui.ListRow
 import dev.quantumbagel.autobahn.ui.Page
 import dev.quantumbagel.autobahn.ui.PlainPage
 import dev.quantumbagel.autobahn.ui.SectionTitle
@@ -145,18 +152,13 @@ internal fun AppsPage(
     val found = remember(apps, query) { if (query.isEmpty()) apps else apps?.filter { it.matches(query) } }
     PlainPage(title, onBack) {
         LazyColumn(
-            Modifier.fillMaxWidth(), list, contentPadding = PaddingValues(horizontal = Dash.space6, vertical = Dash.space2),
-            verticalArrangement = Arrangement.spacedBy(Dash.space2),
+            Modifier.fillMaxWidth(), list, contentPadding = PaddingValues(horizontal = Dash.space4, vertical = Dash.space2),
         ) {
-            if (query.isEmpty()) item("notifications") { NotificationSettings(container) }
+            if (query.isEmpty()) item("notifications") { Box(Modifier.padding(bottom = Dash.space3)) { NotificationSettings(container) } }
             item("find") {
-                OutlinedTextField(
-                    value = search, onValueChange = { search = it.take(128) }, singleLine = true,
-                    label = { Text(stringResource(R.string.apps_find)) },
-                    trailingIcon = {
-                        if (search.isNotEmpty()) IconAction(R.drawable.ic_close, stringResource(R.string.apps_find_clear)) { search = "" }
-                    },
-                    modifier = Modifier.fillMaxWidth(),
+                Field(
+                    search, { search = it.take(128) }, stringResource(R.string.apps_find), Modifier.fillMaxWidth().padding(bottom = Dash.space3),
+                    trailing = { if (search.isNotEmpty()) IconAction(R.drawable.ic_close, stringResource(R.string.apps_find_clear)) { search = "" } },
                 )
             }
             when {
@@ -170,7 +172,7 @@ internal fun AppsPage(
                     }
                     for (group in listOf(R.string.apps_yours, R.string.apps_left_out, R.string.apps_others)) {
                         val those = groups[group] ?: continue
-                        if (groups.size > 1) item(group) { SectionTitle(stringResource(group)) }
+                        if (groups.size > 1) item(group) { Box(Modifier.padding(bottom = Dash.space2)) { SectionTitle(stringResource(group)) } }
                         appRows(those, choices, container, onApp)
                     }
                 }
@@ -179,16 +181,25 @@ internal fun AppsPage(
     }
 }
 
+private val SQUARE = CornerSize(0.dp)
+
 private fun LazyListScope.appRows(apps: List<ListedApp>, choices: AppChoices, container: AppContainer, onApp: (String) -> Unit) =
-    items(apps, key = { it.packageName }) { app ->
+    itemsIndexed(apps, key = { _, it -> it.packageName }) { i, app ->
         val chosen = summary(app.packageName, choices).map { stringResource(it) }.joinToString(" · ")
-        ListRow(
-            title = app.label,
-            detail = listOfNotNull(chosen.ifEmpty { null }, app.packageName.takeIf { app.duplicate }).joinToString("\n").ifEmpty { null },
-            leading = { NamedAppFace(app.packageName, app.label, container.images, 36.dp) },
-            onClick = { onApp(app.packageName) },
-            trailing = { OpensPage() },
-        )
+        // One group, made of the rows that are in sight.
+        val shape = if (apps.size == 1) Dash.group else when (i) {
+            0 -> Dash.group.copy(bottomStart = SQUARE, bottomEnd = SQUARE)
+            apps.lastIndex -> Dash.group.copy(topStart = SQUARE, topEnd = SQUARE)
+            else -> RectangleShape
+        }
+        val line = LocalPalette.current.surfaceRaised.toColor()
+        Column(Modifier.clip(shape).background(LocalPalette.current.surface.toColor())) {
+            if (i > 0) Box(Modifier.padding(start = Dash.space4 + 36.dp + Dash.space3).fillMaxWidth().height(1.dp).background(line))
+            SettingRow(
+                app.label, detail = listOfNotNull(chosen.ifEmpty { null }, app.packageName.takeIf { app.duplicate }).joinToString("\n").ifEmpty { null },
+                leading = { NamedAppFace(app.packageName, app.label, container.images, 36.dp) },
+            ) { onApp(app.packageName) }
+        }
     }
 
 /** Only what differs from the default, in the order of the app's page. */
@@ -227,7 +238,7 @@ private fun NotificationSettings(container: AppContainer) {
             SettingsGroup {
                 SettingRow(
                     stringResource(R.string.notifications_show), detail = stringResource(BannerAccess.ASKS),
-                    action = stringResource(if (granted) R.string.notifications_turn_on else R.string.setup_do_allow),
+                    action = stringResource(if (granted) R.string.notifications_turn_on else R.string.setup_do_allow), next = true,
                 ) {
                     unavailable = !access.allow()
                     look()

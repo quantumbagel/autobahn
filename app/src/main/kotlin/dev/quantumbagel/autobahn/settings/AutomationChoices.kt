@@ -117,7 +117,7 @@ enum class ActionChoice(val command: String, @param:StringRes val title: Int, @p
 }
 
 /** A starting point: everything filled in but what only the person knows. */
-class RuleTemplate(@param:StringRes val title: Int, @param:DrawableRes val icon: Int, val draft: RuleDraft)
+class RuleTemplate(@param:StringRes val title: Int, @param:DrawableRes val icon: Int, @param:DrawableRes val does: Int, val draft: RuleDraft)
 
 object AutomationChoices {
     /** A rule's state in a word. */
@@ -152,7 +152,7 @@ object AutomationChoices {
     )
 
     private fun template(@StringRes title: Int, choice: TriggerChoice, action: ActionChoice, trigger: Trigger = choice.start()) =
-        RuleTemplate(title, choice.icon, RuleDraft(trigger = trigger, actions = listOf(action.start())))
+        RuleTemplate(title, choice.icon, action.icon, RuleDraft(trigger = trigger, actions = listOf(action.start())))
 
     /** Readings with a level. One no car can send is not offered. */
     fun levels(registry: SignalRegistry): List<SignalDescriptor> =

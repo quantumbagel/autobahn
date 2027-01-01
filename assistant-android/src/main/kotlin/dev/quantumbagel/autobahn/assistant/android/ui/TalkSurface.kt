@@ -19,7 +19,6 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
@@ -39,7 +38,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalConfiguration
@@ -535,8 +533,9 @@ private fun latestExchange(s: TalkUiState): Exchange {
 // ------------------------------------------------------------------------------------------------- what the microphone does
 
 /**
- * One line: the words so far while somebody speaks, how a waiting question can be answered, or a word for what goes on, with bars while the microphone
- * is open. The words are slanted for as long as they can still change. [onPress] closes or opens the microphone, for the knob.
+ * One line: the words so far while somebody speaks, how a waiting question can be answered, or a word for what goes on, with the road line under it while
+ * the microphone is open. That goes on with each word that is heard and stands still between them: there is no level signal, and it must not claim one.
+ * The words are slanted for as long as they can still change. [onPress] closes or opens the microphone, for the knob.
  */
 @Composable
 private fun StateLine(state: TalkUiState, car: Boolean, modifier: Modifier = Modifier, onPress: (() -> Unit)? = null) {
@@ -555,7 +554,7 @@ private fun StateLine(state: TalkUiState, car: Boolean, modifier: Modifier = Mod
     val text = if (words != null) stringResource(R.string.assistant_hearing, words) else stringResource(hint ?: stateWord(state) ?: R.string.assistant_talk_idle)
     val said = words?.let { stringResource(R.string.assistant_hearing_described, it) }
     val pressed = stringResource(if (live) stopListeningLabel(state) else R.string.assistant_answer_by_voice)
-    Row(
+    Column(
         modifier
             // The ring goes clear of the letters.
             .then(
@@ -565,40 +564,21 @@ private fun StateLine(state: TalkUiState, car: Boolean, modifier: Modifier = Mod
             // Never said into an open microphone.
             .semantics(mergeDescendants = true) { if (!capturing(state.mic)) liveRegion = LiveRegionMode.Polite }
             .padding(vertical = 4.dp),
-        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp),
+        verticalArrangement = Arrangement.spacedBy(if (car) 12.dp else 8.dp),
     ) {
-        if (live) LevelBars(state.mic, c.primary, if (car) 24.dp else 18.dp)
-        else if (state.mic == MicState.MUTED_BY_POLICY) Icon(painterResource(R.drawable.assistant_ic_mic_off), null, Modifier.size(24.dp), c.onSurfaceVariant)
-        val quiet = hint != null && words == null
-        Text(
-            text, Modifier.semantics { if (said != null) contentDescription = said },
-            style = (if (car && !quiet) type.titleLarge else if (car) type.bodyLarge else if (quiet) type.bodyMedium else type.bodyLarge)
-                .copy(fontStyle = if (words != null && !state.settled) FontStyle.Italic else null),
-            color = if (quiet || words != null && !state.settled) c.onSurfaceVariant else c.onSurface,
-        )
-    }
-}
-
-/**
- * Three bars while the microphone is open: low while it waits, tall once it hears speech. They stand still, because the
- * state has no level signal and moving bars would claim one.
- */
-@Composable
-private fun LevelBars(mic: MicState, color: Color, height: Dp) {
-    val pattern = if (mic == MicState.HEARING_SPEECH) HEARING else WAITING
-    Row(
-        Modifier.height(height).clearAndSetSemantics {},
-        horizontalArrangement = Arrangement.spacedBy(4.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        pattern.forEach { f ->
-            Box(Modifier.width(4.dp).height(height * f).clip(CircleShape).background(color))
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            if (state.mic == MicState.MUTED_BY_POLICY) Icon(painterResource(R.drawable.assistant_ic_mic_off), null, Modifier.size(24.dp), c.onSurfaceVariant)
+            val quiet = hint != null && words == null
+            Text(
+                text, Modifier.semantics { if (said != null) contentDescription = said },
+                style = (if (car && !quiet) type.titleLarge else if (car) type.bodyLarge else if (quiet) type.bodyMedium else type.bodyLarge)
+                    .copy(fontStyle = if (words != null && !state.settled) FontStyle.Italic else null),
+                color = if (quiet || words != null && !state.settled) c.onSurfaceVariant else c.onSurface,
+            )
         }
+        if (live) RoadLine(heardSoFar(words, state.settled), Modifier.clearAndSetSemantics {})
     }
 }
-
-private val WAITING = floatArrayOf(0.3f, 0.45f, 0.3f)
-private val HEARING = floatArrayOf(0.6f, 1f, 0.6f)
 
 /**
  * The one row at the foot of the phone's page: a text field with Send in it once something is typed, and Stop while there is something to stop. Only
@@ -627,7 +607,7 @@ private fun TalkField(state: TalkUiState, onIntent: (TalkIntent) -> Unit, draft:
             Modifier.weight(1f).heightIn(min = PHONE_TARGET).clip(RoundedCornerShape(CONTROL_CORNER)).background(c.surfaceVariant).padding(start = 16.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            if (!typed) StateLine(state, car = false, Modifier.weight(1f))
+            if (!typed) StateLine(state, car = false, Modifier.weight(1f).padding(end = 16.dp))
             else {
                 val working = stateWord(state) ?: noticeText(TalkNotice.NOTHING_HEARD).takeIf { heardNothing(state) }
                 BasicTextField(

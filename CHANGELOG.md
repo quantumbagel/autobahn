@@ -6,6 +6,12 @@ What's in each version, for the people who install it. The [README](README.md) t
 
 ## Unreleased
 
+- Autobahn has its own look now. The letters come from road signs, the green is the one from the logo, and each screen
+  has one clear button for what comes next.
+- A road line shows how things are going: from your phone to your car while it connects, through the steps of a setup,
+  from what starts an automation to what it does, and word by word while you talk.
+- Settings start with your car and say what each page is set to. Setup shows how much is done.
+- In Display you see what you choose: a small picture of each theme, text size and button position.
 - Tap the line between two windows, and you can move them around: take one and drop it on any side of another, or on the
   edge to put it away. The page with all the sizes is gone. Drag the line for those.
 - An app you put away stays in its set now, and the line at the edge brings back the one from this set, where it was.

@@ -11,9 +11,6 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.MutableState
@@ -224,17 +221,14 @@ private fun KnownCarRows(cars: List<KnownCar>, onConnect: (KnownCar) -> Unit, on
         )
     }
     val car = asked ?: return
-    AlertDialog(
-        onDismissRequest = { asked = null },
-        title = { Text(stringResource(R.string.known_car_forget_title, nameOf(car.name))) },
-        text = { Text(stringResource(R.string.known_car_forget_body)) },
-        confirmButton = {
-            TextButton(onClick = {
-                asked = null
-                onForget?.invoke(car)
-            }) { Text(stringResource(R.string.known_car_forget_confirm)) }
+    Question(
+        stringResource(R.string.known_car_forget_title, nameOf(car.name)), stringResource(R.string.known_car_forget_body),
+        confirm = stringResource(R.string.known_car_forget_confirm), dismiss = stringResource(R.string.action_cancel),
+        onConfirm = {
+            asked = null
+            onForget?.invoke(car)
         },
-        dismissButton = { TextButton(onClick = { asked = null }) { Text(stringResource(R.string.action_cancel)) } },
+        onDismiss = { asked = null }, deletes = true,
     )
 }
 
@@ -281,13 +275,15 @@ private fun WirelessStart(
         return
     }
     var open by rememberSaveable { mutableStateOf(false) }
-    FoldRow(
-        stringResource(R.string.car_wireless_more), open, { open = it },
-        detail = stringResource(R.string.car_wireless_more_detail),
-    )
-    if (open) Folded {
-        KnownCarRows(cars, onConnect = { onBegin(WirelessPicker.Known(it)) }, onForget = onForget)
-        another(R.string.car_wireless_another)
+    Paper {
+        FoldRow(
+            stringResource(R.string.car_wireless_more), open, { open = it },
+            detail = stringResource(R.string.car_wireless_more_detail),
+        )
+        if (open) Folded {
+            KnownCarRows(cars, onConnect = { onBegin(WirelessPicker.Known(it)) }, onForget = onForget)
+            another(R.string.car_wireless_another)
+        }
     }
 }
 

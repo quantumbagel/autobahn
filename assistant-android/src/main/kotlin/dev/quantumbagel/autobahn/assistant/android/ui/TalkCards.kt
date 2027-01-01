@@ -413,7 +413,7 @@ internal fun Question(state: TalkUiState, c: ConfirmationUi, onIntent: (TalkInte
                         typed = it
                     },
                     Modifier.fillMaxWidth().focusRequester(focus),
-                    label = { Text(stringResource(R.string.assistant_draft_text)) }, textStyle = type.bodyLarge,
+                    label = { Text(stringResource(R.string.assistant_draft_text)) }, textStyle = type.bodyLarge, shape = RoundedCornerShape(CONTROL_CORNER),
                 )
             }
             confirmNote(c.kind)?.let { Caption(stringResource(it), car) }

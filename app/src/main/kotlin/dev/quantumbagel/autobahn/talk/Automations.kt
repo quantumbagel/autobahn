@@ -1,9 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package dev.quantumbagel.autobahn.talk
 
-import java.util.Locale
-import dev.quantumbagel.autobahn.vehicle.signals.Units
-import dev.quantumbagel.autobahn.vehicle.signals.UnitSystem
 import dev.quantumbagel.autobahn.vehicle.automation.ActionExecutor
 import dev.quantumbagel.autobahn.vehicle.automation.ApprovalState
 import dev.quantumbagel.autobahn.vehicle.automation.AutomationEngine
@@ -25,8 +22,11 @@ import dev.quantumbagel.autobahn.vehicle.automation.keepAside
 import dev.quantumbagel.autobahn.vehicle.automation.replace
 import dev.quantumbagel.autobahn.vehicle.automation.sentence
 import dev.quantumbagel.autobahn.vehicle.signals.SignalRegistry
+import dev.quantumbagel.autobahn.vehicle.signals.UnitSystem
+import dev.quantumbagel.autobahn.vehicle.signals.Units
 import java.io.IOException
 import java.nio.file.Path
+import java.util.Locale
 
 /** The automations file could not be used at start. [keptAside]: moved to `rules.json.unreadable…`, never deleted. */
 data class RuleFileProblem(val detail: String, val keptAside: Boolean)
@@ -91,6 +91,7 @@ data class RuleRow(
     val name: String,
     val state: ApprovalState,
     val preview: RulePreview,
+    val rule: AutomationRule,
     /** What it waits for now, a sentence each. Not its state, which is [state], nor its [lastRun]. */
     val now: List<String>,
     /** Null: it has never fired. */
@@ -178,6 +179,7 @@ class AutomationsModel(
                 name = preview.name,
                 state = preview.state,
                 preview = preview,
+                rule = rule,
                 now = explanation?.let { waitingFor(rule, it) }.orEmpty().map(units::say),
                 lastRun = last?.let { PastRun(it.wallMs, units.say(it.sentence)) },
                 trouble = preview.problems.firstOrNull() ?: last?.takeIf {

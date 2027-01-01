@@ -6,8 +6,6 @@ import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.annotation.StringRes
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
@@ -16,12 +14,10 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.foundation.text.input.TextObfuscationMode
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedSecureTextField
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.collectAsState
@@ -170,134 +166,117 @@ fun CertificateSetup(container: AppContainer, refused: Boolean = false, onStored
     val replacing = status !is IdentityStatus.None
     val ready = status is IdentityStatus.Ready
     val open = opened ?: (busy || refused || !ready)
-    CertificateRow(status, open) {
-        opened = it
-        // What was typed or chosen does not wait out of sight.
-        if (!it && !busy) cancelImport()
-    }
-    note?.let { CertificateNoteLine(it) }
-    if (open) Folded {
-        if (importing && !busy) BackHandler { cancelImport() }
-        if (!ready) Body(stringResource(R.string.car_certificate_lead))
-        if ((status as? IdentityStatus.Ready)?.metadata?.madeHere == true) Note(stringResource(R.string.certificate_own_ready))
-        if (busy) {
-            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.heightIn(min = Dash.TARGET)) {
-                CircularProgressIndicator(Modifier.size(24.dp), strokeWidth = 2.dp)
-                Note(stringResource(working), Modifier.padding(start = Dash.space3))
-            }
-        } else if (!importing) {
-            val label = stringResource(if (ready) R.string.certificate_import_another else R.string.certificate_import)
-            val start = {
-                importing = true
-                note = null
-            }
-            val tagged = Modifier.fillMaxWidth().testTag(SetupTags.CERTIFICATE_IMPORT)
-            // A certificate that works needs no main action here.
-            if (!ready || refused) PrimaryButton(label, start, tagged, icon = R.drawable.ic_key)
-            else SecondaryButton(label, start, tagged, icon = R.drawable.ic_key)
-            SecondaryButton(
-                stringResource(R.string.certificate_own_create), { confirmCreate = true },
-                Modifier.fillMaxWidth().testTag(SetupTags.CERTIFICATE_CREATE),
-            )
-            Note(stringResource(R.string.certificate_own_limits))
-        } else {
-            ImportChoices(
-                way = way,
-                pkcs12Chosen = pkcs12 != null,
-                certsChosen = certs != null,
-                keyChosen = key != null,
-                replacing = replacing,
-                passphrase = passphrase,
-                onPkcs12 = {
-                    way = ImportWay.PKCS12
-                    certs = null
-                    key = null
-                    pickPkcs12.launch(arrayOf("application/x-pkcs12", "application/octet-stream", "*/*"))
-                },
-                onPem = {
-                    way = ImportWay.PEM
-                    pkcs12 = null
-                    passphrase.wipe()
-                },
-                onPickCerts = { pickCerts.launch(arrayOf("application/x-pem-file", "text/plain", "*/*")) },
-                onPickKey = { pickKey.launch(arrayOf("application/x-pem-file", "text/plain", "*/*")) },
-                onImport = {
-                    when (way) {
-                        ImportWay.PKCS12 -> {
-                            val uri = pkcs12
-                            if (uri != null) {
-                                val pass = passphrase.toCharArray()
-                                passphrase.wipe()
-                                run(wipe = { pass.fill('\u0000') }) { IdentityDocuments.pkcs12(resolver, uri, pass) }
-                            }
-                        }
-
-                        ImportWay.PEM -> {
-                            val c = certs
-                            val k = key
-                            if (c != null && k != null) run { IdentityDocuments.pem(resolver, c, k) }
-                        }
-
-                        null -> Unit
-                    }
-                },
-                onCancel = ::cancelImport,
-            )
+    Paper {
+        CertificateRow(status, open) {
+            opened = it
+            // What was typed or chosen does not wait out of sight.
+            if (!it && !busy) cancelImport()
         }
-        Note(stringResource(R.string.certificate_kept))
-
-        if (replacing && !busy) {
-            TextButton(
-                onClick = { confirmRemove = true },
-                modifier = Modifier.heightIn(min = Dash.TARGET),
-            ) {
-                Text(
-                    stringResource(R.string.car_identity_remove),
-                    color = LocalPalette.current.onSurfaceMuted.toColor()
+        note?.let { CertificateNoteLine(it) }
+        if (open) Folded {
+            if (importing && !busy) BackHandler { cancelImport() }
+            if (!ready) Body(stringResource(R.string.car_certificate_lead))
+            if ((status as? IdentityStatus.Ready)?.metadata?.madeHere == true) Note(stringResource(R.string.certificate_own_ready))
+            if (busy) {
+                Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.heightIn(min = Dash.TARGET)) {
+                    CircularProgressIndicator(Modifier.size(24.dp), strokeWidth = 2.dp)
+                    Note(stringResource(working), Modifier.padding(start = Dash.space3))
+                }
+            } else if (!importing) {
+                val label = stringResource(if (ready) R.string.certificate_import_another else R.string.certificate_import)
+                val start = {
+                    importing = true
+                    note = null
+                }
+                val tagged = Modifier.fillMaxWidth().testTag(SetupTags.CERTIFICATE_IMPORT)
+                // A certificate that works needs no main action here.
+                if (!ready || refused) PrimaryButton(label, start, tagged, icon = R.drawable.ic_key)
+                else SecondaryButton(label, start, tagged, icon = R.drawable.ic_key)
+                SecondaryButton(
+                    stringResource(R.string.certificate_own_create), { confirmCreate = true },
+                    Modifier.fillMaxWidth().testTag(SetupTags.CERTIFICATE_CREATE),
                 )
+                Note(stringResource(R.string.certificate_own_limits))
+            } else {
+                ImportChoices(
+                    way = way,
+                    pkcs12Chosen = pkcs12 != null,
+                    certsChosen = certs != null,
+                    keyChosen = key != null,
+                    replacing = replacing,
+                    passphrase = passphrase,
+                    onPkcs12 = {
+                        way = ImportWay.PKCS12
+                        certs = null
+                        key = null
+                        pickPkcs12.launch(arrayOf("application/x-pkcs12", "application/octet-stream", "*/*"))
+                    },
+                    onPem = {
+                        way = ImportWay.PEM
+                        pkcs12 = null
+                        passphrase.wipe()
+                    },
+                    onPickCerts = { pickCerts.launch(arrayOf("application/x-pem-file", "text/plain", "*/*")) },
+                    onPickKey = { pickKey.launch(arrayOf("application/x-pem-file", "text/plain", "*/*")) },
+                    onImport = {
+                        when (way) {
+                            ImportWay.PKCS12 -> {
+                                val uri = pkcs12
+                                if (uri != null) {
+                                    val pass = passphrase.toCharArray()
+                                    passphrase.wipe()
+                                    run(wipe = { pass.fill('\u0000') }) { IdentityDocuments.pkcs12(resolver, uri, pass) }
+                                }
+                            }
+
+                            ImportWay.PEM -> {
+                                val c = certs
+                                val k = key
+                                if (c != null && k != null) run { IdentityDocuments.pem(resolver, c, k) }
+                            }
+
+                            null -> Unit
+                        }
+                    },
+                    onCancel = ::cancelImport,
+                )
+            }
+            Note(stringResource(R.string.certificate_kept))
+
+            if (replacing && !busy) {
+                SecondaryButton(stringResource(R.string.car_identity_remove), { confirmRemove = true }, Modifier.fillMaxWidth())
             }
         }
     }
     if (confirmCreate) {
-        AlertDialog(
-            onDismissRequest = { confirmCreate = false },
-            title = { Text(stringResource(R.string.certificate_own_title)) },
-            text = {
-                Column(verticalArrangement = Arrangement.spacedBy(Dash.space3)) {
-                    Text(stringResource(R.string.certificate_own_warning))
-                    CertificateWords.replacedByOwn(status)?.let {
-                        Text(stringResource(it), color = LocalPalette.current.warning.toColor())
-                    }
-                }
+        Question(
+            stringResource(R.string.certificate_own_title),
+            confirm = stringResource(if (replacing) R.string.certificate_own_replace else R.string.certificate_own_confirm),
+            dismiss = stringResource(R.string.action_cancel),
+            onConfirm = {
+                confirmCreate = false
+                create()
             },
-            confirmButton = {
-                TextButton(onClick = {
-                    confirmCreate = false
-                    create()
-                }) { Text(stringResource(if (replacing) R.string.certificate_own_replace else R.string.certificate_own_confirm)) }
-            },
-            dismissButton = {
-                TextButton(onClick = { confirmCreate = false }) { Text(stringResource(R.string.action_cancel)) }
-            },
-        )
+            onDismiss = { confirmCreate = false },
+        ) {
+            QuestionText(stringResource(R.string.certificate_own_warning))
+            CertificateWords.replacedByOwn(status)?.let {
+                Text(stringResource(it), style = MaterialTheme.typography.bodyMedium, color = LocalPalette.current.warning.toColor())
+            }
+        }
     }
     if (confirmRemove) {
-        AlertDialog(
-            onDismissRequest = { confirmRemove = false },
-            title = { Text(stringResource(R.string.car_identity_remove_title)) },
-            text = { Text(stringResource(R.string.car_identity_remove_body)) },
-            confirmButton = {
-                TextButton(onClick = {
-                    confirmRemove = false
-                    scope.launch {
-                        val r = withContext(Dispatchers.IO) { v.remove() }
-                        note = CertificateWords.removed(r)
-                    }
-                }) { Text(stringResource(R.string.car_identity_remove_confirm)) }
+        Question(
+            stringResource(R.string.car_identity_remove_title), stringResource(R.string.car_identity_remove_body),
+            confirm = stringResource(R.string.car_identity_remove_confirm), dismiss = stringResource(R.string.action_cancel),
+            onConfirm = {
+                confirmRemove = false
+                scope.launch {
+                    val r = withContext(Dispatchers.IO) { v.remove() }
+                    note = CertificateWords.removed(r)
+                }
             },
-            dismissButton = {
-                TextButton(onClick = { confirmRemove = false }) { Text(stringResource(R.string.action_cancel)) }
-            },
+            onDismiss = { confirmRemove = false }, deletes = true,
         )
     }
 }
@@ -355,9 +334,7 @@ private fun ImportChoices(
         if (certsChosen && keyChosen) PrimaryButton(action, onImport, Modifier.fillMaxWidth())
     }
     if (replacing) Note(stringResource(R.string.certificate_replace_note))
-    TextButton(onClick = onCancel, modifier = Modifier.heightIn(min = Dash.TARGET)) {
-        Text(stringResource(R.string.action_cancel))
-    }
+    SecondaryButton(stringResource(R.string.action_cancel), onCancel, Modifier.fillMaxWidth())
 }
 
 /** One of the two files a PEM import needs. */
@@ -380,7 +357,7 @@ private fun CertificateRow(status: IdentityStatus, open: Boolean, onOpen: (Boole
     val until = CertificateWords.validUntil(status)?.let { stringResource(R.string.certificate_valid_until, it) }
     FoldRow(stringResource(R.string.car_identity_title), open, onOpen, detail = until, icon = R.drawable.ic_key, state = {
         Text(
-            stringResource(line.state), style = MaterialTheme.typography.labelLarge,
+            stringResource(line.state), style = if (calm) MaterialTheme.typography.bodyMedium else MaterialTheme.typography.titleSmall,
             color = (if (calm) palette.onSurfaceMuted else palette.warning).toColor(),
         )
     })
@@ -388,7 +365,7 @@ private fun CertificateRow(status: IdentityStatus, open: Boolean, onOpen: (Boole
     val plural = line.detailPlural
     val warning = if (plural != null && line.count > 0) pluralStringResource(plural, line.count, line.count)
     else line.detail?.let { stringResource(it) }
-    warning?.let { Body(it) }
+    warning?.let { Body(it, Modifier.padding(horizontal = Dash.space4, vertical = Dash.space2)) }
 }
 
 @Composable
@@ -398,6 +375,6 @@ private fun CertificateNoteLine(note: CertificateNote) {
         stringResource(note.text),
         style = MaterialTheme.typography.bodyLarge,
         color = (if (note.ok) palette.onSurface else palette.warning).toColor(),
-        modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+        modifier = Modifier.padding(horizontal = Dash.space4, vertical = Dash.space2).semantics { liveRegion = LiveRegionMode.Polite },
     )
 }

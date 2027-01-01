@@ -4,11 +4,11 @@
 <resources>
     <string name="assistant_setup_intro">Say or write what you want. An AI provider on the internet works out what you mean, and gets what a request needs, such as a message or an app\'s screen.</string>
     <!-- The three steps the first time -->
-    <string name="assistant_setup_step_provider">1. Choose your AI provider</string>
+    <string name="assistant_setup_step_provider">Choose your AI provider</string>
     <!-- By the live benchmark. Gemini has only had a part of it. -->
     <string name="assistant_setup_not_sure">Not sure? Claude got more right than OpenAI in our tests. Gemini is free to try, but we’ve tested it less.</string>
-    <string name="assistant_setup_step_key">2. Get a key</string>
-    <string name="assistant_setup_step_paste">3. Paste the key here</string>
+    <string name="assistant_setup_step_key">Get a key</string>
+    <string name="assistant_setup_step_paste">Paste the key here</string>
     <string name="assistant_setup_who">AI provider</string>
     <string name="assistant_setup_key">API key</string>
     <string name="assistant_setup_key_detail">A key is a long password that lets Autobahn use the provider for you. You make it once, on their website. Don’t show it to anybody.</string>

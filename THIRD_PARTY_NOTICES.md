@@ -78,19 +78,23 @@ redistributed here.
 
 ## Fonts and other assets
 
-**We bundle no fonts, pictures or sounds of others.** Text uses the system's typefaces.
+**One font is somebody else's: Overpass** (`app/src/main/res/font/overpass.ttf`), version 4.000, © 2021 The Overpass
+Project Authors, under the [SIL Open Font License 1.1](app/src/main/assets/licenses/Overpass-OFL.txt). It reserves no font
+name. We took the variable font from [Google Fonts](https://github.com/google/fonts/tree/main/ofl/overpass) and made it
+smaller: Latin letters only, weights 400 to 700, no hinting. We also moved its line so that capitals stand in the middle
+of a button. Every other script uses Android's own font. We bundle no pictures or sounds of others.
 
-This was checked 2026-12-19 by listing every tracked
-resource directory: `app/src/main/res`, `app/src/debug/res`, `assistant-android/src/main/res`, `car/src/main/res`,
-`car/src/debug/res`, `windows/src/main/res` and `probe/src/main/res`. They hold only XML: vector drawables (the icons and the
-launcher icon), string and theme values, and backup and accessory rules. There is no `font`, `raw` or bitmap
-resource directory (the only `mipmap` directory is `mipmap-anydpi`, an XML adaptive icon), and no `.ttf`, `.otf`, `.webp`,
-`.mp3` or `.ogg` file is tracked. `app/src/main/assets` has the license texts and nothing else.
+The other resources were checked 2026-12-19 by listing every tracked resource directory: `app/src/main/res`,
+`app/src/debug/res`, `assistant-android/src/main/res`, `car/src/main/res`, `car/src/debug/res`, `windows/src/main/res` and
+`probe/src/main/res`. They hold only XML: vector drawables (the icons, the wordmark and the launcher icon), string and theme
+values, and backup and accessory rules. There is no `raw` or bitmap resource directory (the only `mipmap` directory is
+`mipmap-anydpi`, an XML adaptive icon), and no `.webp`, `.mp3` or `.ogg` file is tracked. `app/src/main/assets` has the
+license texts and nothing else.
 
 The release APK was listed 2026-12-30. What isn't ours in it comes with the libraries above: 16 small PNGs of AndroidX Core
 for notifications, the native library, and Kotlin's own metadata.
 
-The only tracked binary is `gradle/wrapper/gradle-wrapper.jar`. The three AIDL files in `:windows` are Autobahn's own source.
+The only tracked binaries are that font and `gradle/wrapper/gradle-wrapper.jar`. The three AIDL files in `:windows` are Autobahn's own source.
 
 - The icons are vector drawables made for Autobahn.
 - Test fixtures (screen documents, signal timelines, the assistant's corpus) are synthetic and written for Autobahn.

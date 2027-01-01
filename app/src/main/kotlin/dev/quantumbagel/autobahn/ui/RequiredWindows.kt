@@ -12,6 +12,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -54,15 +55,15 @@ internal fun RequiredWindows(container: AppContainer, mode: ModeState, car: CarS
     val context = LocalContext.current
     val prefs by container.prefs.state.collectAsState()
     val again = startsAgain(mode, prefs)
-    Surface(Modifier.fillMaxSize()) {
+    CompositionLocalProvider(LocalOnPaper provides false) { Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
         Column(Modifier.safeDrawingPadding(), horizontalAlignment = Alignment.CenterHorizontally) {
             val width = Modifier.widthIn(max = 640.dp).fillMaxWidth()
             Text(
                 stringResource(if (again) R.string.windows_required_again else R.string.windows_required_title),
                 style = MaterialTheme.typography.headlineSmall,
-                modifier = width.padding(horizontal = 24.dp, vertical = 12.dp).semantics { heading() },
+                modifier = width.padding(horizontal = 20.dp, vertical = 12.dp).semantics { heading() },
             )
-            if (again) Body(stringResource(R.string.windows_required_again_detail), width.padding(horizontal = 24.dp))
+            if (again) Body(stringResource(R.string.windows_required_again_detail), width.padding(horizontal = 20.dp))
             val turnOn = container.windowTurnOn
             val starting by turnOn.startingItself.collectAsState()
             LifecycleResumeEffect(turnOn) {
@@ -99,5 +100,5 @@ internal fun RequiredWindows(container: AppContainer, mode: ModeState, car: CarS
                 if (missing) Body(stringResource(R.string.home_app_none))
             }
         }
-    }
+    } }
 }

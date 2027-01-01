@@ -9,9 +9,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -39,6 +37,9 @@ import dev.quantumbagel.autobahn.theme.Dash
 import dev.quantumbagel.autobahn.theme.LocalPalette
 import dev.quantumbagel.autobahn.theme.toColor
 import dev.quantumbagel.autobahn.ui.Body
+import dev.quantumbagel.autobahn.ui.FromTo
+import dev.quantumbagel.autobahn.ui.PrimaryButton
+import dev.quantumbagel.autobahn.ui.Question
 import dev.quantumbagel.autobahn.ui.SecondaryButton
 import dev.quantumbagel.autobahn.ui.SectionTitle
 import dev.quantumbagel.autobahn.vehicle.automation.ApprovalState
@@ -98,17 +99,16 @@ fun AutomationsPage(container: AppContainer, onOpenEditor: () -> Unit) {
     }
     val examples: @Composable ColumnScope.() -> Unit = {
         AutomationChoices.templates.forEach { t ->
-            SettingRow(stringResource(t.title), icon = t.icon, enabled = !ui.loading) { ask(AutomationIntent.New(t.draft)) }
+            SettingRow(stringResource(t.title), enabled = !ui.loading, leading = { FromTo(t.icon, t.does) }) { ask(AutomationIntent.New(t.draft)) }
         }
     }
-    SettingsGroup {
-        SettingRow(stringResource(R.string.automation_new), icon = R.drawable.ic_add, enabled = !ui.loading) { ask(AutomationIntent.New()) }
-        if (ui.rules.isNotEmpty()) FoldRow(stringResource(R.string.automation_examples), icon = R.drawable.ic_bolt, content = examples)
-    }
+    PrimaryButton(
+        stringResource(R.string.automation_new), { ask(AutomationIntent.New()) }, Modifier.fillMaxWidth(), enabled = !ui.loading, icon = R.drawable.ic_add,
+    )
     if (ui.loading) Note(stringResource(R.string.automations_loading))
     else if (ui.rules.isEmpty()) {
         SectionTitle(stringResource(R.string.automation_examples))
-        SettingsGroup(content = examples)
+        SettingsGroup(inset = FROM_TO_ROWS, content = examples)
     }
     val (toReview, reviewed) = ui.rules.sortedBy { it.name.lowercase() }.partition { it.state == ApprovalState.UNAPPROVED }
     val item: @Composable (RuleRow) -> Unit = { row ->
@@ -132,6 +132,7 @@ fun AutomationsPage(container: AppContainer, onOpenEditor: () -> Unit) {
     }
     if (toReview.isNotEmpty() && reviewed.isNotEmpty()) SectionTitle(stringResource(R.string.automations_yours))
     reviewed.forEach { item(it) }
+    if (ui.rules.isNotEmpty()) SettingsGroup { FoldRow(stringResource(R.string.automation_examples), icon = R.drawable.ic_bolt, content = examples) }
     Note(stringResource(R.string.automations_about))
     if (talkEnabled) Note(stringResource(R.string.automations_ask))
 
@@ -202,7 +203,6 @@ internal fun ChangeResult(
     message: String?,
     problem: SaveProblem?,
     onIntent: (AutomationIntent) -> Unit,
-    onCard: Boolean = false,
 ) {
     message?.let { Notice(it) }
     if (problem == null) return
@@ -211,7 +211,7 @@ internal fun ChangeResult(
         if (problem.inEffect) stringResource(R.string.automations_not_saved_in_effect, problem.ruleName, reason)
         else stringResource(R.string.automations_not_saved, problem.ruleName, reason),
     )
-    SecondaryButton(stringResource(R.string.automations_retry), onClick = { onIntent(problem.retry) }, onCard = onCard)
+    SecondaryButton(stringResource(R.string.automations_retry), onClick = { onIntent(problem.retry) })
 }
 
 /** Why the automations file could not be written, in a few words for the sentences above. */
@@ -226,12 +226,10 @@ private fun storeReason(failure: StoreFailure): String = when (failure.kind) {
 /** Asked before an automation nobody saved is thrown away. */
 @Composable
 internal fun DiscardQuestion(name: String, onDiscard: () -> Unit, onKeep: () -> Unit, onDismiss: () -> Unit = onKeep) {
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(stringResource(R.string.automation_replace_title)) },
-        text = { Text(stringResource(R.string.automation_replace_body, name)) },
-        confirmButton = { TextButton(onClick = onDiscard) { Text(stringResource(R.string.automation_discard)) } },
-        dismissButton = { TextButton(onClick = onKeep) { Text(stringResource(R.string.automation_keep_editing)) } },
+    Question(
+        stringResource(R.string.automation_replace_title), stringResource(R.string.automation_replace_body, name),
+        confirm = stringResource(R.string.automation_discard), dismiss = stringResource(R.string.automation_keep_editing),
+        onConfirm = onDiscard, onDismiss = onKeep, onAway = onDismiss, deletes = true,
     )
 }
 
@@ -248,7 +246,10 @@ private fun RuleItem(
     SettingsGroup {
         SettingRow(
             row.name, value = stringResource(AutomationChoices.stateLabel(row.state)),
-            detail = if (open) null else row.trouble ?: row.preview.trigger, warning = row.trouble != null,
+            detail = if (open) null else row.trouble ?: row.preview.trigger, warning = row.trouble != null, leading = {
+                val does = row.rule.actions.firstOrNull()?.let(ActionChoice::of)?.icon ?: R.drawable.ic_bolt
+                FromTo(TriggerChoice.of(row.rule.trigger).icon, does)
+            },
             end = { ExpandMark(open) }, onClick = onToggle,
         )
         if (open) RuleDetails(row, message, saveProblem, onIntent, onEdit)
@@ -269,17 +270,16 @@ private fun RuleDetails(
     Panel {
         PreviewLines(row.preview)
         row.preview.problems.forEach { Notice(it) }
-        ChangeResult(message, saveProblem, onIntent, onCard = true)
+        ChangeResult(message, saveProblem, onIntent)
         if (unapproved) {
             val approve = stringResource(R.string.automations_approve)
             val spoken = stringResource(R.string.automations_action_on, approve, row.name)
-            SecondaryButton(
+            PrimaryButton(
                 approve,
                 onClick = { onIntent(AutomationIntent.Approve(row.id, row.preview.fingerprint)) },
                 modifier = Modifier.semantics { contentDescription = spoken },
                 enabled = row.preview.problems.isEmpty(),
                 icon = R.drawable.ic_check,
-                onCard = true,
             )
         }
     }
@@ -297,22 +297,17 @@ private fun RuleDetails(
         Body(row.lastRun?.said(locale) ?: stringResource(R.string.automations_never_ran), muted = true)
     }
     RuleAction(stringResource(R.string.automation_edit), row.name, R.drawable.ic_edit) { onEdit(AutomationIntent.Edit(row.id)) }
-    RuleAction(stringResource(R.string.automations_delete), row.name, R.drawable.ic_trash) { confirmDelete = true }
+    RuleAction(stringResource(R.string.automations_delete), row.name, R.drawable.ic_trash, deletes = true) { confirmDelete = true }
 
     if (confirmDelete) {
-        AlertDialog(
-            onDismissRequest = { confirmDelete = false },
-            title = { Text(stringResource(R.string.automations_delete_title, row.name)) },
-            text = { Text(stringResource(R.string.automations_delete_body)) },
-            confirmButton = {
-                TextButton(onClick = {
-                    confirmDelete = false
-                    onIntent(AutomationIntent.Delete(row.id))
-                }) { Text(stringResource(R.string.automations_delete)) }
+        Question(
+            stringResource(R.string.automations_delete_title, row.name), stringResource(R.string.automations_delete_body),
+            confirm = stringResource(R.string.automations_delete), dismiss = stringResource(R.string.action_cancel),
+            onConfirm = {
+                confirmDelete = false
+                onIntent(AutomationIntent.Delete(row.id))
             },
-            dismissButton = {
-                TextButton(onClick = { confirmDelete = false }) { Text(stringResource(R.string.action_cancel)) }
-            },
+            onDismiss = { confirmDelete = false }, deletes = true,
         )
     }
 }
@@ -324,7 +319,7 @@ private fun PastRun.said(locale: Locale): String = listOfNotNull(atMs?.let { dat
 @Composable
 private fun Panel(content: @Composable ColumnScope.() -> Unit) {
     Column(
-        Modifier.fillMaxWidth().background(LocalPalette.current.surfaceRaised.toColor()).padding(Dash.space4),
+        Modifier.fillMaxWidth().background(LocalPalette.current.surface.toColor()).padding(Dash.space4),
         verticalArrangement = Arrangement.spacedBy(Dash.space1),
         content = content,
     )
@@ -332,9 +327,9 @@ private fun Panel(content: @Composable ColumnScope.() -> Unit) {
 
 /** A row that does something with the rule called [name], which a screen reader hears with it. */
 @Composable
-private fun RuleAction(text: String, name: String, @DrawableRes icon: Int, onClick: () -> Unit) {
+private fun RuleAction(text: String, name: String, @DrawableRes icon: Int, deletes: Boolean = false, onClick: () -> Unit) {
     val spoken = stringResource(R.string.automations_action_on, text, name)
     GroupRow(
-        text, Modifier.clickable(role = Role.Button, onClick = onClick).semantics { contentDescription = spoken }, icon,
+        text, Modifier.clickable(role = Role.Button, onClick = onClick).semantics { contentDescription = spoken }, icon, deletes = deletes,
     )
 }

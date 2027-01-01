@@ -15,20 +15,20 @@
     <!-- Display. -->
     <string name="settings_page_display">Display</string>
     <string name="display_theme">Theme</string>
-    <string name="theme_auto">Follow system</string>
+    <string name="theme_auto">Like your phone</string>
     <string name="theme_auto_detail">Day or night like your phone, or like your car.</string>
     <string name="theme_day">Day</string>
     <string name="theme_night">Night</string>
     <string name="theme_high_contrast">High contrast</string>
     <string name="display_text_size">Text size</string>
-    <string name="display_text_size_detail">Home and every car look like this, icons too. It comes on top of Android’s font size. A size that doesn’t fit your layout isn’t used.</string>
+    <string name="display_text_size_detail">For Home and every car, on top of Android’s font size. A size that doesn’t fit your layout isn’t used.</string>
     <string name="size_standard">Standard</string>
     <string name="size_large">Large</string>
     <string name="size_larger">Larger</string>
     <string name="size_largest">Largest</string>
 
     <string name="display_dock">Button position</string>
-    <string name="display_dock_detail">Automatic is at the bottom of an upright screen, else on the side, in a car the driver’s. A car you’ve connected before keeps its own position.</string>
+    <string name="display_dock_detail">Automatic is at the bottom of an upright screen, or on the driver’s side in a car. Cars you’ve connected keep their own.</string>
     <string name="dock_auto">Automatic</string>
     <string name="dock_start">Left</string>
     <string name="dock_end">Right</string>
@@ -58,4 +58,6 @@
     <string name="settings_licenses">Licenses</string>
     <string name="licenses_libraries">Libraries</string>
     <string name="about_data_title">Weather and places data</string>
+    <!-- How many automations are on. -->
+    <string name="automations_on">%1$d on</string>
 </resources>

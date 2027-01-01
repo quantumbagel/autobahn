@@ -25,6 +25,15 @@ the assistant only says that it asked.
 We keep the settings few, and each has one place. There's one theme and one text size for phone and car, and no second
 switch for something that Android already asks about.
 
+### The look
+
+Autobahn looked like every other Android app, because it used Android's font and Google's ready-made buttons. Now it has a
+font, buttons and a sign of its own. The font is Overpass, which comes from the lettering of road signs and reads well from
+a distance. It's the one font we bundle, about 110 KB. The sign is the road line, and [Design](docs/DESIGN.md#the-road-line)
+says where it belongs.
+
+The assistant's and App windows' pages can't see `:app`, so they have small copies of the same parts. Change them together.
+
 ## App windows
 
 You can't use Autobahn without App windows. We want real apps that keep running and take your input, and Android

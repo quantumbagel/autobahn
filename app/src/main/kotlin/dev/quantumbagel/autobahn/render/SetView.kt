@@ -12,9 +12,12 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
@@ -56,8 +59,8 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.CustomAccessibilityAction
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.heading
@@ -387,7 +390,7 @@ private fun Head(strip: Strip, plan: FarPlan, run: AppRun, actions: SetActions, 
     // How far the sets are gone, near the end of their way.
     fun gone() = if (run.sets < 1) 0f else ((strip.run.value / run.sets - 0.55) / 0.45).coerceIn(0.0, 1.0).toFloat()
     val back = strip.run.target > run.sets * 0.7 && run.sets > 1
-    val large = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.SemiBold)
+    val large = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold)
     val ink = palette.onSurface.toColor()
     val muted = palette.onSurfaceMuted.toColor()
     if (back) Pressed(
@@ -426,7 +429,15 @@ private fun Head(strip: Strip, plan: FarPlan, run: AppRun, actions: SetActions, 
         Pressed(
             RectDp(start + if (open) tab else 0.0, y, tab, HEAD_DP), Modifier.beside(strip, plan, run).tabs().semantics { selected = on },
             stringResource(word), { actions.list(open) }, tag = if (open) "sets_open" else "sets_apps",
-        ) { Text(stringResource(word), style = large, color = if (on) ink else muted, maxLines = 1) }
+        ) {
+            Column(Modifier.width(IntrinsicSize.Max)) {
+                // As much room over the word as the line takes under it, so the word stays on the height of New set.
+                Spacer(Modifier.height(9.dp))
+                Text(stringResource(word), style = large, color = if (on) ink else muted, maxLines = 1)
+                Spacer(Modifier.height(4.dp))
+                Box(Modifier.fillMaxWidth().height(5.dp).clip(CircleShape).background(if (on) palette.signal.toColor() else Color.Transparent))
+            }
+        }
     }
     // The first app starts a set anyway.
     if (strip.bare || strip.leaving) return
@@ -497,7 +508,7 @@ private fun Run(strip: Strip, plan: FarPlan, run: AppRun, images: DashboardImage
                         verticalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterVertically),
                     ) {
                         ContentIcon(app.content, images, run.icon.dp)
-                        val style = if (small) MaterialTheme.typography.labelMedium else MaterialTheme.typography.labelLarge
+                        val style = if (small) MaterialTheme.typography.labelMedium else MaterialTheme.typography.titleSmall
                         // In large letters as large as it fits whole, and never smaller than in normal ones.
                         Box(Modifier.weight(1f, fill = false)) {
                             Words(
@@ -506,8 +517,8 @@ private fun Run(strip: Strip, plan: FarPlan, run: AppRun, images: DashboardImage
                             )
                         }
                         Box(
-                            Modifier.size(5.dp).clip(CircleShape)
-                                .background(if (app.open) LocalPalette.current.onSurfaceMuted.toColor() else Color.Transparent),
+                            Modifier.size(20.dp, 5.dp).clip(CircleShape)
+                                .background(if (app.open) LocalPalette.current.accent.toColor() else Color.Transparent),
                         )
                     }
                 }

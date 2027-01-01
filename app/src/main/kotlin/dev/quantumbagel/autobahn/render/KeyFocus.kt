@@ -23,6 +23,9 @@ import androidx.compose.ui.focus.FocusDirection
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.interaction.PressInteraction
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -66,11 +69,40 @@ internal fun DrawScope.drawFocusRing(outer: Color, inner: Color, corner: Dp) {
 }
 
 /**
- * The feedback of everything that can be pressed: [press] (Material's ripple), and [drawFocusRing] around what has the
+ * The feedback of everything that can be pressed: [press], and [drawFocusRing] around what has the
  * focus. Material's own sign of focus is a faint tone. The theme provides this, so no control has to ask for it.
  */
 internal data class RingIndication(private val press: IndicationNodeFactory) : IndicationNodeFactory {
     override fun create(interactionSource: InteractionSource): DelegatableNode = PressAndRing(interactionSource, press)
+}
+
+/** A press darkens what is under the finger at once and lets go of it gently. No ripple: nothing spreads from where the finger happened to be. */
+internal data object PressTone : IndicationNodeFactory {
+    override fun create(interactionSource: InteractionSource): DelegatableNode = PressNode(interactionSource)
+}
+
+private class PressNode(private val source: InteractionSource) : Modifier.Node(), DrawModifierNode, CompositionLocalConsumerModifierNode {
+    private val tone = Animatable(0f)
+
+    override fun onAttach() {
+        coroutineScope.launch {
+            val down = mutableSetOf<PressInteraction.Press>()
+            source.interactions.collect {
+                when (it) {
+                    is PressInteraction.Press -> down += it
+                    is PressInteraction.Release -> down -= it.press
+                    is PressInteraction.Cancel -> down -= it.press
+                    else -> return@collect
+                }
+                launch { if (down.isEmpty()) tone.animateTo(0f, tween(180)) else tone.snapTo(1f) }
+            }
+        }
+    }
+
+    override fun ContentDrawScope.draw() {
+        drawContent()
+        if (tone.value > 0f) drawRect(currentValueOf(LocalPalette).onSurface.toColor(), alpha = 0.1f * tone.value)
+    }
 }
 
 private class PressAndRing(source: InteractionSource, press: IndicationNodeFactory) : DelegatingNode() {

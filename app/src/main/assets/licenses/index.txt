@@ -8,6 +8,11 @@
 license GNU General Public License 3.0 or later
 text GPL-3.0.txt
 
+[Overpass]
+license SIL Open Font License 1.1
+copyright Copyright 2021 The Overpass Project Authors (https://github.com/RedHatOfficial/Overpass)
+text Overpass-OFL.txt
+
 [AndroidX and Jetpack Compose]
 license Apache License 2.0
 copyright Copyright The Android Open Source Project

@@ -3,15 +3,32 @@
 # Design
 
 Read this before you add a screen or a sentence. It has the idea, the parts to build from and the rules that aren't
-obvious from the code. Exact values are in `AutobahnTheme.kt`, `ThemeResolver.kt` and `ui/Common.kt`.
+obvious from the code. Exact values are in `AutobahnTheme.kt` and `ThemeResolver.kt`, and the parts are in `ui/Common.kt`,
+`ui/Controls.kt`, `ui/RoadLine.kt` and `settings/SettingsRows.kt`.
 
 ## The idea
 
 Autobahn should feel like part of the car. The apps fill the display and stand still. What we add is one narrow edge
 with six places that never move, and a line between windows.
 
-Everything of ours stays quiet: flat panels, three tones, no shadows, borders, title bars or gradients. There's one
-accent, a green that marks what's chosen and where the knob is. Amber is for warnings.
+Everything of ours stays quiet: white paper on a grey field, no shadows, title bars or gradients. Settings look like
+Home, with groups of rows where Home has windows. Amber is for warnings and red only for what deletes.
+
+There's one green, the one in the logo. Each screen has at most one button in it: the next thing to do. Small marks and
+the knob's ring use a darker green by day, because the bright one can't be read on white.
+
+## The road line
+
+The road line is our own sign. Dashes are what's still ahead, and green is what's done. Use it only where things are
+joined or follow each other:
+
+- your phone and your car, on the Car page and at the top of Settings
+- the steps of a setup, and how much of Setup is done
+- what starts an automation, and what it does
+- the words Talk has heard so far
+
+It moves when something has really happened, and never to pass the time. Don't use it as decoration. A short solid piece
+marks the tab you're on and the apps that are open.
 
 | Where | What belongs there | What doesn't |
 | --- | --- | --- |

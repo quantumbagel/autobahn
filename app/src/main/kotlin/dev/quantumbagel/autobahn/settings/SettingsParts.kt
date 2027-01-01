@@ -31,20 +31,25 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import dev.quantumbagel.autobahn.R
+import dev.quantumbagel.autobahn.theme.Appearance
 import dev.quantumbagel.autobahn.theme.Dash
 import dev.quantumbagel.autobahn.theme.LocalPalette
 import dev.quantumbagel.autobahn.theme.labelLines
 import dev.quantumbagel.autobahn.theme.toColor
+import dev.quantumbagel.autobahn.ui.edged
 
 /** From this window width on, settings show the list beside the page instead of one after the other. */
 val SETTINGS_TWO_PANE_FROM: Dp = 840.dp
@@ -90,22 +95,23 @@ internal fun RowState(text: String, modifier: Modifier = Modifier) {
     Text(
         text,
         modifier = modifier,
-        style = MaterialTheme.typography.labelLarge,
+        style = MaterialTheme.typography.bodyMedium,
         color = LocalPalette.current.onSurfaceMuted.toColor(),
         maxLines = labelLines(),
         overflow = TextOverflow.Ellipsis,
     )
 }
 
-/**
- * Labelled steps in one row (theme, text size): the chosen step is filled with the accent, the others sit in the
- * raised tone. Each step is a full-height target.
- */
+/** A few choices side by side in one track, with the chosen one on paper. It can't be taken for a row of buttons. Each is a full-height target. */
 @Composable
-internal fun StepRow(labels: List<String>, selected: Int, onSelect: (Int) -> Unit) {
+internal fun StepRow(labels: List<String>, selected: Int, said: List<String>? = null, onSelect: (Int) -> Unit) {
     val palette = LocalPalette.current
+    val contrast = palette.appearance == Appearance.HIGH_CONTRAST
     // All as high as the one whose words take two lines.
-    Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(Dash.space2)) {
+    Row(
+        Modifier.fillMaxWidth().height(IntrinsicSize.Min).clip(Dash.group).background(palette.sunk.toColor()).edged(Dash.group).padding(Dash.space1),
+        horizontalArrangement = Arrangement.spacedBy(2.dp),
+    ) {
         labels.forEachIndexed { i, label ->
             val chosen = i == selected
             Box(
@@ -114,15 +120,16 @@ internal fun StepRow(labels: List<String>, selected: Int, onSelect: (Int) -> Uni
                     .fillMaxHeight()
                     .heightIn(min = Dash.TARGET)
                     .clip(Dash.control)
-                    .background((if (chosen) palette.accent else palette.surfaceRaised).toColor())
+                    .background(if (chosen) (if (contrast) palette.onSurface else palette.surface).toColor() else Color.Transparent)
                     .selectable(selected = chosen, role = Role.RadioButton) { onSelect(i) }
+                    .then(if (said == null) Modifier else Modifier.semantics { contentDescription = said[i] })
                     .padding(horizontal = Dash.space2, vertical = Dash.space3),
                 contentAlignment = Alignment.Center,
             ) {
                 Text(
                     label,
                     style = MaterialTheme.typography.labelLarge,
-                    color = (if (chosen) palette.onAccent else palette.onSurface).toColor(),
+                    color = (if (!chosen) palette.onSurfaceMuted else if (contrast) palette.surface else palette.onSurface).toColor(),
                     textAlign = TextAlign.Center,
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis,

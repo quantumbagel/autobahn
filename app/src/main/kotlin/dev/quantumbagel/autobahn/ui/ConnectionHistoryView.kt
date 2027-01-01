@@ -59,8 +59,10 @@ internal fun RecentConnections(onReport: () -> Unit) {
     val records by history.records.collectAsState()
     if (records.isEmpty()) return
     var open by rememberSaveable { mutableStateOf(false) }
-    FoldRow(stringResource(R.string.history_title), open, { open = it }, icon = R.drawable.ic_cable)
-    if (open) Folded { Connections(history, records, onReport) }
+    Paper {
+        FoldRow(stringResource(R.string.history_title), open, { open = it }, icon = R.drawable.ic_cable)
+        if (open) Folded { Connections(history, records, onReport) }
+    }
 }
 
 @Composable

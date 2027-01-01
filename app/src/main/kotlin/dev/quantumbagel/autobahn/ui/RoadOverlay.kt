@@ -41,9 +41,9 @@ import androidx.compose.ui.unit.dp
 import dev.quantumbagel.autobahn.R
 import dev.quantumbagel.autobahn.app.AppContainer
 import dev.quantumbagel.autobahn.assistant.android.ui.talkWidth
-import dev.quantumbagel.autobahn.core.screen.DockPosition
 import dev.quantumbagel.autobahn.banners.IncomingCall
 import dev.quantumbagel.autobahn.banners.phoneCalls
+import dev.quantumbagel.autobahn.core.screen.DockPosition
 import dev.quantumbagel.autobahn.places.routeAhead
 import dev.quantumbagel.autobahn.render.FocusSurface
 import dev.quantumbagel.autobahn.talk.TalkSurfaceKind
@@ -105,7 +105,7 @@ internal fun RoadPanel(title: String, modifier: Modifier, content: @Composable C
     Surface(
         modifier.padding(Dash.space2).widthIn(max = 640.dp).fillMaxWidth().semantics { paneTitle = title }
             .focusRequester(focus).focusGroup(),
-        shape = Dash.panel, color = palette.surfaceRaised.toColor(), contentColor = palette.onSurface.toColor(),
+        shape = Dash.panel, color = palette.surface.toColor(), contentColor = palette.onSurface.toColor(),
         shadowElevation = 6.dp,
     ) {
         Column(
@@ -125,7 +125,7 @@ private fun RouteQuestion(place: String, go: () -> Unit, keep: () -> Unit, modif
             style = MaterialTheme.typography.titleLarge, maxLines = 1 + labelLines(), overflow = TextOverflow.Ellipsis,
         )
         Row(Modifier.padding(end = Dash.space3), horizontalArrangement = Arrangement.spacedBy(Dash.space2)) {
-            SecondaryButton(stringResource(R.string.route_keep), keep, Modifier.weight(1f), onCard = true)
+            SecondaryButton(stringResource(R.string.route_keep), keep, Modifier.weight(1f))
             PrimaryButton(stringResource(R.string.route_go), go, Modifier.weight(1f), icon = R.drawable.ic_navigation)
         }
     }
@@ -187,7 +187,7 @@ private fun CallCard(call: IncomingCall, modifier: Modifier) {
         ) {
             call.decline?.let {
                 SecondaryButton(
-                    stringResource(R.string.call_decline), { press(it) }, Modifier.weight(1f), enabled = !pressed, onCard = true,
+                    stringResource(R.string.call_decline), { press(it) }, Modifier.weight(1f), enabled = !pressed,
                 )
             }
             call.answer?.let {

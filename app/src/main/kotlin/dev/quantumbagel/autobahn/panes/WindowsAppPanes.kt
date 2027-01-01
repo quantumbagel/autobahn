@@ -263,7 +263,7 @@ internal fun repeats(@StringRes hint: Int, covered: AppLeftReason?): Boolean =
 @Composable
 private fun CoveredBanner(reason: AppLeftReason, onPhone: (() -> Unit)?, onBack: () -> Unit) {
     val palette = LocalPalette.current
-    val back: @Composable () -> Unit = { SecondaryButton(stringResource(R.string.app_pane_back), onBack, onCard = true) }
+    val back: @Composable () -> Unit = { SecondaryButton(stringResource(R.string.app_pane_back), onBack) }
     Surface(color = palette.surfaceRaised.toColor(), shape = Dash.control) {
         Column(Modifier.padding(start = 16.dp, end = 4.dp, top = 4.dp, bottom = 4.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -286,7 +286,7 @@ private fun CoveredBanner(reason: AppLeftReason, onPhone: (() -> Unit)?, onBack:
             if (onPhone != null) Row(
                 Modifier.padding(top = Dash.space1), horizontalArrangement = Arrangement.spacedBy(Dash.space2),
             ) {
-                SecondaryButton(stringResource(R.string.app_pane_open_on_phone), onPhone, onCard = true)
+                SecondaryButton(stringResource(R.string.app_pane_open_on_phone), onPhone)
                 back()
             }
         }

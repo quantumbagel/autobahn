@@ -13,24 +13,20 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.annotation.DrawableRes
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.MutableState
@@ -51,11 +47,11 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.Lifecycle
@@ -93,12 +89,18 @@ import dev.quantumbagel.autobahn.link.state.LinkState
 import dev.quantumbagel.autobahn.onboarding.rememberNotificationPermission
 import dev.quantumbagel.autobahn.settings.ChoiceRow
 import dev.quantumbagel.autobahn.settings.ExpandMark
+import dev.quantumbagel.autobahn.settings.Note
 import dev.quantumbagel.autobahn.settings.OpensPage
 import dev.quantumbagel.autobahn.settings.SettingsGroup
-import dev.quantumbagel.autobahn.settings.Note
+import dev.quantumbagel.autobahn.settings.StepRow
 import dev.quantumbagel.autobahn.theme.Dash
 import dev.quantumbagel.autobahn.theme.LocalPalette
 import dev.quantumbagel.autobahn.theme.toColor
+import dev.quantumbagel.autobahn.ui.CarLink
+import dev.quantumbagel.autobahn.ui.LocalOnPaper
+import dev.quantumbagel.autobahn.ui.Paper
+import dev.quantumbagel.autobahn.ui.Question
+import dev.quantumbagel.autobahn.ui.edged
 import dev.quantumbagel.autobahn.vehicle.policy.GearDeliveryResolver
 import dev.quantumbagel.autobahn.vehicle.policy.GearDeliverySetting
 import dev.quantumbagel.autobahn.vehicle.policy.GearExplanation
@@ -172,19 +174,16 @@ fun CarScreenContent(container: AppContainer, onReport: () -> Unit, onOpenAppWin
 
     SectionTitle(stringResource(R.string.car_link_title))
     if (!picking) {
-        ConnectionStatus(projection, wirelessStatus, source.simulated, certificate, cable, wirelessCar = known.isNotEmpty())
-        if (connecting) {
-            StopButton(phase, wireless.active) {
+        ConnectionStatus(projection, wirelessStatus, source.simulated, certificate, cable, wirelessCar = known.isNotEmpty()) {
+            if (connecting) StopButton(phase, wireless.active) {
                 // Read now: a cable can replace a simulated session at any moment.
                 if (container.carSources.value.simulated) container.developer?.stopSimulated?.invoke()
                 else CarProjection.stop(context)
+            } else if (usbMain) {
+                PrimaryButton(stringResource(R.string.car_find), onClick = find, modifier = Modifier.fillMaxWidth(), icon = R.drawable.ic_cable)
             }
-            if (wireless.active) CableOffer()
-        } else if (usbMain) {
-            PrimaryButton(
-                stringResource(R.string.car_find), onClick = find, modifier = Modifier.fillMaxWidth(), icon = R.drawable.ic_cable,
-            )
         }
+        if (connecting && wireless.active) CableOffer()
     }
     if (status.phase == CarLinkPhase.CONNECTED) LostCarData(gear)
     if (notifications.showDenied(connecting)) {
@@ -253,28 +252,29 @@ private fun usbNow(phase: Phase): UsbNow? {
     return now
 }
 
-/** The connection in one headline and at most two sentences, said by a screen reader when it changes. */
+/** The phone, the car and the line between them, with a headline and at most two sentences a screen reader says when they change, and what to press. */
 @Composable
-private fun ConnectionCard(title: String, lines: List<String>, warning: Boolean = false) {
+private fun ConnectionCard(link: LinkLook, title: String, lines: List<String>, warning: Boolean = false, action: @Composable () -> Unit = {}) {
     val palette = LocalPalette.current
-    Row(
-        Modifier
-            .fillMaxWidth()
-            .clip(Dash.control)
-            .background(palette.surfaceRaised.toColor())
-            .semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Polite }
-            .padding(Dash.space4),
-        horizontalArrangement = Arrangement.spacedBy(Dash.space3),
-    ) {
-        if (warning) {
-            Icon(
-                painterResource(R.drawable.ic_warning), contentDescription = null,
-                tint = palette.warning.toColor(), modifier = Modifier.size(24.dp),
-            )
-        }
-        Column(verticalArrangement = Arrangement.spacedBy(Dash.space1)) {
-            Text(title, style = MaterialTheme.typography.titleLarge, color = palette.onSurface.toColor())
-            lines.forEach { Text(it, style = MaterialTheme.typography.bodyLarge, color = palette.onSurfaceMuted.toColor()) }
+    CompositionLocalProvider(LocalOnPaper provides true) {
+        Column(
+            Modifier.fillMaxWidth().clip(Dash.group).background(palette.surface.toColor()).edged(Dash.group).padding(Dash.space4),
+            verticalArrangement = Arrangement.spacedBy(Dash.space4), horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            CarLink(link.done, link.there, Modifier.padding(top = Dash.space1))
+            Column(
+                Modifier.semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Polite },
+                verticalArrangement = Arrangement.spacedBy(Dash.space1), horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Dash.space2)) {
+                    if (warning) Icon(
+                        painterResource(R.drawable.ic_warning), contentDescription = null, tint = palette.warning.toColor(), modifier = Modifier.size(24.dp),
+                    )
+                    Text(title, color = palette.onSurface.toColor(), textAlign = TextAlign.Center, style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold))
+                }
+                lines.forEach { Text(it, textAlign = TextAlign.Center, style = MaterialTheme.typography.bodyMedium, color = palette.onSurfaceMuted.toColor()) }
+            }
+            action()
         }
     }
 }
@@ -291,7 +291,9 @@ private fun ConnectionStatus(
     certificate: Boolean?,
     cable: Cable?,
     wirelessCar: Boolean,
+    action: @Composable () -> Unit,
 ) {
+    val link = linkLook(projection, wireless, certificate)
     val view = CarScreenPresenter.status(projection)
     val failure = CarScreenPresenter.diagnosis(projection)
     val setup = wireless?.let { wirelessDetail(it, projection.phase) }
@@ -300,8 +302,8 @@ private fun ConnectionStatus(
     val live = projection.link.isLive
     when {
         wireless != null && setup != null && !session -> ConnectionCard(
-            stringResource(if (wireless.active) R.string.car_phase_connecting else R.string.car_wireless_failed),
-            listOf(stringResource(setup)), warning = !wireless.active,
+            link, stringResource(if (wireless.active) R.string.car_phase_connecting else R.string.car_wireless_failed),
+            listOf(stringResource(setup)), warning = !wireless.active, action = action,
         )
 
         live || wireless?.active == true -> {
@@ -319,7 +321,7 @@ private fun ConnectionStatus(
                 view.headline == CarHeadline.DISCONNECTING -> R.string.car_phase_stopping_detail
                 else -> null
             }
-            ConnectionCard(stringResource(title), listOfNotNull(line?.let { stringResource(it) }), warning = touchOff)
+            ConnectionCard(link, stringResource(title), listOfNotNull(line?.let { stringResource(it) }), warning = touchOff, action = action)
         }
 
         view.reason != null && !endedAsExpected(projection) -> {
@@ -327,8 +329,8 @@ private fun ConnectionStatus(
             val step = ownStep(failure?.code, noCar, cable)?.let { stringResource(it) }
                 ?: view.fixes.firstOrNull() ?: cable?.let { stringResource(cableStep(it)) }
             ConnectionCard(
-                if (noCar) stringResource(R.string.car_usb_no_car) else failure?.title ?: stringResource(R.string.car_phase_ended),
-                listOfNotNull(if (noCar) stringResource(R.string.car_usb_no_car_detail) else view.reason, step), warning = true,
+                link, if (noCar) stringResource(R.string.car_usb_no_car) else failure?.title ?: stringResource(R.string.car_phase_ended),
+                listOfNotNull(if (noCar) stringResource(R.string.car_usb_no_car_detail) else view.reason, step), warning = true, action = action,
             )
         }
 
@@ -339,12 +341,13 @@ private fun ConnectionStatus(
                 else -> cable?.let(::cableStep)
             }
             ConnectionCard(
-                stringResource(headlineText(view.headline)),
+                link, stringResource(headlineText(view.headline)),
                 listOfNotNull(
                     // That the person stopped it or pulled the cable is no news to them; that the car did is.
                     view.reason.takeIf { failure?.code == DiagnosisCode.HEAD_UNIT_ENDED.code },
                     step?.let { stringResource(it) },
                 ),
+                action = action,
             )
         }
     }
@@ -385,16 +388,18 @@ private fun carDataProblem(g: GearExplanation): CarDataLine? =
 @Composable
 private fun ConnectionHelp(lines: List<PreflightLine>, more: List<String>, onFind: (() -> Unit)?) {
     var open by rememberSaveable { mutableStateOf(false) }
-    FoldRow(
-        stringResource(R.string.car_help_title), open, { open = it },
-        detail = stringResource(R.string.car_help_detail), icon = R.drawable.ic_info,
-    )
-    if (open) Folded {
-        more.forEach { Body(it) }
-        lines.filter { it.needsAttention }.forEach { StatusRow(it.title, "", it.sentence, ready = false) }
-        Body(stringResource(R.string.car_help_ports))
-        if (onFind != null) {
-            SecondaryButton(stringResource(R.string.car_find), onFind, Modifier.fillMaxWidth(), icon = R.drawable.ic_cable)
+    Paper {
+        FoldRow(
+            stringResource(R.string.car_help_title), open, { open = it },
+            detail = stringResource(R.string.car_help_detail), icon = R.drawable.ic_info,
+        )
+        if (open) Folded {
+            more.forEach { Body(it) }
+            lines.filter { it.needsAttention }.forEach { StatusRow(it.title, "", it.sentence, ready = false) }
+            Body(stringResource(R.string.car_help_ports))
+            if (onFind != null) {
+                SecondaryButton(stringResource(R.string.car_find), onFind, Modifier.fillMaxWidth(), icon = R.drawable.ic_cable)
+            }
         }
     }
 }
@@ -431,6 +436,7 @@ internal fun FoldRow(
         title = title,
         detail = detail,
         icon = icon,
+        ground = LocalPalette.current.surface.toColor(),
         onClick = { onOpen(!open) },
         trailing = {
             if (state != null) {
@@ -442,11 +448,11 @@ internal fun FoldRow(
     )
 }
 
-/** What a [FoldRow] opened. */
+/** What a [FoldRow] opened, on the same [Paper]. */
 @Composable
 internal fun Folded(content: @Composable ColumnScope.() -> Unit) {
     Column(
-        Modifier.fillMaxWidth().padding(start = Dash.space4),
+        Modifier.fillMaxWidth().padding(start = Dash.space4, end = Dash.space4, top = Dash.space1, bottom = Dash.space4),
         verticalArrangement = Arrangement.spacedBy(Dash.space2),
         content = content,
     )
@@ -507,20 +513,22 @@ private fun YourCars(
         val id = row.key.orEmpty()
         val shown = open == id || checked && heardLast
         key(id) {
-            FoldRow(
-                carTitle(row), shown, { open = if (it) id else null },
-                detail = if (row.connected) stringResource(R.string.car_connected_now) else null, icon = R.drawable.ic_car,
-            )
-            if (shown) Folded {
-                if (row.unnamed) Note(stringResource(R.string.picture_unnamed))
-                CarLockSwitches(container, row.key, connected = row.connected)
-                if (heardLast) CornerCheckRow(container, touchHint(projection, overWireless))
-                // A safe start leaves saved windows alone, so it can't remove a car's either.
-                if (!container.safeStart) ForgetCar(container, row, projection.takeIf { heardLast }) {
-                    open = null
-                    version++
+            Paper {
+                FoldRow(
+                    carTitle(row), shown, { open = if (it) id else null },
+                    detail = if (row.connected) stringResource(R.string.car_connected_now) else null, icon = R.drawable.ic_car,
+                )
+                if (shown) Folded {
+                    if (row.unnamed) Note(stringResource(R.string.picture_unnamed))
+                    CarLockSwitches(container, row.key, connected = row.connected)
+                    if (heardLast) CornerCheckRow(container, touchHint(projection, overWireless))
+                    // A safe start leaves saved windows alone, so it can't remove a car's either.
+                    if (!container.safeStart) ForgetCar(container, row, projection.takeIf { heardLast }) {
+                        open = null
+                        version++
+                    }
+                    if (heardLast) Troubleshooting(container, gear, connected = status.phase == CarLinkPhase.CONNECTED, facts)
                 }
-                if (heardLast) Troubleshooting(container, gear, connected = status.phase == CarLinkPhase.CONNECTED, facts)
             }
         }
     }
@@ -542,20 +550,17 @@ private fun ForgetCar(container: AppContainer, row: CarRow, heard: ProjectionSta
         enabled = !row.connected,
         onClick = { asking = true },
     )
-    if (asking) AlertDialog(
-        onDismissRequest = { asking = false },
-        title = { Text(stringResource(R.string.known_car_forget_title, carTitle(row))) },
-        text = { Text(stringResource(R.string.car_forget_body)) },
-        confirmButton = {
-            TextButton(onClick = {
-                asking = false
-                scope.launch {
-                    withContext(Dispatchers.IO) { forget(container, context.applicationContext, row, heard) }
-                    onForgotten()
-                }
-            }) { Text(stringResource(R.string.known_car_forget_confirm)) }
+    if (asking) Question(
+        stringResource(R.string.known_car_forget_title, carTitle(row)), stringResource(R.string.car_forget_body),
+        confirm = stringResource(R.string.known_car_forget_confirm), dismiss = stringResource(R.string.action_cancel),
+        onConfirm = {
+            asking = false
+            scope.launch {
+                withContext(Dispatchers.IO) { forget(container, context.applicationContext, row, heard) }
+                onForgotten()
+            }
         },
-        dismissButton = { TextButton(onClick = { asking = false }) { Text(stringResource(R.string.action_cancel)) } },
+        onDismiss = { asking = false }, deletes = true,
     )
 }
 
@@ -579,14 +584,16 @@ private fun Troubleshooting(
     container: AppContainer, gear: MutableState<GearDeliveryView?>, connected: Boolean, facts: @Composable () -> Unit,
 ) {
     var open by rememberSaveable { mutableStateOf(false) }
-    FoldRow(
-        stringResource(R.string.car_trouble_title), open, { open = it },
-        detail = stringResource(R.string.car_trouble_detail), icon = R.drawable.ic_info,
-    )
-    if (open) Folded {
-        CarPictureSettings(container)
-        gear.value?.let { ParkSettings(container, gear, it, connected) }
-        facts()
+    Paper {
+        FoldRow(
+            stringResource(R.string.car_trouble_title), open, { open = it },
+            detail = stringResource(R.string.car_trouble_detail), icon = R.drawable.ic_info,
+        )
+        if (open) Folded {
+            CarPictureSettings(container)
+            gear.value?.let { ParkSettings(container, gear, it, connected) }
+            facts()
+        }
     }
 }
 
@@ -681,36 +688,12 @@ private fun MovementDataRule(withinMs: Long, onChange: (Long?) -> Unit) {
         modifier = Modifier.padding(top = Dash.space2),
     )
     Note(stringResource(R.string.car_data_rule_detail))
-    Row(Modifier.selectableGroup().fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Dash.space2)) {
-        (MOVEMENT_CHOICES_MS + withinMs).distinct().sorted().forEach { ms ->
-            val isDefault = ms == GearDeliveryResolver.DEFAULT_MOVEMENT_WITHIN_MS
-            val selected = withinMs == ms
-            val seconds = (ms / 1_000).toInt()
-            val description = stringResource(R.string.car_data_rule_within, seconds)
-            Box(
-                Modifier
-                    .weight(1f)
-                    .heightIn(min = targetSize())
-                    .clip(Dash.control)
-                    .background((if (selected) palette.accent else palette.surfaceRaised).toColor())
-                    .selectable(
-                        selected = selected,
-                        role = Role.RadioButton,
-                        onClick = { onChange(if (isDefault) null else ms) },
-                    )
-                    .semantics { contentDescription = description },
-                contentAlignment = Alignment.Center,
-            ) {
-                Text(
-                    stringResource(R.string.car_data_rule_choice, seconds),
-                    style = MaterialTheme.typography.titleMedium,
-                    color = (if (selected) palette.onAccent else palette.onSurface).toColor(),
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-            }
-        }
-    }
+    val choices = (MOVEMENT_CHOICES_MS + withinMs).distinct().sorted()
+    val seconds = choices.map { (it / 1_000).toInt() }
+    StepRow(
+        seconds.map { stringResource(R.string.car_data_rule_choice, it) }, choices.indexOf(withinMs),
+        said = seconds.map { stringResource(R.string.car_data_rule_within, it) },
+    ) { i -> onChange(choices[i].takeUnless { it == GearDeliveryResolver.DEFAULT_MOVEMENT_WITHIN_MS }) }
     if (withinMs != GearDeliveryResolver.DEFAULT_MOVEMENT_WITHIN_MS) Note(
         stringResource(R.string.car_data_rule_default, (GearDeliveryResolver.DEFAULT_MOVEMENT_WITHIN_MS / 1_000).toInt()),
     )

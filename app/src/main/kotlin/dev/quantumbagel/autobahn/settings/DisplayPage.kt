@@ -11,7 +11,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLocale
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.unit.dp
 import dev.quantumbagel.autobahn.R
 import dev.quantumbagel.autobahn.app.AppContainer
 import dev.quantumbagel.autobahn.core.screen.DockPosition
@@ -21,7 +20,8 @@ import dev.quantumbagel.autobahn.display.UnitChoice
 import dev.quantumbagel.autobahn.home.EditIntent
 import dev.quantumbagel.autobahn.home.HomeIntent
 import dev.quantumbagel.autobahn.home.HomeUiState
-import dev.quantumbagel.autobahn.theme.PersonalTextSize
+import dev.quantumbagel.autobahn.theme.LocalPalette
+import dev.quantumbagel.autobahn.theme.ThemeResolver
 import dev.quantumbagel.autobahn.ui.Body
 import dev.quantumbagel.autobahn.ui.SectionTitle
 import dev.quantumbagel.autobahn.vehicle.signals.UnitSystem
@@ -40,22 +40,24 @@ internal fun DisplayPage(ui: HomeUiState, container: AppContainer, onIntent: (Ho
     if (container.safeStart) Body(stringResource(R.string.settings_safe_start_temporary))
 
     SectionTitle(stringResource(R.string.display_theme))
-    StepGrid(ThemeMode.entries.map { stringResource(themeLabel(it)) }, theme.mode.ordinal, STEP) {
-        onIntent(EditIntent.SetTheme(theme.copy(mode = ThemeMode.entries[it])))
-    }
+    PictureChoices(
+        ThemeMode.entries.map { stringResource(themeLabel(it)) }, theme.mode.ordinal, { onIntent(EditIntent.SetTheme(theme.copy(mode = ThemeMode.entries[it]))) },
+    ) { i -> HomePicture(ThemeMode.entries[i].takeIf { it != ThemeMode.AUTO }?.let { ThemeResolver.appearance(it, hostDark = false) }) }
     if (theme.mode == ThemeMode.AUTO) Note(stringResource(R.string.theme_auto_detail))
 
     SectionTitle(stringResource(R.string.display_text_size))
-    StepGrid(TEXT_SCALES.map { stringResource(it.second) }, TEXT_SCALES.indexOfFirst { abs(it.first - theme.textScale) < 0.001 }, STEP) {
-        onIntent(EditIntent.SetTheme(theme.copy(textScale = TEXT_SCALES[it].first)))
-    }
-    // The sample is the sentence that explains it: the other pages follow Android's size alone.
-    PersonalTextSize(theme) { Note(stringResource(R.string.display_text_size_detail)) }
+    PictureChoices(
+        TEXT_SCALES.map { stringResource(it.second) }, TEXT_SCALES.indexOfFirst { abs(it.first - theme.textScale) < 0.001 },
+        { onIntent(EditIntent.SetTheme(theme.copy(textScale = TEXT_SCALES[it].first))) },
+    ) { LettersPicture(TEXT_SCALES[it].first) }
+    Note(stringResource(R.string.display_text_size_detail))
 
     SectionTitle(stringResource(R.string.display_dock))
-    StepGrid(DOCKS.map { stringResource(it.second) }, DOCKS.indexOfFirst { it.first == doc.rail.dock.takeUnless { doc.rail.autoDock } }, STEP) {
-        onIntent(DOCKS[it].first?.let(EditIntent::SetDock) ?: EditIntent.UseDefaultDock)
-    }
+    val look = LocalPalette.current.appearance
+    PictureChoices(
+        DOCKS.map { stringResource(it.second) }, DOCKS.indexOfFirst { it.first == doc.rail.dock.takeUnless { doc.rail.autoDock } },
+        { onIntent(DOCKS[it].first?.let(EditIntent::SetDock) ?: EditIntent.UseDefaultDock) },
+    ) { HomePicture(look, DOCKS[it].first ?: DockPosition.BOTTOM) }
     Note(stringResource(R.string.display_dock_detail))
 
     val screenOn by display.keepScreenOn.collectAsState()
@@ -69,9 +71,6 @@ internal fun DisplayPage(ui: HomeUiState, container: AppContainer, onIntent: (Ho
         HomeAppRows(container.homeApp)
     }
 }
-
-/** Four of these stand side by side on an ordinary phone, with two words under each other. */
-private val STEP = 84.dp
 
 /** One choice for every speed, distance and temperature: automations and the assistant. */
 @Composable
@@ -119,7 +118,7 @@ private val DOCKS: List<Pair<DockPosition?, Int>> = listOf(
 )
 
 @StringRes
-private fun themeLabel(mode: ThemeMode): Int = when (mode) {
+internal fun themeLabel(mode: ThemeMode): Int = when (mode) {
     ThemeMode.AUTO -> R.string.theme_auto
     ThemeMode.DAY -> R.string.theme_day
     ThemeMode.NIGHT -> R.string.theme_night

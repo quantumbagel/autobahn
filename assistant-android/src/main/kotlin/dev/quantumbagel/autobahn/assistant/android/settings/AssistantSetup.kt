@@ -5,8 +5,6 @@ import android.content.ClipboardManager
 import android.content.Context
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -17,13 +15,15 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.text.input.PasswordVisualTransformation
 import dev.quantumbagel.autobahn.assistant.android.R
 import dev.quantumbagel.autobahn.assistant.android.provider.ConnectionTestResult
 import dev.quantumbagel.autobahn.assistant.android.provider.EndpointPolicy
 import dev.quantumbagel.autobahn.assistant.android.provider.SecretProblem
 import dev.quantumbagel.autobahn.assistant.android.provider.VaultState
 import dev.quantumbagel.autobahn.assistant.android.ui.BigButton
+import dev.quantumbagel.autobahn.assistant.android.ui.Field
+import dev.quantumbagel.autobahn.assistant.android.ui.Stop
+import dev.quantumbagel.autobahn.assistant.android.ui.StopState
 
 /**
  * Everything the assistant needs, on one screen, in three steps for somebody who never heard of a key: the service, which nobody chooses but
@@ -72,19 +72,27 @@ internal fun AssistantSetup(state: AssistantSettingsUiState, onIntent: (Settings
         ) { providers() }
     } else {
         Note(stringResource(R.string.assistant_setup_intro))
-        Section(stringResource(R.string.assistant_setup_step_provider))
         val made = preset
+        Stop(1, stringResource(R.string.assistant_setup_step_provider), if (made == null) StopState.NOW else StopState.DONE) {
+            if (made == null) {
+                Note(stringResource(R.string.assistant_setup_not_sure))
+                providers()
+            } else {
+                Disclosure(stringResource(made.label()), stringResource(made.terms()), choosing, { choosing = !choosing }) { providers() }
+                if (EndpointPolicy.isGoogle(made.endpoint ?: custom)) GoogleFreeTier()
+            }
+        }
         if (made == null) {
-            Note(stringResource(R.string.assistant_setup_not_sure))
-            providers()
-        } else Disclosure(stringResource(made.label()), stringResource(made.terms()), choosing, { choosing = !choosing }) { providers() }
+            Stop(2, stringResource(R.string.assistant_setup_step_key), StopState.LATER)
+            Stop(3, stringResource(R.string.assistant_setup_step_paste), StopState.LATER, last = true)
+        }
     }
 
     val chosen = preset ?: return
     val address = chosen.endpoint ?: custom
     val moved = saved.endpoint.isNotBlank() && address.trim() != saved.endpoint.trim()
     val configured = vault is VaultState.Configured && !moved
-    if (EndpointPolicy.isGoogle(address)) GoogleFreeTier()
+    if (state.taskConfigured && EndpointPolicy.isGoogle(address)) GoogleFreeTier()
 
     val problem = state.credentialProblem?.takeIf { it.first == CredentialField.PROVIDER_KEY }?.second
     val keyEntry: @Composable (page: String?) -> Unit = { page ->
@@ -100,20 +108,20 @@ internal fun AssistantSetup(state: AssistantSettingsUiState, onIntent: (Settings
             replacing || problem != null, { replacing = !replacing },
         ) { keyEntry(chosen.keyPage) }
     } else {
-        Section(stringResource(R.string.assistant_setup_step_key))
-        when {
-            moved && vault != VaultState.Empty -> Note(stringResource(R.string.assistant_setup_new_key), warning = true)
-            vault == VaultState.Unreadable -> Note(stringResource(R.string.assistant_key_unreadable), warning = true)
-            // Who runs a server of their own made its key.
-            chosen != TaskPreset.CUSTOM -> Note(stringResource(R.string.assistant_setup_key_detail))
+        // With a key in the field the one before it is done, wherever it came from.
+        val has = key.isNotBlank()
+        Stop(2, stringResource(R.string.assistant_setup_step_key), if (has) StopState.DONE else StopState.NOW) {
+            when {
+                moved && vault != VaultState.Empty -> Note(stringResource(R.string.assistant_setup_new_key), warning = true)
+                vault == VaultState.Unreadable -> Note(stringResource(R.string.assistant_key_unreadable), warning = true)
+                // Who runs a server of their own made its key.
+                chosen != TaskPreset.CUSTOM -> Note(stringResource(R.string.assistant_setup_key_detail))
+            }
+            Note(stringResource(chosen.steps()))
+            if (vault is VaultState.RemovalUnverified) Note(stringResource(R.string.assistant_key_removal_unverified), warning = true)
+            chosen.keyPage?.let { WebPage(it, R.string.assistant_setup_get_key) }
         }
-        Note(stringResource(chosen.steps()))
-        if (vault is VaultState.RemovalUnverified) {
-            Note(stringResource(R.string.assistant_key_removal_unverified), warning = true)
-        }
-        chosen.keyPage?.let { WebPage(it, R.string.assistant_setup_get_key) }
-        Section(stringResource(R.string.assistant_setup_step_paste))
-        keyEntry(null)
+        Stop(3, stringResource(R.string.assistant_setup_step_paste), if (has) StopState.NOW else StopState.LATER, last = true) { keyEntry(null) }
     }
 
     val error = endpointError(state.endpointProblems[EndpointField.PROVIDER])
@@ -124,22 +132,19 @@ internal fun AssistantSetup(state: AssistantSettingsUiState, onIntent: (Settings
         advanced, { advanced = !advanced },
     ) {
         if (chosen == TaskPreset.CUSTOM) Note(stringResource(R.string.assistant_setup_custom))
-        OutlinedTextField(
-            value = address, onValueChange = { custom = it }, readOnly = chosen != TaskPreset.CUSTOM, singleLine = true,
-            label = { Text(stringResource(R.string.assistant_provider_endpoint)) },
+        Field(
+            address, { custom = it }, stringResource(R.string.assistant_provider_endpoint), Modifier.fillMaxWidth(),
+            note = error, error = error != null, readOnly = chosen != TaskPreset.CUSTOM,
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri, autoCorrectEnabled = false),
-            isError = error != null, supportingText = error?.let { { Text(it) } }, modifier = Modifier.fillMaxWidth(),
         )
         QueryCredentialWarning(address)
         Section(stringResource(R.string.assistant_setup_model))
         Note(stringResource(R.string.assistant_task_suggestions))
         Choices { chosen.suggestions.forEach { id -> RadioRow(id, model == id, modelNote(id)?.let { stringResource(it) }) { model = id } } }
-        OutlinedTextField(
-            value = model, onValueChange = { model = it }, singleLine = true,
-            label = { Text(stringResource(R.string.assistant_setup_model_id)) },
-            supportingText = if (model.isBlank()) ({ Text(stringResource(R.string.assistant_setup_model_missing)) }) else null,
+        Field(
+            model, { model = it }, stringResource(R.string.assistant_setup_model_id), Modifier.fillMaxWidth(),
+            note = if (model.isBlank()) stringResource(R.string.assistant_setup_model_missing) else null,
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri, autoCorrectEnabled = false),
-            modifier = Modifier.fillMaxWidth(),
         )
     }
     // Only a server of their own needs it before it can work.
@@ -196,18 +201,15 @@ internal fun KeyEntry(
     var nothingToPaste by remember(page) { mutableStateOf(false) }
     if (page != null) WebPage(page, R.string.assistant_setup_get_key)
     FieldRow({
-        OutlinedTextField(
-            value = draft,
-            onValueChange = { typed ->
+        Field(
+            draft,
+            { typed ->
                 nothingToPaste = false
                 onDraft(typed)
             },
-            singleLine = true,
-            label = { Text(stringResource(R.string.assistant_setup_paste_field)) },
-            isError = problem != null, supportingText = problem?.let { p -> { Text(stringResource(secretText(p))) } },
-            visualTransformation = PasswordVisualTransformation(),
+            stringResource(R.string.assistant_setup_paste_field), it,
+            note = problem?.let { p -> stringResource(secretText(p)) }, error = problem != null, secret = true,
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, autoCorrectEnabled = false),
-            modifier = it,
         )
     }) {
         BigButton(

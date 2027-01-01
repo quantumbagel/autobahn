@@ -17,7 +17,6 @@ import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TimeInput
 import androidx.compose.material3.rememberTimePickerState
@@ -49,6 +48,7 @@ import androidx.compose.ui.unit.dp
 import dev.quantumbagel.autobahn.R
 import dev.quantumbagel.autobahn.app.AppContainer
 import dev.quantumbagel.autobahn.display.DisplayPreferences
+import dev.quantumbagel.autobahn.drive.signalLabel
 import dev.quantumbagel.autobahn.home.LaunchableApp
 import dev.quantumbagel.autobahn.talk.AutomationIntent
 import dev.quantumbagel.autobahn.talk.EditorAction
@@ -56,12 +56,17 @@ import dev.quantumbagel.autobahn.talk.EditorUi
 import dev.quantumbagel.autobahn.theme.Dash
 import dev.quantumbagel.autobahn.theme.LocalPalette
 import dev.quantumbagel.autobahn.theme.toColor
-import dev.quantumbagel.autobahn.drive.signalLabel
 import dev.quantumbagel.autobahn.ui.Body
+import dev.quantumbagel.autobahn.ui.Field
 import dev.quantumbagel.autobahn.ui.IconAction
 import dev.quantumbagel.autobahn.ui.PrimaryButton
+import dev.quantumbagel.autobahn.ui.Route
 import dev.quantumbagel.autobahn.ui.SecondaryButton
 import dev.quantumbagel.autobahn.ui.SectionTitle
+import dev.quantumbagel.autobahn.ui.Stop
+import dev.quantumbagel.autobahn.ui.StopState
+import dev.quantumbagel.autobahn.ui.controlTone
+import dev.quantumbagel.autobahn.ui.edged
 import dev.quantumbagel.autobahn.vehicle.automation.ActionSpec
 import dev.quantumbagel.autobahn.vehicle.automation.Condition
 import dev.quantumbagel.autobahn.vehicle.automation.RuleDraft
@@ -72,10 +77,10 @@ import dev.quantumbagel.autobahn.vehicle.automation.Trigger
 import dev.quantumbagel.autobahn.vehicle.signals.SignalDescriptor
 import dev.quantumbagel.autobahn.vehicle.signals.SignalRegistry
 import dev.quantumbagel.autobahn.vehicle.signals.Units
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
 import java.time.DayOfWeek
 import java.time.format.TextStyle
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 /** What the editor's parts need besides the draft: the readings, the person's units, their apps and places. */
 internal class EditorOptions(
@@ -152,12 +157,22 @@ internal fun EditorContent(
     val draft = editor.draft
     var discarding by remember { mutableStateOf(false) }
 
-    SectionTitle(stringResource(R.string.automation_when))
-    WhenPart(editor, options, onChange)
-    SectionTitle(stringResource(R.string.automation_only_if))
-    OnlyIfPart(editor, options, onChange)
-    SectionTitle(stringResource(R.string.automation_do))
-    DoPart(editor, options, onChange)
+    val starts = draft.trigger?.let(TriggerChoice::of)
+    val does = draft.actions.firstOrNull()
+    Route {
+        Stop(
+            stringResource(R.string.automation_when), if (starts == null) StopState.NOW else StopState.DONE,
+            number = 1, icon = starts?.icon,
+        ) { WhenPart(editor, options, onChange) }
+        Stop(
+            stringResource(R.string.automation_only_if), if (starts == null) StopState.LATER else StopState.DONE,
+            icon = R.drawable.ic_add.takeIf { draft.conditions.isEmpty() }, optional = draft.conditions.isEmpty(),
+        ) { OnlyIfPart(editor, options, onChange) }
+        Stop(
+            stringResource(R.string.automation_do), if (does != null) StopState.DONE else if (starts == null) StopState.LATER else StopState.NOW,
+            number = 2, icon = does?.let { ActionChoice.of(it)?.icon ?: R.drawable.ic_bolt }, last = true,
+        ) { DoPart(editor, options, onChange) }
+    }
     TypedField(
         // Another rule in the editor starts the field again; typing does not.
         key = editor.opened, initial = draft.name, label = stringResource(R.string.automation_name),
@@ -207,7 +222,7 @@ private fun WhenPart(editor: EditorUi, options: EditorOptions, onChange: (RuleDr
     val t = draft.trigger
     SettingsGroup {
         Chooser(
-            title = stringResource(current?.title ?: R.string.automation_choose_when), icon = current?.icon,
+            title = stringResource(current?.title ?: R.string.automation_choose_when),
             choices = TriggerChoice.entries.map { Choice(stringResource(it.title), it.icon, it == current) },
             startOpen = current == null,
         ) { i ->
@@ -280,7 +295,7 @@ private fun DayToggle(short: String, name: String, on: Boolean, onChange: (Boole
         Modifier
             .defaultMinSize(Dash.TARGET, Dash.TARGET)
             .clip(Dash.control)
-            .background((if (on) palette.accent else palette.surfaceRaised).toColor())
+            .background(if (on) palette.onSurface.toColor() else controlTone())
             .toggleable(on, role = Role.Checkbox, onValueChange = onChange)
             .padding(horizontal = Dash.space2)
             .semantics { contentDescription = name },
@@ -288,7 +303,7 @@ private fun DayToggle(short: String, name: String, on: Boolean, onChange: (Boole
     ) {
         Text(
             short, Modifier.clearAndSetSemantics {}, style = MaterialTheme.typography.labelLarge,
-            color = (if (on) palette.onAccent else palette.onSurface).toColor(),
+            color = (if (on) palette.surface else palette.onSurface).toColor(),
         )
     }
 }
@@ -359,7 +374,8 @@ private fun OnlyIfPart(editor: EditorUi, options: EditorOptions, onChange: (Rule
     if (offered.isNotEmpty()) SettingsGroup {
         Chooser(
             title = stringResource(if (draft.conditions.isEmpty()) R.string.automation_add_condition else R.string.automation_another_condition),
-            icon = R.drawable.ic_add,
+            // The mark on the line says it already while there is none.
+            icon = R.drawable.ic_add.takeIf { draft.conditions.isNotEmpty() },
             choices = offered.map { Choice(stringResource(it.title), it.icon) },
         ) { onChange(draft.copy(conditions = draft.conditions + offered[it].start())) }
     }
@@ -381,7 +397,7 @@ private fun SpanRows(span: Condition.Between, options: EditorOptions, opened: An
 private fun ClockRow(@StringRes title: Int, minuteOfDay: Int, options: EditorOptions, opened: Any, onChange: (Int) -> Unit) {
     var open by rememberSaveable { mutableStateOf(false) }
     SettingRow(stringResource(title), value = options.units.time(minuteOfDay), end = { ExpandMark(open) }) { open = !open }
-    if (open) Column(Modifier.fillMaxWidth().background(LocalPalette.current.surfaceRaised.toColor()).padding(Dash.space4)) {
+    if (open) Column(Modifier.fillMaxWidth().background(LocalPalette.current.surface.toColor()).padding(Dash.space4)) {
         ClockField(minuteOfDay, options, opened, onChange)
     }
 }
@@ -457,11 +473,7 @@ private fun AppAction(title: String, chosen: Map<String, String>, apps: List<Lau
         Note(stringResource(R.string.automation_loading))
         return
     }
-    OutlinedTextField(
-        value = search, onValueChange = { search = it.take(40) },
-        label = { Text(stringResource(R.string.automation_find_app)) }, singleLine = true,
-        modifier = Modifier.fillMaxWidth(),
-    )
+    Field(search, { search = it.take(40) }, stringResource(R.string.automation_find_app), Modifier.fillMaxWidth())
     val found = remember(apps, search) { apps.filter { it.label.contains(search.trim(), ignoreCase = true) } }
     if (found.isEmpty()) Note(stringResource(R.string.automation_no_app))
     SettingsGroup(Modifier.selectableGroup()) {
@@ -484,8 +496,8 @@ private fun Preview(editor: EditorUi) {
     Column(
         Modifier
             .fillMaxWidth()
-            .clip(Dash.control)
-            .background(palette.surfaceRaised.toColor())
+            .clip(Dash.group)
+            .background(palette.surface.toColor()).edged(Dash.group)
             .padding(Dash.space4),
         verticalArrangement = Arrangement.spacedBy(Dash.space1),
     ) {
@@ -587,23 +599,20 @@ private fun TypedField(
     var visited by remember(key) { mutableStateOf(initial.isNotEmpty()) }
     var focused by remember(key) { mutableStateOf(false) }
     val wrong = if (visited) error(text) else null
-    OutlinedTextField(
-        value = text,
+    Field(
+        text,
         onValueChange = {
             text = it.take(max)
             visited = true
             onType(text)
         },
-        label = { Text(label) },
-        suffix = suffix?.let { { Text(it) } },
-        isError = wrong != null,
-        supportingText = (wrong?.let { stringResource(it) } ?: hint)?.let { { Text(it) } },
-        singleLine = true,
-        keyboardOptions = KeyboardOptions(keyboardType = keyboard),
+        label = label,
         modifier = Modifier.fillMaxWidth().onFocusChanged {
-            if (focused && !it.isFocused) visited = true
-            focused = it.isFocused
+            if (focused && !it.hasFocus) visited = true
+            focused = it.hasFocus
         },
+        note = wrong?.let { stringResource(it) } ?: hint, error = wrong != null, suffix = suffix,
+        keyboardOptions = KeyboardOptions(keyboardType = keyboard),
     )
 }
 

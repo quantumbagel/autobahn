@@ -13,10 +13,12 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.displayCutout
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
@@ -56,21 +58,28 @@ import dev.quantumbagel.autobahn.app.AppContainer
 import dev.quantumbagel.autobahn.app.SafeStart
 import dev.quantumbagel.autobahn.app.SafeStartPage
 import dev.quantumbagel.autobahn.assistant.android.settings.AssistantSettingsScreen
+import dev.quantumbagel.autobahn.car.identity.IdentityStatus
+import dev.quantumbagel.autobahn.car.wireless.WirelessProjection
 import dev.quantumbagel.autobahn.home.HomeIntent
 import dev.quantumbagel.autobahn.home.HomeUiState
 import dev.quantumbagel.autobahn.onboarding.SetupPage
+import dev.quantumbagel.autobahn.onboarding.setupLeft
 import dev.quantumbagel.autobahn.prefs.SettingsPage
 import dev.quantumbagel.autobahn.theme.Dash
 import dev.quantumbagel.autobahn.theme.LocalPalette
 import dev.quantumbagel.autobahn.theme.Palette
 import dev.quantumbagel.autobahn.theme.toColor
+import dev.quantumbagel.autobahn.ui.CarLink
 import dev.quantumbagel.autobahn.ui.CarScreenContent
 import dev.quantumbagel.autobahn.ui.IconAction
 import dev.quantumbagel.autobahn.ui.LocalPageBesideList
 import dev.quantumbagel.autobahn.ui.Page
 import dev.quantumbagel.autobahn.ui.PlainPage
+import dev.quantumbagel.autobahn.ui.edged
 import dev.quantumbagel.autobahn.ui.keyboardInsets
+import dev.quantumbagel.autobahn.ui.linkLook
 import dev.quantumbagel.autobahn.ui.surfaceStill
+import dev.quantumbagel.autobahn.vehicle.automation.ApprovalState
 import dev.quantumbagel.autobahn.windows.ModeLabel
 import dev.quantumbagel.autobahn.windows.ModeState
 import dev.quantumbagel.autobahn.windows.label
@@ -104,7 +113,7 @@ fun SettingsScreen(
     var license by rememberSaveable { mutableStateOf<String?>(null) }
     val sides = if (twoPane) WindowInsetsSides.End + WindowInsetsSides.Vertical
     else WindowInsetsSides.Horizontal + WindowInsetsSides.Vertical
-    Box(Modifier.fillMaxSize().background(palette.surface.toColor())) {
+    Box(Modifier.fillMaxSize().background(palette.background.toColor())) {
         Row(Modifier.fillMaxSize()) {
             if (twoPane && shown != null) DestinationColumn(shown.destination, onOpen, onExit)
             SettingsPane(
@@ -112,7 +121,7 @@ fun SettingsScreen(
                 Modifier.weight(1f).fillMaxHeight().windowInsetsPadding(safe.only(sides)),
             ) {
                 if (shown == null) {
-                    DestinationList(onOpen, onBack)
+                    DestinationList(ui, container, onOpen, onBack)
                 } else {
                     // A top-level page is the list level beside the list, so only a sub-page has a back arrow there.
                     CompositionLocalProvider(LocalPageBesideList provides twoPane) {
@@ -182,27 +191,65 @@ internal object SettingsLabels {
     }
 }
 
-/** App windows with its state in a word, at the end of the Setup page. */
+/** The one-column list: the car first, what Setup still misses, and the other pages with what they are set to. */
 @Composable
-private fun AppWindowsRow(container: AppContainer, onOpen: (SettingsPage) -> Unit) {
-    val mode by container.windows.mode.collectAsState()
-    SettingsGroup {
-        SettingRow(
-            stringResource(R.string.settings_app_windows), value = stringResource(SettingsLabels.appWindowsState(mode)),
-            detail = stringResource(R.string.apps_windows_detail),
-        ) { onOpen(SettingsPage.APP_WINDOWS) }
+private fun DestinationList(ui: HomeUiState, container: AppContainer, onOpen: (SettingsPage) -> Unit, onBack: () -> Unit) {
+    val left = setupLeft(container)
+    val assistant by container.assistant.enabled.collectAsState()
+    val automations by container.assistant.automations.collectAsState()
+    Page(stringResource(R.string.settings_title), onBack, drawing = { Wordmark() }) {
+        CarRow(container) { onOpen(SettingsPage.CAR_SCREEN) }
+        @Composable
+        fun row(page: SettingsPage, value: String?) =
+            SettingRow(stringResource(SettingsLabels.title(page)), icon = SettingsLabels.icon(page), value = value) { onOpen(page) }
+        if (left != 0) SettingsGroup { row(SettingsPage.SETUP, left?.let { stringResource(R.string.setup_left, it) }) }
+        SettingsGroup(inset = ICON_ROWS) {
+            for (page in SettingsPage.destinations) when (page) {
+                SettingsPage.CAR_SCREEN -> Unit
+                SettingsPage.SETUP -> if (left == 0) row(page, stringResource(R.string.setup_done))
+                SettingsPage.DISPLAY -> row(page, ui.document?.let { stringResource(themeLabel(it.theme.mode)) })
+                SettingsPage.ASSISTANT -> row(page, stringResource(if (assistant) R.string.apps_state_on else R.string.apps_state_off))
+                SettingsPage.AUTOMATIONS -> row(
+                    page, automations.rules.count { it.state == ApprovalState.APPROVED }.takeIf { it > 0 }?.let { stringResource(R.string.automations_on, it) },
+                )
+                else -> row(page, null)
+            }
+        }
     }
 }
 
-/** The one-column list. */
+/** The car and its connection, as on the page it opens. */
 @Composable
-private fun DestinationList(onOpen: (SettingsPage) -> Unit, onBack: () -> Unit) {
-    Page(stringResource(R.string.settings_title), onBack) {
-        SettingsGroup {
-            SettingsPage.destinations.forEach { d ->
-                SettingRow(stringResource(SettingsLabels.title(d)), icon = SettingsLabels.icon(d)) { onOpen(d) }
-            }
+private fun CarRow(container: AppContainer, onOpen: () -> Unit) {
+    val source by container.carSources.collectAsState()
+    val projection by source.state.collectAsState()
+    val wireless by WirelessProjection.state.collectAsState()
+    val certificate = container.certificate.collectAsState().value?.let { it is IdentityStatus.Ready }
+    val link = linkLook(projection, wireless, certificate)
+    val palette = LocalPalette.current
+    Column(
+        Modifier.fillMaxWidth().clip(Dash.group).background(palette.surface.toColor()).edged(Dash.group)
+            .clickable(role = Role.Button, onClick = onOpen).padding(Dash.space4),
+        Arrangement.spacedBy(Dash.space3), Alignment.CenterHorizontally,
+    ) {
+        CarLink(link.done, link.there, Modifier.padding(top = Dash.space1))
+        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            Text(stringResource(SettingsLabels.title(SettingsPage.CAR_SCREEN)), color = palette.onSurface.toColor(), style = MaterialTheme.typography.titleLarge)
+            Text(
+                stringResource(if (link.done >= 1f) R.string.car_connected_now else if (link.done > 0f) R.string.car_phase_connecting else R.string.car_phase_idle),
+                color = palette.onSurfaceMuted.toColor(), style = MaterialTheme.typography.bodyMedium,
+            )
         }
+    }
+}
+
+/** The name as it is on the sign, in the page's own ink. */
+@Composable
+private fun Wordmark() {
+    val size = Modifier.height(30.dp).aspectRatio(6f)
+    Box {
+        Icon(painterResource(R.drawable.wordmark_ink), contentDescription = null, size, LocalPalette.current.onSurface.toColor())
+        Icon(painterResource(R.drawable.wordmark_road), contentDescription = null, size, Color.Unspecified)
     }
 }
 
@@ -222,7 +269,7 @@ private fun DestinationColumn(
     val insets = WindowInsets.systemBars.union(WindowInsets.displayCutout).union(keyboardInsets())
         .only(WindowInsetsSides.Start + WindowInsetsSides.Vertical)
     Column(
-        Modifier.fillMaxHeight().background(palette.surfaceRaised.toColor()).windowInsetsPadding(insets)
+        Modifier.fillMaxHeight().background(palette.background.toColor()).windowInsetsPadding(insets)
             .width(SETTINGS_LIST_WIDTH),
     ) {
         Row(
@@ -314,12 +361,11 @@ private fun PageFor(
     val onIntent: (HomeIntent) -> Unit = { container.controller.onIntent(it) }
     val title = stringResource(SettingsLabels.title(page))
     val scrolling: @Composable (@Composable ColumnScope.() -> Unit) -> Unit =
-        { content -> Page(title, onBack, content) }
+        { content -> Page(title, onBack, content = content) }
     if (container.safeStart && SafeStart.leavesOut(page)) return scrolling { SafeStartPage(container::startNormally) }
     when (page) {
         SettingsPage.SETUP -> scrolling {
             SetupPage(container, onOpen)
-            AppWindowsRow(container, onOpen)
         }
 
         SettingsPage.DISPLAY -> scrolling { DisplayPage(ui, container, onIntent) }

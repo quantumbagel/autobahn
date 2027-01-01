@@ -256,6 +256,7 @@ internal fun ExitButton(container: AppContainer) {
     val palette = LocalPalette.current
     Box(
         Modifier.fillMaxWidth().heightIn(min = targetSize()).padding(4.dp).clip(Dash.control)
+            .background(palette.surfaceRaised.toColor()).edged(Dash.control)
             .clickable(role = Role.Button) {
                 // Read now: a cable can replace a simulated session at any moment.
                 if (container.carSources.value.simulated) host.stopSimulated?.invoke() else CarProjection.stop(context.applicationContext)
@@ -263,7 +264,7 @@ internal fun ExitButton(container: AppContainer) {
         contentAlignment = Alignment.Center,
     ) {
         Text(
-            stringResource(R.string.page_exit), style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.SemiBold),
+            stringResource(R.string.page_exit), style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
             color = palette.onSurface.toColor(), modifier = Modifier.padding(vertical = 14.dp),
         )
     }

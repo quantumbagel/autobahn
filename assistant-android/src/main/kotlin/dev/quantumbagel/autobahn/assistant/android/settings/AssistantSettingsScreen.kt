@@ -25,14 +25,12 @@ import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
@@ -42,7 +40,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -50,13 +51,14 @@ import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.paneTitle
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.text.input.PasswordVisualTransformation
-import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.Dialog
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import dev.quantumbagel.autobahn.assistant.android.R
@@ -68,14 +70,18 @@ import dev.quantumbagel.autobahn.assistant.android.provider.Unreachable
 import dev.quantumbagel.autobahn.assistant.android.provider.VaultState
 import dev.quantumbagel.autobahn.assistant.android.ui.BigButton
 import dev.quantumbagel.autobahn.assistant.android.ui.BodyText
-import dev.quantumbagel.autobahn.assistant.android.ui.CONTROL_CORNER
+import dev.quantumbagel.autobahn.assistant.android.ui.Field
+import dev.quantumbagel.autobahn.assistant.android.ui.GROUP_CORNER
 import dev.quantumbagel.autobahn.assistant.android.ui.IconButtonLabelled
+import dev.quantumbagel.autobahn.assistant.android.ui.LocalPaper
 import dev.quantumbagel.autobahn.assistant.android.ui.PHONE_TARGET
+import dev.quantumbagel.autobahn.assistant.android.ui.Toggle
+import dev.quantumbagel.autobahn.assistant.android.ui.edged
 import dev.quantumbagel.autobahn.assistant.android.ui.labelLines
 import dev.quantumbagel.autobahn.assistant.android.ui.recognitionText
 import dev.quantumbagel.autobahn.assistant.port.OwnPage
-import kotlinx.coroutines.delay
 import java.util.Locale
+import kotlinx.coroutines.delay
 
 /**
  * The assistant's settings: state in, [SettingsIntent]s out. [onBack] leaves the main page (null: the main page has
@@ -147,8 +153,8 @@ private fun SettingsPageFrame(
     content: @Composable ColumnScope.() -> Unit
 ) {
     val c = MaterialTheme.colorScheme
-    // The same ground and row tone as the host's own pages: surface, with rows one step raised.
-    Column(modifier.fillMaxSize().background(c.surface)) {
+    // The same ground as the host's own pages: a field, and the groups on it are paper.
+    CompositionLocalProvider(LocalPaper provides false) { Column(modifier.fillMaxSize().background(c.background)) {
         Row(
             Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 4.dp),
             verticalAlignment = Alignment.CenterVertically
@@ -174,24 +180,33 @@ private fun SettingsPageFrame(
             horizontalAlignment = if (besideList) Alignment.Start else Alignment.CenterHorizontally,
         ) {
             Column(
-                Modifier.widthIn(max = 640.dp).fillMaxWidth().padding(horizontal = 24.dp, vertical = 8.dp),
+                Modifier.widthIn(max = 640.dp).fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
                 content = content,
             )
             Spacer(Modifier.height(24.dp))
         }
-    }
+    } }
 }
 
-private val RowShape = RoundedCornerShape(CONTROL_CORNER)
+private val RowShape = RoundedCornerShape(GROUP_CORNER)
 
-/** Rows that belong together, on one raised surface with hairlines between them, as the app's own pages have them. Each paints its own ground. */
+/** Rows that belong together, on one sheet of paper with hairlines from where the words begin, as the app's own pages have them. Each paints its own ground. */
 @Composable
-internal fun Rows(modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) = Column(
-    modifier.fillMaxWidth().clip(RowShape).background(MaterialTheme.colorScheme.outlineVariant),
-    verticalArrangement = Arrangement.spacedBy(1.dp),
-    content = content,
-)
+internal fun Rows(modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) {
+    val c = MaterialTheme.colorScheme
+    val line = if (c.outlineVariant == Color.White) c.outlineVariant else c.surfaceVariant
+    CompositionLocalProvider(LocalPaper provides true) {
+        Column(
+            modifier.fillMaxWidth().clip(RowShape).edged(RowShape).drawBehind {
+                drawRect(line)
+                drawRect(c.surface, size = Size(16.dp.toPx(), size.height))
+            },
+            verticalArrangement = Arrangement.spacedBy(1.dp),
+            content = content,
+        )
+    }
+}
 
 /** What every row in [Rows] looks like. [modifier] makes it a control; without one the row only informs. */
 @Composable
@@ -203,7 +218,7 @@ internal fun PlainRow(
     muted: Boolean = false,
     end: @Composable () -> Unit = {},
 ) = Row(
-    Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surfaceContainerHigh).then(modifier).heightIn(min = PHONE_TARGET)
+    Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surface).then(modifier).heightIn(min = 58.dp)
         .padding(horizontal = 16.dp),
     horizontalArrangement = Arrangement.spacedBy(12.dp),
     verticalAlignment = Alignment.CenterVertically,
@@ -226,7 +241,7 @@ internal fun SwitchRow(
     enabled: Boolean = true,
     onChange: (Boolean) -> Unit,
 ) = PlainRow(title, Modifier.toggleable(value = checked, enabled = enabled, role = Role.Switch, onValueChange = onChange), detail) {
-    Switch(checked = checked, onCheckedChange = null, enabled = enabled)
+    Toggle(checked, enabled)
 }
 
 @Composable
@@ -287,7 +302,7 @@ internal fun FoldRow(
 /** A sentence among [Rows], about those it stands with. */
 @Composable
 internal fun RowNote(text: String) = BodyText(
-    text, Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surfaceContainerHigh).padding(horizontal = 16.dp, vertical = 8.dp), muted = true,
+    text, Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surface).padding(horizontal = 16.dp, vertical = 8.dp), muted = true,
 )
 
 /** One thing that is kept, with the button that forgets it after a question. */
@@ -352,8 +367,7 @@ internal fun Note(text: String, modifier: Modifier = Modifier, warning: Boolean 
 @Composable
 internal fun FieldRow(field: @Composable (Modifier) -> Unit, button: @Composable (Modifier) -> Unit) = Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
     field(Modifier.weight(1f))
-    // The label on the frame takes this much above it.
-    button(Modifier.padding(top = 8.dp))
+    button(Modifier)
 }
 
 /** A text field with its own Save. [secret] fields are masked and kept only in plain `remember`, never saved state. */
@@ -370,19 +384,9 @@ internal fun FieldWithSave(
     var text by remember(initial) { mutableStateOf(initial) }
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         FieldRow({
-            OutlinedTextField(
-                value = text,
-                onValueChange = { text = it },
-                label = { Text(label) },
-                singleLine = true,
-                isError = error != null,
-                supportingText = error?.let { e -> { Text(e) } },
-                visualTransformation = if (secret) PasswordVisualTransformation() else VisualTransformation.None,
-                keyboardOptions = KeyboardOptions(
-                    keyboardType = if (secret) KeyboardType.Password else KeyboardType.Uri,
-                    autoCorrectEnabled = false
-                ),
-                modifier = it,
+            Field(
+                text, { typed -> text = typed }, label, it, note = error, error = error != null, secret = secret,
+                keyboardOptions = KeyboardOptions(keyboardType = if (secret) KeyboardType.Password else KeyboardType.Uri, autoCorrectEnabled = false),
             )
         }) {
             BigButton(
@@ -740,18 +744,40 @@ private fun MemoryPage(state: AssistantSettingsUiState, onIntent: (SettingsInten
 @Composable
 internal fun ConfirmForget(
     title: String, body: String, onDismiss: () -> Unit, onConfirm: () -> Unit, confirm: Int = R.string.assistant_memory_forget,
-) = AlertDialog(
-    onDismissRequest = onDismiss,
-    title = { Text(title) },
-    text = { Text(body) },
-    confirmButton = {
-        TextButton(onClick = {
-            onDismiss()
-            onConfirm()
-        }) { Text(stringResource(confirm)) }
-    },
-    dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.assistant_forget_cancel)) } },
-)
+) = Dialog(onDismiss) {
+    val c = MaterialTheme.colorScheme
+    val shape = RoundedCornerShape(20.dp)
+    CompositionLocalProvider(LocalPaper provides true) {
+        Column(
+            Modifier.widthIn(max = 440.dp).fillMaxWidth().clip(shape).background(c.surface).edged(shape).semantics { paneTitle = title }
+                .padding(start = 20.dp, end = 20.dp, top = 24.dp, bottom = 20.dp),
+        ) {
+            Text(title, Modifier.semantics { heading() }, c.onSurface, style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold))
+            Spacer(Modifier.height(8.dp))
+            BodyText(body, Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()), muted = true)
+            Spacer(Modifier.height(20.dp))
+            val yes: @Composable (Modifier) -> Unit = {
+                BigButton(
+                    stringResource(confirm),
+                    {
+                        onDismiss()
+                        onConfirm()
+                    },
+                    it, deletes = true,
+                )
+            }
+            val no: @Composable (Modifier) -> Unit = { BigButton(stringResource(R.string.assistant_forget_cancel), onDismiss, it) }
+            // Beside each other, and under each other with large letters.
+            if (labelLines() > 1) Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                yes(Modifier.fillMaxWidth())
+                no(Modifier.fillMaxWidth())
+            } else Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                no(Modifier.weight(1f))
+                yes(Modifier.weight(1f))
+            }
+        }
+    }
+}
 
 /** `favorite_music` as a person writes it. The stored key stays as it is. */
 internal fun memoryName(key: String): String = key.replace('_', ' ').replaceFirstChar { it.uppercase() }

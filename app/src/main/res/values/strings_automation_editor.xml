@@ -20,7 +20,7 @@
     <string name="automation_name">Name</string>
     <string name="automation_name_suggested">If empty: %1$s</string>
     <string name="automation_when">When</string>
-    <string name="automation_only_if">Conditions (optional)</string>
+    <string name="automation_only_if">Only if</string>
     <string name="automation_do">Do</string>
     <string name="automation_preview">What it will do</string>
     <!-- One of these is for the state the automation is in; "Approve and turn on" is with the list. -->

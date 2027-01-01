@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<!-- The road through the A of the wordmark. From docs/autobahn-wordmark.svg. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="180dp" android:height="30dp"
+    android:viewportWidth="288" android:viewportHeight="48">
+    <group android:translateX="-25" android:translateY="-28.5">
+        <path android:fillColor="#2EB88F" android:pathData="M28,73 C38,57 57,51 81,46 L77,55 C58,59 49,63 42,73 Z" />
+    </group>
+</vector>

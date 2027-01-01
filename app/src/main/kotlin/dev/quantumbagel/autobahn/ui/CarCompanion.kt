@@ -21,13 +21,11 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
@@ -47,7 +45,6 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.paneTitle
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -108,10 +105,10 @@ fun CarCompanion(
         if (idle) CarProjection.lookForCar(context)
     }
 
-    BoxWithConstraints(
+    CompositionLocalProvider(LocalOnPaper provides false) { BoxWithConstraints(
         modifier
             .fillMaxSize()
-            .background(LocalPalette.current.surface.toColor())
+            .background(LocalPalette.current.background.toColor())
             .safeDrawingPadding()
             .semantics { paneTitle = title },
     ) {
@@ -173,7 +170,7 @@ fun CarCompanion(
                 },
             )
         }
-    }
+    } }
 }
 
 /** Below this height the page gives up spacing before it gives up what is in sight. */
@@ -266,16 +263,7 @@ private fun Header(
                 }
             }
         }
-        TextButton(
-            onClick = onOpenSettings,
-            shape = Dash.control,
-            colors = ButtonDefaults.textButtonColors(contentColor = palette.onSurface.toColor()),
-            modifier = Modifier.heightIn(min = Dash.TARGET),
-        ) {
-            Icon(painterResource(R.drawable.ic_settings), contentDescription = null, Modifier.size(22.dp))
-            Spacer(Modifier.width(Dash.space2))
-            Text(stringResource(R.string.settings_title), style = MaterialTheme.typography.labelLarge)
-        }
+        SecondaryButton(stringResource(R.string.settings_title), onOpenSettings, icon = R.drawable.ic_settings)
     }
 }
 
@@ -316,8 +304,8 @@ private fun Notice(lines: List<String>) {
     Column(
         Modifier
             .fillMaxWidth()
-            .clip(Dash.control)
-            .background(palette.surfaceRaised.toColor())
+            .clip(Dash.group)
+            .background(palette.surface.toColor()).edged(Dash.group)
             .semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Polite }
             .padding(Dash.space4),
         verticalArrangement = Arrangement.spacedBy(Dash.space2),
@@ -360,21 +348,6 @@ private fun Dock(
                 modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
             )
         }
-        Button(
-            onClick = onClick,
-            enabled = enabled,
-            shape = Dash.control,
-            colors = ButtonDefaults.buttonColors(
-                containerColor = palette.onSurface.toColor(),
-                contentColor = palette.surface.toColor(),
-                disabledContainerColor = palette.surfaceRaised.toColor(),
-                disabledContentColor = palette.onSurfaceMuted.toColor(),
-            ),
-            modifier = Modifier.fillMaxWidth().heightIn(min = Dash.TARGET),
-        ) {
-            Icon(painterResource(R.drawable.ic_stop), contentDescription = null, modifier = Modifier.size(22.dp))
-            Spacer(Modifier.width(Dash.space2))
-            Text(text, style = MaterialTheme.typography.labelLarge, textAlign = TextAlign.Center)
-        }
+        InkButton(text, onClick, Modifier.fillMaxWidth(), enabled, R.drawable.ic_stop)
     }
 }

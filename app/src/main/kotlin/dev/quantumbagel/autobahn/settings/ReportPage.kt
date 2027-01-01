@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -43,6 +44,8 @@ import dev.quantumbagel.autobahn.app.ReportFacts
 import dev.quantumbagel.autobahn.car.history.ConnectionHistory
 import dev.quantumbagel.autobahn.car.wireless.WirelessProjection
 import dev.quantumbagel.autobahn.theme.Dash
+import dev.quantumbagel.autobahn.theme.LocalPalette
+import dev.quantumbagel.autobahn.theme.toColor
 import dev.quantumbagel.autobahn.ui.Body
 import dev.quantumbagel.autobahn.ui.PrimaryButton
 import dev.quantumbagel.autobahn.ui.SecondaryButton
@@ -68,16 +71,17 @@ internal fun ReportPage(container: AppContainer) {
     }
     var note by remember { mutableStateOf<Int?>(null) }
     val name = stringResource(R.string.report_text)
+    val paper = LocalPalette.current.surface.toColor()
     val browser = LocalUriHandler.current
     val form = stringResource(R.string.about_source) + "/issues/new/choose"
-    BoxWithConstraints(Modifier.fillMaxSize().padding(horizontal = Dash.space6, vertical = Dash.space2)) {
+    BoxWithConstraints(Modifier.fillMaxSize().padding(horizontal = Dash.space4, vertical = Dash.space2)) {
         // With the keyboard open on a phone held sideways there is only room to write.
         val roomy = maxHeight >= 280.dp
         Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(Dash.space3)) {
             if (roomy) Note(stringResource(R.string.report_note))
             OutlinedTextField(
                 report, Modifier.weight(1f).fillMaxWidth().semantics { contentDescription = name }, enabled = written,
-                textStyle = MaterialTheme.typography.bodyMedium.copy(fontFamily = FontFamily.Monospace), shape = Dash.control,
+                textStyle = MaterialTheme.typography.bodyMedium.copy(fontFamily = FontFamily.Monospace), shape = Dash.control, colors = OutlinedTextFieldDefaults.colors(unfocusedContainerColor = paper, focusedContainerColor = paper),
             )
             if (roomy) {
                 note?.let { Body(stringResource(it), Modifier.semantics { liveRegion = LiveRegionMode.Polite }) }

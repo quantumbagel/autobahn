@@ -3,6 +3,7 @@ package dev.quantumbagel.autobahn.ui
 
 import android.content.res.Configuration
 import androidx.annotation.DrawableRes
+import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.focusGroup
@@ -28,15 +29,12 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.staticCompositionLocalOf
@@ -66,13 +64,15 @@ import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.testTagsAsResourceId
 import androidx.compose.ui.semantics.traversalIndex
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import dev.quantumbagel.autobahn.R
 import dev.quantumbagel.autobahn.core.screen.DockPosition
-import dev.quantumbagel.autobahn.render.FocusSurface
 import dev.quantumbagel.autobahn.render.EdgePlace
+import dev.quantumbagel.autobahn.render.FocusSurface
 import dev.quantumbagel.autobahn.render.focusRing
 import dev.quantumbagel.autobahn.theme.Dash
 import dev.quantumbagel.autobahn.theme.LocalPalette
@@ -210,6 +210,7 @@ fun ListRow(
     selected: Boolean = false,
     enabled: Boolean = true,
     onClick: (() -> Unit)? = null,
+    ground: Color = controlTone(),
     leading: (@Composable () -> Unit)? = null,
     trailing: (@Composable RowScope.() -> Unit)? = null,
 ) {
@@ -221,7 +222,7 @@ fun ListRow(
             .fillMaxWidth()
             .heightIn(min = targetSize())
             .clip(Dash.control)
-            .background(palette.surfaceRaised.toColor())
+            .background(ground).then(if (ground == LocalPalette.current.surface.toColor() && LocalOnPaper.current) Modifier else Modifier.edged(Dash.control))
             .then(
                 if (onClick != null) Modifier.clickable(enabled = enabled, role = Role.Button, onClick = onClick)
                 else Modifier,
@@ -272,7 +273,7 @@ fun ListRow(
     }
 }
 
-/** The one main action of a screen or sheet: filled with the accent. */
+/** The one main action of a screen or sheet, in the green of the sign. */
 @Composable
 fun PrimaryButton(
     text: String,
@@ -280,19 +281,9 @@ fun PrimaryButton(
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
     @DrawableRes icon: Int? = null,
-) {
-    val interaction = remember { MutableInteractionSource() }
-    Button(
-        onClick = onClick,
-        enabled = enabled,
-        shape = Dash.control,
-        modifier = modifier.heightIn(min = targetSize())
-            .focusRing(interaction, LocalPalette.current.onSurface.toColor(), Dash.control),
-        interactionSource = interaction,
-    ) { ButtonContent(text, icon) }
-}
+) = LocalPalette.current.let { ToneButton(text, onClick, modifier, enabled, icon, it.signal.toColor(), it.onSignal.toColor()) }
 
-/** Any other action: the same shape, in the surface's own raised tone, or [onCard] in the tone a raised card stands on. */
+/** Any other action: the same shape, one tone off what it stands on ([LocalOnPaper]). */
 @Composable
 fun SecondaryButton(
     text: String,
@@ -300,36 +291,44 @@ fun SecondaryButton(
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
     @DrawableRes icon: Int? = null,
-    onCard: Boolean = false,
+) = ToneButton(text, onClick, modifier, enabled, icon, controlTone(), LocalPalette.current.onSurface.toColor(), quiet = true)
+
+/** The one thing to press on a page that is about something running: Stop. In ink, because it ends and doesn't lead on. */
+@Composable
+internal fun InkButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true, @DrawableRes icon: Int? = null) =
+    LocalPalette.current.let { ToneButton(text, onClick, modifier, enabled, icon, it.onSurface.toColor(), it.surface.toColor()) }
+
+/** What deletes and can't be taken back, in the question before it. */
+@Composable
+internal fun DeleteButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier) =
+    LocalPalette.current.let { ToneButton(text, onClick, modifier, true, null, it.danger.toColor(), it.onDanger.toColor()) }
+
+@Composable
+private fun ToneButton(
+    text: String, onClick: () -> Unit, modifier: Modifier, enabled: Boolean, @DrawableRes icon: Int?, ground: Color, ink: Color, quiet: Boolean = false,
 ) {
-    val palette = LocalPalette.current
-    val interaction = remember { MutableInteractionSource() }
-    val container = (if (onCard) palette.surface else palette.surfaceRaised).toColor()
-    Button(
-        onClick = onClick,
-        enabled = enabled,
-        shape = Dash.control,
-        colors = ButtonDefaults.buttonColors(
-            containerColor = container,
-            contentColor = palette.onSurface.toColor(),
-            disabledContainerColor = container.copy(alpha = 0.5f),
-            disabledContentColor = palette.onSurfaceMuted.toColor().copy(alpha = 0.6f),
-        ),
-        modifier = modifier.heightIn(min = targetSize()).focusRing(interaction, palette.onSurface.toColor(), Dash.control),
-        interactionSource = interaction,
-    ) { ButtonContent(text, icon) }
+    val p = LocalPalette.current
+    val source = remember { MutableInteractionSource() }
+    Row(
+        modifier.givesUnder(source).heightIn(min = targetSize()).clip(Dash.control)
+            .background(if (enabled) ground else p.sunk.toColor())
+            .then(if (quiet || !enabled) Modifier.edged(Dash.control) else Modifier)
+            .clickable(source, LocalIndication.current, enabled = enabled, role = Role.Button, onClick = onClick)
+            .padding(horizontal = Dash.space4, vertical = Dash.space2),
+        Arrangement.Center, Alignment.CenterVertically,
+    ) { ButtonContent(text, icon, if (enabled) ink else p.onSurfaceMuted.toColor()) }
 }
 
 @Composable
-private fun ButtonContent(text: String, @DrawableRes icon: Int?) {
+private fun ButtonContent(text: String, @DrawableRes icon: Int?, ink: Color) {
     val car = LocalDashSurface.current == DashSurface.CAR
     if (icon != null) {
-        Icon(painterResource(icon), contentDescription = null, modifier = Modifier.size(if (car) 28.dp else 22.dp))
+        Icon(painterResource(icon), contentDescription = null, Modifier.size(if (car) 28.dp else 22.dp), ink)
         Spacer(Modifier.width(Dash.space2))
     }
     Text(
-        text,
-        style = if (car) MaterialTheme.typography.titleLarge else MaterialTheme.typography.labelLarge,
+        text, color = ink, textAlign = TextAlign.Center,
+        style = if (car) MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold) else MaterialTheme.typography.labelLarge,
         maxLines = labelLines(),
         overflow = TextOverflow.Ellipsis,
     )
@@ -350,9 +349,9 @@ fun IconAction(
     Box(
         modifier
             .size(size)
-            .clip(CircleShape)
-            .focusRing(interaction, palette.onSurface.toColor(), CircleShape)
-            .clickable(interaction, ripple(), enabled = enabled, role = Role.Button, onClick = onClick)
+            .clip(Dash.control)
+            .focusRing(interaction, palette.onSurface.toColor(), Dash.control)
+            .clickable(interaction, LocalIndication.current, enabled = enabled, role = Role.Button, onClick = onClick)
             .semantics {
                 contentDescription = description
                 onClick(description) { onClick(); true }
@@ -371,12 +370,19 @@ fun IconAction(
 /** True where pages are drawn as the second column beside a list (wide settings): content starts under the title. */
 val LocalPageBesideList = staticCompositionLocalOf { false }
 
-/** A page with a back button and a title, scrolling. Used by settings and setup. */
+/** The field of a page, on which its groups lie like the windows on Home. */
 @Composable
-fun Page(title: String, onBack: (() -> Unit)?, content: @Composable ColumnScope.() -> Unit) {
+internal fun PageGround(modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) =
+    CompositionLocalProvider(LocalOnPaper provides false) {
+        Column(modifier.fillMaxSize().background(LocalPalette.current.background.toColor()), content = content)
+    }
+
+/** A page with a back button and a title, or a drawing in its place ([drawing]), scrolling. Used by settings and setup. */
+@Composable
+fun Page(title: String, onBack: (() -> Unit)?, drawing: (@Composable () -> Unit)? = null, content: @Composable ColumnScope.() -> Unit) {
     val palette = LocalPalette.current
-    Column(Modifier.fillMaxSize().background(palette.surface.toColor())) {
-        PageBar(title, onBack)
+    PageGround {
+        PageBar(title, onBack, drawing)
         // The whole width scrolls; the content keeps a readable width in the middle of it, or starts under the
         // title where the page is a column beside a list.
         Column(
@@ -387,7 +393,7 @@ fun Page(title: String, onBack: (() -> Unit)?, content: @Composable ColumnScope.
                 Modifier
                     .widthIn(max = PAGE_MAX_WIDTH_DP.dp)
                     .fillMaxWidth()
-                    .padding(horizontal = Dash.space6, vertical = Dash.space2),
+                    .padding(horizontal = Dash.space4, vertical = Dash.space2),
                 verticalArrangement = Arrangement.spacedBy(Dash.space3),
                 content = content,
             )
@@ -397,7 +403,7 @@ fun Page(title: String, onBack: (() -> Unit)?, content: @Composable ColumnScope.
 }
 
 @Composable
-private fun PageBar(title: String, onBack: (() -> Unit)?) {
+private fun PageBar(title: String, onBack: (() -> Unit)?, drawing: (@Composable () -> Unit)? = null) {
     val palette = LocalPalette.current
     Row(
         Modifier.fillMaxWidth().padding(horizontal = Dash.space2, vertical = Dash.space1),
@@ -409,7 +415,14 @@ private fun PageBar(title: String, onBack: (() -> Unit)?) {
             Spacer(Modifier.width(Dash.space4))
         }
         Spacer(Modifier.width(Dash.space1))
-        Text(
+        // It stands for the title, which a screen reader still says.
+        if (drawing != null) Box(
+            Modifier.heightIn(min = Dash.TARGET).semantics {
+                heading()
+                contentDescription = title
+            },
+            Alignment.CenterStart,
+        ) { drawing() } else Text(
             title,
             style = MaterialTheme.typography.headlineSmall,
             color = palette.onSurface.toColor(),
@@ -427,7 +440,7 @@ const val PAGE_MAX_WIDTH_DP: Int = 640
 @Composable
 fun PlainPage(title: String, onBack: (() -> Unit)?, content: @Composable () -> Unit) {
     val palette = LocalPalette.current
-    Column(Modifier.fillMaxSize().background(palette.surface.toColor())) {
+    PageGround {
         PageBar(title, onBack)
         Box(
             Modifier.fillMaxWidth().weight(1f),
@@ -468,8 +481,8 @@ fun StatusRow(title: String, state: String, detail: String, ready: Boolean) {
     Column(
         Modifier
             .fillMaxWidth()
-            .clip(Dash.control)
-            .background(palette.surfaceRaised.toColor())
+            .clip(Dash.group)
+            .background(palette.surface.toColor()).edged(Dash.group)
             .padding(Dash.space4),
         verticalArrangement = Arrangement.spacedBy(Dash.space1),
     ) {

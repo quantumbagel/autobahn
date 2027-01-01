@@ -25,8 +25,8 @@ import androidx.compose.material3.Icon
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.produceState
 import androidx.compose.runtime.key
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -57,6 +57,7 @@ import dev.quantumbagel.autobahn.R
 import dev.quantumbagel.autobahn.core.geometry.RectDp
 import dev.quantumbagel.autobahn.core.screen.PaneContent
 import dev.quantumbagel.autobahn.theme.LocalPalette
+import dev.quantumbagel.autobahn.theme.RoadFont
 import dev.quantumbagel.autobahn.theme.iconScale
 import dev.quantumbagel.autobahn.theme.toColor
 
@@ -200,7 +201,7 @@ private fun ColumnScope.Said(edge: EdgeState, place: EdgePlace, at: RectDp, vert
     when (place) {
         // Along the foot the time stands on the icons' middle line, with or without a sign under it.
         EdgePlace.NOW -> if (!vertical) Box(Modifier.fillMaxSize()) {
-            edge.time?.let { Box(Modifier.align(Alignment.Center)) { Words(it, 21f, FontWeight.SemiBold, ink, least = small / maxOf(1f, LocalDensity.current.fontScale)) } }
+            edge.time?.let { Box(Modifier.align(Alignment.Center)) { Words(it, 21f, FontWeight.Bold, ink, least = small / maxOf(1f, LocalDensity.current.fontScale)) } }
             Box(Modifier.align(Alignment.BottomCenter)) {
                 if (edge.trouble) Icon(painterResource(R.drawable.ic_warning), null, Modifier.size(18.dp), LocalPalette.current.warning.toColor())
                 else edge.message?.let { AppFace(it, images, 18.dp) }
@@ -208,7 +209,7 @@ private fun ColumnScope.Said(edge: EdgeState, place: EdgePlace, at: RectDp, vert
         } else {
             // The time and the sign under it grow alike, as far as there is room for both.
             val sign = grown(28f, room = 28 * (high - 2) / (28 * 1.2f + 28))
-            edge.time?.let { Box(Modifier.weight(1f, fill = false)) { Words(it, 28f, FontWeight.SemiBold, ink, least = small) } }
+            edge.time?.let { Box(Modifier.weight(1f, fill = false)) { Words(it, 28f, FontWeight.Bold, ink, least = small) } }
             when {
                 edge.trouble -> Glyph(R.drawable.ic_warning, LocalPalette.current.warning.toColor(), sign)
                 edge.message != null -> AppFace(edge.message, images, sign)
@@ -218,7 +219,7 @@ private fun ColumnScope.Said(edge: EdgeState, place: EdgePlace, at: RectDp, vert
         EdgePlace.TURN -> edge.turn?.let { turn ->
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(2.dp)) {
                 Icon(painterResource(R.drawable.ic_navigation), null, Modifier.size(if (vertical) 18.dp else 14.dp), ink)
-                Words(turn.distance, if (vertical) 22f else 16f, FontWeight.SemiBold, ink, least = small)
+                Words(turn.distance, if (vertical) 22f else 16f, FontWeight.Bold, ink, least = small)
             }
             turn.road?.let { Words(it, small, FontWeight.Medium, ink, lines = 2) }
         }
@@ -285,7 +286,7 @@ internal fun Words(text: String, size: Float, weight: FontWeight, ink: Color, le
     key(LocalDensity.current.fontScale) {
         BasicText(
             text, maxLines = lines, overflow = TextOverflow.Ellipsis,
-            style = TextStyle(color = ink, fontWeight = weight, textAlign = TextAlign.Center, fontFeatureSettings = "tnum", lineHeight = 1.2.em()),
+            style = TextStyle(fontFamily = RoadFont, color = ink, fontWeight = weight, textAlign = TextAlign.Center, fontFeatureSettings = "tnum", lineHeight = 1.2.em()),
             autoSize = remember(least, size) { WholeWords(minOf(least, size), size) },
         )
     }
@@ -324,6 +325,6 @@ internal fun NamedAppFace(packageName: String, label: String, images: DashboardI
     icon?.let { return Image(it, null, Modifier.size(size)) }
     val palette = LocalPalette.current
     Box(Modifier.size(size).clip(RoundedCornerShape(size / 4)).background(palette.surfaceRaised.toColor()), contentAlignment = Alignment.Center) {
-        BasicText(label.take(1).uppercase(), style = TextStyle(color = palette.onSurface.toColor(), fontWeight = FontWeight.SemiBold, fontSize = 18.sp))
+        BasicText(label.take(1).uppercase(), style = TextStyle(fontFamily = RoadFont, color = palette.onSurface.toColor(), fontWeight = FontWeight.SemiBold, fontSize = 18.sp))
     }
 }

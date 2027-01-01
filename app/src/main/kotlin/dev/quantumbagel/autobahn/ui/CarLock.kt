@@ -10,10 +10,8 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -32,9 +30,9 @@ import dev.quantumbagel.autobahn.carlink.Leave
 import dev.quantumbagel.autobahn.core.screen.ThemeRef
 import dev.quantumbagel.autobahn.display.DisplayPreferences
 import dev.quantumbagel.autobahn.panes.CarNow
+import dev.quantumbagel.autobahn.settings.Note
 import dev.quantumbagel.autobahn.settings.SettingsGroup
 import dev.quantumbagel.autobahn.settings.SwitchRow
-import dev.quantumbagel.autobahn.settings.Note
 import dev.quantumbagel.autobahn.theme.AutobahnTheme
 import dev.quantumbagel.autobahn.theme.Dash
 import dev.quantumbagel.autobahn.theme.ThemeResolver
@@ -80,23 +78,19 @@ internal fun AskAboutCar(container: AppContainer) {
     val putOff by container.carWhileLocked.putOff.collectAsState()
     val mark = now.mark?.takeIf { now.leave == Leave.ASK && now.open == true && now.stay != putOff } ?: return
     val afterNo = stringResource(R.string.car_locked_after_no)
-    AlertDialog(
-        onDismissRequest = container.carWhileLocked::putOff,
-        title = { Text(stringResource(R.string.car_locked_question)) },
-        text = {
-            Column(verticalArrangement = Arrangement.spacedBy(Dash.space3)) {
-                mark.name?.let { Text(it, style = MaterialTheme.typography.titleMedium) }
-                Text(stringResource(R.string.car_locked_means))
-            }
+    Question(
+        stringResource(R.string.car_locked_question),
+        confirm = stringResource(R.string.car_locked_allow), dismiss = stringResource(R.string.car_locked_deny),
+        onConfirm = { container.carsWhileLocked.answer(mark, true) },
+        onDismiss = {
+            container.carsWhileLocked.answer(mark, false)
+            container.controller.tell(afterNo, onCar = false)
         },
-        confirmButton = { TextButton({ container.carsWhileLocked.answer(mark, true) }) { Text(stringResource(R.string.car_locked_allow)) } },
-        dismissButton = {
-            TextButton({
-                container.carsWhileLocked.answer(mark, false)
-                container.controller.tell(afterNo, onCar = false)
-            }) { Text(stringResource(R.string.car_locked_deny)) }
-        },
-    )
+        onAway = container.carWhileLocked::putOff,
+    ) {
+        mark.name?.let { Text(it, style = MaterialTheme.typography.titleMedium) }
+        QuestionText(stringResource(R.string.car_locked_means))
+    }
 }
 
 /** The switches of the car called [key] on the Car page. [connected]: it is the one that is connected. */

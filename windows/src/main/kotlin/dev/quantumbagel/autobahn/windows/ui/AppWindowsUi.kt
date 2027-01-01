@@ -3,11 +3,12 @@ package dev.quantumbagel.autobahn.windows.ui
 
 import android.content.ClipData
 import android.content.ClipboardManager
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
@@ -15,16 +16,13 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -34,14 +32,14 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.lifecycle.Lifecycle
-import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.collapse
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.expand
@@ -50,6 +48,8 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
 import dev.quantumbagel.autobahn.windows.EnableGuide
 import dev.quantumbagel.autobahn.windows.LostReason
 import dev.quantumbagel.autobahn.windows.ModeLabel
@@ -120,7 +120,7 @@ fun TurnOnAppWindowsPage(
     Column(
         modifier = modifier
             .verticalScroll(rememberScrollState())
-            .padding(horizontal = 24.dp, vertical = 8.dp),
+            .padding(horizontal = 20.dp, vertical = 8.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         if (showState && mode != ModeState.Off) Text(
@@ -131,16 +131,8 @@ fun TurnOnAppWindowsPage(
         if (mode == ModeState.Connecting) Progress(stringResource(R.string.windows_guide_status_connecting))
         if (!starting) statusText(mode)?.let { Text(it, style = MaterialTheme.typography.bodyLarge) }
         if (mode is ModeState.On) {
-            // Not the accent: it pauses both displays, so it must not look like the way forward.
-            Button(
-                onClick = onTurnOff,
-                shape = RoundedCornerShape(14.dp),
-                colors = ButtonDefaults.buttonColors(
-                    containerColor = MaterialTheme.colorScheme.surfaceVariant,
-                    contentColor = MaterialTheme.colorScheme.onSurface,
-                ),
-                modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp),
-            ) { Text(stringResource(R.string.windows_guide_turn_off)) }
+            // Not the green: it pauses both displays, so it must not look like the way forward.
+            PageButton(stringResource(R.string.windows_guide_turn_off), onTurnOff, Modifier.fillMaxWidth())
         }
 
         if (settingUp) {
@@ -237,29 +229,24 @@ private fun Disclosure(
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val state = stringResource(if (open) R.string.windows_guide_shown else R.string.windows_guide_hidden)
-    TextButton(
-        onClick = { onChange(!open) },
-        shape = RoundedCornerShape(14.dp),
-        colors = ButtonDefaults.textButtonColors(
-            containerColor = MaterialTheme.colorScheme.surfaceVariant,
-            contentColor = MaterialTheme.colorScheme.onSurface,
-        ),
-        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
-        modifier = Modifier
-            .fillMaxWidth()
-            .heightIn(min = 56.dp)
-            .semantics {
-                stateDescription = state
-                if (open) collapse { onChange(false); true } else expand { onChange(true); true }
-            },
-    ) {
-        Text(label, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
-        Icon(
-            painterResource(R.drawable.windows_ic_expand), contentDescription = null,
-            modifier = Modifier.padding(start = 12.dp).size(24.dp).rotate(if (open) 180f else 0f),
-        )
+    val c = MaterialTheme.colorScheme
+    Column(Modifier.fillMaxWidth().clip(GROUP).background(c.surface).edged(GROUP)) {
+        Row(
+            Modifier.fillMaxWidth().clickable(role = Role.Button) { onChange(!open) }.heightIn(min = 58.dp).padding(horizontal = 16.dp, vertical = 8.dp)
+                .semantics {
+                    stateDescription = state
+                    if (open) collapse { onChange(false); true } else expand { onChange(true); true }
+                },
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(label, Modifier.weight(1f), c.onSurface, style = MaterialTheme.typography.titleMedium)
+            Icon(
+                painterResource(R.drawable.windows_ic_expand), contentDescription = null,
+                modifier = Modifier.padding(start = 12.dp).size(24.dp).rotate(if (open) 180f else 0f), tint = c.onSurfaceVariant,
+            )
+        }
+        if (open) Column(Modifier.padding(start = 16.dp, end = 16.dp, bottom = 16.dp), Arrangement.spacedBy(12.dp), content = content)
     }
-    if (open) Column(verticalArrangement = Arrangement.spacedBy(12.dp), content = content)
 }
 
 /** A quiet heading over a group, like the app's section titles. */
@@ -283,7 +270,7 @@ private fun CommandBlock(command: String, clipLabel: String) {
     var copied by remember(command) { mutableStateOf(false) }
     Surface(
         color = MaterialTheme.colorScheme.surfaceVariant,
-        shape = RoundedCornerShape(14.dp),
+        shape = BUTTON,
         modifier = Modifier.fillMaxWidth(),
     ) {
         Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -298,24 +285,15 @@ private fun CommandBlock(command: String, clipLabel: String) {
                 )
             }
             val description = stringResource(R.string.windows_guide_copy_description)
-            Button(
-                onClick = {
+            PageButton(
+                stringResource(if (copied) R.string.windows_guide_copied else R.string.windows_guide_copy),
+                {
                     val clipboard = context.getSystemService(ClipboardManager::class.java)
                     clipboard?.setPrimaryClip(ClipData.newPlainText(clipLabel, command))
                     copied = true
                 },
-                shape = RoundedCornerShape(14.dp),
-                colors = ButtonDefaults.buttonColors(
-                    containerColor = MaterialTheme.colorScheme.surface,
-                    contentColor = MaterialTheme.colorScheme.onSurface,
-                ),
-                modifier = Modifier
-                    .align(Alignment.End)
-                    .heightIn(min = 56.dp)
-                    .semantics { contentDescription = description },
-            ) {
-                Text(stringResource(if (copied) R.string.windows_guide_copied else R.string.windows_guide_copy))
-            }
+                Modifier.align(Alignment.End).semantics { contentDescription = description },
+            )
         }
     }
 }
