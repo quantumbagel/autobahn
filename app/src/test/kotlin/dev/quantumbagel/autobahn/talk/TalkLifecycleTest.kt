@@ -5,6 +5,7 @@ package dev.quantumbagel.autobahn.talk
 
 import dev.quantumbagel.autobahn.assistant.android.R
 import dev.quantumbagel.autobahn.assistant.android.audio.AudioProblem
+import dev.quantumbagel.autobahn.assistant.android.audio.CarAudioPort
 import dev.quantumbagel.autobahn.assistant.android.audio.PcmChunk
 import dev.quantumbagel.autobahn.assistant.android.audio.PcmFormat
 import dev.quantumbagel.autobahn.assistant.android.audio.PcmSink
@@ -16,15 +17,23 @@ import dev.quantumbagel.autobahn.assistant.android.ui.ConversationEntry
 import dev.quantumbagel.autobahn.assistant.android.ui.TalkIntent
 import dev.quantumbagel.autobahn.assistant.android.ui.stateWord
 import dev.quantumbagel.autobahn.assistant.provider.ModelMessage
+import dev.quantumbagel.autobahn.assistant.voice.AudioEvent
 import dev.quantumbagel.autobahn.assistant.voice.MicState
+import dev.quantumbagel.autobahn.car.audio.InterruptReason
+import dev.quantumbagel.autobahn.car.audio.ReplyOutcome
+import dev.quantumbagel.autobahn.car.service.CarAudioFormats
 import dev.quantumbagel.autobahn.core.screen.PaneContent
 import dev.quantumbagel.autobahn.core.screen.PaneId
 import dev.quantumbagel.autobahn.home.EditIntent
 import dev.quantumbagel.autobahn.assistant.android.ui.showsExamples
+import dev.quantumbagel.autobahn.link.message.AudioConfig
 import dev.quantumbagel.autobahn.ui.toRead
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runTest
@@ -617,6 +626,37 @@ class TalkLifecycleTest {
         override val available = true
         override fun synthesize(text: String, voice: String?) =
             flowOf(PcmChunk.Format(PcmFormat(24_000, 1)), PcmChunk.Data(ByteArray(2)), PcmChunk.Said(text.length))
+    }
+
+    @Test
+    fun whatTheCarDidNotPlayIsNotTakenAsHeard() = runTest {
+        for ((end, heard) in listOf(ReplyOutcome.Completed(2) to true, ReplyOutcome.Interrupted(InterruptReason.FOCUS_LOST, 2) to false)) {
+            val link = object : CarAudioLink {
+                override val formats = CarAudioFormats(microphone = AudioConfig(16_000, 16, 1))
+                override fun microphone() = emptyFlow<ByteArray>()
+                override fun canPlay(source: AudioConfig) = true
+                override suspend fun play(pcm: Flow<ByteArray>, source: AudioConfig): ReplyOutcome {
+                    // It takes all of it faster than it plays.
+                    pcm.collect { }
+                    return end
+                }
+            }
+            val events = ArrayList<AudioEvent>()
+            val seam = CarAudioBridge(link, backgroundScope).seam()!!
+            val second = object : PcmSynthesizer by CarVoice {
+                override fun synthesize(text: String, voice: String?) =
+                    flowOf(PcmChunk.Format(PcmFormat(24_000, 1)), PcmChunk.Data(ByteArray(48_000)), PcmChunk.Said(text.length))
+            }
+            val port = CarAudioPort(
+                seam, null, second, HeldPermission(), backgroundScope, { block -> backgroundScope.launch { block() } }, now = { testScheduler.currentTime },
+            )
+            port.events = { events += it }
+            port.speak("Do you want to answer?", null)
+            advanceTimeBy(2_000)
+            // The microphone opens by itself only for a question that was heard.
+            assertEquals("$end", heard, events.any { it is AudioEvent.Heard })
+            assertEquals(AudioEvent.PlaybackFinished, events.last())
+        }
     }
 
     /** A question for the person came up after they said something, and was read to them. */

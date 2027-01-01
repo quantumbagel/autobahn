@@ -4,6 +4,7 @@ package dev.quantumbagel.autobahn.talk
 import dev.quantumbagel.autobahn.assistant.android.audio.CarAudioSeam
 import dev.quantumbagel.autobahn.assistant.android.audio.PcmFormat
 import dev.quantumbagel.autobahn.assistant.android.audio.PcmSink
+import dev.quantumbagel.autobahn.car.audio.ReplyOutcome
 import dev.quantumbagel.autobahn.car.service.CarAudioFormats
 import dev.quantumbagel.autobahn.link.message.AudioConfig
 import kotlinx.coroutines.CoroutineScope
@@ -26,8 +27,8 @@ interface CarAudioLink {
     /** Whether a reply in [source] can be played into the car (`CarProjection.canPlayReply`). */
     fun canPlay(source: AudioConfig): Boolean
 
-    /** Plays one reply in [source], converted by `:car` to the car's format; returns when it ends. */
-    suspend fun play(pcm: Flow<ByteArray>, source: AudioConfig)
+    /** Plays one reply in [source], converted by `:car` to the car's format; returns when it ends, and how. */
+    suspend fun play(pcm: Flow<ByteArray>, source: AudioConfig): ReplyOutcome
 }
 
 /**
@@ -68,7 +69,10 @@ class CarAudioBridge(private val link: CarAudioLink, private val scope: Coroutin
             val source = AudioConfig(format.sampleRate, format.bitsPerSample, format.channels)
             if (!link.canPlay(source)) return
             val c = Channel<ByteArray>(REPLY_BUFFER_CHUNKS)
-            val j = scope.launch { link.play(c.consumeAsFlow(), source) }
+            val j = scope.launch {
+                // [drain] tells by it that not all of it was heard.
+                if (link.play(c.consumeAsFlow(), source) !is ReplyOutcome.Completed) throw PlaybackEnded()
+            }
             j.invokeOnCompletion { c.cancel(PlaybackEnded()) }
             synchronized(this) {
                 channel = c

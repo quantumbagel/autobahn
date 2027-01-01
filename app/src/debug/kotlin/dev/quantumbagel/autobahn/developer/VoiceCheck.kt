@@ -18,6 +18,7 @@ import dev.quantumbagel.autobahn.assistant.android.ui.TalkUiState
 import dev.quantumbagel.autobahn.assistant.json.obj
 import dev.quantumbagel.autobahn.assistant.tool.ResultStatus
 import dev.quantumbagel.autobahn.assistant.voice.MicState
+import dev.quantumbagel.autobahn.car.audio.ReplyOutcome
 import dev.quantumbagel.autobahn.car.service.CarAudioFormats
 import dev.quantumbagel.autobahn.core.screen.ScreenDocument
 import dev.quantumbagel.autobahn.headunit.SimulatedHeadUnit
@@ -55,9 +56,7 @@ internal class VoiceCheck(private val context: Context, private val app: AppCont
         override val formats get() = host?.state?.value?.audioFormats ?: CarAudioFormats()
         override fun microphone(): Flow<ByteArray> = checkNotNull(host).openMicrophone().map { it.pcm }
         override fun canPlay(source: AudioConfig) = host?.canPlayReply(source) == true
-        override suspend fun play(pcm: Flow<ByteArray>, source: AudioConfig) {
-            host?.playReply(pcm, source)
-        }
+        override suspend fun play(pcm: Flow<ByteArray>, source: AudioConfig) = host?.playReply(pcm, source) ?: ReplyOutcome.NoSession
     }
     private val audio = CarAudioBridge(link, app.scope)
     private var job: Job? = null

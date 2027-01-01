@@ -879,9 +879,7 @@ class AppContainer(
 
             override fun canPlay(source: AudioConfig) = CarProjection.canPlayReply(source)
 
-            override suspend fun play(pcm: kotlinx.coroutines.flow.Flow<ByteArray>, source: AudioConfig) {
-                CarProjection.playReply(pcm, source)
-            }
+            override suspend fun play(pcm: kotlinx.coroutines.flow.Flow<ByteArray>, source: AudioConfig) = CarProjection.playReply(pcm, source)
         },
         scope,
     )
