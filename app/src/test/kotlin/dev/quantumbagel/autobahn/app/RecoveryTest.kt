@@ -217,10 +217,12 @@ class RecoveryTest {
     fun theSafeLayoutFitsEveryDisplayAndHasNoAppOrSavedThing() {
         val layout = SafeStart.layout()
         assertTrue(layout.layout.panes.all { it.content is PaneContent.Tile })
-        val registry = TileRegistry.of(listOf(SafeStart.tile {}.definition))
+        val registry = TileRegistry.of(listOf(SafeStart.tile({}, {}).definition))
         val fit = FitValidator(registry, LayoutSolver(CompatProfiles.builtIn()))
         assertEquals(emptyList<Any>(), fit.validate(layout, DisplayProfiles.ALL))
         assertTrue(SafeStart.leavesOut(SettingsPage.ASSISTANT) && SafeStart.leavesOut(SettingsPage.APP_WINDOWS))
+        assertTrue(SafeStart.leavesOut(SettingsPage.SETUP))
+        assertFalse(SafeStart.leavesOut(SettingsPage.REPORT))
         assertFalse(SafeStart.leavesOut(SettingsPage.CAR_SCREEN) || SafeStart.leavesOut(SettingsPage.PRIVACY))
     }
 }

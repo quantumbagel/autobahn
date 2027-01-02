@@ -41,11 +41,14 @@ import dev.quantumbagel.autobahn.ui.edged
  * `docs/PRIVACY_AND_SECURITY.md`, which has the rest: what is stored, what each permission is for and how all of it is kept.
  */
 @Composable
-internal fun PrivacyPage() {
+internal fun PrivacyPage(onApps: () -> Unit) {
     Body(stringResource(R.string.privacy_intro), Modifier.padding(horizontal = Dash.space1))
     Fact(stringResource(R.string.privacy_car_title), stringResource(R.string.privacy_car))
     Fact(stringResource(R.string.privacy_speech_title), stringResource(R.string.privacy_speech))
     Fact(stringResource(R.string.privacy_ai_title), stringResource(R.string.privacy_ai))
+    SettingsGroup {
+        SettingRow(stringResource(R.string.privacy_app_access), detail = stringResource(R.string.privacy_app_access_detail), onClick = onApps)
+    }
     Fact(stringResource(R.string.privacy_search_title), stringResource(R.string.privacy_search))
     Fact(stringResource(R.string.privacy_weather_title), stringResource(R.string.privacy_weather))
     Fact(stringResource(R.string.privacy_apps_title), stringResource(R.string.privacy_apps))

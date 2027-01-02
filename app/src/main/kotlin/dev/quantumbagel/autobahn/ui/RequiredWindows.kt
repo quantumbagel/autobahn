@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package dev.quantumbagel.autobahn.ui
 
-import android.content.ActivityNotFoundException
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.layout.Arrangement
@@ -24,7 +23,6 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -46,6 +44,7 @@ import dev.quantumbagel.autobahn.car.CarProjection
 import dev.quantumbagel.autobahn.car.input.CarInputMode
 import dev.quantumbagel.autobahn.carlink.CarStatus
 import dev.quantumbagel.autobahn.home.HomeApp
+import dev.quantumbagel.autobahn.onboarding.openAndroid
 import dev.quantumbagel.autobahn.prefs.AppPrefs
 import dev.quantumbagel.autobahn.render.FocusSurface
 import dev.quantumbagel.autobahn.settings.ReportPage
@@ -71,7 +70,11 @@ internal fun requiredWindowSetup(mode: ModeState, applied: Boolean, safeStart: B
  * is [ModeState.Off].
  */
 internal fun startsAgain(mode: ModeState, prefs: AppPrefs?): Boolean =
-    mode == ModeState.Off && prefs?.appWindowsRan == true && prefs.keepAppWindowsOn
+    mode == ModeState.Off && restartGuide(mode, prefs)
+
+/** A lost helper has its own explanation, but can use the same shortcuts as a reboot. */
+internal fun restartGuide(mode: ModeState, prefs: AppPrefs?): Boolean =
+    (mode == ModeState.Off || mode is ModeState.Lost) && prefs?.appWindowsRan == true && prefs.keepAppWindowsOn
 
 /**
  * What the car shows meanwhile: what is wrong, that the phone has the next step, and Exit, which is on the edge otherwise. It can take the
@@ -131,23 +134,23 @@ internal fun HelperRoadStop(stop: HelperStop, content: @Composable ColumnScope.(
 )
 
 @Composable
-internal fun RequiredWindows(container: AppContainer, mode: ModeState, car: CarStatus) {
+internal fun RecoveryReport(container: AppContainer, onBack: () -> Unit) {
+    BackHandler(onBack = onBack)
+    Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
+        Box(Modifier.safeDrawingPadding()) { PlainPage(stringResource(R.string.report_title), onBack) { ReportPage(container) } }
+    }
+}
+
+@Composable
+internal fun RequiredWindows(container: AppContainer, mode: ModeState, car: CarStatus, onReport: () -> Unit) {
     val context = LocalContext.current
     val prefs by container.prefs.state.collectAsState()
     // While the helper connects, the page stays the one that led there. By then it has run, also the first time.
     val comes = mode == ModeState.Connecting
-    val now = startsAgain(mode, prefs)
+    val now = restartGuide(mode, prefs)
     var before by remember { mutableStateOf(now) }
     if (!comes) SideEffect { before = now }
     val again = if (comes) before else now
-    var reporting by rememberSaveable { mutableStateOf(false) }
-    if (reporting) {
-        BackHandler { reporting = false }
-        Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
-            Box(Modifier.safeDrawingPadding()) { PlainPage(stringResource(R.string.report_title), { reporting = false }) { ReportPage(container) } }
-        }
-        return
-    }
     CompositionLocalProvider(LocalOnPaper provides false) { Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
         Column(Modifier.safeDrawingPadding(), horizontalAlignment = Alignment.CenterHorizontally) {
             val width = Modifier.widthIn(max = 640.dp).fillMaxWidth()
@@ -174,12 +177,12 @@ internal fun RequiredWindows(container: AppContainer, mode: ModeState, car: CarS
                 onAsked = turnOn::asked,
                 again = again,
                 lead = when {
-                    again -> stringResource(R.string.windows_required_again_detail)
+                    startsAgain(mode, prefs) || comes && again -> stringResource(R.string.windows_required_again_detail)
                     mode == ModeState.Off || comes -> stringResource(R.string.windows_required_detail)
                     else -> null
                 },
                 // Nothing else opens without the helper, so a helper that doesn't start is reported from here.
-                footer = { SecondaryButton(stringResource(R.string.report_title), { reporting = true }, Modifier.fillMaxWidth()) },
+                footer = { SecondaryButton(stringResource(R.string.report_title), onReport, Modifier.fillMaxWidth()) },
             )
             if (car.projecting) {
                 val stop = if (car.simulated) container.developer?.stopSimulated else ({ CarProjection.stop(context) })
@@ -189,13 +192,7 @@ internal fun RequiredWindows(container: AppContainer, mode: ModeState, car: CarS
             if (container.homeApp.held) {
                 var missing by remember { mutableStateOf(false) }
                 SecondaryButton(stringResource(R.string.windows_required_home), onClick = {
-                    try {
-                        context.startActivity(HomeApp.settings())
-                    } catch (_: ActivityNotFoundException) {
-                        missing = true
-                    } catch (_: SecurityException) {
-                        missing = true
-                    }
+                    missing = !context.openAndroid(HomeApp.settings())
                 })
                 if (missing) Body(stringResource(R.string.home_app_none))
             }

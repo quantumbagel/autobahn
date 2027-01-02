@@ -3,7 +3,7 @@
 <!-- The page in front of everything until App windows is on, and the lines on Home of what isn't set up. -->
 <resources>
     <string name="windows_required_title">Put your apps side by side</string>
-    <string name="windows_required_detail">Android needs a helper for that, and Shizuku starts it. It’s a free app.</string>
+    <string name="windows_required_detail">Android needs a helper for that. You can start it with Shizuku, a free app, or from a computer.</string>
     <!-- After an update of Autobahn or a restart of the phone. -->
     <string name="windows_required_again">Start App windows again</string>
     <string name="windows_required_again_detail">It stops when Autobahn is updated or your phone restarts. Your apps and settings are as you left them.</string>
@@ -13,5 +13,5 @@
     <string name="home_car">Use it in your car</string>
     <string name="home_line_close">Hide this</string>
 
-    <string name="car_setup_untested">Experimental. Not yet tested in a real car.</string>
+    <string name="car_setup_untested">Experimental. We’ve only tried this in a parked Honda Accord.</string>
 </resources>

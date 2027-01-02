@@ -11,11 +11,14 @@ import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.input.rememberTextFieldState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
@@ -54,7 +57,7 @@ import dev.quantumbagel.autobahn.windows.shizuku.ShizukuState
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
-/** What helps to find a fault, as one text that the person reads whole and can change. Only Share and Post take it anywhere, and Post leaves the pasting to them. */
+/** The person can edit the whole report before sharing or copying it. Opening GitHub sends no report. */
 @Composable
 internal fun ReportPage(container: AppContainer) {
     val context = LocalContext.current
@@ -75,28 +78,29 @@ internal fun ReportPage(container: AppContainer) {
     val paper = LocalPalette.current.surface.toColor()
     val browser = LocalUriHandler.current
     val form = stringResource(R.string.about_source) + "/issues/new/choose"
-    BoxWithConstraints(Modifier.fillMaxSize().padding(horizontal = Dash.space4, vertical = Dash.space2)) {
-        // With the keyboard open on a phone held sideways there is only room to write.
-        val roomy = maxHeight >= 280.dp
-        Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(Dash.space3)) {
-            if (roomy) Note(stringResource(R.string.report_note))
+    BoxWithConstraints(Modifier.fillMaxSize()) {
+        // The editor scrolls its text. On short screens the whole page scrolls too, including the actions.
+        val editorHeight = (maxHeight * 0.58f).coerceAtLeast(144.dp)
+        Column(
+            Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = Dash.space4, vertical = Dash.space2),
+            verticalArrangement = Arrangement.spacedBy(Dash.space3),
+        ) {
             OutlinedTextField(
-                report, Modifier.weight(1f).fillMaxWidth().semantics { contentDescription = name }, enabled = written,
-                textStyle = MaterialTheme.typography.bodyMedium.copy(fontFamily = FontFamily.Monospace), shape = Dash.control, colors = OutlinedTextFieldDefaults.colors(unfocusedContainerColor = paper, focusedContainerColor = paper),
+                report, Modifier.height(editorHeight).fillMaxWidth().semantics { contentDescription = name }, enabled = written,
+                textStyle = MaterialTheme.typography.bodyMedium.copy(fontFamily = FontFamily.Monospace), shape = Dash.control,
+                colors = OutlinedTextFieldDefaults.colors(unfocusedContainerColor = paper, focusedContainerColor = paper),
             )
-            if (roomy) {
-                note?.let { Body(stringResource(it), Modifier.semantics { liveRegion = LiveRegionMode.Polite }) }
-                Row(horizontalArrangement = Arrangement.spacedBy(Dash.space2)) {
-                    SecondaryButton(
-                        stringResource(R.string.report_share), { note = share(context, report.text.toString()) }, Modifier.weight(1f), enabled = written,
-                        icon = R.drawable.ic_share,
-                    )
-                    PrimaryButton(stringResource(R.string.report_post), {
-                        note = copy(context, report.text.toString())
-                        // The handler throws where no app opens web pages. The text is copied all the same.
-                        if (note == R.string.report_copied && runCatching { browser.openUri(form) }.isFailure) note = R.string.report_no_browser
-                    }, Modifier.weight(1f), enabled = written)
-                }
+            Note(stringResource(R.string.report_note))
+            note?.let { Body(stringResource(it), Modifier.semantics { liveRegion = LiveRegionMode.Polite }) }
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(Dash.space2), verticalArrangement = Arrangement.spacedBy(Dash.space2)) {
+                SecondaryButton(
+                    stringResource(R.string.report_share), { note = share(context, report.text.toString()) },
+                    enabled = written, icon = R.drawable.ic_share,
+                )
+                PrimaryButton(stringResource(R.string.report_post), {
+                    note = copy(context, report.text.toString())
+                    if (note == R.string.report_copied && runCatching { browser.openUri(form) }.isFailure) note = R.string.report_no_browser
+                }, enabled = written)
             }
         }
     }
@@ -121,8 +125,13 @@ private suspend fun facts(context: Context, container: AppContainer): ReportFact
 /** What to say afterwards. Android refuses a text that is too long by throwing. */
 @StringRes
 private fun copy(context: Context, text: String): Int = try {
-    context.getSystemService(ClipboardManager::class.java).setPrimaryClip(ClipData.newPlainText(context.getString(R.string.report_text), text))
-    R.string.report_copied
+    val clipboard = context.getSystemService(ClipboardManager::class.java)
+    if (clipboard == null) R.string.report_copy_failed else {
+        clipboard.setPrimaryClip(ClipData.newPlainText(context.getString(R.string.report_text), text))
+        R.string.report_copied
+    }
+} catch (_: SecurityException) {
+    R.string.report_copy_failed
 } catch (_: RuntimeException) {
     R.string.report_too_long
 }
@@ -134,6 +143,8 @@ private fun share(context: Context, text: String): Int? = try {
     context.startActivity(Intent.createChooser(send, null).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
     null
 } catch (_: ActivityNotFoundException) {
+    R.string.report_no_app
+} catch (_: SecurityException) {
     R.string.report_no_app
 } catch (_: RuntimeException) {
     R.string.report_too_long

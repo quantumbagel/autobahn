@@ -3,13 +3,18 @@
 <!-- Settings, Apps: notifications, and what Autobahn and the assistant may do with each app. -->
 <resources>
     <!-- The one consent. It names all that the yes covers, and stands above every button that asks for it. -->
-    <string name="notifications_consent">Shows new messages, calls, your next turn and what’s playing. When you ask, the assistant reads and answers your messages, and they go to your AI provider. Passengers see and hear all this.</string>
+    <string name="notifications_consent">Shows new messages, calls, your next turn and what’s playing. When you ask, the assistant can read and answer messages. Messages you share go to your AI provider. Passengers can see and hear this.</string>
     <!-- Android allows it already. -->
     <string name="notifications_turn_on">Turn on</string>
+    <string name="notifications_cancel">Cancel notification access request</string>
     <string name="notifications_waiting">Android hasn’t allowed it yet. Turn on “Autobahn notifications” in the list that opens, then come back.</string>
     <string name="notifications_unavailable">Couldn’t open the setting. In Android settings, find Notification access, then Autobahn notifications.</string>
     <string name="notifications_show">Show notifications</string>
-    <string name="notifications_show_detail">An app’s icon stays under the time until you press it. Turning this off also ends calls, your next turn, what’s playing, and messages for the assistant.</string>
+    <string name="notifications_show_detail">Tap the time for alerts. Turning this off hides alerts, calls, directions and playback in Autobahn. The assistant loses access to your notifications too.</string>
+    <string name="notifications_show_with_music">Tap the time for alerts. Turning this off hides alerts, calls and directions. The assistant loses access to notifications. Music access stays on.</string>
+    <string name="notifications_music">Separate music access is on</string>
+    <string name="notifications_music_both">Turn off Autobahn media in Android to remove this access. Playback stays visible and controllable while Show notifications is on.</string>
+    <string name="notifications_music_only">Autobahn can still see and control playback. Turn off Autobahn media in Android to stop this.</string>
 
     <string name="notifications_amount">How much a message shows</string>
     <string name="notifications_amount_app">Only the app</string>
@@ -23,6 +28,7 @@
     <string name="apps_find">Find an app</string>
     <string name="apps_find_clear">Clear search</string>
     <string name="apps_loading">Looking for apps…</string>
+    <string name="apps_load_failed">Couldn’t load the app list.</string>
     <string name="apps_none">No apps found.</string>
     <string name="apps_none_found">No matching apps.</string>
     <string name="apps_yours">Your choices</string>
@@ -68,21 +74,22 @@
     <string name="background_custom">Custom · %1$s</string>
     <string name="background_default">Use default</string>
     <string name="background_pause">Pause</string>
-    <string name="background_allow">Keep running</string>
-    <string name="app_pause_hidden_detail">This applies when you switch sets or leave the dashboard. Android and the app can still stop playback.</string>
-    <string name="app_background_allowed">Can play in the background</string>
+    <string name="background_allow">Allow in background</string>
+    <string name="app_pause_hidden_detail">When you switch sets or leave the dashboard, Autobahn can keep this app running while there’s room. Autobahn, Android or the app may still pause it.</string>
+    <string name="app_background_allowed">Background activity allowed</string>
     <string name="app_size">Text size in this app</string>
     <string name="app_size_smaller">Smaller</string>
     <string name="app_size_automatic">Automatic</string>
     <string name="app_size_larger">Larger</string>
     <string name="app_size_detail">Its buttons change with it, on this device and in the car.</string>
     <string name="app_assistant_use">May use this app</string>
-    <string name="app_assistant_use_detail">It taps, types and plays there. What it reads on the screen goes to your AI provider.</string>
+    <string name="app_assistant_use_detail">The assistant can search, control playback, tap and type here. You choose separately whether to share the screen.</string>
     <string name="app_assistant_share">Share its screen with your AI provider</string>
-    <string name="app_assistant_share_detail">What it reads there, or a picture of the window if the buttons have no names, as in games.</string>
+    <string name="app_assistant_share_detail">Your provider can get text from this screen or a picture of the window, including any private details it shows.</string>
     <string name="app_assistant_waiting">Android doesn’t let it use apps yet</string>
     <string name="app_assistant_waiting_detail">Setup shows where to allow it.</string>
-    <string name="app_assistant_how">It stops when you touch the app, and always asks before it pays. Android’s permission prompts are left to you.</string>
-    <string name="app_assistant_asks">Name this app in a request, and it’s allowed. Otherwise the assistant asks the first time. If you turn it off, it asks again.</string>
-    <string name="app_assistant_every">You chose not to be asked about new apps, so this one is allowed when it’s first used. If you turn it off, the assistant asks about it again.</string>
+    <string name="app_assistant_off">The assistant is off. These choices apply if you turn it on.</string>
+    <string name="app_assistant_how">Touch the app to take over. The assistant asks before pressing a payment button it recognizes. You handle Android permissions.</string>
+    <string name="app_assistant_asks">The assistant asks before it gets lasting access to this app. Asking for a song can let it use the player just for that request.</string>
+    <string name="app_assistant_every">You chose to let the assistant use new apps without asking. If you turn off access here, it asks before using this app again.</string>
 </resources>

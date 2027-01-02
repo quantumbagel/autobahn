@@ -31,9 +31,7 @@ private fun notificationNeed(context: Context, restricted: () -> Boolean): CarNe
         switch = object : AndroidSwitch {
             override fun on() = access.on
 
-            override fun open() {
-                access.allow()
-            }
+            override fun open() = if (access.allow()) null else R.string.notifications_unavailable
 
             override val restricted get() = restricted()
         },
@@ -54,11 +52,12 @@ private fun batteryNeed(context: Context, forCar: () -> Boolean): CarNeed {
 
             /** The one question Android asks for this; a store would not allow it, and this app is in none. */
             @SuppressLint("BatteryLife")
-            override fun open() {
-                if (barred()) context.openAppInfo()
-                else if (!context.openAndroid(Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, Uri.fromParts("package", context.packageName, null)))) {
-                    context.openAndroid(Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS))
+            override fun open(): Int? {
+                val opened = if (barred()) context.openAppInfo() else {
+                    context.openAndroid(Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, Uri.fromParts("package", context.packageName, null))) ||
+                            context.openAndroid(Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS))
                 }
+                return if (opened) null else R.string.setup_battery_unavailable
             }
 
             override val how get() = R.string.setup_battery_how.takeIf { barred() }

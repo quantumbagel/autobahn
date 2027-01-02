@@ -3,12 +3,13 @@
 <!-- Settings, About, Report a problem. The recent connections lead there too. The report itself is in English. -->
 <resources>
     <string name="report_title">Report a problem</string>
-    <string name="report_note">Say what happened, and change what you like. It has no names, messages, places or addresses. Nothing is sent until you share or post it. On GitHub, everybody can read it.</string>
+    <string name="report_note">Describe what happened and remove anything private. You can share the report or paste it into a GitHub issue. Anyone can read an issue you submit.</string>
     <string name="report_text">Autobahn report</string>
     <!-- Copies the text and opens the form for it. -->
-    <string name="report_post">Post on GitHub</string>
+    <string name="report_post">Copy and open GitHub form</string>
     <string name="report_share">Share</string>
     <string name="report_copied">Copied. Paste it into the form.</string>
+    <string name="report_copy_failed">Couldn’t copy the report. You can still use Share.</string>
     <string name="report_no_browser">Copied, but no app on this phone opens web pages.</string>
     <string name="report_no_app">No app on this phone can receive it.</string>
     <string name="report_too_long">This is too long. Delete some of it and try again.</string>

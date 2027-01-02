@@ -2,8 +2,6 @@
 package dev.quantumbagel.autobahn.onboarding
 
 import androidx.annotation.StringRes
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.Icon
@@ -14,7 +12,11 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
@@ -35,20 +37,16 @@ import dev.quantumbagel.autobahn.prefs.AppPrefs
 import dev.quantumbagel.autobahn.prefs.SettingsPage
 import dev.quantumbagel.autobahn.settings.GroupRow
 import dev.quantumbagel.autobahn.settings.Note
+import dev.quantumbagel.autobahn.settings.RowNote
 import dev.quantumbagel.autobahn.settings.SettingRow
 import dev.quantumbagel.autobahn.settings.SettingsGroup
 import dev.quantumbagel.autobahn.settings.SettingsLabels
 import dev.quantumbagel.autobahn.theme.Dash
 import dev.quantumbagel.autobahn.theme.LocalPalette
 import dev.quantumbagel.autobahn.theme.toColor
-import dev.quantumbagel.autobahn.ui.LaneProgress
 import dev.quantumbagel.autobahn.ui.SectionTitle
 
-/**
- * Setup: a row for each thing that is still missing, with what it is for and a button, and gone once it is there. The car's
- * certificate and the assistant have pages of their own, and what Android has to allow is allowed here. In the car nobody can be asked,
- * so all of it is here beforehand, as far as something would use it ([dev.quantumbagel.autobahn.assistant.android.settings.CarNeed]).
- */
+/** Home already has what it needs. Offer the other features here before the phone goes into a pocket. */
 @Composable
 internal fun SetupPage(container: AppContainer, onOpen: (SettingsPage) -> Unit) {
     val runtime = container.assistant.runtime
@@ -60,53 +58,84 @@ internal fun SetupPage(container: AppContainer, onOpen: (SettingsPage) -> Unit) 
     val ask = rememberPermissionQuestions { runtime.onSettingsIntent(SettingsIntent.PermissionsAnswered(it)) }
     val prefs by container.prefs.state.collectAsState()
     val car = carSetup(certificate, prefs)
-    val assistant = !state.isSetUp
-    // Music comes with the notifications, so nobody who allows those is asked for it as well.
-    val waiting = state.needsWaiting.sortedBy { it.need.id == "music" }
-    val done = state.needs.filter { it.step == NeedStep.READY }
-    val left = listOf(car == CarSetup.MISSING, assistant).count { it } + waiting.size
-    // App windows is always done here: without it there is nothing but its own page.
-    val all = 2 + state.needs.size + if (car == CarSetup.MISSING || car == CarSetup.DONE) 1 else 0
-    if (car != null) Column(Modifier.padding(horizontal = Dash.space1), Arrangement.spacedBy(Dash.space2)) {
-        Text(
-            if (left == 0) stringResource(R.string.setup_all_ready) else stringResource(R.string.setup_progress, all - left, all),
-            Modifier.semantics { liveRegion = LiveRegionMode.Polite }, LocalPalette.current.onSurface.toColor(), style = MaterialTheme.typography.titleLarge,
-        )
-        LaneProgress(all - left, all)
-    }
-    if (left > 0) SettingsGroup {
-        val setUp = stringResource(R.string.setup_do_set_up)
-        if (car == CarSetup.MISSING) SettingRow(stringResource(R.string.setup_car), detail = stringResource(R.string.setup_car_why), action = setUp, next = true) { onOpen(SettingsPage.CAR_SCREEN) }
-        if (assistant) SettingRow(stringResource(R.string.settings_assistant), detail = stringResource(R.string.setup_assistant_why), action = setUp, next = car != CarSetup.MISSING) {
-            onOpen(SettingsPage.ASSISTANT)
-        }
-        for (row in waiting) key(row.need.id) {
-            SettingRow(
-                stringResource(row.need.title), Modifier.semantics { liveRegion = LiveRegionMode.Polite },
-                detail = stringResource(row.says), action = stringResource(row.step.button), next = car != CarSetup.MISSING && !assistant && row == waiting.first(),
-                warning = row.step == NeedStep.RESTRICTED || row.step == NeedStep.STUCK,
-            ) { if (row.step == NeedStep.ASK) ask(row.missing) else runtime.onSettingsIntent(SettingsIntent.OpenNeed(row.need.id)) }
-        }
-    }
-    if (waiting.any { it.step == NeedStep.SWITCH }) Note(stringResource(R.string.setup_switch))
-    if (car == CarSetup.OFFERED) {
-        SectionTitle(stringResource(R.string.setup_if_you_like))
-        SettingsGroup {
-            SettingRow(stringResource(R.string.setup_car), detail = stringResource(R.string.setup_car_why), action = stringResource(R.string.setup_do_set_up)) {
-                onOpen(SettingsPage.CAR_SCREEN)
-            }
-        }
-    }
-    SectionTitle(stringResource(R.string.setup_done))
+    val mode by container.windows.mode.collectAsState()
+    Text(
+        stringResource(R.string.setup_all_ready), Modifier.padding(horizontal = Dash.space1),
+        LocalPalette.current.onSurface.toColor(), style = MaterialTheme.typography.titleLarge,
+    )
     SettingsGroup {
-        if (car == CarSetup.DONE) GroupRow(stringResource(R.string.setup_car), end = { DoneMark() })
-        if (!assistant) GroupRow(stringResource(R.string.settings_assistant), end = { DoneMark() })
-        for (row in done) key(row.need.id) { GroupRow(stringResource(row.need.title), end = { DoneMark() }) }
-        val mode by container.windows.mode.collectAsState()
         SettingRow(
             stringResource(R.string.settings_app_windows), value = stringResource(SettingsLabels.appWindowsState(mode)),
-            detail = stringResource(R.string.apps_windows_detail), end = { DoneMark() },
+            detail = stringResource(R.string.apps_windows_detail),
         ) { onOpen(SettingsPage.APP_WINDOWS) }
+    }
+
+    // A certificate that stopped working deserves attention even though a car is optional.
+    if (car == CarSetup.DONE) SettingsGroup {
+        SettingRow(stringResource(R.string.setup_car), detail = stringResource(R.string.certificate_state_ready)) { onOpen(SettingsPage.CAR_SCREEN) }
+    }
+    if (car == CarSetup.MISSING) SettingsGroup {
+        SettingRow(
+            stringResource(R.string.setup_car), detail = stringResource(R.string.setup_car_repair), warning = true,
+            action = stringResource(R.string.setup_do_open),
+        ) { onOpen(SettingsPage.CAR_SCREEN) }
+    }
+    if (car == CarSetup.OFFERED || !state.isSetUp) {
+        SectionTitle(stringResource(R.string.setup_if_you_like))
+        SettingsGroup {
+            val setUp = stringResource(R.string.setup_do_set_up)
+            if (car == CarSetup.OFFERED) SettingRow(
+                stringResource(R.string.setup_car), detail = stringResource(R.string.setup_car_why), action = setUp,
+            ) { onOpen(SettingsPage.CAR_SCREEN) }
+            if (!state.isSetUp) SettingRow(
+                stringResource(R.string.settings_assistant), detail = stringResource(R.string.setup_assistant_why), action = setUp,
+            ) { onOpen(SettingsPage.ASSISTANT) }
+        }
+    }
+
+    // Notification access includes music. Keep the narrower choice available on its own.
+    val waiting = state.needsWaiting.sortedBy { it.need.id == "music" }
+    if (waiting.isNotEmpty()) {
+        SectionTitle(stringResource(R.string.setup_optional_permissions))
+        SettingsGroup {
+            for (row in waiting) key(row.need.id) {
+                SettingRow(
+                    stringResource(row.need.title), Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+                    detail = stringResource(row.says), action = stringResource(row.step.button),
+                    warning = row.step == NeedStep.RESTRICTED || row.step == NeedStep.STUCK,
+                ) {
+                    if (row.step == NeedStep.ASK) ask(row.request)
+                    else runtime.onSettingsIntent(SettingsIntent.OpenNeed(row.need.id))
+                }
+                row.openFailure?.let { RowNote(stringResource(it)) }
+                if (row.upgradingLocation && row.step == NeedStep.ASK) {
+                    val context = LocalContext.current
+                    var failed by remember { mutableStateOf(false) }
+                    SettingRow(
+                        stringResource(R.string.setup_do_restricted),
+                        detail = stringResource(if (failed) R.string.setup_info_unavailable else R.string.setup_location_info),
+                        warning = failed,
+                    ) { failed = !context.openAppInfo() }
+                }
+            }
+        }
+        if (waiting.any { it.step == NeedStep.SWITCH && it.openFailure == null }) Note(stringResource(R.string.setup_switch))
+    }
+
+    val done = state.needs.filter { it.step == NeedStep.READY }
+    if (done.isNotEmpty() || state.isSetUp) {
+        SectionTitle(stringResource(R.string.setup_done))
+        SettingsGroup {
+            if (state.isSetUp) SettingRow(
+                stringResource(R.string.settings_assistant),
+                value = stringResource(if (state.settings.enabled) R.string.apps_state_on else R.string.apps_state_off),
+            ) { onOpen(SettingsPage.ASSISTANT) }
+            for (row in done) key(row.need.id) {
+                if (row.need.id == "notifications" || row.need.id == "music") {
+                    SettingRow(stringResource(row.need.title), detail = stringResource(R.string.setup_manage_access)) { onOpen(SettingsPage.APPS) }
+                } else GroupRow(stringResource(row.need.title), end = { DoneMark() })
+            }
+        }
     }
 }
 
@@ -128,19 +157,6 @@ internal fun carSetup(certificate: IdentityStatus?, prefs: AppPrefs?): CarSetup?
 @Composable
 private fun DoneMark() = Icon(painterResource(R.drawable.ic_check), contentDescription = stringResource(R.string.setup_done), Modifier.size(24.dp), LocalPalette.current.accent.toColor())
 
-/** How much of Setup is still missing; null until that is known. */
-@Composable
-internal fun setupLeft(container: AppContainer): Int? {
-    val certificate by container.certificate.collectAsState()
-    val state by container.assistant.runtime.settings.collectAsState()
-    // What Android allows may have changed since anybody looked.
-    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { container.assistant.runtime.onSettingsIntent(SettingsIntent.Refresh) }
-    LaunchedEffect(certificate) { container.assistant.runtime.onSettingsIntent(SettingsIntent.Refresh) }
-    val prefs by container.prefs.state.collectAsState()
-    val car = carSetup(certificate, prefs) ?: return null
-    return listOf(car == CarSetup.MISSING, !state.isSetUp).count { it } + state.needsWaiting.size
-}
-
 @get:StringRes
 internal val NeedStep.button: Int
     get() = when (this) {
@@ -152,9 +168,9 @@ internal val NeedStep.button: Int
 @get:StringRes
 internal val NeedRow.says: Int
     get() = when (step) {
-        NeedStep.READY, NeedStep.ASK -> need.reason
+        NeedStep.READY, NeedStep.ASK -> if (upgradingLocation) R.string.setup_location_precise else need.reason
         NeedStep.SWITCH -> need.switch?.how ?: need.reason
-        NeedStep.REFUSED -> need.refused ?: R.string.setup_refused
+        NeedStep.REFUSED -> if (upgradingLocation) R.string.setup_location_refused else need.refused ?: R.string.setup_refused
         NeedStep.RESTRICTED -> R.string.setup_restricted_detail
         NeedStep.STUCK -> R.string.setup_stuck
     }

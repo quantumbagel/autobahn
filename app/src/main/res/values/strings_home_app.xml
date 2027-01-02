@@ -3,8 +3,8 @@
 <!-- Settings, Display, for a tablet that stays in the car: Autobahn as the home app. -->
 <resources>
     <string name="home_app">Use Autobahn as the home app</string>
-    <string name="home_app_off">Open the dashboard when you press Android’s Home button or restart this device. Your other apps are under Apps.</string>
-    <string name="home_app_offered">Not finished. Choose Autobahn in Android\'s settings.</string>
+    <string name="home_app_off">Press Home to open the dashboard. After a restart, you’ll need to start Shizuku again or reconnect to a computer and run the adb command before you can use your apps here.</string>
+    <string name="home_app_offered">Choose Autobahn in Android’s settings. After a restart, start Shizuku or run the adb command from a computer to get back to your apps.</string>
     <string name="home_app_choose">Choose the home app</string>
-    <string name="home_app_none">This device has no setting for the home app.</string>
+    <string name="home_app_none">Couldn’t open the home app setting. In Android settings, look for Default apps, then Home app.</string>
 </resources>

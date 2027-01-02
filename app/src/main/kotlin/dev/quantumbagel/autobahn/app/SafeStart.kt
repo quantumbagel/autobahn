@@ -33,6 +33,7 @@ import dev.quantumbagel.autobahn.theme.toColor
 import dev.quantumbagel.autobahn.ui.DashSurface
 import dev.quantumbagel.autobahn.ui.LocalDashSurface
 import dev.quantumbagel.autobahn.ui.PrimaryButton
+import dev.quantumbagel.autobahn.ui.SecondaryButton
 
 /**
  * Home after two failed starts in a row: one window that says what happened and how to go back. It is held in memory
@@ -42,8 +43,8 @@ object SafeStart {
     const val TILE_ID: String = "safe_start"
 
     /** [startNormally] restarts Autobahn, which would end the car's picture. */
-    fun tile(startNormally: () -> Unit): OwnTile =
-        OwnTile(SimpleTile(TILE_ID, "Safe start", DpSize(200.0, 140.0)), R.string.safe_start_title) { SafeStartNotice(startNormally) }
+    fun tile(startNormally: () -> Unit, report: () -> Unit): OwnTile =
+        OwnTile(SimpleTile(TILE_ID, "Safe start", DpSize(200.0, 140.0)), R.string.safe_start_title) { SafeStartNotice(startNormally, report) }
 
     fun layout(): ScreenDocument {
         val note = Pane(PaneId("p1"), PaneContent.Tile(TILE_ID))
@@ -62,7 +63,7 @@ object SafeStart {
 
 /** What the window says. */
 @Composable
-private fun SafeStartNotice(startNormally: () -> Unit) {
+private fun SafeStartNotice(startNormally: () -> Unit, report: () -> Unit) {
     val palette = LocalPalette.current
     Column(
         Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(Dash.space4),
@@ -75,13 +76,13 @@ private fun SafeStartNotice(startNormally: () -> Unit) {
             color = palette.onSurface.toColor(),
             modifier = Modifier.semantics { heading() },
         )
-        SafeStartPage(startNormally, R.string.safe_start_body)
+        SafeStartPage(startNormally, report, R.string.safe_start_body)
     }
 }
 
 /** Home shows the full explanation. Disabled pages just say why they're unavailable. */
 @Composable
-fun SafeStartPage(startNormally: () -> Unit, message: Int = R.string.safe_start_page) {
+fun SafeStartPage(startNormally: () -> Unit, report: () -> Unit, message: Int = R.string.safe_start_page) {
     val muted = LocalPalette.current.onSurfaceMuted.toColor()
     val style = MaterialTheme.typography.bodyLarge
     Text(stringResource(message), style = style, color = muted)
@@ -90,5 +91,6 @@ fun SafeStartPage(startNormally: () -> Unit, message: Int = R.string.safe_start_
     } else {
         Text(stringResource(R.string.safe_start_back), style = style, color = muted)
         PrimaryButton(stringResource(R.string.safe_start_normally), startNormally)
+        SecondaryButton(stringResource(R.string.report_title), report)
     }
 }
