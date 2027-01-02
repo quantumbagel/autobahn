@@ -78,6 +78,7 @@ internal class OwnAutobahn(
                 UnitChoice.METRIC -> "kilometers"
                 UnitChoice.US -> "us"
                 UnitChoice.UK -> "uk"
+                UnitChoice.FREEDOM -> "freedom"
             },
         )
         put(OwnSetting.KEEP_SCREEN_ON, if (display.keepScreenOn.value) "on" else "off")
@@ -93,6 +94,8 @@ internal class OwnAutobahn(
                     "kilometers" -> UnitChoice.METRIC
                     "us" -> UnitChoice.US
                     "uk" -> UnitChoice.UK
+                    // Only to undo a change away from it.
+                    "freedom" -> UnitChoice.FREEDOM
                     // Who says no more than miles keeps the degrees they are used to.
                     "miles" -> if (UnitSystem.of(Locale.getDefault().country) == UnitSystem.US) UnitChoice.US else UnitChoice.UK
                     else -> UnitChoice.AUTOMATIC

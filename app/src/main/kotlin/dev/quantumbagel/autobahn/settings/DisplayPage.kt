@@ -6,7 +6,9 @@ import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLocale
@@ -84,17 +86,19 @@ internal fun DisplayPage(ui: HomeUiState, container: AppContainer, onIntent: (Ho
 private fun UnitSettings(display: DisplayPreferences) {
     val chosen by display.units.collectAsState()
     val region = UnitChoice.AUTOMATIC.units(LocalLocale.current.platformLocale).system
+    var found by remember { mutableStateOf(chosen == UnitChoice.FREEDOM) }
     FoldRow(
         stringResource(R.string.units_title), Modifier.selectableGroup(), value = stringResource(unitLabel(chosen)),
+        onTripleTap = { found = true },
     ) {
-        UnitChoice.entries.forEach { choice ->
+        UnitChoice.entries.filter { it != UnitChoice.FREEDOM || found || chosen == it }.forEach { choice ->
             ChoiceRow(
                 stringResource(unitLabel(choice)),
                 selected = choice == chosen,
                 detail = stringResource(
                     when (choice) {
                         UnitChoice.AUTOMATIC -> when (region) {
-                            UnitSystem.METRIC -> R.string.units_automatic_metric
+                            UnitSystem.METRIC, UnitSystem.FREEDOM -> R.string.units_automatic_metric
                             UnitSystem.US -> R.string.units_automatic_us
                             UnitSystem.UK -> R.string.units_automatic_uk
                         }
@@ -102,6 +106,7 @@ private fun UnitSettings(display: DisplayPreferences) {
                         UnitChoice.METRIC -> R.string.units_metric_detail
                         UnitChoice.US -> R.string.units_us_detail
                         UnitChoice.UK -> R.string.units_uk_detail
+                        UnitChoice.FREEDOM -> R.string.units_freedom_detail
                     },
                 ),
             ) { display.setUnits(choice) }
@@ -138,4 +143,5 @@ private fun unitLabel(choice: UnitChoice): Int = when (choice) {
     UnitChoice.METRIC -> R.string.units_metric
     UnitChoice.US -> R.string.units_us
     UnitChoice.UK -> R.string.units_uk
+    UnitChoice.FREEDOM -> R.string.units_freedom
 }

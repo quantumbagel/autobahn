@@ -318,6 +318,6 @@ class AutobahnTool(host: DashboardHost, log: EditLog, private val own: AutobahnP
 
         /** Along the bottom it goes only by itself, on an upright display. */
         private val DOCKS = mapOf("left" to DockPosition.START, "right" to DockPosition.END)
-        private val UNITS = mapOf("us" to "miles and Fahrenheit", "uk" to "miles and Celsius", "kilometers" to "kilometers and Celsius")
+        private val UNITS = mapOf("us" to "miles and Fahrenheit", "uk" to "miles and Celsius", "kilometers" to "kilometers and Celsius", "freedom" to "eagles per cheeseburger")
     }
 }

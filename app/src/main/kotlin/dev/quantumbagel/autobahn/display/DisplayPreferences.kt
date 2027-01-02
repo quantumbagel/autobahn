@@ -20,6 +20,9 @@ enum class UnitChoice(private val system: UnitSystem?) {
     METRIC(UnitSystem.METRIC),
     US(UnitSystem.US),
     UK(UnitSystem.UK),
+
+    /** Hidden: three quick taps on the Units row show it, and the assistant doesn't offer it. */
+    FREEDOM(UnitSystem.FREEDOM),
     ;
 
     fun units(locale: Locale): Units = Units(system ?: UnitSystem.of(locale.country), locale)
