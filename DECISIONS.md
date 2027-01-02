@@ -122,8 +122,8 @@ Each feature has one owner, and the modules with the rules don't know Android, s
 change to windows goes through one path, and phone and car share one renderer. See [how the code fits
 together](docs/ARCHITECTURE.md).
 
-There's no plugin system. A new assistant tool is a class and a line that registers it. We plan to support
-[external tools](ROADMAP.md#connect-your-own-tools) through MCP and Android integrations.
+There's no plugin system. A new assistant tool is a class and a line that registers it. MCP servers are
+[planned](ROADMAP.md) for everything that isn't ours.
 
 Apart from App windows, Home waits for nothing. Your windows load without a network, an AI provider, notification
 access or a certificate.
@@ -282,9 +282,8 @@ Elsewhere the assistant says that it has no official warnings and searches the w
 
 ## Privacy and releases
 
-There's no account, no ads and no analytics. Today there's no backup, though Android may copy a few harmless files
-to a new phone. We want you to be able to [move your setup](ROADMAP.md#keep-control-of-your-data) yourself. Keys,
-permissions and approvals stay on the original phone.
+There's no account, no ads, no analytics and no backup. You can make a set or an automation again in a minute. Android
+may copy a few harmless files to a new phone, but never keys, permissions or approvals.
 
 You send the problem report yourself. You read all of it first. It names your phone and car, because without them it
 wouldn't help anybody.
