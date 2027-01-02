@@ -17,6 +17,7 @@ import dev.quantumbagel.autobahn.assistant.port.SavedPlace
 import dev.quantumbagel.autobahn.assistant.port.Way
 import dev.quantumbagel.autobahn.carlink.CarStatusFeed
 import dev.quantumbagel.autobahn.link.message.CarStatus
+import dev.quantumbagel.autobahn.link.message.DistanceUnit
 import dev.quantumbagel.autobahn.link.message.Maneuver
 import dev.quantumbagel.autobahn.link.message.RouteNow
 import dev.quantumbagel.autobahn.media.MediaConsent
@@ -189,6 +190,11 @@ class PlacesTest {
 
         val lengths = mapOf("300 m" to 300, "1,000 ft" to 305, "0.5 mi" to 805, "1,5 km" to 1_500, "soon" to null)
         assertEquals(lengths, lengths.mapValues { (words, _) -> Maneuvers.distance(words)?.meters })
+        val units = mapOf(
+            "0.2 mi" to DistanceUnit.MILE_TENTHS, "12 mi" to DistanceUnit.MILES, "1,5 km" to DistanceUnit.KILOMETER_TENTHS,
+            "3 km" to DistanceUnit.KILOMETERS, "1,000 ft" to DistanceUnit.FEET,
+        )
+        assertEquals("a car shows no tenths of a whole mile", units, units.mapValues { (words, _) -> Maneuvers.distance(words)?.unit })
 
         val notice = RouteNotice("com.google.android.apps.maps", "200 m \u2013 At the roundabout, take the 2nd exit", "First Street", "1 h 12 min \u00b7 5.6 km \u00b7 10:45 ETA")
         // As Google Maps said it on a tablet in January 2027.

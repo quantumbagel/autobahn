@@ -51,7 +51,8 @@ data class Arrival(val distance: Distance?, val at: String?, val seconds: Long?)
 /** [shown] is the number as the map app writes it, in [unit]. */
 data class Distance(val meters: Int, val shown: String, val unit: DistanceUnit)
 
-enum class DistanceUnit(val code: Int) { METERS(1), KILOMETERS(2), MILES(4), FEET(6), YARDS(7) }
+/** A number with a decimal needs the unit for tenths: a Honda Accord of 2026 showed no distance for "0.2" in whole miles. */
+enum class DistanceUnit(val code: Int) { METERS(1), KILOMETERS(2), KILOMETER_TENTHS(3), MILES(4), MILE_TENTHS(5), FEET(6), YARDS(7) }
 
 /** The same numbers as the types of a maneuver in Android's library for car apps. */
 enum class Maneuver(val code: Int) {

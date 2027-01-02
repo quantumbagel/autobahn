@@ -54,15 +54,17 @@ internal object Maneuvers {
 
     fun distance(words: String): Distance? {
         val (number, name) = LENGTH.matchEntire(words.trim().lowercase())?.destructured ?: return null
+        // "1,000 ft" is a thousand, "1,5 km" is one and a half. Nobody says a thousandth of a kilometre.
+        val thousands = THOUSANDS.matches(number)
+        val tenths = !thousands && number.any { it == '.' || it == ',' }
         val (unit, meters) = when {
-            name.startsWith("km") || name == "км" -> DistanceUnit.KILOMETERS to 1_000.0
-            name.startsWith("mi") -> DistanceUnit.MILES to 1_609.344
+            name.startsWith("km") || name == "км" -> (if (tenths) DistanceUnit.KILOMETER_TENTHS else DistanceUnit.KILOMETERS) to 1_000.0
+            name.startsWith("mi") -> (if (tenths) DistanceUnit.MILE_TENTHS else DistanceUnit.MILES) to 1_609.344
             name.startsWith("f") -> DistanceUnit.FEET to 0.3048
             name.startsWith("y") -> DistanceUnit.YARDS to 0.9144
             else -> DistanceUnit.METERS to 1.0
         }
-        // "1,000 ft" is a thousand, "1,5 km" is one and a half. Nobody says a thousandth of a kilometre.
-        val value = (if (THOUSANDS.matches(number)) number.filter(Char::isDigit) else number.replace(',', '.')).toDoubleOrNull() ?: return null
+        val value = (if (thousands) number.filter(Char::isDigit) else number.replace(',', '.')).toDoubleOrNull() ?: return null
         return Distance((value * meters).roundToInt(), number, unit)
     }
 

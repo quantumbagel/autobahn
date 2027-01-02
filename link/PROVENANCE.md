@@ -194,7 +194,10 @@ Our 2026 Honda Accord offers services 8 and 9 and not 10. It asks for a second b
 which we read as arrows that the car draws itself. Covers showed behind its wheel on 1 January 2027. Its Android Auto logo
 flashes at each new cover, much less with 64 pixels than with 128 or 256.
 
-**Uncertain:** nobody has seen a turn on a car yet. The tables number the player's state 1 stopped, 2 playing, 3 paused. The
+A real route in Google Maps showed the right direction there, without the distance. We had sent "0.2" with unit 4, whole miles.
+Tenths have units of their own, 3 and 5, and we send those now.
+
+**Uncertain:** whether the distance shows with them. The tables number the player's state 1 stopped, 2 playing, 3 paused. The
 notes on Google's app say 1 playing, 2 paused, 3 stopped. We send the former.
 
 ## Sound of the phone's apps, 2027-01-01

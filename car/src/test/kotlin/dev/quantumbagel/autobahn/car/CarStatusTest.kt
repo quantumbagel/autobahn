@@ -44,7 +44,7 @@ import org.junit.Test
 class CarStatusTest {
     private val song = PlayingNow(PlayState.PLAYING, "Player", "Song", "Artist", "Album", byteArrayOf(1, 2).toBlob(), 200, 10)
     private val turn = RouteStep(Maneuver.LEFT, "Turn left", "First Street", Distance(300, "300", DistanceUnit.METERS))
-    private val arrival = Arrival(Distance(5_600, "5.6", DistanceUnit.KILOMETERS), "10:45", 720)
+    private val arrival = Arrival(Distance(5_600, "5.6", DistanceUnit.KILOMETER_TENTHS), "10:45", 720)
 
     private suspend fun TestScope.connect(profile: HeadUnitProfile): Pair<CarSession, SimulatedHeadUnit> {
         val clock = MonotonicClock { testScheduler.currentTime }
