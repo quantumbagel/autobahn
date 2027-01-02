@@ -122,7 +122,7 @@ class TwoDisplaysHomeTest {
     }
 
     @Test
-    fun aCarStartsWithTheSetsThatHaveRoomThere() = runTest {
+    fun aNewCarNeverFallsBackToAHiddenPhoneSet() = runTest {
         val f = home()
         f.send(EditIntent.ChooseContent(p1, PaneContent.Tile("places")), EditIntent.ChooseContent(p2, PaneContent.Tile("places")))
         f.send(EditIntent.NewSet(music))
@@ -136,7 +136,8 @@ class TwoDisplaysHomeTest {
         f.connectCar(small)
         runCurrent()
         val car = f.onCar.document!!
-        assertEquals("so it starts with the set that isn't, and only that", listOf(music), car.allSets.flatMap { set -> set.layout.panes.map { it.content } })
+        assertEquals("a hidden set cannot come forward on the car", TestTiles.screen().layout, car.layout)
+        assertTrue(car.sets.others.isEmpty())
         assertEquals(phone, f.state.document)
     }
 

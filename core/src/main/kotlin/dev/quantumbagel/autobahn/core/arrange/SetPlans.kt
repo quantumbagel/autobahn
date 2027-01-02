@@ -82,9 +82,9 @@ class SetPlans(private val solver: LayoutSolver, private val fit: FitValidator?)
 
     /** Every way of opening an app uses the same rule. Never replace a window on an ordinary launch. */
     fun going(doc: ScreenDocument, content: PaneContent, profile: DisplayProfile, memory: SetMemory): Going? {
+        if (doc.layout.isBare) return Going(EditOp.NewSet(content))
         val id = doc.paneIdFor(content)
         if (id in doc.layout.ids) return if (doc.fullscreen != null && id != doc.fullscreen) Going(EditOp.ExitFullscreen) else null
-        if (doc.layout.isBare) return Going(EditOp.NewSet(content))
         return seated(doc, content, profile, memory) ?: Going(EditOp.NewSet(content))
     }
 

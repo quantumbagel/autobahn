@@ -49,7 +49,14 @@ object ScreenCodec {
         }
         val problems = ScreenRules.check(doc)
         if (problems.isNotEmpty()) return Parsed.Invalid("This layout can't be used. ${problems.first().detail}")
-        return Parsed.Ok(doc.upgradeWindows())
+        return Parsed.Ok(doc.upgradeWindows().repairEmptyWindow())
+    }
+
+    /** RC3 could reuse a resting app's ID for the last empty window. Keep the app's ID and its history. */
+    private fun ScreenDocument.repairEmptyWindow(): ScreenDocument {
+        val empty = layout.panes.singleOrNull()?.takeIf { it.content == PaneContent.Empty } ?: return this
+        if (openPanes.none { it.id == empty.id }) return this
+        return copy(layout = ScreenLayout.single(Pane(freshId(), PaneContent.Empty)), fullscreen = null, sets = sets.copy(ground = null))
     }
 
     /** Older screens sometimes stored an entire split behind one temporary app. Recover the split
