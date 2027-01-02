@@ -14,6 +14,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -67,7 +68,9 @@ private fun ColumnScope.NextStep(state: ShizukuState, controller: ShizukuControl
     if (firstStart) Pairing() else Says(if (state == ShizukuState.NotRunning) stringResource(R.string.windows_shizuku_start_again) else sentence(state))
     if (state is ShizukuState.Failed || state is ShizukuState.OtherIdentity) ShizukuDetails(state)
     // Said where it is decided. The rest is under "What is this?".
-    if (state == ShizukuState.NeedsPermission || state is ShizukuState.Denied || state == ShizukuState.Ready) Detail(stringResource(R.string.windows_guide_access))
+    if (state == ShizukuState.NeedsPermission || state is ShizukuState.Denied || state == ShizukuState.Ready ||
+        state is ShizukuState.Failed || state == ShizukuState.NotRunning
+    ) Detail(stringResource(R.string.windows_guide_access))
     var noStore by remember(state) { mutableStateOf(false) }
     if (noStore) Says(stringResource(R.string.windows_shizuku_no_store))
     var notOpened by remember(state) { mutableStateOf(false) }
@@ -100,6 +103,13 @@ private fun ColumnScope.NextStep(state: ShizukuState, controller: ShizukuControl
         )
     }
     if (firstStart) ShizukuGuide()
+    else if (again && HelperRoad.next(state) == Milestone.RUNNING) {
+        var pairing by rememberSaveable { mutableStateOf(false) }
+        Disclosure(stringResource(R.string.windows_pair_help), pairing, { pairing = it }) {
+            Pairing()
+            ShizukuGuide()
+        }
+    }
 }
 
 /**
@@ -126,7 +136,7 @@ private fun ShizukuGuide() {
     PageButton(
         stringResource(R.string.windows_pair_guide), { failed = runCatching { browser.openUri(SHIZUKU_GUIDE) }.isFailure }, Modifier.fillMaxWidth(),
     )
-    if (failed) Says(stringResource(R.string.windows_shizuku_no_store))
+    if (failed) Says(stringResource(R.string.windows_pair_guide_failed))
 }
 
 private const val SHIZUKU_GUIDE = "https://shizuku.rikka.app/guide/setup/"

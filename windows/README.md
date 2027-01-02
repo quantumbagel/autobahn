@@ -27,7 +27,9 @@ tries once more by itself. After that it's `Failed`, and a new try needs a new g
 
 ## Turning it on
 
-Both ways run the same program. Shizuku needs your permission first.
+Both ways run the same program. Shizuku needs your permission first. The setup page explains the
+helper’s debugging privileges, when it can reconnect a service you already enabled, and how to turn
+Bluetooth media audio back on if a connection ends partway through a change.
 
 With [Shizuku](https://shizuku.rikka.app), on the phone alone: start Shizuku with wireless debugging or adb, then
 follow the page in Autobahn. We refuse a Shizuku that runs as root. `ShizukuController` has this route, and

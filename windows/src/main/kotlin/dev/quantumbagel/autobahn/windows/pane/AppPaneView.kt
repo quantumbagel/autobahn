@@ -119,9 +119,11 @@ class AppPaneView @JvmOverloads constructor(context: Context, attrs: AttributeSe
             reevaluateInteraction()
         }
 
-    /** Asks the gate now and cancels a gesture being forwarded if it denies. Call when the caller's condition changes. */
+    /** An off-screen view can stay attached. Give its keyboard back as well as cancelling a gesture. */
     fun reevaluateInteraction() {
-        if (forwarding && !gate.allowed()) {
+        if (gate.allowed()) return
+        OneFocus.gone(this)
+        if (forwarding) {
             cancelGesture()
             declinedTouch(DeclineReason.INTERACTION_GATE)
         }
@@ -270,7 +272,10 @@ class AppPaneView @JvmOverloads constructor(context: Context, attrs: AttributeSe
         set(value) {
             if (field == value) return
             field = value
-            if (value != null) resizeCover.clear()
+            if (value != null) {
+                OneFocus.gone(this)
+                resizeCover.clear()
+            }
             refreshWords()
         }
 
@@ -713,6 +718,7 @@ class AppPaneView @JvmOverloads constructor(context: Context, attrs: AttributeSe
     }
 
     private fun hideSurface() {
+        OneFocus.gone(this)
         resizeCover.clear()
         surfaceView.visibility = GONE
         refreshWords()
