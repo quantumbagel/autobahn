@@ -2,8 +2,6 @@
 package dev.quantumbagel.autobahn.render
 
 import android.graphics.Rect as PixelRect
-import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
@@ -57,7 +55,6 @@ import dev.quantumbagel.autobahn.theme.LocalPalette
 import dev.quantumbagel.autobahn.theme.toColor
 import dev.quantumbagel.autobahn.windows.pane.AppPaneController
 import kotlin.math.roundToInt
-import kotlinx.coroutines.flow.collectLatest
 
 /**
  * How a window laid out at [home] is drawn where it is [now]. What the app shows keeps its size and, as far as its window lets it, its
@@ -124,8 +121,6 @@ internal fun DeskWindow(
     // drawing: on the way back to the front a frame is drawn before anything is composed.
     val views = LocalResizeViews.current
     fun wakes() = views?.get(pane.id)?.isWaking == true
-    val asleep = remember(pane.id) { Animatable(0f) }
-    LaunchedEffect(pane.id, views) { snapshotFlow { wakes() }.collectLatest { if (it) asleep.snapTo(1f) else asleep.animateTo(0f, tween(120)) } }
 
     val palette = LocalPalette.current
     val density = LocalDensity.current.density
@@ -194,8 +189,7 @@ internal fun DeskWindow(
                     // A shared app can go from a narrow split to a whole set. Keep the same image
                     // that was under the finger until Android has drawn the app at that size.
                     val resizing = switchedSets && !parked && app?.show == AppPaneShow.LIVE && views?.get(pane.id)?.canShowResizePreview == true
-                    val left = if (resizing || wakes()) 1f else asleep.value
-                    if (left > 0f) last()?.let { still(Rect(Offset.Zero, size), it, left) }
+                    if (resizing || wakes()) last()?.let { still(Rect(Offset.Zero, size), it) }
                 }
             },
     ) {

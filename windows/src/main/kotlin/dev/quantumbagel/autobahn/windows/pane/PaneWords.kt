@@ -103,6 +103,9 @@ internal enum class PaneSays {
             !on -> MODE
             failed -> FAILED
             state == null -> STARTING
+            // A nonblank frame can still be Android's splash. On first launch the companion
+            // confirms the app's own window before we take away the starting cover.
+            state is PaneState.FrameSeen && !everConfirmed -> STARTING
             state is PaneState.Requested || state is PaneState.Attached || state is PaneState.Suspended -> if (everConfirmed) RETURNING else STARTING
             else -> NOTHING
         }

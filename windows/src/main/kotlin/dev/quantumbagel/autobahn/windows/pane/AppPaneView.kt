@@ -363,7 +363,7 @@ class AppPaneView @JvmOverloads constructor(context: Context, attrs: AttributeSe
         }
 
         override fun needsFrame() {
-            if (surface != null) watcher.start()
+            if (surface != null) watcher.start(returning = session?.wasEverConfirmed == true)
         }
 
         override fun pictureExplained() = watcher.answered()
@@ -693,7 +693,7 @@ class AppPaneView @JvmOverloads constructor(context: Context, attrs: AttributeSe
         if (sf != null) {
             needsSurface = false
             s.useSurface(sf)
-            if (s.state is PaneState.Attached) watcher.start()
+            if (s.state is PaneState.Attached) watcher.start(returning = s.wasEverConfirmed)
         } else {
             if (s.isOpened) s.suspend(wait = false)
             needsSurface = true

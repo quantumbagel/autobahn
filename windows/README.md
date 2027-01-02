@@ -97,6 +97,14 @@ About touch:
 
 About windows:
 
+- `Platform.startOnDisplay` asks Android to skip its launcher animation. Actions inside the app still
+  use the app's own transitions. The first visible buffer can be a splash, so we wait for the app's
+  window too.
+- After suspension, `FrameWatcher` compares small brightness samples while the window wakes. It
+  accepts 40 ms of little change or 200 ms of continuous motion after the first nonblank sample.
+  A fresh launch doesn't need this comparison. It's separate from waiting for a resize.
+- Cancelling a placement invalidates its pending copy. A set preview must never capture an unfinished
+  resize from underneath a cover.
 - `PaneEvent.AppLeft` has a reason. Only `CLOSED` means that the app is gone. With the others it's still there, and
   starting it again would lose its state. The companion says itself when only the phone's sleep or lock hides an app,
   because the phone may be awake again by the time we hear of it.

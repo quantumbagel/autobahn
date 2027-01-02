@@ -35,15 +35,16 @@ internal class FrameWatcher(
     var lastVariance = Double.NaN
         private set
 
-    fun start() {
+    fun start(returning: Boolean) {
         val mine = ++token
-        rules.restart()
+        rules.restart(returning)
         startedAt = SystemClock.uptimeMillis()
         main.postDelayed({ attempt(mine) }, INTERVAL_MS)
     }
 
     fun stop() {
         token++
+        rules.forgetFrame()
     }
 
     /** The companion said why the picture is dark: the pane need not wait for another one. */
@@ -55,6 +56,7 @@ internal class FrameWatcher(
         val surface = holder.surface
         if (surface == null || !surface.isValid) return
         if (!rules.started && waits()) {
+            rules.forgetFrame()
             startedAt = SystemClock.uptimeMillis()
             return again(mine)
         }
@@ -71,7 +73,12 @@ internal class FrameWatcher(
     }
 
     private fun again(mine: Int) {
-        main.postDelayed({ attempt(mine) }, if (rules.started) GUARD_MS else INTERVAL_MS)
+        val delay = when {
+            rules.started -> GUARD_MS
+            rules.comparing -> SAMPLE_MS
+            else -> INTERVAL_MS
+        }
+        main.postDelayed({ attempt(mine) }, delay)
     }
 
     private fun handle(mine: Int, result: Int, bitmap: Bitmap) {
@@ -84,7 +91,7 @@ internal class FrameWatcher(
             val variance = PixelStats.lumaVariance(pixels)
             if (!rules.started) lastVariance = variance
             val now = SystemClock.uptimeMillis()
-            when (rules.next(variance, PixelStats.meanLuma(pixels), now - startedAt, acceptUniform(), now)) {
+            when (rules.next(variance, PixelStats.meanLuma(pixels), now - startedAt, acceptUniform(), now, pixels)) {
                 PictureRules.Next.WAIT -> Unit
                 PictureRules.Next.FIRST_FRAME -> onFrame(variance)
                 PictureRules.Next.SOMETHING -> onSomething()
@@ -99,6 +106,7 @@ internal class FrameWatcher(
     companion object {
         private const val SIZE = 32
         private const val INTERVAL_MS = 100L
+        private const val SAMPLE_MS = 16L
         private const val GIVE_UP_MS = 30_000L
         private const val GUARD_MS = 3_000L
 
