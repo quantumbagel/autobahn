@@ -21,8 +21,11 @@ class DisplayActionExecutor(
     private val carWords: () -> String,
 ) : ActionExecutor {
     override suspend fun execute(action: ActionSpec, context: ActionContext, position: ActionPosition): ActionResult {
-        awaitCar()
-        if (!carConnected()) return phone.execute(action, context, position)
+        // RunLines pins the target and waits for its editor before recording the layout for Undo.
+        val onCar = context.onCar ?: carConnected()
+        if (context.onCar == null) awaitCar()
+        if (!context.current() || onCar && !carConnected()) return ActionResult.Failed("The car display isn't available.")
+        if (!onCar) return phone.execute(action, context, position)
         return when (val result = car.execute(action, context, position)) {
             is ActionResult.Done -> ActionResult.Done("On ${carWords()}: ${result.detail}")
             is ActionResult.Partial -> ActionResult.Partial("On ${carWords()}: ${result.detail}")

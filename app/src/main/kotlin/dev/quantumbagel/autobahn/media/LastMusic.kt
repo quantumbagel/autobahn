@@ -28,10 +28,11 @@ class LastMusic(private val store: LastPlayerStore) {
 
     /** A player that plays now, or for want of any the first one that is paused. */
     @Synchronized
-    fun note(now: List<Pair<String, Playback>>) {
-        val playing = now.firstOrNull { it.second == Playback.PLAYING }?.first
+    fun note(now: MediaSnapshot) {
+        val playing = now.current?.takeIf { it.playback == Playback.PLAYING }
+            ?: now.sessions.firstOrNull { it.playback == Playback.PLAYING }
         val last = packageName()
-        val best = playing ?: last ?: now.firstOrNull { it.second == Playback.PAUSED }?.first ?: return
+        val best = playing?.packageName ?: last ?: now.sessions.firstOrNull { it.playback == Playback.PAUSED }?.packageName ?: return
         if (best == last) return
         kept = best
         store.write(best)

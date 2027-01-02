@@ -96,7 +96,8 @@ internal class MessageVoice(
                     // The microphone's closing sound may still play: on the car's channel the later one would cut the other off.
                     if (sound == null) sounds().quiet()
                     withTimeoutOrNull(LONGEST_MS) {
-                        car()?.let { play(it, voice, text) } ?: speakHere(voice, text)
+                        if (!still()) return@withTimeoutOrNull Spoken.STOPPED
+                        car()?.let { play(it, voice, text) } ?: speakHere(voice, text, still)
                     } ?: Spoken.FAILED
                 }
                 select {
@@ -113,8 +114,9 @@ internal class MessageVoice(
         }
     }
 
-    private suspend fun speakHere(voice: OfflineVoice, text: String): Spoken {
+    private suspend fun speakHere(voice: OfflineVoice, text: String, still: () -> Boolean): Spoken {
         for (part in SpeechChunks.split(text, voice.engine.maxInputLength.coerceAtLeast(1))) {
+            if (!still()) return Spoken.STOPPED
             val spoken = suspendCancellableCoroutine { waiting ->
                 waiting.invokeOnCancellation { voice.engine.stop() }
                 val accepted = voice.engine.speakChunk(part, voice.name, first = true) { completed ->

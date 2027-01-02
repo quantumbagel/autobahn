@@ -20,6 +20,7 @@ import dev.quantumbagel.autobahn.assistant.session.TurnStatus
 import dev.quantumbagel.autobahn.assistant.session.UserInput
 import dev.quantumbagel.autobahn.assistant.tool.AnswerView
 import dev.quantumbagel.autobahn.assistant.tool.Card
+import dev.quantumbagel.autobahn.assistant.tool.CardAction
 import dev.quantumbagel.autobahn.assistant.tool.Fact
 import dev.quantumbagel.autobahn.assistant.tool.PrivateData
 import dev.quantumbagel.autobahn.assistant.tool.ResultItem
@@ -27,14 +28,17 @@ import dev.quantumbagel.autobahn.assistant.tool.ResultStatus
 import dev.quantumbagel.autobahn.assistant.tool.Row
 import dev.quantumbagel.autobahn.assistant.tool.ToolResult
 import dev.quantumbagel.autobahn.assistant.voice.MicState
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.json.JsonPrimitive
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /** What a turn's results put on the screen. The tools here have names nothing knows. */
+@OptIn(ExperimentalCoroutinesApi::class)
 class TalkCardsTest {
     private var results = 0
 
@@ -73,6 +77,7 @@ class TalkCardsTest {
     fun whoHearsIsSaidUntilTheFirstRequestAndAPausedMicrophoneAlwaysSaysWhy() {
         val open = TalkUiState(mic = MicState.LISTENING, recognition = RecognitionMode.RECOGNIZER_SERVICE)
         assertEquals(R.string.assistant_hears_phone_service, voiceNote(open.copy(firstTime = true), carMicrophone = false))
+        assertEquals(R.string.assistant_hears_car_service, voiceNote(open.copy(firstTime = true), carMicrophone = true))
         assertNull(voiceNote(open, carMicrophone = false))
         assertEquals(R.string.assistant_mic_waits, voiceNote(open.copy(mic = MicState.MUTED_BY_POLICY), carMicrophone = false))
     }
@@ -109,7 +114,10 @@ class TalkCardsTest {
         settle()
         val reply = talk.state.value.entries.filterIsInstance<ConversationEntry.Reply>().last()
         assertEquals(reply.report.toString(), 3, reply.report.size)
-        assertEquals("what worked isn't told twice", listOf("The page couldn't be read. The site didn't answer in time."), extraLines(reply))
+        val missing = "The page couldn't be read. The site didn't answer in time."
+        assertTrue("the phone reports the timer handoff and the failure", "I asked your clock app" in reply.text && missing in reply.text)
+        assertEquals("nothing is told twice", emptyList<String>(), extraLines(reply))
+        assertEquals("an omitted failure still appears below the reply", listOf(missing), extraLines(reply.copy(text = reply.text.replace(missing, ""))))
         assertEquals("without an answer all of it is told", 3, extraLines(reply.copy(text = "", seen = emptySet())).size)
     }
 
@@ -157,10 +165,50 @@ class TalkCardsTest {
         val talk = TalkController(r.session, UiConfirmationPort {}, null, backgroundScope)
         talk.onIntent(TalkIntent.Send("take me to school"))
         settle()
-        talk.onIntent(TalkIntent.Pick(talk.state.value.clarification!!.candidates[1]))
+        val pick = TalkIntent.Pick(talk.state.value.clarification!!.candidates[1], aloud = true)
+        talk.onIntent(pick)
         settle()
+        assertEquals("All right.", r.audio.spoken.last())
         assertEquals("Old mill school", talk.state.value.entries.filterIsInstance<ConversationEntry.You>().last().text)
         assertEquals("the second one", (provider.requests.last().messages.last() as ModelMessage.User).text)
+
+        talk.onIntent(TalkIntent.Write("private draft"))
+        talk.displayChanged(null)
+        talk.onIntent(pick)
+        settle()
+        assertEquals(emptyList<ConversationEntry>(), talk.state.value.entries)
+        assertNull(talk.state.value.write)
+        assertNull(r.session.lastOutcome)
+        assertNull(r.session.selection.activeSet)
+        assertEquals(emptyList<ModelMessage>(), r.session.messages)
+    }
+
+    @Test
+    fun aClaimBeforeTheToolCallNeverAppearsInTalk() = runTest {
+        val provider = ScriptedProvider(listOf(ScriptStep.Moves(listOf(Move.Say("Sent!"), Move.Hang))))
+        val r = AssistantRig({ 1_000_000L + testScheduler.currentTime }, backgroundScope, provider = provider)
+        val talk = TalkController(r.session, UiConfirmationPort {}, null, backgroundScope)
+        talk.onIntent(TalkIntent.Send("text Sam that I'm coming"))
+        settle()
+        assertEquals(emptyList<ConversationEntry.Reply>(), talk.state.value.entries.filterIsInstance<ConversationEntry.Reply>())
+        talk.onIntent(TalkIntent.End)
+    }
+
+    @Test
+    fun pressingACarCardSpeaksTheOutcomeAndADiscardedCardDoesNothing() = runTest {
+        val r = AssistantRig({ 1_000_000L + testScheduler.currentTime }, backgroundScope)
+        val action = CardAction("Open", "web_open", obj("link" to "https://example.test/"))
+        val initial = TalkUiState(TalkAvailability.READY).after(result(Card("A page", Card.Text("News"), action = action)))
+        val talk = TalkController(r.session, UiConfirmationPort {}, null, backgroundScope, initial)
+        val press = TalkIntent.Press(action, aloud = true)
+        talk.onIntent(press)
+        settle()
+        assertEquals(r.session.lastOutcome!!.reply, r.audio.spoken.single())
+        talk.displayChanged(null)
+        talk.onIntent(press)
+        settle()
+        assertNull(r.session.lastOutcome)
+        assertEquals(1, r.audio.spoken.size)
     }
 
     @Test

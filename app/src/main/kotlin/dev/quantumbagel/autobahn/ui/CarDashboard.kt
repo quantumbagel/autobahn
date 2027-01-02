@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.platform.LocalAccessibilityManager
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -74,11 +75,14 @@ fun CarDashboard(container: AppContainer) {
         return
     }
     val now by container.carWhileLocked.state.collectAsState()
-    if (now.open != true) return CarLocked(now)
+    val source by container.carSources.collectAsState()
+    val projection by source.state.collectAsState()
+    if (now.generation != projection.generation) return
+    if (now.open != true) return CarLocked(container, now)
     val name = stringResource(R.string.profile_car_screen)
     // The car said where its driver sits before it asked for a picture.
-    val profile = remember(format, name) {
-        CarProfiles.from(format, name, container.carSources.value.state.value.driverOnRight)
+    val profile = remember(format, name, projection.driverOnRight) {
+        CarProfiles.from(format, name, projection.driverOnRight)
     }
     DisposableEffect(profile) {
         container.car.onCarProfile(profile)
@@ -123,7 +127,7 @@ fun CarDashboard(container: AppContainer) {
                     profile, talking, Modifier.fillMaxSize().dashboardFocus(),
                 )
                 RanCard(container, ui, frame.workspace, talking)
-                HomeSheet(ui, send, onCar = true)
+                HomeSheet(ui, send, container.mediaFeed, onCar = true)
                 TalkOverlay(container, TalkSurfaceKind.CAR)
                 Box(Modifier.fillMaxSize().padding(LocalRailEdge.current.room())) {
                     if (ui.sheetFor(onCar = true) == null && !talking) WorkspaceAlerts(container, frame)
@@ -131,7 +135,7 @@ fun CarDashboard(container: AppContainer) {
                     CarNotice(
                         notice?.let { noticeMessage(it) }, notice?.id, covered = frame.workspace.center || frame.workspace.bannerDetail,
                         onEnd = { send(ShellIntent.DismissNotice(it)) },
-                        onUndo = if (notice?.offerUndo == true) ({ send(EditIntent.Undo) }) else null,
+                        onUndo = if (notice?.offerUndo == true) ({ send(EditIntent.UndoNotice(notice.id, notice.revision)) }) else null,
                     )
                 }
                 RoadOverlay(container)
@@ -155,9 +159,13 @@ private fun CarNotice(
     if (!started && covered) return
     var dismissed by remember(id) { mutableStateOf(false) }
     if (dismissed) return
-    LaunchedEffect(id) {
+    val duration = if (onUndo != null) CAR_UNDO_MILLIS else CAR_NOTICE_MILLIS
+    val timeout = LocalAccessibilityManager.current?.calculateRecommendedTimeoutMillis(
+        duration, containsText = true, containsControls = onUndo != null,
+    ) ?: duration
+    LaunchedEffect(id, timeout) {
         started = true
-        delay(if (onUndo != null) CAR_UNDO_MILLIS else CAR_NOTICE_MILLIS)
+        delay(timeout)
         dismissed = true
         onEnd(id)
     }

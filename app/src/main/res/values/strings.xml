@@ -94,7 +94,7 @@
     <string name="sets_pick">Pick an app</string>
     <string name="sets_put">Choose a set for %1$s</string>
     <string name="sets_back">Sets</string>
-    <string name="sets_first">Tap an app to open it. Drag it to choose where it goes.</string>
+    <string name="sets_first">Tap an app to start.</string>
     <string name="sets_here">%1$s, here now</string>
     <string name="sets_remove_group">Remove set</string>
     <string name="sets_apps_stay_open">Apps stay open</string>

@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<resources>
+    <plurals name="sets_close_everywhere">
+        <item quantity="one">Close in %1$d set</item>
+        <item quantity="other">Close in %1$d sets</item>
+    </plurals>
+    <string name="sets_remove_shared_detail">You’ll only change set %1$d. The app stays open.</string>
+</resources>

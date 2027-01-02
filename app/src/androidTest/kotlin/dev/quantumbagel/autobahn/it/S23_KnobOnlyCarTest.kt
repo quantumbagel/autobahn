@@ -7,15 +7,21 @@ import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import dev.quantumbagel.autobahn.MainActivity
 import dev.quantumbagel.autobahn.R
+import dev.quantumbagel.autobahn.banners.IncomingCall
+import dev.quantumbagel.autobahn.banners.phoneCalls
 import dev.quantumbagel.autobahn.car.service.SurfacePhase
 import dev.quantumbagel.autobahn.carlink.CarLinkPhase
 import dev.quantumbagel.autobahn.core.screen.PaneContent
 import dev.quantumbagel.autobahn.headunit.HeadUnitProfile
 import dev.quantumbagel.autobahn.headunit.SimulatedHeadUnit
 import dev.quantumbagel.autobahn.link.message.KeyCode
+import dev.quantumbagel.autobahn.places.NavOutcome
+import dev.quantumbagel.autobahn.places.routeAhead
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -88,6 +94,49 @@ class S23_KnobOnlyCarTest {
         key(KeyCode.BACK)
         Device.await("the bare dashboard, focus back on Apps") { !appsShown() && focused() == APPS }
         assertEquals("the phone's own layout never changed hands", phone, Device.home.document!!.layout)
+    }
+
+    @Test
+    fun aCallInterruptingARouteQuestionNeedsItsOwnPressAndBackLeavesTheRouteAlone() {
+        turn(1)
+        turnTo(APPS)
+        val places = Device.container.places
+        val keep = Device.string(R.string.route_keep)
+        val hide = Device.string(R.string.call_hide)
+        val noticeKey = "knob-test"
+        fun question() = Device.onMain {
+            Device.carNodes().any { node -> node.config.getOrNull(SemanticsProperties.Text).orEmpty().any { it.text == keep } }
+        }
+        try {
+            Device.onMain { routeAhead.update(noticeKey, "example.maps", null) }
+            assertEquals(NavOutcome.Waiting("Library"), runBlocking { places.navigate("Library", onCar = true) })
+            Device.await("the question took focus away from Apps") { question() && focused() == null }
+            press()
+            Device.await("the first press only lights Keep") { focused() == keep }
+
+            // The call arrives with Center down. The repeated down and release mustn't reach Hide.
+            runBlocking { sim.keyDownOnly(KeyCode.DPAD_CENTER) }
+            Thread.sleep(150)
+            Device.onMain { phoneCalls.ring(IncomingCall(noticeKey, "example.dialer", "Caller")) }
+            Device.await("the call is on top") { Device.onCarDisplay(R.string.call_hide) && focused() == null }
+            press()
+            assertNull("the release didn't arm the call", focused())
+            press()
+            Device.await("a fresh press only lights Hide") { focused() == hide }
+            key(KeyCode.BACK)
+            Device.await("Back hides the call and leaves the question") { question() && focused() == null }
+            press()
+            Device.await("the question still needs its own press") { focused() == keep }
+            press()
+            Device.await("a second press keeps the route") { places.state.value?.instead == null && !question() }
+            assertFalse("the interrupted app picker didn't open", appsShown())
+        } finally {
+            Device.onMain {
+                phoneCalls.end(noticeKey)
+                places.keepRoute()
+                routeAhead.end(noticeKey)
+            }
+        }
     }
 
     @Test

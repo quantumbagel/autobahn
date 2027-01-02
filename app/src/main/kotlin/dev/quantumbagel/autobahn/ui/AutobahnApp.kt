@@ -11,7 +11,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.absolutePadding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.material3.Snackbar
 import androidx.compose.material3.SnackbarDuration
@@ -28,6 +28,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.Saver
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -65,23 +66,7 @@ import dev.quantumbagel.autobahn.theme.ThemeResolver
 import dev.quantumbagel.autobahn.theme.toColor
 import kotlinx.coroutines.withContext
 
-private val RouteSaver = Saver<Route, String>(
-    save = {
-        when (it) {
-            Route.Home -> "home"
-            is Route.Settings -> if (it.carShortcut && it.page == SettingsPage.CAR_SCREEN) "car"
-            else "settings:" + (it.page?.name ?: "")
-        }
-    },
-    restore = { s ->
-        // A page this build does not know (renamed or removed since) opens the list.
-        when {
-            s == "car" -> Route.Settings(SettingsPage.CAR_SCREEN, carShortcut = true)
-            s.startsWith("settings:") -> Route.Settings(SettingsPage.fromSavedName(s.removePrefix("settings:")))
-            else -> Route.Home
-        }
-    },
-)
+private val RouteSaver = Saver<Route, String>(save = { it.saved() }, restore = { Route.restore(it) })
 
 /** The activity's content: routes, theme from the document, notices, Back, and launching apps. */
 @Composable
@@ -116,19 +101,29 @@ fun AutobahnApp(container: AppContainer, asHome: Boolean = false) {
         activity?.addOnNewIntentListener(launch)
         onDispose { activity?.removeOnNewIntentListener(launch) }
     }
-    // Keep the destination across reconnects, but don't compose it or handle its Back actions while blocked.
+    // A disconnect can interrupt Settings too. Preserve the page state, including a report draft, until the
+    // person leaves Settings. Don't compose the blocked pages or handle their Back actions in the meantime.
+    val settingsState = if (route is Route.Settings) rememberSaveableStateHolder() else null
     val mode by container.windows.mode.collectAsState()
     val setup = requiredWindowSetup(mode, ui.appWindowsOn, container.safeStart)
+    // A helper can reconnect while someone is writing. Keep this page and its draft above the setup gate.
+    var reporting by rememberSaveable { mutableStateOf(false) }
+    if (reporting) {
+        RecoverHardwareKeyboard()
+        AutobahnTheme(palette) { RecoveryReport(container) { reporting = false } }
+        return
+    }
     if (setup != null) {
-        AutobahnTheme(palette) { RequiredWindows(container, setup, car) }
+        AutobahnTheme(palette) { RequiredWindows(container, setup, car) { reporting = true } }
         return
     }
     val talkOpen by container.assistant.openOn.collectAsStateWithLifecycle()
-    // A page asked for elsewhere (Turn on in a window on the car display), also while this was not in front.
+    // A phone window, Talk or an assistant settings link can also ask for a page.
     val asked by container.phonePages.request.collectAsStateWithLifecycle()
     LaunchedEffect(asked) {
         val page = asked ?: return@LaunchedEffect
-        route = Route.Settings(page)
+        if (container.safeStart && page == SettingsPage.REPORT) reporting = true
+        else route = (route as? Route.Settings)?.open(page) ?: Route.Settings(page)
         container.phonePages.shown(page)
     }
     val onCompanion = route == Route.Home && companion.visible(ui, talkOpen == TalkSurfaceKind.PHONE)
@@ -136,11 +131,16 @@ fun AutobahnApp(container: AppContainer, asHome: Boolean = false) {
     val dashboardRail = if (route == Route.Home && !onCompanion) remember(ui.document, forced, ui.profile) {
         ui.document?.let { container.solver.solve(it, forced ?: ui.profile).rail }
     } else null
-    val railAtBottom = dashboardRail?.dock == DockPosition.BOTTOM
     if (route is Route.Settings || ui.sheetFor(onCar = false) != null) {
         RecoverHardwareKeyboard()
     }
 
+    // Register before the page so a nested settings screen can handle Back first.
+    val settingsTwoPane = settingsTwoPane()
+    BackHandler(enabled = route is Route.Settings) {
+        if (ui.sheet != null) controller.onIntent(ShellIntent.CloseSheet)
+        else route = route.back(settingsTwoPane) ?: Route.Home
+    }
     if (route == Route.Home && !onCompanion || car.projecting) KeepsScreenOn(carRuns = car.projecting)
     AutobahnTheme(palette) {
         // The field that the windows sit on, and the groups of every page.
@@ -170,15 +170,14 @@ fun AutobahnApp(container: AppContainer, asHome: Boolean = false) {
                     }
                 }
 
-                is Route.Settings -> {
-                    val twoPane = settingsTwoPane()
+                is Route.Settings -> checkNotNull(settingsState).SaveableStateProvider("settings") {
                     SettingsScreen(
-                        page = r.page,
+                        route = r,
                         ui = ui,
                         container = container,
                         palette = palette,
-                        onOpen = { route = r.open(it) },
-                        onBack = { route = r.back(twoPane) ?: Route.Home },
+                        onNavigate = { route = it },
+                        onBack = { route = r.back(settingsTwoPane) ?: Route.Home },
                         onExit = { route = Route.Home },
                         onTalk = {
                             container.assistant.writeTalk(it)
@@ -189,7 +188,11 @@ fun AutobahnApp(container: AppContainer, asHome: Boolean = false) {
             }
             // Clear of Autobahn's edge, and of a question, which asks for the middle.
             val noticeAt = if (onCompanion || ui.sheetFor(onCar = false) != null) Modifier.align(Alignment.TopCenter).safeDrawingPadding()
-            else Modifier.align(Alignment.BottomCenter).safeDrawingPadding().padding(bottom = if (railAtBottom) LayoutSolver.RAIL_BAR_DP.dp else 0.dp)
+            else Modifier.align(Alignment.BottomCenter).safeDrawingPadding().absolutePadding(
+                left = if (dashboardRail?.dock == DockPosition.START) LayoutSolver.RAIL_SIDE_DP.dp else 0.dp,
+                right = if (dashboardRail?.dock == DockPosition.END) LayoutSolver.RAIL_SIDE_DP.dp else 0.dp,
+                bottom = if (dashboardRail?.dock == DockPosition.BOTTOM) LayoutSolver.RAIL_BAR_DP.dp else 0.dp,
+            )
             SnackbarHost(snackbar, noticeAt) {
                 val paper = palette.surface.toColor()
                 Snackbar(
@@ -201,18 +204,15 @@ fun AutobahnApp(container: AppContainer, asHome: Boolean = false) {
         AskAboutCar(container)
     }
 
-    val settingsTwoPane = settingsTwoPane()
-    BackHandler(enabled = route is Route.Settings) {
-        if (ui.sheet != null) controller.onIntent(ShellIntent.CloseSheet)
-        else route = route.back(settingsTwoPane) ?: Route.Home
-    }
     // Only what the phone opened: a question on the car display is the car's to leave.
     val phoneHasStep = ui.sheetFor(onCar = false) != null
-    BackHandler(enabled = route == Route.Home && !onCompanion && phoneHasStep) {
+    BackHandler(enabled = route == Route.Home && !onCompanion && phoneHasStep && !container.phoneWorkspace.roadVisible) {
         controller.onIntent(ShellIntent.Back)
     }
-    // Declared last, so it is asked first: Back closes the phone's Talk surface before anything else.
-    BackHandler(enabled = route == Route.Home && talkOpen == TalkSurfaceKind.PHONE) { container.assistant.closeTalk() }
+    // The road overlay handles its own Back. Otherwise Talk gets the first chance to close.
+    BackHandler(enabled = route == Route.Home && talkOpen == TalkSurfaceKind.PHONE && !container.phoneWorkspace.roadVisible) {
+        container.assistant.closeTalk()
+    }
 
     val notice = ui.notice
     val message = notice?.let { noticeMessage(it) }
@@ -226,7 +226,7 @@ fun AutobahnApp(container: AppContainer, asHome: Boolean = false) {
             duration = if (notice.kind.name.startsWith("REJECTED") || notice.offerUndo || notice.kind == NoticeKind.MESSAGE)
                 SnackbarDuration.Long else SnackbarDuration.Short,
         )
-        if (result == SnackbarResult.ActionPerformed) controller.onIntent(EditIntent.Undo)
+        if (result == SnackbarResult.ActionPerformed) controller.onIntent(EditIntent.UndoNotice(notice.id, notice.revision))
         controller.onIntent(ShellIntent.DismissNotice(notice.id))
     }
 

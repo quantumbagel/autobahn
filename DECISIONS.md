@@ -59,8 +59,8 @@ Android 13 is the minimum. The shell user can't make trusted displays on Android
 that won't install is better than one that installs and can't do anything.
 
 The helper doesn't simply trust Autobahn. It checks who calls and decides by itself what it opens. It grants no
-permissions and runs no commands for anybody. It may change one setting: after an update, it can reconnect the
-accessibility service that you turned on and Android lost. [The
+permissions and runs no commands for anybody. It can reconnect a service you allowed after an update.
+It can temporarily turn off Bluetooth media audio to avoid sending the same sound twice. [The
 details](docs/PRIVACY_AND_SECURITY.md#app-windows-mode-trust-model-and-how-to-turn-it-off).
 
 ## Windows and sets
@@ -76,8 +76,10 @@ app, so there are no widgets or background pictures. That's calmer in a car and 
 Sets save themselves. Apps that stand together are a set, and leaving it is enough to keep it. We had saved layouts
 too, but that was a second idea for the same thing.
 
-An app can be in several sets, but it runs once. The × on a window closes it in every set on that display.
-Tap the app icon beside the preview to take it out of just one set.
+An app can be in several sets and runs once. When closing it would affect more than one set, we
+show the choice between removing it here and closing it everywhere on this display. **Open** takes
+you to an existing window. The **+** beside its row adds it to the current set.
+A visit to another set keeps the time remaining to undo a close or removal.
 
 Drag the whole preview into Apps to remove the set and leave its apps open. If there's just one window in
 the only set, the same drag closes that app. The drop target names the action before you let go. Passing
@@ -113,7 +115,8 @@ couldn't put one under another. Dragging a line sets the sizes, so there's no li
 Every gesture has a button or a key that does the same, because a car may have only a knob.
 
 Phone and car have their own sets and Undo. A car opens the way you left it, and connecting one changes nothing on the
-phone. You can move the buttons on either display from the phone while the car is connected.
+phone. A new car can start with the visible windows if they fit. We never substitute a hidden set.
+You can move the buttons on either display from the phone while the car is connected.
 
 People learn where to reach for an app or a button. Pins come first, then the other apps in name order.
 Undo has a space of its own. The player and next turn stay available even when their apps are on screen,
@@ -121,9 +124,9 @@ since the person may be browsing a playlist or searching the map.
 
 If an app can't be shown, its window says why. We don't add a message somewhere else that repeats it.
 
-One switch covers messages, calls, the next turn, reading messages aloud and what's playing. Android has only one
-permission for all of that, and five switches over it were hard to tell apart. Muting one app's alerts leaves its
-calls and directions alone. For older choices we keep both off until the person changes them.
+One switch covers notifications. Android can grant music access separately, so we show that choice
+when it's in use. Muting an app’s messages leaves calls and directions alone. We keep the exact
+player or conversation with a pending action. When it disappears we stop, even if another looks similar.
 
 ## Code
 
@@ -193,9 +196,9 @@ source. [The full rule](vehicle/README.md#the-park-rule).
 Automations are simple on purpose: one trigger, a few conditions that all have to be true, and a few things to do.
 Everybody can read back what one does. They run on the phone, without AI, at most once a minute.
 
-If you make one yourself, Save turns it on. You've just chosen every part of it, so we don't ask you to approve it as
-well. The switch in the list turns it off. Save only works once Android allows what the automation needs, and the
-button for that is right beside it.
+Save approves what you just edited. A new automation starts enabled. Editing a paused automation
+keeps it paused. A later edit or a replacement rule invalidates the old draft and its Undo.
+Pausing a rule cancels work still waiting for a player or a map window.
 
 If you ask the assistant for one, it's on right away too. You've just said what you want. It tells you what the
 automation does, and "undo that" deletes it. If you didn't ask for it, or you chose to be asked, nothing is saved before
@@ -230,22 +233,22 @@ conversation going.
 
 ### When it asks
 
-The assistant asks before something that could do harm: sending, calling, buying, deleting, changing your calendar or
-using an app you didn't name. The rest just happens and can usually be undone. An assistant that asks all the time
-gets its questions turned off. You can change what it asks about under **When to ask**, except for buying, which
-always asks.
+By default, the assistant asks before sending, calling, deleting, changing your calendar or taking
+control of an app. **When to ask** also applies to direct requests, including starting or ending a route
+and resuming an automation. A recognized payment button always needs approval. A picture alone can't
+tell us what a tap will do, so you tap those buttons yourself.
 
-Naming an app allows it. "Open a series in …" already says what you want. Apps about money or passwords still ask the
-first time. After a yes they're treated like every other app.
+A music request can use a player once. It doesn't grant permission to tap, type or share the app's screen.
+Control and screen sharing are separate choices. Earlier versions could save both grants for an ordinary
+request. We ask again after an upgrade because we don't know which of those grants you chose.
 
-Somebody else's words can't give orders. After the assistant has read a web page or a message, it asks before doing
-things you didn't ask for, and before it searches the web for private text. This compares words and isn't perfect.
+Someone else's words can't give orders. After reading a page or a message, the assistant asks before
+doing things you didn't request or searching for private text. This check compares words and can miss
+things. Even with questions off, automatic sends need the right person, the full message and a completed
+spoken warning. A tap in the app ends the current attempt. An interrupted warning waits for a yes.
 
-It asks the same questions whether or not the phone is locked, since in a car it nearly always is. So anyone who can
-talk to the car can do what the assistant doesn't ask about.
-
-It doesn't ask about buttons it doesn't know yet. The careful version is built and tested, and it has to come back
-before a stable release. In these first versions we want to see the features work.
+Anyone in the car can speak to Talk. A conversation belongs to the display where it started.
+Opening Talk on another display clears the previous conversation and cancels any unanswered question.
 
 What decides who may see or do something isn't changed by voice. Permissions, keys, private data and **When to ask**
 can only be changed by hand on the phone.

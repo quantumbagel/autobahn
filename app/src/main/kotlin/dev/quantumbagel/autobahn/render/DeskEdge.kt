@@ -6,6 +6,7 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
@@ -13,37 +14,51 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.absolutePadding
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.systemGestureExclusion
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.foundation.text.modifiers.TextAutoSizeLayoutScope
 import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.layoutId
+import androidx.compose.ui.platform.LocalAccessibilityManager
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
@@ -58,10 +73,12 @@ import dev.quantumbagel.autobahn.R
 import dev.quantumbagel.autobahn.core.geometry.RectDp
 import dev.quantumbagel.autobahn.core.screen.PaneContent
 import dev.quantumbagel.autobahn.link.message.Maneuver
+import dev.quantumbagel.autobahn.media.MediaSession
 import dev.quantumbagel.autobahn.theme.LocalPalette
 import dev.quantumbagel.autobahn.theme.RoadFont
 import dev.quantumbagel.autobahn.theme.iconScale
 import dev.quantumbagel.autobahn.theme.toColor
+import kotlinx.coroutines.delay
 
 /** The six places on the edge, in two groups: what is said to you, and what is yours to press. None of them ever moves. */
 enum class EdgePlace(val said: Boolean = false) { NOW(true), TURN(true), PLAY(true), LAST, TALK, APPS }
@@ -97,7 +114,12 @@ data class EdgeState(
 
     /** [title] is null where only the app may be named. */
     @Immutable
-    data class Playing(val packageName: String, val title: String?, val art: ImageBitmap?, val on: Boolean, val call: Boolean = false, val visible: Boolean = false)
+    data class Playing(
+        val packageName: String, val title: String?, val art: ImageBitmap?, val on: Boolean, val call: Boolean = false,
+        val visible: Boolean = false, val session: MediaSession? = null, val hasChoices: Boolean = false,
+    ) {
+        val available: Boolean get() = call || session == null || if (on) session.canPause else session.canPlay
+    }
 
     /** What can be pulled out into a window has a small line beside it. */
     fun pulls(place: EdgePlace): Boolean = when (place) {
@@ -118,17 +140,14 @@ data class EdgeState(
 
 /** Where each place is on the strip [bounds], which is on the display's side or, not [vertical], along its foot or head. */
 internal fun edgePlaces(bounds: RectDp, vertical: Boolean): Map<EdgePlace, RectDp> {
-    // Along the foot of a phone the glass has round corners.
-    val clear = if (vertical) 0.0 else CORNER_DP
-    val long = (if (vertical) bounds.height else bounds.width) - 2 * clear
-    // Undo has its own space between the groups. No other target moves when it appears.
-    val gap = minOf(64.0, long / 7)
-    val parts = if (vertical) EdgePlace.entries.map { minOf(SIDE_DP, (long - gap) / 6) }
-    else BAR_DP.map { it * minOf(1.0, (long - gap) / BAR_DP.sum()) }
+    // Keep all six places fixed. A short edge uses the space beside it for temporary Undo.
+    val long = if (vertical) bounds.height else bounds.width
+    val count = EdgePlace.entries.size
+    val gap = if (long >= (count + 1) * FarPlan.TARGET) FarPlan.TARGET else 0.0
+    val side = minOf(SIDE_DP, (long - gap) / count)
     return EdgePlace.entries.associateWith { place ->
-        val i = place.ordinal
-        val from = clear + if (place.said) parts.take(i).sum() else long - parts.drop(i).sum()
-        if (vertical) RectDp(bounds.x, bounds.y + from, bounds.width, parts[i]) else RectDp(bounds.x + from, bounds.y, parts[i], bounds.height)
+        val from = if (place.said) place.ordinal * side else long - (count - place.ordinal) * side
+        if (vertical) RectDp(bounds.x, bounds.y + from, bounds.width, side) else RectDp(bounds.x + from, bounds.y, side, bounds.height)
     }
 }
 
@@ -136,6 +155,11 @@ internal fun undoBounds(places: Map<EdgePlace, RectDp>, vertical: Boolean): Rect
     val from = places.getValue(EdgePlace.PLAY)
     val to = places.getValue(EdgePlace.LAST)
     val gap = if (vertical) to.y - from.bottom else to.x - from.right
+    if (gap < FarPlan.TARGET - 0.01) {
+        val side = FarPlan.TARGET
+        return if (vertical) RectDp(if (from.x > 0) from.x - side else from.right, from.bottom - side / 2, side, side)
+        else RectDp(from.right - side / 2, from.y - side, side, side)
+    }
     val side = minOf(gap, 84.0)
     return if (vertical) RectDp(from.x, from.bottom + (gap - side) / 2, from.width, side)
     else RectDp(from.right + (gap - side) / 2, from.y, side, from.height)
@@ -144,15 +168,50 @@ internal fun undoBounds(places: Map<EdgePlace, RectDp>, vertical: Boolean): Rect
 @Composable
 internal fun DeskEdge(
     edge: EdgeState, bounds: RectDp, vertical: Boolean, images: DashboardImages, onPress: (EdgePlace) -> Unit, onUndo: () -> Unit,
+    bare: Boolean = false, onChoosePlayer: () -> Unit = {},
 ) {
     val palette = LocalPalette.current
     Box(Modifier.layoutId(bounds).background(palette.background.toColor()))
     val places = remember(bounds, vertical) { edgePlaces(bounds, vertical) }
     val undoAt = remember(places) { undoBounds(places, vertical) }
+    var directions by remember(edge.turn?.packageName, edge.turn?.instruction, edge.open) { mutableStateOf(false) }
+    val hideApps = bare && !edge.open
     for ((place, at) in places) {
-        if (!edge.has(place)) continue
-        Cell(at, place, vertical, label(edge, place), enabled = true, open = place == EdgePlace.TALK && edge.talk == RailTalk.LISTENING, { onPress(place) }, home = place == EdgePlace.APPS, pulls = edge.pulls(place) && !edge.open) { ink ->
-            Said(edge, place, at, vertical, images, ink)
+        if (!edge.has(place) || (place == EdgePlace.APPS && hideApps)) continue
+        Cell(
+            at, place, vertical, label(edge, place), enabled = true, open = place == EdgePlace.TALK && edge.talk == RailTalk.LISTENING,
+            onPress = { directions = false; onPress(place) }, home = place == (if (hideApps) EdgePlace.NOW else EdgePlace.APPS),
+            pulls = edge.pulls(place) && !edge.open, state = status(edge, place),
+            expand = when {
+                place == EdgePlace.TURN -> ({ directions = !directions })
+                place == EdgePlace.PLAY && edge.playing?.hasChoices == true -> onChoosePlayer
+                else -> null
+            },
+        ) { ink ->
+            CompositionLocalProvider(LocalLayoutDirection provides LocalDeskDirection.current) { Said(edge, place, at, vertical, images, ink) }
+        }
+    }
+    if (directions && edge.turn != null) {
+        val timeout = LocalAccessibilityManager.current?.calculateRecommendedTimeoutMillis(6_000, containsText = true) ?: 6_000L
+        LaunchedEffect(timeout) { delay(timeout); directions = false }
+        val right = vertical && bounds.x > 0
+        val align = if (!vertical) Alignment.BottomStart else if (right) Alignment.TopEnd else Alignment.TopStart
+        val start = if (vertical) places.getValue(EdgePlace.TURN).y.dp else 0.dp
+        Box(
+            Modifier.fillMaxSize().absolutePadding(
+                left = if (vertical && !right) bounds.width.dp else 0.dp, right = if (right) bounds.width.dp else 0.dp,
+                top = start, bottom = if (!vertical) bounds.height.dp else 0.dp,
+            ), contentAlignment = align,
+        ) {
+            val turn = edge.turn
+            val words = listOfNotNull(turn.distance, turn.instruction, turn.road).distinct().joinToString(" · ")
+            CompositionLocalProvider(LocalLayoutDirection provides LocalDeskDirection.current) {
+                Text(
+                    words, Modifier.widthIn(max = 480.dp).clip(RoundedCornerShape(16.dp)).background(palette.surface.toColor())
+                        .touchPress(remember { MutableInteractionSource() }) { directions = false }.padding(16.dp),
+                    style = MaterialTheme.typography.titleLarge, color = palette.onSurface.toColor(), overflow = TextOverflow.Ellipsis,
+                )
+            }
         }
     }
     val shown by animateFloatAsState(if (edge.undo) 1f else 0f, tween(180), label = "undo")
@@ -168,6 +227,7 @@ internal fun DeskEdge(
 @Composable
 private fun Cell(
     at: RectDp, place: EdgePlace?, vertical: Boolean, label: String, enabled: Boolean, open: Boolean, onPress: () -> Unit, shown: Float = 1f, pulls: Boolean = false, home: Boolean = false,
+    state: String? = null, expand: (() -> Unit)? = null,
     content: @Composable ColumnScope.(Color) -> Unit,
 ) {
     val palette = LocalPalette.current
@@ -185,9 +245,17 @@ private fun Cell(
             // Where the knob begins when it has nowhere to go back to.
             .then(LocalKeyFocus.current?.home?.takeIf { home }?.let { Modifier.focusRequester(it) } ?: Modifier)
             // Before the finger's: the first of the two says whether the button has the focus.
-            .keyboardPress(shape, onPress)
-            .touchPress(source, enabled, onPress)
-            .semantics { contentDescription = label },
+            .then(when {
+                !enabled -> Modifier.clearAndSetSemantics { }
+                expand == null -> Modifier.keyboardPress(shape, onPress).touchPress(source, onPress = onPress)
+                else -> Modifier.keyboardPress(shape, expand, onPress).focusProperties { canFocus = false }
+                    .combinedClickable(source, null, role = Role.Button, onLongClickLabel = stringResource(if (place == EdgePlace.PLAY) R.string.choose_player else R.string.edge_expand_turn),
+                        onLongClick = expand, onClick = onPress)
+            })
+            .semantics {
+                contentDescription = label
+                if (state != null) stateDescription = state
+            },
         contentAlignment = Alignment.Center,
     ) {
         // An icon that is filled stands on a square, whatever the room around it.
@@ -250,7 +318,7 @@ private fun ColumnScope.Said(edge: EdgeState, place: EdgePlace, at: RectDp, vert
                 )
             }
             // Give the number and unit the whole width. Never let a sentence push the unit off the edge.
-            Words(turn.distance, if (vertical) 22f else 17f, FontWeight.Bold, ink, least = 10f / maxOf(1f, font))
+            Words(turn.distance, if (vertical) 22f else 17f, FontWeight.Bold, ink, least = if (vertical) 16f else 14f, lines = if (arrow == null) 2 else 1)
             if (detail != null && (arrow == null || vertical && high >= 76 && font <= 1.15f)) {
                 Words(detail, small, FontWeight.Medium, ink, lines = if (arrow == null) 2 else 1)
             }
@@ -259,10 +327,11 @@ private fun ColumnScope.Said(edge: EdgeState, place: EdgePlace, at: RectDp, vert
         EdgePlace.PLAY -> edge.playing?.let { playing ->
             val icon = if (playing.call) R.drawable.ic_call else if (playing.on) R.drawable.ic_pause else R.drawable.ic_play
             val room = if (playing.title == null) high else over
-            if (playing.art == null) Glyph(icon, ink, grown(if (vertical) 26f else 22f, room)) else Box(contentAlignment = Alignment.Center) {
+            if (!playing.available) AppFace(playing.packageName, images, grown(if (vertical) 32f else 24f, room))
+            else if (playing.art == null) Glyph(icon, ink, grown(if (vertical) 26f else 22f, room)) else Box(contentAlignment = Alignment.Center) {
                 val art = grown(if (vertical) 32f else 24f, room)
                 Image(playing.art, null, Modifier.size(art).clip(RoundedCornerShape(8.dp)), contentScale = ContentScale.Crop)
-                Box(Modifier.size(art).clip(RoundedCornerShape(8.dp)).background(Color.Black.copy(alpha = 0.32f)))
+                Box(Modifier.size(art).clip(RoundedCornerShape(8.dp)).background(Color.Black.copy(alpha = PLAYBACK_SCRIM)))
                 Icon(painterResource(icon), null, Modifier.size(art * 0.64f), Color.White)
             }
             playing.title?.let { Words(it, small, FontWeight.Medium, if (playing.on) ink else LocalPalette.current.onSurfaceMuted.toColor(), lines = 2) }
@@ -281,16 +350,34 @@ private fun ColumnScope.Said(edge: EdgeState, place: EdgePlace, at: RectDp, vert
             edge.last.take(2).forEach { ContentIcon(it, images, grown(if (vertical) 26f else 18f, room = (wide - 15) / 2)) }
         }
 
-        EdgePlace.TALK -> Glyph(
-            when (edge.talk) {
-                RailTalk.BUSY -> R.drawable.ic_more
-                RailTalk.ASKING -> R.drawable.ic_question
-                else -> R.drawable.ic_mic
-            },
-            ink, glyph,
-        )
+        EdgePlace.TALK -> Box {
+            Glyph(if (edge.talk == RailTalk.ASKING) R.drawable.ic_question else R.drawable.ic_mic, ink, glyph)
+            if (edge.talk == RailTalk.BUSY) Box(Modifier.align(Alignment.BottomEnd).size(14.dp).clip(CircleShape).background(LocalPalette.current.background.toColor())) {
+                Glyph(R.drawable.ic_clock, ink, 14.dp)
+            }
+        }
         EdgePlace.APPS -> Glyph(if (edge.open) R.drawable.ic_close else R.drawable.ic_apps, ink, glyph)
     }
+}
+
+/** State only, never a live region. Focusing the clock reports the cue without reading message contents. */
+@Composable
+private fun status(edge: EdgeState, place: EdgePlace): String? = when (place) {
+    EdgePlace.NOW -> listOfNotNull(
+        if (edge.trouble) stringResource(R.string.car_phase_reconnecting) else null,
+        edge.message?.let {
+            val app = LocalAppNames.current[it]
+            if (app == null) stringResource(R.string.edge_unread) else stringResource(R.string.edge_unread_in, app)
+        },
+    ).joinToString().ifEmpty { null }
+    EdgePlace.TALK -> when (edge.talk) {
+        RailTalk.IDLE -> stringResource(R.string.edge_idle)
+        RailTalk.LISTENING -> stringResource(R.string.edge_mic_open)
+        RailTalk.BUSY -> stringResource(R.string.edge_busy)
+        RailTalk.ASKING, null -> null // The button itself names the question.
+    }
+    EdgePlace.PLAY -> if (edge.playing?.available == false) stringResource(R.string.edge_transport_unavailable) else null
+    else -> null
 }
 
 @Composable
@@ -360,10 +447,7 @@ internal fun AppFace(packageName: String, images: DashboardImages, size: Dp, mod
 }
 
 private const val SIDE_DP = 96.0
-private const val CORNER_DP = 10.0
-
-/** Along the foot of a phone the places are as wide as what they hold. */
-private val BAR_DP = listOf(60.0, 68.0, 78.0, 62.0, 60.0, 62.0)
+internal const val PLAYBACK_SCRIM = 0.6f
 
 /** The same by its name, for a page about one app: its first letter stands for it until the icon is there. */
 @Composable

@@ -62,6 +62,7 @@ internal fun arrival(key: Any?, still: Boolean, millis: Int): () -> Float {
 @Composable
 internal fun SettingsPane(
     page: SettingsPage?,
+    history: List<SettingsPage>,
     twoPane: Boolean,
     still: Boolean,
     modifier: Modifier = Modifier,
@@ -69,18 +70,20 @@ internal fun SettingsPane(
 ) {
     val holder = rememberSaveableStateHolder()
     val from = remember { Drawn(page) }
+    val origins = remember { Drawn(history) }
     val columns = remember { Drawn(twoPane) }
     // Turning the device can swap the list for a page: that is a new layout, not a step.
     val resized = columns.value != twoPane
-    val step = remember(page) { settingsStep(from.value, page) }
+    val step = remember(page) { if (page != null && page in origins.value) -1 else settingsStep(from.value, page) }
     SideEffect {
         from.value = page
+        origins.value = history
         columns.value = twoPane
     }
     val progress = arrival(page, still || resized, if (step < 0) BACK_MILLIS else FORWARD_MILLIS)
     val side = if (LocalLayoutDirection.current == LayoutDirection.Rtl) -step else step
-    LaunchedEffect(page) {
-        val trail = settingsTrail(page)
+    LaunchedEffect(page, history) {
+        val trail = settingsTrail(page) + history.flatMap { settingsTrail(it) }
         SettingsPage.entries.filter { it !in trail }.forEach { holder.removeState(it.name) }
     }
     Box(modifier.clipToBounds()) {

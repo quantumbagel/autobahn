@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package dev.quantumbagel.autobahn.ui
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -17,6 +18,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -75,6 +77,18 @@ internal fun RoadOverlay(container: AppContainer) {
     }
     val call = ringing.takeIf { onCar }
     if (call == null && instead == null) return
+    val workspace = if (onCar) container.carWorkspace else container.phoneWorkspace
+    // Back dismisses the question. It never answers a call or replaces the route.
+    fun dismiss() {
+        if (call != null) {
+            if (phoneCalls.ringing.value?.key == call.key) phoneCalls.hide()
+        } else if (container.places.state.value?.instead == instead) container.places.keepRoute()
+    }
+    DisposableEffect(workspace, call?.key, instead) {
+        workspace.roadBack = ::dismiss
+        onDispose { workspace.roadBack = null }
+    }
+    BackHandler { dismiss() }
     // Beside Talk where there is room, so that both can be read and closed. In the middle it would lie over it.
     val talking = container.assistant.openOn.collectAsState().value == if (onCar) TalkSurfaceKind.CAR else TalkSurfaceKind.PHONE
     BoxWithConstraints(Modifier.fillMaxSize().padding(LocalRailEdge.current.room())) {
@@ -89,7 +103,11 @@ internal fun RoadOverlay(container: AppContainer) {
             },
         ).then(if (beside) Modifier.widthIn(max = left) else Modifier)
         if (call != null) key(call.key) { CallCard(call, at) }
-        else if (instead != null) RouteQuestion(instead.label, { container.places.replaceRoute(onCar) }, container.places::keepRoute, at)
+        else if (instead != null) key(instead) {
+            RouteQuestion(instead.label, {
+                if (container.places.state.value?.instead == instead) container.places.replaceRoute(onCar)
+            }, ::dismiss, at)
+        }
     }
 }
 
@@ -140,6 +158,7 @@ private fun CallCard(call: IncomingCall, modifier: Modifier) {
     var pressed by remember { mutableStateOf(false) }
     var stuck by remember { mutableStateOf(false) }
     fun press(action: () -> Boolean) {
+        if (phoneCalls.ringing.value !== call) return
         pressed = action()
         stuck = !pressed
     }

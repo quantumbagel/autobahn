@@ -45,11 +45,12 @@ internal class BannerAccess(private val context: Context) {
     var shows: BannerDetail
         get() = BannerDetail.entries.firstOrNull { it.name == preferences.getString(SHOWS, null) } ?: BannerDetail.APP
         set(value) {
-            homeBanners.clearHistory()
+            if (value == shows) return
             preferences.edit { putString(SHOWS, value.name) }
+            homeBanners.reconcile()
         }
 
-    fun reach(): BannerReach {
+    fun reach(carGoesOn: Boolean = homeBanners.carGoesOn): BannerReach {
         val guard = context.getSystemService(KeyguardManager::class.java) ?: return BannerReach.NONE
         return BannerPolicy.reach(
             enabled, granted,
@@ -58,7 +59,7 @@ internal class BannerAccess(private val context: Context) {
                     context.getSystemService(PowerManager::class.java)?.isInteractive == true,
             carSession = homeBanners.carSession,
             // The phone's own screen shows none of it meanwhile: it is dark, or shows its lock.
-            carGoesOn = homeBanners.carGoesOn,
+            carGoesOn = carGoesOn,
         )
     }
 
@@ -70,6 +71,7 @@ internal class BannerAccess(private val context: Context) {
 
     /** Ends all of it. The next yes starts with only the app again. */
     fun turnOff() {
+        homeBanners.clear()
         preferences.edit { remove(SHOWS) }
         use(false)
     }

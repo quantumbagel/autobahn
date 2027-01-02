@@ -7,10 +7,12 @@ import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.media.session.MediaController
+import android.media.session.MediaSession.Token
 import android.media.session.MediaSessionManager
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
+import android.provider.Settings
 import android.service.notification.NotificationListenerService
 import android.support.v4.media.MediaBrowserCompat
 import android.support.v4.media.MediaDescriptionCompat
@@ -21,9 +23,12 @@ import android.view.KeyEvent
 import androidx.media.MediaBrowserServiceCompat
 import dev.quantumbagel.autobahn.assistant.port.MediaAction
 import dev.quantumbagel.autobahn.assistant.port.MediaControlResponse
+import dev.quantumbagel.autobahn.assistant.port.PlaybackRequest
 import dev.quantumbagel.autobahn.assistant.port.PlaybackState
 import dev.quantumbagel.autobahn.assistant.port.PlaybackStatus
 import kotlinx.coroutines.suspendCancellableCoroutine
+import java.util.concurrent.atomic.AtomicLong
+import java.util.concurrent.atomic.AtomicReference
 import kotlin.coroutines.resume
 
 // Android side of the media adapters. Whether a given app's media library
@@ -118,15 +123,16 @@ class AndroidMediaBrowserGateway(private val context: Context) : MediaBrowserGat
             return c.metadata?.description.let { PlaybackStates.shown(c.playbackState?.state, it?.mediaId, it?.title, it?.subtitle) }
         }
 
-        override fun control(action: MediaAction, item: BrowsedItem?, itemId: String?): MediaControlResponse {
+        override fun control(action: MediaAction, item: BrowsedItem?, itemId: String?, request: PlaybackRequest): MediaControlResponse {
             val c =
                 controller ?: return MediaControlResponse.Unsupported("its media library offers no session to control")
             val t = c.transportControls
             return runCatching {
+                if (!connected || !request.bind(c.sessionToken.token)) return MediaControlResponse.Failed("the player changed")
                 when (action) {
                     MediaAction.PLAY -> if (itemId != null) t.playFromMediaId(itemId, null)
-                        else if (!press(KeyEvent.KEYCODE_MEDIA_PLAY, c::dispatchMediaButtonEvent)) t.play()
-                    MediaAction.PAUSE -> if (!press(KeyEvent.KEYCODE_MEDIA_PAUSE, c::dispatchMediaButtonEvent)) t.pause()
+                        else if (!press(KeyEvent.KEYCODE_MEDIA_PLAY, c::dispatchMediaButtonEvent) && request.current()) t.play()
+                    MediaAction.PAUSE -> if (!press(KeyEvent.KEYCODE_MEDIA_PAUSE, c::dispatchMediaButtonEvent) && request.current()) t.pause()
                     MediaAction.NEXT -> t.skipToNext()
                     MediaAction.PREVIOUS -> t.skipToPrevious()
                     MediaAction.QUEUE -> {
@@ -168,6 +174,24 @@ private object MediaSessionCompatFlags {
  */
 class MediaAccessListenerService : NotificationListenerService()
 
+/** The same choice for the dashboard and voice, using one sample of Android's priority order. */
+inline fun <T> List<T>.chosenPlayer(selected: Any?, token: (T) -> Any, playing: (T) -> Boolean): T? =
+    firstOrNull { token(it) == selected } ?: firstOrNull(playing) ?: firstOrNull()
+
+/** Playback keys and named assistant requests can interrupt the same delayed start. */
+object PlaybackRequests {
+    private val latest = AtomicLong()
+
+    fun begin(): () -> Boolean {
+        val id = latest.incrementAndGet()
+        return { latest.get() == id }
+    }
+
+    fun interrupt() {
+        latest.incrementAndGet()
+    }
+}
+
 /**
  * Media sessions, for which Android's notification access is the consent. Android asks for that access
  * once per listener, but one is enough to list sessions: with another listener of this app allowed already (the host's,
@@ -180,12 +204,23 @@ class MediaAccess(private val context: Context) : ActiveSessions {
     fun listener(): ComponentName? = try {
         val manager = context.getSystemService(NotificationManager::class.java)
         // The query leaves out components that are off.
-        val others = context.packageManager
+        val enabled = context.packageManager
             .queryIntentServices(Intent(NotificationListenerService.SERVICE_INTERFACE).setPackage(context.packageName), 0)
             .map { ComponentName(it.serviceInfo.packageName, it.serviceInfo.name) }
-        (listOf(component) + (others - component)).firstOrNull { manager?.isNotificationListenerAccessGranted(it) == true }
+        enabled.sortedBy { it != component }.firstOrNull { manager?.isNotificationListenerAccessGranted(it) == true }
     } catch (_: SecurityException) {
         null
+    }
+
+    /** Whether switching off dashboard notifications would still leave Music available. */
+    fun musicOnlyGranted(): Boolean = listener() == component
+
+    /** For the phone's settings page. Reviewing a grant never enables a listener. */
+    fun reviewMusicAccess(): Boolean {
+        val detail = Intent(Settings.ACTION_NOTIFICATION_LISTENER_DETAIL_SETTINGS)
+            .putExtra(Settings.EXTRA_NOTIFICATION_LISTENER_COMPONENT_NAME, component.flattenToString())
+        fun open(intent: Intent) = runCatching { context.startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }.isSuccess
+        return open(detail) || open(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))
     }
 
     /** Has Android list this listener among those that can be allowed. Nothing runs before the person allows it there. */
@@ -195,27 +230,45 @@ class MediaAccess(private val context: Context) : ActiveSessions {
 
     override fun accessGranted(): Boolean = listener() != null
 
-    private fun controller(packageName: String): MediaController? = controllers(packageName).firstOrNull()
-
-    private fun controllers(packageName: String): List<MediaController> {
-        val listener = listener() ?: return emptyList()
-        val manager = context.getSystemService(MediaSessionManager::class.java) ?: return emptyList()
-        return try {
-            manager.getActiveSessions(listener).filter { it.packageName == packageName }
-        } catch (e: SecurityException) {
-            emptyList()
+    /** Null when Android no longer grants access. Different controllers can point to the same session. */
+    fun active(): List<MediaController>? {
+        val choice = selected.get()
+        val listener = listener()
+        val manager = context.getSystemService(MediaSessionManager::class.java)
+        val all = try {
+            listener?.let { manager?.getActiveSessions(it).orEmpty().distinctBy { c -> c.sessionToken } }
+        } catch (_: SecurityException) {
+            null
         }
+        if (choice != null && all.orEmpty().none { it.sessionToken == choice }) selected.compareAndSet(choice, null)
+        return all
     }
+
+    val selection: Token? get() = selected.get()
+
+    fun select(token: Token) {
+        PlaybackRequests.interrupt()
+        selected.set(token)
+    }
+
+    private fun controllers(packageName: String) = active().orEmpty().filter { it.packageName == packageName }
+
+    private fun controller(packageName: String): MediaController? =
+        controllers(packageName).chosenPlayer(selection, { it.sessionToken }) {
+            PlaybackStates.of(it.playbackState?.state) == PlaybackStatus.PLAYING
+        }
 
     override fun playsFromSearch(packageName: String): Boolean {
         val actions = controller(packageName)?.playbackState?.actions ?: return false
         return actions and PlaybackStateCompat.ACTION_PLAY_FROM_SEARCH != 0L
     }
 
-    override fun playFromSearch(packageName: String, query: String): MediaControlResponse? {
+    override fun playFromSearch(packageName: String, query: String, request: PlaybackRequest): MediaControlResponse? {
         val c = controller(packageName) ?: return null
         return runCatching {
-            c.transportControls.playFromSearch(query, null)
+            val controls = c.transportControls
+            if (!request.bind(c.sessionToken)) return MediaControlResponse.Failed("the player changed")
+            controls.playFromSearch(query, null)
             MediaControlResponse.Sent
         }.getOrElse { MediaControlResponse.Failed(it.javaClass.simpleName) }
     }
@@ -225,21 +278,62 @@ class MediaAccess(private val context: Context) : ActiveSessions {
         return c.metadata?.description.let { PlaybackStates.shown(c.playbackState?.state, it?.mediaId, it?.title, it?.subtitle) }
     }
 
-    override fun control(packageName: String, action: MediaAction, itemId: String?): MediaControlResponse? {
+    override fun control(packageName: String, action: MediaAction, itemId: String?, request: PlaybackRequest): MediaControlResponse? {
+        val c = controller(packageName) ?: return null
+        if (!request.bind(c.sessionToken)) return MediaControlResponse.Failed("the player changed")
+        return send(c, action, itemId, current = request.current)
+    }
+
+    /** A command for a particular edge, steering wheel or voice selection never falls through to another player. */
+    fun controlSession(packageName: String, token: Token, action: MediaAction, current: () -> Boolean): MediaControlResponse? {
         val all = controllers(packageName)
-        val c = all.firstOrNull() ?: return null
-        val t = c.transportControls
+        val c = all.firstOrNull { it.sessionToken == token } ?: return null
+        return send(c, action, null, several = all.size > 1, current = current)
+    }
+
+    /** Closing or suspending an app applies to all its players, including apps with duplicate sessions (Moonfin 3.2). */
+    fun pauseAll(packageName: String) {
+        val all = controllers(packageName)
+        for (c in all) runCatching {
+            if (!press(KeyEvent.KEYCODE_MEDIA_PAUSE, c::dispatchMediaButtonEvent) || all.size > 1) c.transportControls.pause()
+        }
+    }
+
+    private fun send(
+        c: MediaController, action: MediaAction, itemId: String?, several: Boolean = false, current: () -> Boolean,
+    ): MediaControlResponse {
         return runCatching {
+            if (itemId == null && !supports(c.playbackState?.actions ?: 0, action)) {
+                return MediaControlResponse.Unsupported("the player doesn't offer that control")
+            }
+            val t = c.transportControls
+            if (!current()) return MediaControlResponse.Failed("the request ended")
             when (action) {
                 MediaAction.PLAY -> if (itemId != null) t.playFromMediaId(itemId, null)
-                    else if (!press(KeyEvent.KEYCODE_MEDIA_PLAY, c::dispatchMediaButtonEvent)) t.play()
-                // An app can have several sessions for one player, and the first of them may take the key and do nothing (Moonfin 3.2).
-                MediaAction.PAUSE -> for (one in all) if (!press(KeyEvent.KEYCODE_MEDIA_PAUSE, one::dispatchMediaButtonEvent) || all.size > 1) one.transportControls.pause()
+                    else if (!press(KeyEvent.KEYCODE_MEDIA_PLAY, c::dispatchMediaButtonEvent) && current()) t.play()
+                // Some apps with several controllers accept a key and ignore it. Retry on this same session only.
+                MediaAction.PAUSE -> if ((!press(KeyEvent.KEYCODE_MEDIA_PAUSE, c::dispatchMediaButtonEvent) || several) && current()) t.pause()
                 MediaAction.NEXT -> t.skipToNext()
                 MediaAction.PREVIOUS -> t.skipToPrevious()
                 MediaAction.QUEUE -> return MediaControlResponse.Unsupported("queueing needs its media library to accept Autobahn")
             }
             MediaControlResponse.Sent
         }.getOrElse { MediaControlResponse.Failed(it.javaClass.simpleName) }
+    }
+
+    companion object {
+        // The dashboard and the assistant have separate adapters in this process. Nothing is written to disk.
+        private val selected = AtomicReference<Token?>()
+
+        fun supports(actions: Long, action: MediaAction): Boolean {
+            val required = when (action) {
+                MediaAction.PLAY -> PlaybackStateCompat.ACTION_PLAY or PlaybackStateCompat.ACTION_PLAY_PAUSE
+                MediaAction.PAUSE -> PlaybackStateCompat.ACTION_PAUSE or PlaybackStateCompat.ACTION_PLAY_PAUSE
+                MediaAction.NEXT -> PlaybackStateCompat.ACTION_SKIP_TO_NEXT
+                MediaAction.PREVIOUS -> PlaybackStateCompat.ACTION_SKIP_TO_PREVIOUS
+                MediaAction.QUEUE -> return false
+            }
+            return actions and required != 0L
+        }
     }
 }

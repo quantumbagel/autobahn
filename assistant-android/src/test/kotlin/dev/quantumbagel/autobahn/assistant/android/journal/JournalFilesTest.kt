@@ -16,6 +16,7 @@ import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -111,12 +112,30 @@ class JournalFilesTest {
         files.flush(5_000)
         val id = files.kept().single().id
         File(folder, id.removeSuffix(".jsonl")).apply { mkdirs() }.resolve("1.png").writeBytes(ByteArray(5_000))
-        assertTrue("they count", files.kept().single().bytes > 5_000)
-        files.share("../../somewhere/else")
-        files.share(id)
+        val recording = files.kept().single()
+        assertTrue("they count", recording.bytes > 5_000)
+        assertNull(ReviewedRecording.preview(folder, recording.copy(id = "../../somewhere/else.jsonl")))
+        val preview = requireNotNull(ReviewedRecording.preview(folder, recording))
+        assertFalse("review alone leaves no shareable file", shared.exists())
+        files.share(preview.reviewed)
         files.flush(5_000)
         assertEquals(listOf(id), sent.map { it.name })
-        assertEquals(shared, sent.single().parentFile)
+        val first = sent.single()
+        assertEquals(shared, first.parentFile?.parentFile)
+        assertEquals(preview.blocks.joinToString(""), first.readText())
+
+        // A queued entry may be written after the UI's metadata check and before the copy.
+        journal.note(Noted.YOU) { mapOf("text" to "not reviewed") }
+        files.share(preview.reviewed)
+        files.flush(5_000)
+        assertEquals(listOf(first), sent)
+        assertEquals(preview.blocks.joinToString(""), first.readText())
+        val latest = requireNotNull(ReviewedRecording.preview(folder, files.kept().single()))
+        files.share(latest.reviewed)
+        files.flush(5_000)
+        assertEquals(2, sent.size)
+        assertFalse("an old URI must never expose a later share", first.exists())
+        assertEquals(latest.blocks.joinToString(""), sent.last().readText())
 
         var done = false
         files.deleteAll { done = true }

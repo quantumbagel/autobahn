@@ -17,46 +17,65 @@ import dev.quantumbagel.autobahn.assistant.port.WaitingConversation
 import dev.quantumbagel.autobahn.assistant.port.WaitingLine
 import dev.quantumbagel.autobahn.display.DisplayPreferences
 import java.security.MessageDigest
+import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.atomic.AtomicLong
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
-/** Android's notifications as they are at this moment, while the listener is connected. Nothing of them is kept here. */
+/** The listener supplies live notifications. We keep no notification text or actions here. */
 internal object Shade {
     /** Those of the person's own profile. Null while Android has not connected the listener. */
     @Volatile
     var look: (() -> List<StatusBarNotification>)? = null
+
+    // A key can be reused in the same millisecond. Keep only a serial number for each active post.
+    private val next = AtomicLong()
+    private val posts = ConcurrentHashMap<String, Long>()
+    fun posted(key: String) { posts[key] = next.incrementAndGet() }
+    fun removed(key: String) { posts.remove(key) }
+    fun serial(key: String): Long? = posts[key]
+    fun disconnect() {
+        look = null
+        posts.clear()
+    }
+
+    fun identity(key: String, shortcut: String?, time: Long): String =
+        "${key.length}:$key|" + (shortcut ?: "post:$time:${posts[key]}")
 }
 
 /**
  * The messages that wait in the phone's notifications, for the assistant. Each request looks at the notifications anew, so what came
  * before Autobahn started is there too, and nothing is kept. A reply goes out as the page's own does ([directReply]).
  *
- * How much of a message the displays show ([BannerAccess.shows]) makes no difference here, and in a car session the phone's lock doesn't
- * either: a car that isn't allowed behind the lock shows and says nothing before the phone was unlocked with it once.
+ * The lock applies to speech and cards too. An app-only row on an untrusted car grants no access to the message.
  */
 internal class ShadeMessages(
     private val context: Context,
     private val slot: BannerSlot,
     private val access: BannerAccess = BannerAccess(context),
     private val preferences: DisplayPreferences = DisplayPreferences.get(context),
+    private val trustedCar: () -> Boolean = { false },
 ) : MessagesPort {
     override val off: String?
         get() = when {
             !access.on -> R.string.assistant_messages_off
-            access.reach() == BannerReach.NONE -> R.string.assistant_messages_locked
+            !access.reach(carGoesOn = trustedCar()).allowsMessages -> R.string.assistant_messages_locked
             Shade.look == null -> R.string.assistant_messages_not_yet
             else -> null
         }?.let(context::getString)
 
     /** A notification that is a conversation, and what it says of it. */
-    private class Seen(val sbn: StatusBarNotification, val it: WaitingConversation)
+    private class Seen(val sbn: StatusBarNotification, val it: WaitingConversation) {
+        private val serial = Shade.serial(sbn.key)
+        val current get() = serial == Shade.serial(sbn.key)
+    }
 
     private fun all(): List<Seen> {
         if (off != null) return emptyList()
         return Shade.look?.invoke().orEmpty().filter { ours(it) }.mapNotNull { sbn ->
             // Another app's parcel can be broken. Then only that one is missing.
             runCatching { conversation(sbn)?.let { Seen(sbn, it) } }.getOrNull()
-        }.sortedByDescending { it.it.atMs }
+        }.sortedByDescending { it.it.atMs }.takeIf { off == null }.orEmpty()
     }
 
     private fun ours(sbn: StatusBarNotification): Boolean =
@@ -70,7 +89,7 @@ internal class ShadeMessages(
         val pkg = sbn.packageName
         return WaitingConversation(
             // Another conversation in the same notification has another id, so an answer to this one can't reach it.
-            "msg-" + sha("${sbn.key}|${n.conversationId() ?: spoken.who}"), pkg, label(pkg), spoken.who, spoken.group, spoken.lines,
+            "msg-" + sha(Shade.identity(sbn.key, n.conversationId(), sbn.postTime)), pkg, label(pkg), spoken.who, spoken.group, spoken.lines,
             canReply = n.directReply(context, pkg) != null,
         )
     }
@@ -85,11 +104,15 @@ internal class ShadeMessages(
 
     private suspend fun hand(id: String, block: (StatusBarNotification) -> Boolean?): Handed {
         // Looked up again: only what is there now can be answered.
-        val sbn = withContext(Dispatchers.IO) { all().firstOrNull { it.it.id == id } }?.sbn ?: return Handed.MOVED
-        return when (withContext(Dispatchers.IO) { block(sbn) }) {
+        val (item, result) = withContext(Dispatchers.IO) {
+            val item = all().firstOrNull { it.it.id == id } ?: return@withContext null
+            if (off != null || !ours(item.sbn) || !item.current) return@withContext null
+            item to block(item.sbn)
+        } ?: return Handed.MOVED
+        return when (result) {
             null -> Handed.UNSUPPORTED
             false -> Handed.FAILED
-            true -> Handed.DONE.also { withContext(Dispatchers.Main.immediate) { slot.dealtWith(sbn.key) } }
+            true -> Handed.DONE.also { withContext(Dispatchers.Main.immediate) { if (item.current) slot.dealtWith(item.sbn.key) } }
         }
     }
 
@@ -100,13 +123,13 @@ internal class ShadeMessages(
     }
 
     override suspend fun mute(id: String): Boolean {
-        val key = withContext(Dispatchers.IO) { all().firstOrNull { it.it.id == id } }?.sbn?.key ?: return false
-        return withContext(Dispatchers.Main.immediate) { slot.hush(key) }
+        val item = withContext(Dispatchers.IO) { all().firstOrNull { it.it.id == id } } ?: return false
+        return withContext(Dispatchers.Main.immediate) { off == null && item.current && slot.hush(item.sbn.key) }
     }
 
     override suspend fun heard(id: String) {
-        val key = withContext(Dispatchers.IO) { all().firstOrNull { it.it.id == id } }?.sbn?.key ?: return
-        withContext(Dispatchers.Main.immediate) { slot.heard(key) }
+        val item = withContext(Dispatchers.IO) { all().firstOrNull { it.it.id == id } } ?: return
+        withContext(Dispatchers.Main.immediate) { if (off == null && item.current) slot.heard(item.sbn.key) }
     }
 
     /** The calls the phone app and others say were missed. It takes no access to the call log. */
@@ -122,7 +145,7 @@ internal class ShadeMessages(
                 val number = n.telephone() ?: lines.firstOrNull { NUMBER.matches(it) }
                 (lines.firstOrNull() ?: number)?.let { MissedCall("missed-" + sha(sbn.key), it, number, label(sbn.packageName), sbn.postTime) }
             }.getOrNull()
-        }.sortedByDescending { it.atMs }
+        }.sortedByDescending { it.atMs }.takeIf { off == null }.orEmpty()
     }
 
     private fun Notification.telephone(): String? {

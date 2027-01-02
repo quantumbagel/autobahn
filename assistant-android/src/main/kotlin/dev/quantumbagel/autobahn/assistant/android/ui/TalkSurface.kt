@@ -450,7 +450,7 @@ private fun heardNothing(s: TalkUiState): Boolean = s.notice == TalkNotice.NOTHI
  * closes it. No text field (the car display has no keyboard) and no history.
  */
 @Composable
-fun CompactTalkSurface(state: TalkUiState, onIntent: (TalkIntent) -> Unit, modifier: Modifier = Modifier) {
+fun CompactTalkSurface(state: TalkUiState, onIntent: (TalkIntent) -> Unit, modifier: Modifier = Modifier, carMicrophone: Boolean = true) {
     Column(modifier.inSteps().padding(horizontal = 16.dp, vertical = 16.dp - RING_ROOM), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         if (state.availability != TalkAvailability.READY) {
             AssistantUnavailable(state.availability, Modifier.padding(vertical = RING_ROOM), car = true, setUp = state.setUp)
@@ -475,8 +475,8 @@ fun CompactTalkSurface(state: TalkUiState, onIntent: (TalkIntent) -> Unit, modif
         }
         if (question != null) {
             Box(Modifier.padding(vertical = RING_ROOM)) { AnswerButtons(state, question, onIntent, car = true) }
-            VoiceNote(state, carMicrophone = false, car = true)
         }
+        VoiceNote(state, carMicrophone, car = true)
     }
 }
 
@@ -679,7 +679,7 @@ internal fun voiceNote(state: TalkUiState, carMicrophone: Boolean): Int? = when 
 
 @Composable
 private fun VoiceNote(state: TalkUiState, carMicrophone: Boolean, car: Boolean) {
-    if (!car) voiceNote(state, carMicrophone)?.let { Caption(stringResource(it), car = false) }
+    voiceNote(state, carMicrophone)?.let { Caption(stringResource(it), car) }
     // No retry while a decision is pending.
     if (state.confirmation != null && state.micProblem != null && state.mic == MicState.ERROR) Caption(stringResource(shownProblem(state.micProblem, car).first), car)
 }

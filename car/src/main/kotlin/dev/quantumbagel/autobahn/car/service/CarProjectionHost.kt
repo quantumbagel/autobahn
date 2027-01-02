@@ -168,6 +168,8 @@ data class ProjectionState(
     val load: Load = Load(),
     /** Every step of that since the latest attempt began, oldest first. */
     val loadChanges: List<LoadChange> = emptyList(),
+    /** Match a refusal to the import used for this attempt, even after a replacement. */
+    val certificateImportedAtMs: Long? = null,
 )
 
 private const val TIMING = "AutobahnTiming"
@@ -485,7 +487,8 @@ class CarProjectionHost(
             }
             val selfMade = lookup is IdentityLookup.Ok && lookup.metadata.madeHere
             it.copy(
-                identity = kind, selfMadeCertificate = selfMade, certificateDays = metadata?.let(CertificateDays::of), explanation = null, outputFailure = null, outputProblem = null,
+                identity = kind, selfMadeCertificate = selfMade, certificateDays = metadata?.let(CertificateDays::of),
+                certificateImportedAtMs = metadata?.importedAt?.toEpochMilli(), explanation = null, outputFailure = null, outputProblem = null,
             ).forgettingTheLastCar()
         }
     }

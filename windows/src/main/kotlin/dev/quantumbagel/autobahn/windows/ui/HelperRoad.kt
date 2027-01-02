@@ -36,8 +36,8 @@ internal object HelperRoad {
     }
 
     /**
-     * The first time all three stops. [again]: the helper ran here before, so Shizuku is there and allowed, and only starting it is left.
-     * Where that turns out to be wrong, it is the whole way again.
+     * [again] only tells us that a helper ran before. It might have used adb. Keep pairing help on the
+     * short route and show all three stops if Shizuku reports a missing installation or permission.
      */
     fun stops(state: ShizukuState, again: Boolean): List<Pair<Milestone, HelperStop>> {
         val next = next(state)

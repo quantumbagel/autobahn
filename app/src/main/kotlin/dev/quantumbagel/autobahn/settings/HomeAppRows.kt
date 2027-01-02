@@ -2,8 +2,6 @@
 package dev.quantumbagel.autobahn.settings
 
 import android.content.ActivityNotFoundException
-import android.content.Context
-import android.content.Intent
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.Composable
@@ -17,6 +15,7 @@ import androidx.lifecycle.compose.LifecycleResumeEffect
 import dev.quantumbagel.autobahn.R
 import dev.quantumbagel.autobahn.home.HomeApp
 import dev.quantumbagel.autobahn.home.HomeAppState
+import dev.quantumbagel.autobahn.onboarding.openAndroid
 
 /**
  * Autobahn as the home app, among the rows of Display. The row says what Android really does with it, in the warning colour while that is nothing yet.
@@ -43,17 +42,18 @@ internal fun HomeAppRows(homeApp: HomeApp) {
         detail = note?.let { stringResource(it) }, warning = home == HomeAppState.OFFERED,
     ) { wanted ->
         noSettings = false
-        if (wanted) homeApp.offer()?.let(ask::launch) else homeApp.withdraw()
+        if (wanted) {
+            try {
+                homeApp.offer()?.let(ask::launch)
+            } catch (_: ActivityNotFoundException) {
+                noSettings = true
+            } catch (_: SecurityException) {
+                noSettings = true
+            }
+        } else homeApp.withdraw()
         home = homeApp.state
     }
     if (home == HomeAppState.OFFERED) SettingRow(stringResource(R.string.home_app_choose)) {
-        noSettings = !open(context, HomeApp.settings())
+        noSettings = !context.openAndroid(HomeApp.settings())
     }
-}
-
-private fun open(context: Context, page: Intent): Boolean = try {
-    context.startActivity(page)
-    true
-} catch (_: ActivityNotFoundException) {
-    false
 }

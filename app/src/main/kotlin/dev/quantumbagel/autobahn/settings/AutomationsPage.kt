@@ -120,7 +120,7 @@ fun AutomationsPage(container: AppContainer, onOpenEditor: () -> Unit) {
     val music = musicAccess(container)
     if (ui.rules.isNotEmpty() || ui.unusable.isNotEmpty()) SectionTitle(stringResource(R.string.automations_yours))
     ui.rules.sortedBy { it.name.lowercase() }.forEach { row ->
-        key(row.id) {
+        key(row.id, row.rule.instanceId) {
             RuleItem(
                 row, open = openRule == row.id, music,
                 message = ui.message.takeIf { besideRule }, saveProblem = ui.saveProblem.takeIf { besideRule },
@@ -321,7 +321,7 @@ private fun RuleDetails(
     onIntent: (AutomationIntent) -> Unit,
     onEdit: (AutomationIntent) -> Unit,
 ) {
-    var confirmDelete by remember { mutableStateOf(false) }
+    var confirmDelete by remember(row.rule) { mutableStateOf(false) }
     Panel {
         PreviewLines(row.preview)
         // Turning it on was refused for the same reason.

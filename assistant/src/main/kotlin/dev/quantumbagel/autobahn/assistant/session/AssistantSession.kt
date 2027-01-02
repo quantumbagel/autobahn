@@ -57,6 +57,7 @@ import dev.quantumbagel.autobahn.assistant.tool.ToolCapability
 import dev.quantumbagel.autobahn.assistant.tool.ToolRegistry
 import dev.quantumbagel.autobahn.assistant.tool.ToolResult
 import dev.quantumbagel.autobahn.assistant.tool.sentenceOf
+import dev.quantumbagel.autobahn.assistant.tools.AppActionTool
 import dev.quantumbagel.autobahn.assistant.tools.PlayIntent
 import dev.quantumbagel.autobahn.assistant.tools.isPlace
 import dev.quantumbagel.autobahn.assistant.voice.AudioPort
@@ -85,7 +86,6 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.job
-import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.json.JsonObject
@@ -112,7 +112,7 @@ interface LifecycleAware {
  * - [end] also clears transient context: history, selection, pending confirmations and clarifications.
  * - [onDisconnect] (car link lost) cancels outstanding work and releases the microphone; [onReconnect] reopens
  *   nothing.
- * - [releaseCapture] (the Talk surface went off screen) drops a pending or open capture only.
+ * - [releaseCapture] drops a pending or open capture and puts any countdown on hold when Talk goes off screen.
  *
  * A turn started through [startTurn] (a finished utterance, a sent message) that has not begun running when Stop, End
  * or a disconnect comes never runs: it belongs to the lifecycle epoch it was started in.
@@ -163,6 +163,7 @@ class AssistantSession(
     sharing: SharingPort = SharingPort.ALL,
     /** The ways through apps that worked. Null: none is kept, and every request goes to the model. */
     private val ways: WayBook? = null,
+    providerName: () -> String = { "your AI provider" },
 ) : AutoCloseable {
 
     private val taskScope = CoroutineScope(scope.coroutineContext + SupervisorJob(scope.coroutineContext[Job]))
@@ -170,8 +171,10 @@ class AssistantSession(
         switches, permissions, confirmations, metrics,
         appName = { app -> apps?.installed()?.firstOrNull { it.packageName == app }?.label ?: app },
         onQuestion = ::question,
-        said = { mic?.state?.first { it != MicState.SPEAKING } },
+        said = { current?.warning?.await() == true && mic?.captureAllowed?.invoke() == true },
         asking = asking,
+        providerName = providerName,
+        sharing = sharing,
     )
     private val selectionContext = SelectionContext()
     private val resolver = ReferenceResolver(selectionContext, dashboard, apps, tiles)
@@ -184,6 +187,7 @@ class AssistantSession(
     private var conversation = 1L
     private var generation = 0L
     private var turns = 0L
+    private var endedThrough = 0L
     private var requests = 0L
     private var current: Task? = null
 
@@ -206,7 +210,7 @@ class AssistantSession(
         private set
 
     val busy: Boolean get() = current != null
-    val pendingConfirmations: Int get() = gate.pendingConfirmations
+    val pendingConfirmations: Int get() = if (current == null) 0 else gate.pendingConfirmations
 
     /**
      * Called with every finished turn, including voice turns started by the microphone. One slot, as it always was; for
@@ -217,6 +221,13 @@ class AssistantSession(
     /** Handle exact playback, undo and visible window commands locally. */
     var localFirst: Boolean = false
 
+    /** Sending provisional transcripts is opt-in. A correction cannot take back words already sent. */
+    var earlyRequests: Boolean = false
+        set(value) {
+            field = value
+            if (!value) dropEarly("disabled")
+        }
+
     private val replyTextListeners = Listeners<String>()
     private val turnListeners = Listeners<TurnOutcome>()
     private val transcriptListeners = Listeners<String>()
@@ -224,7 +235,7 @@ class AssistantSession(
     /** Hears each tool call as it finishes, during the turn (for the UI to show work in progress, such as an app run). */
     fun addToolListener(listener: (ToolExecution) -> Unit): Subscription = toolListeners.add(listener)
 
-    /** Hears each piece of reply text as it arrives (for the on-screen reply); close the returned [Subscription] to remove it. */
+    /** Raw provider deltas for timing and diagnostics. They can precede a tool call. Only show or speak the finished turn. */
     fun addReplyTextListener(listener: (String) -> Unit): Subscription = replyTextListeners.add(listener)
 
     /** Another listener for finished turns (see [onTurn]); close the returned [Subscription] to remove it. */
@@ -301,9 +312,10 @@ class AssistantSession(
         val openCalls = LinkedHashMap<String, String>()
 
         var operatedApp = false
+        var takenOver = false
 
-        /** The model's answer after the turn's budget was used up. */
-        var lastWords: String? = null
+        /** Only a full readback of this question can let its countdown run. */
+        var warning: Deferred<Boolean>? = null
 
         /** The person was asked something and doesn't go on with it. There is nothing to do and nothing to say. */
         var leaving = false
@@ -417,6 +429,8 @@ class AssistantSession(
         } finally {
             if (early != null && this.early === early) dropEarly("not_needed")
         }
+        // End can win while Stop or a disconnect is still unwinding. No old cards or speech on the new display.
+        if (task.turnId <= endedThrough) return outcome
         lastOutcome = outcome
         var said = ""
         // A turn ended by its own time bound is not replaced by anything: it must leave "thinking" like a failure.
@@ -426,7 +440,7 @@ class AssistantSession(
             val words = when {
                 failure?.changedBeforeFailure == true -> "${FailureWords.spoken(failure)} ${outcome.reply}"
                 failure != null -> listOfNotNull(FailureWords.spoken(failure), doneBefore(task, outcome)).joinToString(" ")
-                outcome.status == TurnStatus.BOUNDED -> task.lastWords ?: FailureWords.BOUNDED
+                outcome.status == TurnStatus.BOUNDED -> outcome.reply.ifBlank { FailureWords.BOUNDED }
                 else -> outcome.clarification?.let { "${OnPhone.told(outcome.executions)} ${it.aloud()}".trim() } ?: outcome.reply
             }
             val asks = asks(outcome, words)
@@ -486,9 +500,11 @@ class AssistantSession(
     private fun ToolExecution.changedState(): Boolean =
         (result.status == ResultStatus.OK || result.status == ResultStatus.PARTIAL) && definition?.changed(result) != false
 
-    private fun doneBefore(task: Task, outcome: TurnOutcome): String? = (outcome.executions
-        .filter { it.result.status.succeeded && (it.onPhone || it.definition?.sensitivity != Sensitivity.READ) }
-        .mapNotNull(::toldBy) + task.onlyCommitted().map { it.second }).distinct().takeLast(3).takeIf { it.isNotEmpty() }?.joinToString(" ", "Before that: ")
+    private fun doneBefore(task: Task, outcome: TurnOutcome): String? {
+        val reports = if (Refusals.any(outcome.executions)) listOf(Refusals.reply(outcome.executions, toProvider = false))
+        else outcome.executions.filter { it.result.status.succeeded && (it.onPhone || it.definition?.sensitivity != Sensitivity.READ) }.mapNotNull(::toldBy)
+        return (reports + task.onlyCommitted().map { it.second }).distinct().takeLast(3).takeIf { it.isNotEmpty() }?.joinToString(" ", "Before that: ")
+    }
 
     private fun toldBy(e: ToolExecution): String? =
         (if (e.onPhone) OnPhone.told(listOf(e)) else e.definition?.told(e.result) ?: e.result.message).ifBlank { null }
@@ -497,7 +513,7 @@ class AssistantSession(
     private fun howFar(task: Task): String? = task.executions.telling().mapNotNull(::toldBy).lastOrNull()
 
     /** What is said now may be the answer to something the assistant asked. */
-    private fun answersQuestion() = pendingClarification != null || gate.pendingConfirmations > 0 ||
+    private fun answersQuestion() = pendingClarification != null || pendingConfirmations > 0 ||
             (history.lastOrNull() as? ModelMessage.Assistant)?.text?.contains('?') == true
 
     private fun afterCutShort() = busy || lastOutcome?.cancelCause != null
@@ -540,7 +556,7 @@ class AssistantSession(
      */
     fun talk(): Boolean {
         current?.left = false
-        if (gate.pendingConfirmations > 0) {
+        if (pendingConfirmations > 0) {
             gate.hold()
             return mic?.talkForAnswer() ?: false
         }
@@ -561,10 +577,10 @@ class AssistantSession(
      * opened next. If nobody comes back to it in time, its turn ends with it. False when none waits.
      */
     fun leaveQuestion(): Boolean {
-        if (gate.pendingConfirmations == 0) return false
+        if (pendingConfirmations == 0) return false
         gate.hold()
         current?.left = true
-        mic?.answered()
+        mic?.answered(waiting = true)
         return true
     }
 
@@ -573,8 +589,12 @@ class AssistantSession(
      * no question waits or it was no answer; then the question stays. A changed message is asked about again.
      */
     fun answer(text: String): Boolean {
-        if (gate.pendingConfirmations == 0) return false
+        if (pendingConfirmations == 0) return false
         gate.draft?.let { return answer(text, it) }
+        if (gate.offeringSharing && SpokenAnswer.cancels(text)) {
+            stop()
+            return true
+        }
         val approved = SpokenAnswer.of(text)
         if (approved == null) {
             mic?.ask(ASK_AGAIN, voice, again = true)
@@ -607,7 +627,7 @@ class AssistantSession(
         val to = if (how.isBlank() || how.any(Char::isDigit)) name else "$name, $how"
         val soon = text.length <= SOON_SAID
         return when {
-            goes -> if (soon) "Sending to $to: ${sentenceOf(text)}" else "Your message to $to is on the screen. It goes in a moment."
+            goes -> "Sending to $to: ${sentenceOf(text)}"
             soon -> "Send to $to: ${sentenceOf(text)} $YES_NO_OR_CHANGE"
             else -> "Your message to $to is on the screen. Send it? $YES_NO_OR_CHANGE"
         }
@@ -619,12 +639,23 @@ class AssistantSession(
      */
     private fun question(consequence: Consequence?, of: Long, goes: Boolean) {
         val task = current?.takeIf { it.cancelCause == null && it.turnId == of } ?: return
-        if (consequence == null) mic?.answered()
-        else if (task.input.aloud && !task.left) {
-            val words = consequence.draft?.let { spoken(it.name, it.how, it.text, goes) }
-                ?: if (goes) consequence.whatWillHappen else "${consequence.whatWillHappen} $YES_OR_NO"
-            mic?.ask(words, voice, listens = !goes)
+        task.warning = null
+        if (consequence == null) {
+            mic?.answered()
+            return
         }
+        val canSpeak = task.input.aloud && !task.left && mic?.captureAllowed?.invoke() == true
+        // A reference to a long draft on screen isn't a readback. Ask for a yes even when questions are off.
+        val warning = goes && canSpeak && (consequence.draft?.text?.length ?: 0) <= SOON_SAID
+        if (goes && !warning) gate.hold()
+        if (!canSpeak) {
+            mic?.answered(waiting = true)
+            return
+        }
+        val words = consequence.draft?.let { spoken(it.name, it.how, it.text, warning) }
+            ?: if (warning) consequence.whatWillHappen else "${consequence.whatWillHappen} $YES_OR_NO"
+        val playback = mic?.ask(words, voice, listens = !warning)
+        if (warning) task.warning = playback
     }
 
     /** Stop: cancel the task, release the microphone, keep the conversation. Returns at once. */
@@ -635,6 +666,7 @@ class AssistantSession(
 
     /** End: Stop, then forget the conversation's transient context. Long-term memory is untouched. */
     fun end() {
+        endedThrough = turns
         cancel(CancelCause.END)
         mic?.stop()
         clearContext()
@@ -643,7 +675,10 @@ class AssistantSession(
 
     private fun clearContext() {
         if (history.isNotEmpty()) journal.note(Noted.FORGOTTEN)
+        onlyPicture(null)
         history.clear()
+        saying = null
+        lastOutcome = null
         said.clear()
         toolScope.clear()
         selectionContext.clear()
@@ -663,8 +698,10 @@ class AssistantSession(
         mic?.reconnect()
     }
 
-    /** The Talk surface went off screen: a pending or open capture is dropped; the turn and its reply are kept. */
+    /** A hidden countdown can't be stopped by touch. It waits for an explicit answer even after Talk returns. */
     fun releaseCapture() {
+        gate.hold()
+        if (pendingConfirmations > 0) mic?.answered(waiting = true)
         mic?.releaseCapture()
     }
 
@@ -678,16 +715,23 @@ class AssistantSession(
      * is not a choice of that pane (scrolling it, typing in an app). [tapPane] is this plus selecting the pane.
      */
     fun manualTakeover(pane: PaneId) {
+        val bound = (registry[APP_ACTION] as? AppActionTool)?.activeBinding?.pane
         lifecycleTools().forEach { it.onUserTouch(pane) }
+        val task = current ?: return
+        if (bound != pane) return
+        task.takenOver = true
+        // Let a step in progress report how far it got. Don't wait for another model round or a question.
+        if (task.underway != null || task.errand.asked) {
+            cancel(CancelCause.MANUAL_TAKEOVER)
+            mic?.stop()
+        }
     }
 
     /**
-     * The person asks from another display now, with a layout of its own. A window that was meant there is not one here: the
-     * running turn ends, and "that one" is [tapped], the window last chosen on this display, or nothing. Results stay.
+     * A new display gets a fresh conversation. Only its own last tapped window can be selected.
      */
     fun displayChanged(tapped: PaneId?) {
-        stop()
-        if (selectionContext.selected is Selection.Pane) selectionContext.unselect()
+        end()
         if (tapped != null) selectionContext.select(Selection.Pane(tapped), SelectedBy.TAP, dashboard?.view())
     }
 
@@ -736,7 +780,6 @@ class AssistantSession(
         history += ModelMessage.User(task.input.text, task.input.mode)
         trimHistory()
         toolScope.turn()
-        val reply = StringBuilder()
         var round = 0
         var rounds = 0
         var calls = 0
@@ -760,10 +803,6 @@ class AssistantSession(
             while (rounds < limits.maxToolRounds && appRounds < limits.maxAppRounds) {
                 val asked = ask(task)
                 val response = Response(asked.text, task.errand.withIds(round++, asked.calls), asked.failure)
-                if (response.text.isNotEmpty()) {
-                    if (reply.isNotEmpty()) reply.append(' ')
-                    reply.append(response.text)
-                }
                 val failure = response.failure
                 if (failure == null) {
                     awayUntil = 0
@@ -772,7 +811,7 @@ class AssistantSession(
                     metrics.count(Counter.PROVIDER_FAILURES)
                     if (failure.kind in AWAY) {
                         awayUntil = clock.nowMillis() + AWAY_MS
-                        if (task.executions.isEmpty() && reply.isEmpty()) locally(task, started)?.let { return it }
+                        if (task.executions.isEmpty() && response.text.isEmpty()) locally(task, started)?.let { return it }
                     }
                     if (failure.kind == FailureKind.RATE_LIMITED) {
                         // A last, failed round can follow real edits. Never speak a speculative model delta
@@ -784,19 +823,16 @@ class AssistantSession(
                                 failure = failure.copy(changedBeforeFailure = true))
                         }
                     }
-                    if (response.text.isNotEmpty()) history += ModelMessage.Assistant(OnPhone.recorded(task.executions, response.text))
                     val status =
                         if (failure.kind == FailureKind.TIMEOUT) TurnStatus.TIMED_OUT else TurnStatus.PROVIDER_FAILED
-                    return finish(task, status, OnPhone.reply(task.executions, reply.toString()), started, failure = failure)
+                    return finish(task, status, OnPhone.reply(task.executions, ""), started, failure = failure)
                 }
-                val kept = task.executions.any { it.onPhone }
-                val recorded = if (response.calls.isEmpty()) groundedReply(task, OnPhone.recorded(task.executions, response.text), toProvider = true)
-                else if (kept || Refusals.any(task.executions) || task.requestsPage) "" else response.text
+                // Prose alongside a tool call was written before its outcome was known.
+                val recorded = if (response.calls.isEmpty()) groundedReply(task, OnPhone.recorded(task.executions, response.text), toProvider = true) else ""
                 history += ModelMessage.Assistant(recorded, response.calls)
                 if (response.calls.isEmpty()) {
                     if (task.executions.isEmpty()) metrics.count(Counter.REPLIES_DIRECT)
-                    // What the model wrote before it knew that it doesn't get something can be about that.
-                    val words = if (kept) OnPhone.reply(task.executions, response.text) else reply.toString()
+                    val words = OnPhone.reply(task.executions, response.text)
                     learnWay(task)
                     return done(task, words.ifBlank { howFar(task).orEmpty() }, started, answered = true)
                 }
@@ -813,7 +849,7 @@ class AssistantSession(
                     } else {
                         ++calls > limits.maxToolCallsPerTurn
                     }
-                    if (over) return bounded(task, reply, started, "calls")
+                    if (over) return bounded(task, started, "calls")
                     val group = toolScope.answer(call)
                     if (group != null) {
                         metrics.count(Counter.TOOL_GROUPS_ASKED_FOR)
@@ -841,11 +877,10 @@ class AssistantSession(
                         return finish(task, classify(task), execution.result.message, started)
                     }
                     task.left = false
-                    val disclosed = if (execution.onPhone) OnPhone.result(execution) else Disclosure.forProvider(execution.result, tool, permissions)
                     task.openCalls.remove(call.id)
                     if (tool?.latestOnly == true && tool.showsAnew(execution.result)) supersede(call.name)
-                    execution.result.picture?.let { onlyPicture(it) }
-                    history += ModelMessage.ToolOutput(call.id, call.name, disclosed, execution.result.picture)
+                    recordResult(execution)
+                    if (task.takenOver) return takenOver(task, started)
                     if (execution.result.status == ResultStatus.NEEDS_CLARIFICATION) {
                         closeOpenCalls(task, "not run: waiting for the person to clarify")
                         val c = Clarification(
@@ -855,7 +890,7 @@ class AssistantSession(
                         )
                         pendingClarification = c
                         metrics.count(Counter.CLARIFICATIONS_ASKED)
-                        return finish(task, TurnStatus.CLARIFICATION, reply.toString(), started, c)
+                        return finish(task, TurnStatus.CLARIFICATION, "", started, c)
                     }
                     // A failed window edit or app step invalidates the target of later mutations in this batch, and so
                     // does a step nobody knows. Independent searches and unrelated consent requests don't.
@@ -875,10 +910,10 @@ class AssistantSession(
                     return done(task, OnPhone.reply(task.executions, ""), started)
                 }
             }
-            return bounded(task, reply, started, if (rounds < limits.maxToolRounds) "rounds in apps" else "rounds")
+            return bounded(task, started, if (rounds < limits.maxToolRounds) "rounds in apps" else "rounds")
         } finally {
             closeOpenCalls(task, "cancelled")
-            onlyPicture(null)
+            if (task.conversation == conversation) onlyPicture(null)
         }
     }
 
@@ -897,7 +932,7 @@ class AssistantSession(
     private fun settled(words: String?) {
         dropEarly("went_on")
         val capture = mic?.captures ?: return
-        if (words == null) return
+        if (words == null || !earlyRequests) return
         if (earlyFor != capture) earlySent = 0
         earlyFor = capture
         if (earlySent >= EarlyRequest.MOST) return
@@ -927,7 +962,7 @@ class AssistantSession(
      */
     private suspend fun staysHere(words: String): Boolean {
         val now = clock.nowMillis()
-        return offline() || now < awayUntil || now < refusedUntil || gate.pendingConfirmations > 0 || limits.maxToolRounds < 1 ||
+        return offline() || now < awayUntil || now < refusedUntil || pendingConfirmations > 0 || limits.maxToolRounds < 1 ||
                 !EarlyRequest.complete(words) || SpokenAnswer.leaves(words) ||
                 localFirst && exact(words, answersQuestion(), afterCutShort()) != null || !answersQuestion() && knownWay(words) != null
     }
@@ -1145,8 +1180,8 @@ class AssistantSession(
             toolScope.used(execution.definition)
             task.openCalls.remove(call.id)
             val result = execution.result
-            result.picture?.let { onlyPicture(it) }
-            history += ModelMessage.ToolOutput(call.id, tool, Disclosure.forProvider(result, execution.definition, permissions), result.picture)
+            recordResult(execution)
+            if (task.takenOver) return takenOver(task, started)
             if (result.status == ResultStatus.OK) continue
             // Not where the person stopped it, or the app wasn't there.
             if ("stopped" in result.facts || result.facts["then_holds"] == JsonPrimitive(false)) {
@@ -1159,7 +1194,7 @@ class AssistantSession(
         metrics.count(Counter.LOCAL_TURNS)
         keepWays { used(known.way) }
         val words = task.executions.last().let { it.definition?.told(it.result) ?: it.result.message }
-        history += ModelMessage.Assistant(words)
+        history += ModelMessage.Assistant(OnPhone.recorded(task.executions, words))
         return finish(task, classify(task), words, started)
     }
 
@@ -1244,7 +1279,7 @@ class AssistantSession(
         registry[call.name]?.capability == ToolCapability.APP_CONTROL
 
     /** A budget is used up: one last request, in which the model only answers, so the turn does not end in silence. */
-    private suspend fun bounded(task: Task, reply: StringBuilder, started: Long, bound: String): TurnOutcome {
+    private suspend fun bounded(task: Task, started: Long, bound: String): TurnOutcome {
         journal.note(Noted.ODD, task.turnId) { mapOf("counter" to Counter.TOOL_LOOP_BOUND_REACHED, "bound" to bound) }
         metrics.count(Counter.TOOL_LOOP_BOUND_REACHED)
         closeOpenCalls(task, "not run: the tool-call bound for one turn was reached")
@@ -1252,13 +1287,29 @@ class AssistantSession(
         if (last.failure != null || last.text.isBlank()) {
             // Without words of the model's, how far it got is still to be told, in the ear and on the screen.
             val far = howFar(task) ?: FailureWords.BOUNDED
-            task.lastWords = far
             return finish(task, TurnStatus.BOUNDED, far, started)
         }
         val words = groundedReply(task, OnPhone.reply(task.executions, last.text))
-        task.lastWords = words
         history += ModelMessage.Assistant(groundedReply(task, OnPhone.recorded(task.executions, last.text), toProvider = true))
         return finish(task, TurnStatus.BOUNDED, words, started)
+    }
+
+    /** Learned steps and provider calls use the same disclosure boundary, including for pictures. */
+    private fun recordResult(execution: ToolExecution) {
+        val result = execution.result
+        val disclosed = if (execution.onPhone) OnPhone.result(execution) else Disclosure.forProvider(result, execution.definition, permissions)
+        val picture = result.picture?.takeUnless { execution.onPhone }
+        if (result.picture != null) {
+            if (execution.onPhone) result.picture.drop()
+            onlyPicture(picture)
+        }
+        history += ModelMessage.ToolOutput(execution.callId, execution.tool, disclosed, picture)
+    }
+
+    private fun takenOver(task: Task, started: Long): TurnOutcome {
+        closeOpenCalls(task, "not run: the person took over the app")
+        val status = if (task.executions.any { it.changedState() }) TurnStatus.PARTIAL else TurnStatus.NOT_DONE
+        return finish(task, status, TAKEN_OVER, started)
     }
 
     /** Of the pictures of apps only [newest] is kept, and none once the turn is over. */
@@ -1318,6 +1369,7 @@ class AssistantSession(
     // The compact surface and TTS do not read the action report. A model saying “done” after a refusal
     // must not override observed outcomes, including the successful part of a combined request.
     private fun groundedReply(task: Task, reply: String, toProvider: Boolean = false): String = when {
+        task.takenOver -> TAKEN_OVER
         task.missingPage() -> PlainResults.UNVERIFIED_PAGE
         Refusals.any(task.executions) -> Refusals.reply(task.executions, toProvider)
         else -> reply
@@ -1335,7 +1387,11 @@ class AssistantSession(
             else -> TurnStatus.INTERRUPTED
         }
         // Somebody who says Stop knows what they stopped.
-        val reply = if (task.unanswered && cause == CancelCause.DISCONNECT) "You hadn't answered yet, so that wasn't done." else ""
+        val reply = when {
+            cause == CancelCause.MANUAL_TAKEOVER -> TAKEN_OVER
+            task.unanswered && cause == CancelCause.DISCONNECT -> "You hadn't answered yet, so that wasn't done."
+            else -> ""
+        }
         val failure = if (cause == CancelCause.TIMEOUT) TurnFailure(FailureKind.TIMEOUT) else null
         return TurnOutcome(
             task.turnId, task.generation, task.input.mode, status, reply, report(task), task.executions.toList(),
@@ -1527,6 +1583,7 @@ class AssistantSession(
             over(failure)
             Response(text.toString(), calls, failure)
         } finally {
+            task.underway = null
             underway.end()
             // The turn was cut short.
             if (!noted) over(null)
@@ -1552,6 +1609,7 @@ class AssistantSession(
         private const val EXCHANGE_MS = 3 * 60_000L
         private const val EXCHANGE_MOST = 6
         private const val YES_OR_NO = "Yes or no?"
+        private const val TAKEN_OVER = "You took over the app, so I stopped."
 
         /** For the model's next turn, after a "never mind". */
         private const val LEFT_IT = "(They left it at that. Nothing was done.)"

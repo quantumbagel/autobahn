@@ -31,7 +31,7 @@ internal class MessageReader(
     fun read(item: HomeBanner) {
         val text = item.spoken ?: return
         val key = item.key ?: return
-        if (!slot.mayHear(key)) return
+        if (!slot.mayHear(item)) return
         stop()
         val before = job
         val mine = Reading(key)
@@ -40,7 +40,7 @@ internal class MessageReader(
         job = scope.launch {
             before?.join()
             val end = try {
-                whileListed(key) { turn.take(Spoken.SOUND_BUSY) { voice.speak(text) { slot.mayHear(key) } } }
+                whileListed(item, mine) { turn.take(Spoken.SOUND_BUSY) { voice.speak(text) { slot.mayHear(item) } } }
             } catch (e: CancellationException) {
                 throw e
             } catch (_: RuntimeException) {
@@ -56,10 +56,10 @@ internal class MessageReader(
         current.value?.let { ended(it, null) }
     }
 
-    private suspend fun <T> whileListed(key: String, block: suspend () -> T): T = coroutineScope {
+    private suspend fun <T> whileListed(item: HomeBanner, reading: Reading, block: suspend () -> T): T = coroutineScope {
         val watch = launch {
-            slot.history.first { items -> items.none { it.key == key } }
-            stop()
+            slot.history.first { !slot.mayHear(item) }
+            if (current.value === reading) stop()
         }
         try {
             block()

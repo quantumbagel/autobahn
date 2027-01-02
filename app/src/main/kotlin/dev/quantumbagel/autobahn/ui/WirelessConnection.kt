@@ -4,7 +4,13 @@ package dev.quantumbagel.autobahn.ui
 import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageManager
+import android.net.ConnectivityManager
+import android.net.Network
+import android.net.NetworkCapabilities
 import android.net.Uri
+import android.os.Handler
+import android.os.Looper
 import android.provider.Settings
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -12,6 +18,7 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.collectAsState
@@ -46,6 +53,30 @@ import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+
+/** Watch the device's default network. The car's own Wi-Fi is local, even when mobile data still works. */
+@Composable
+internal fun wirelessInternet(wireless: WirelessStatus?): Boolean? {
+    if (wireless?.stage != WirelessStage.SESSION) return null
+    val manager = LocalContext.current.getSystemService(ConnectivityManager::class.java) ?: return null
+    var online by remember(manager) { mutableStateOf<Boolean?>(null) }
+    DisposableEffect(manager) {
+        val callback = object : ConnectivityManager.NetworkCallback() {
+            override fun onCapabilitiesChanged(network: Network, networkCapabilities: NetworkCapabilities) {
+                online = networkCapabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED)
+            }
+
+            override fun onLost(network: Network) {
+                online = false
+            }
+        }
+        // With no default network Android has no initial callback to send.
+        val registered = runCatching { manager.registerDefaultNetworkCallback(callback, Handler(Looper.getMainLooper())) }.isSuccess
+        if (registered && runCatching { manager.activeNetwork == null }.getOrNull() == true) online = false
+        onDispose { if (registered) runCatching { manager.unregisterNetworkCallback(callback) } }
+    }
+    return online
+}
 
 /** Overrides the USB prompt during setup. A session can be negotiating video or still waiting for the car screen. [black]: it has shown nothing yet. */
 internal fun wirelessDetail(status: WirelessStatus, phase: Phase, black: Boolean = false): Int? = when (status.stage) {
@@ -190,7 +221,10 @@ internal sealed interface WirelessPicker {
     data object Starting : WirelessPicker
 
     /** [next]: what Try again goes back to. */
-    class Problem(@param:StringRes val message: Int, val next: WirelessPicker, val fix: WirelessFix? = null) : WirelessPicker
+    class Problem(@param:StringRes val message: Int, val next: WirelessPicker, val fix: WirelessFix? = null) : WirelessPicker {
+        /** Go through the permission check again and read today's bonds, without retrying the old address. */
+        val another = if (next is Known) Loading() else null
+    }
 }
 
 /** What tells one of [cars] from another with the same name: the end of its address, or null when its name does. */
@@ -357,6 +391,10 @@ internal fun WirelessSetup(
     val cars by known.cars.collectAsState()
     val scope = rememberCoroutineScope()
     LaunchedEffect(known) { withContext(Dispatchers.IO) { known.load() } }
+    val mobileData = remember(context) { context.packageManager.hasSystemFeature(PackageManager.FEATURE_TELEPHONY_DATA) }
+    if (picker.value == null && !mobileData) {
+        Note(stringResource(R.string.car_wireless_internet))
+    }
     // Added while a step is open, so it is asked before the page's own Back. A start under way is ended by its button.
     if (picker.value.let { it != null && it != WirelessPicker.Starting }) BackHandler { picker.value = null }
     when (val step = picker.value) {
@@ -364,12 +402,12 @@ internal fun WirelessSetup(
             // The most recent display may have used a cable. Name a wireless target if it could be another car.
             val only = cars.singleOrNull()
             if (cars.size > 1) KnownCarRows(cars, onConnect = { begin(WirelessPicker.Known(it)) }, onForget = null)
-            else PrimaryButton(
-                if (only == null || only.name == displayName) stringResource(R.string.car_wireless_try)
-                else stringResource(R.string.known_car_connect, nameOf(only.name)),
-                { begin(only?.let(WirelessPicker::Known) ?: WirelessPicker.Loading()) },
-                Modifier.fillMaxWidth(),
-            )
+            else {
+                val label = if (only == null || only.name == displayName) stringResource(R.string.car_wireless_try)
+                else stringResource(R.string.known_car_connect, nameOf(only.name))
+                val connect = { begin(only?.let(WirelessPicker::Known) ?: WirelessPicker.Loading()) }
+                if (main) PrimaryButton(label, connect, Modifier.fillMaxWidth()) else SecondaryButton(label, connect, Modifier.fillMaxWidth())
+            }
         } else {
             WirelessStart(
                 cars, tried?.value, retry, problem, main, WirelessProjection.permitted(context), onBegin = ::begin,
@@ -465,6 +503,14 @@ internal fun WirelessSetup(
             WayOn(step, step.fix, stringResource(R.string.projection_retry), main = main) {
                 picker.value = null
                 begin(step.next)
+            }
+            step.another?.let { another ->
+                SecondaryButton(
+                    stringResource(R.string.car_choose_another), onClick = {
+                        picker.value = null
+                        begin(another)
+                    }, modifier = Modifier.fillMaxWidth(),
+                )
             }
         }
     }

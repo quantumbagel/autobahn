@@ -6,6 +6,7 @@ import dev.quantumbagel.autobahn.assistant.gate.Grant
 import dev.quantumbagel.autobahn.assistant.metrics.Counter
 import dev.quantumbagel.autobahn.assistant.port.AppKind
 import dev.quantumbagel.autobahn.assistant.port.InstalledApp
+import dev.quantumbagel.autobahn.assistant.port.MediaAction
 import dev.quantumbagel.autobahn.assistant.port.MediaItem
 import dev.quantumbagel.autobahn.assistant.port.MediaKind
 import dev.quantumbagel.autobahn.assistant.port.PlaybackState
@@ -39,6 +40,7 @@ import dev.quantumbagel.autobahn.core.screen.PaneContent
 import dev.quantumbagel.autobahn.core.screen.PaneId
 import dev.quantumbagel.autobahn.core.screen.ScreenDocument
 import dev.quantumbagel.autobahn.core.screen.ScreenLayout
+import kotlinx.coroutines.async
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.json.JsonArray
@@ -199,6 +201,42 @@ class ConversationTest {
     }
 
     @Test
+    fun spokenUndoCanResumeOnlyThePlayerItPaused() = runTest {
+        val pause = step(call("media_control", "action" to "pause"))
+        val undo = step(call("undo"))
+        val provider = ScriptedProvider()
+        val r = rig(provider = provider)
+        val tunes = r.media.app("com.example.tunes")!!
+        tunes.playback = PlaybackState(PlaybackStatus.PLAYING)
+        for (changed in listOf(false, true)) {
+            provider.enqueue(pause, say("ok"), undo, say("ok"))
+            r.session.submit(UserInput.Speech("Pause the music"))
+            assertEquals(PlaybackStatus.PAUSED, tunes.playback.status)
+            if (changed) r.player.last = "com.example.bigmusic"
+            val back = r.session.submit(UserInput.Speech("Undo that")).exec("undo").result
+            assertEquals(if (changed) ResultStatus.REJECTED else ResultStatus.OK, back.status)
+        }
+        assertEquals(listOf(MediaAction.PAUSE, MediaAction.PLAY, MediaAction.PAUSE), r.player.presses)
+
+        val named = step(call("media_control", "app" to "Tunes", "action" to "pause"))
+        tunes.playback = PlaybackState(PlaybackStatus.PLAYING)
+        for (revoked in listOf(false, true)) {
+            provider.enqueue(named, say("ok"), undo, say("ok"))
+            r.session.submit(UserInput.Speech("Pause Tunes"))
+            assertEquals(PlaybackStatus.PAUSED, tunes.playback.status)
+            if (revoked) {
+                r.grant(tunes.packageName, Grant.CONTROL)
+                r.permissions.revoke(tunes.packageName, Grant.CONTROL)
+            }
+            val back = r.session.submit(UserInput.Speech("Undo that")).exec("undo").result
+            assertEquals(if (revoked) ResultStatus.REJECTED else ResultStatus.OK, back.status)
+            assertEquals(if (revoked) PlaybackStatus.PAUSED else PlaybackStatus.PLAYING, tunes.playback.status)
+            assertFalse(r.permissions.controlGranted(tunes.packageName))
+        }
+        assertTrue(r.confirmations.asked.isEmpty())
+    }
+
+    @Test
     fun aSongIsPlayedByItsNameInOneCallWhereItIsClearAndIsChosenByThePersonWhereItIsNot() = runTest {
         fun play(name: String) = step(call("media_control", "app" to "Tunes", "action" to "play", "item" to name))
         val provider = ScriptedProvider()
@@ -241,6 +279,15 @@ class ConversationTest {
         assertEquals("Found 1. Nothing was played.", quiet.message)
         assertEquals(before, r.media.controlCalls.size)
         assertEquals(1, r.confirmations.asked.size)
+
+        val searches = r.media.searches.size
+        val pending = async { ask("play Heathens in Tunes", play("Heathens"), say("ok")) }
+        settle(50)
+        assertEquals(searches + 1, r.media.searches.size)
+        r.player.perform(MediaAction.PAUSE)
+        assertEquals(ResultStatus.CANCELLED, pending.await().exec("media_control").result.status)
+        assertEquals("the search finished after Pause", before, r.media.controlCalls.size)
+        assertEquals(PlaybackStatus.PAUSED, tunes.playback.status)
     }
 
     /** Asked what plays, a model that had no way to look pressed play. */

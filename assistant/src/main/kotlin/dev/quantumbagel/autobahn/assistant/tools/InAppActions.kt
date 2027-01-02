@@ -178,12 +178,14 @@ object InAppActions {
     private fun click(node: UiNode, exchange: Exchange, scene: StepScene): ConsequenceKind? {
         consequenceOf(node)?.let { return it }
         if (UiActionKind.TYPE in node.actions) return null
+        // "No" or "Play" can be the entire outgoing message on a suggested reply.
+        if (scene.conversation && node.role == OPTION) return ConsequenceKind.SEND_MESSAGE
         val label = node.label
         if (InAppWords.isNegative(label) || InAppWords.isNegative(node.name)) return null
         // A name in the code can be anything ("composer round"). It can make a button suspicious, and only a known word makes it harmless.
         val says = label?.takeIf(InAppWords::isReadable) ?: node.name?.takeIf { InAppWords.isReadable(it) && InAppWords.onlyShows(it) }
         val named = label ?: node.name
-        if (GUIDES.matches(label.orEmpty().trim())) return if (exchange.asksToGo()) null else ConsequenceKind.START_NAVIGATION
+        if (GUIDES.matches(label.orEmpty().trim())) return ConsequenceKind.START_NAVIGATION
         if (plays(label?.takeIf(InAppWords::isReadable) ?: node.name, node.role)) return if (exchange.asksToPlay()) null else ConsequenceKind.START_PLAYBACK_UNASKED
         InAppWords.outward(named)?.let { kind ->
             return kind.takeUnless { node.around?.contains("cookie", ignoreCase = true) == true || exchange.commands(named) }
@@ -191,7 +193,7 @@ object InAppActions {
         // It turns something on or off that stays so, and its name doesn't say whether that matters.
         if (node.role == SWITCH) return if (exchange.names(says)) null else ConsequenceKind.UNCLASSIFIED_APP_ACTION
         // Suggested answers send at once, whatever they say.
-        if (scene.conversation && node.role !in STAYS && !InAppWords.harmlessInChat(says)) return ConsequenceKind.SEND_MESSAGE.takeIf { scene.cautious || says == null }
+        if (scene.conversation && node.role !in STAYS && !InAppWords.harmlessInChat(says)) return ConsequenceKind.SEND_MESSAGE
         if (node.role in OPENS) return null
         return when {
             says == null -> if (scene.conversation || scene.written) ConsequenceKind.SEND_MESSAGE else ConsequenceKind.UNCLASSIFIED_APP_ACTION.takeIf { scene.risky }

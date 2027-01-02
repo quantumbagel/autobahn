@@ -370,6 +370,9 @@ fun IconAction(
 /** True where pages are drawn as the second column beside a list (wide settings): content starts under the title. */
 val LocalPageBesideList = staticCompositionLocalOf { false }
 
+/** In two-pane Settings the page arrow goes back inside Settings while the list button closes Settings. */
+internal val LocalPageBackLabel = staticCompositionLocalOf<String?> { null }
+
 /** The field of a page, on which its groups lie like the windows on Home. */
 @Composable
 internal fun PageGround(modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) =
@@ -410,7 +413,7 @@ private fun PageBar(title: String, onBack: (() -> Unit)?, drawing: (@Composable 
         verticalAlignment = Alignment.CenterVertically,
     ) {
         if (onBack != null) {
-            IconAction(R.drawable.ic_back, stringResource(R.string.action_back), onClick = onBack)
+            IconAction(R.drawable.ic_back, LocalPageBackLabel.current ?: stringResource(R.string.action_back), onClick = onBack)
         } else {
             Spacer(Modifier.width(Dash.space4))
         }

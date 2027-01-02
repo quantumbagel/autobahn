@@ -79,9 +79,10 @@ Command Prompt, use the command that Autobahn shows you instead.
 - Drag a divider to resize the windows. Tap it to arrange them, then drag a window beside another or onto
   its middle to swap. Tap the divider again to finish.
 - To put a window away, push the divider all the way across it. The app leaves the set and stays under
-  **Apps → Open**. Choose it again to bring it back.
-- Tap **×** on a preview to close the app in every set on this display. To remove it from just one set,
-  tap the icon beside the preview and choose **Remove from this set**.
+  **Apps → Open**. Tap a row there to return to the app. Tap **+** beside it to add it to this set.
+- To put away your only window, tap its icon beside the preview and choose **Remove from this set**.
+  To close it, use **Close** there or tap **×** on a larger preview. If the app belongs to several
+  sets, you’ll see how many before closing it.
 - Drag a set into **Apps** to remove the group. Its apps stay under **Open**. Dragging the only remaining
   window there closes it. You can undo either drop.
 - In **Settings → Apps → Pause when hidden**, choose which kinds of apps should pause when you switch sets.
@@ -89,7 +90,9 @@ Command Prompt, use the command that Autobahn shows you instead.
   You can also pin that app at the front of the grid.
 - Choose **Left**, **Right** or **Bottom** in Settings → Display. While a car is connected, you can choose its
   button position separately.
-- Pull the player or the next turn out of the edge for a closer look. Tap or pull the clock for notifications.
+- Pull the player or the next turn out of the edge to open its app. Hold the turn to read it in larger
+  text. If several players are available, hold the player to choose which one the buttons control.
+- Tap or pull the clock for notifications.
   You can hear or answer a message there, or open the conversation when the app provides a link.
 - Under Settings → Automations, have your music open whenever you park.
 
@@ -111,13 +114,12 @@ Then press **Talk** and say what you want. Pull Talk out of the edge if you'd ra
 - "Remind me at five to call Sam."
 - "Will it rain tonight?"
 
-**What can I say?** in Talk has the rest. Settings → Setup lists the permissions that are still missing. Do that
-before you drive.
+**What can I say?** in Talk has the rest. Settings → Setup shows what each optional feature needs.
 
 Your AI provider gets your words as text and whatever the request needs, such as the message you asked about. You can
-keep [each kind of private data](docs/PRIVACY_AND_SECURITY.md#your-ai-provider) on the phone. The assistant asks
-before it sends, calls, buys or deletes something. Inside other apps it goes by the words on a button, and it doesn't
-ask yet about buttons it doesn't know.
+keep [each kind of private data](docs/PRIVACY_AND_SECURITY.md#your-ai-provider) on the phone. In Settings → Apps,
+you choose separately whether the assistant may use an app and whether your provider may see its screen.
+If the assistant can only see a picture of a button, it leaves the tap to you.
 
 ## In a car
 

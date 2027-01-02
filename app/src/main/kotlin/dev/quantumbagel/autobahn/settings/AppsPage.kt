@@ -23,6 +23,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
@@ -40,7 +41,9 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import dev.quantumbagel.autobahn.R
 import dev.quantumbagel.autobahn.app.AppContainer
+import dev.quantumbagel.autobahn.assistant.android.R as AssistantR
 import dev.quantumbagel.autobahn.assistant.android.control.ServiceState
+import dev.quantumbagel.autobahn.assistant.android.ports.MediaAccess
 import dev.quantumbagel.autobahn.assistant.android.settings.AssistantSettings
 import dev.quantumbagel.autobahn.assistant.android.settings.AssistantSettingsUiState
 import dev.quantumbagel.autobahn.assistant.android.settings.SettingsIntent
@@ -68,6 +71,7 @@ import dev.quantumbagel.autobahn.ui.IconAction
 import dev.quantumbagel.autobahn.ui.Page
 import dev.quantumbagel.autobahn.ui.PlainPage
 import dev.quantumbagel.autobahn.ui.SectionTitle
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.withContext
@@ -115,21 +119,35 @@ private fun appChoices(assistant: AssistantSettingsUiState?): AppChoices {
     return remember(profiles, settings, leftOut) { AppChoices(profiles, settings, leftOut) }
 }
 
-/** Every app a launcher shows, and what else something was chosen for or sends alerts. Null until they were read. */
+/** No list yet means loading unless Android failed to answer and we can offer a retry. */
+private data class AppListing(val apps: List<ListedApp>?, val retry: (() -> Unit)? = null)
+
 @Composable
-private fun appsToList(container: AppContainer, also: Set<String>): List<ListedApp>? {
+private fun appsToList(container: AppContainer, also: Set<String>): AppListing {
     val context = LocalContext.current
     val launchable by container.apps.apps.collectAsState()
-    LaunchedEffect(container) { withContext(Dispatchers.IO) { container.apps.list() } }
+    var attempt by remember { mutableIntStateOf(0) }
     // A page that is opened again has its apps at once.
     val first = remember(container) { launchable?.takeIf { known -> known.map { it.packageName }.containsAll(also) }?.let(::listedApps) }
-    return produceState(first, launchable, also) {
-        val known = launchable ?: return@produceState
-        value = withContext(Dispatchers.IO) {
-            val others = also - known.map { it.packageName }.toSet() - context.packageName
-            listedApps((known + others.mapNotNull { named(context, it) }).sortedBy { it.label.lowercase() })
+    return produceState(AppListing(first), launchable, also, attempt) {
+        if (value.retry != null) value = AppListing(null)
+        value = try {
+            withContext(Dispatchers.IO) {
+                val known = container.apps.list()
+                val others = also - known.map { it.packageName }.toSet() - context.packageName
+                AppListing(listedApps((known + others.mapNotNull { named(context, it) }).sortedBy { it.label.lowercase() }))
+            }
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (_: RuntimeException) {
+            AppListing(null) { attempt++ }
         }
     }.value
+}
+
+@Composable
+private fun RetryApps(retry: () -> Unit) = SettingsGroup {
+    SettingRow(stringResource(R.string.apps_load_failed), action = stringResource(R.string.action_retry), onClick = retry)
 }
 
 /** Null when it is not on this phone any more. */
@@ -149,7 +167,7 @@ internal fun AppsPage(
     container: AppContainer, title: String, onApp: (String) -> Unit, onBack: (() -> Unit)?,
 ) {
     val choices = appChoices(assistantState(container))
-    val apps = appsToList(container, choices.packages)
+    val (apps, retry) = appsToList(container, choices.packages)
     var search by rememberSaveable { mutableStateOf("") }
     val list = rememberLazyListState()
     val query = search.trim()
@@ -169,6 +187,7 @@ internal fun AppsPage(
                 )
             }
             when {
+                retry != null -> item { RetryApps(retry) }
                 found == null -> item { Note(stringResource(R.string.apps_loading)) }
                 found.isEmpty() -> item { Note(stringResource(if (query.isEmpty()) R.string.apps_none else R.string.apps_none_found)) }
                 else -> {
@@ -283,39 +302,66 @@ private fun BackgroundChoice(app: ListedApp, profile: AppProfile, prefs: Display
 private fun NotificationSettings(container: AppContainer) {
     val context = LocalContext.current
     val access = remember(context) { BannerAccess(context) }
+    val media = remember(context) { MediaAccess(context) }
+    var music by remember(media) { mutableStateOf(media.musicOnlyGranted()) }
+    var musicUnavailable by remember { mutableStateOf(false) }
     // What is drawn is always what is stored.
     var asked by remember(access) { mutableStateOf(access.enabled) }
     var granted by remember(access) { mutableStateOf(access.granted) }
     var shows by remember(access) { mutableStateOf(access.shows) }
     var unavailable by remember { mutableStateOf(false) }
+    var infoUnavailable by remember { mutableStateOf(false) }
     fun look() {
         asked = access.enabled
         granted = access.granted
         shows = access.shows
+        music = media.musicOnlyGranted()
+        if (!music) musicUnavailable = false
+        if (!asked || granted) {
+            unavailable = false
+            infoUnavailable = false
+        }
     }
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { look() }
     Column(verticalArrangement = Arrangement.spacedBy(Dash.space3)) {
+        // The separate listener can outlive the dashboard grant. Android owns its switch.
+        if (music) SettingsGroup {
+            SettingRow(
+                stringResource(R.string.notifications_music),
+                detail = stringResource(if (asked && granted) R.string.notifications_music_both else R.string.notifications_music_only),
+                action = stringResource(R.string.setup_do_open),
+            ) { musicUnavailable = !media.reviewMusicAccess() }
+            if (musicUnavailable) RowNote(stringResource(AssistantR.string.assistant_music_access_unavailable))
+        }
         if (!asked || !granted) {
             // They said yes here and came back from Android without it.
-            val restricted = asked && assistantState(container)?.restrictedSettingsLikely == true
+            val restricted = asked && !unavailable && assistantState(container)?.restrictedSettingsLikely == true
             SettingsGroup {
                 SettingRow(
                     stringResource(R.string.notifications_show), detail = stringResource(BannerAccess.ASKS),
-                    action = stringResource(if (granted) R.string.notifications_turn_on else R.string.setup_do_allow), next = true,
+                    action = stringResource(if (granted) R.string.notifications_turn_on else R.string.setup_do_allow),
                 ) {
                     unavailable = !access.allow()
                     look()
                 }
                 if (restricted) SettingRow(
                     stringResource(R.string.setup_do_restricted), detail = stringResource(R.string.setup_restricted_detail), warning = true,
-                ) { context.openAppInfo() }
+                ) { infoUnavailable = !context.openAppInfo() }
+                if (infoUnavailable) RowNote(stringResource(R.string.setup_info_unavailable))
+                if (asked) SettingRow(stringResource(R.string.notifications_cancel), end = {}) {
+                    access.turnOff()
+                    look()
+                }
             }
-            if (asked && !restricted) Note(stringResource(R.string.notifications_waiting))
+            if (asked && !restricted && !unavailable) Note(stringResource(R.string.notifications_waiting))
             if (unavailable) Body(stringResource(R.string.notifications_unavailable))
             return@Column
         }
         SettingsGroup {
-            SwitchRow(stringResource(R.string.notifications_show), true, detail = stringResource(R.string.notifications_show_detail)) {
+            SwitchRow(
+                stringResource(R.string.notifications_show), true,
+                detail = stringResource(if (music) R.string.notifications_show_with_music else R.string.notifications_show_detail),
+            ) {
                 access.turnOff()
                 look()
             }
@@ -352,7 +398,8 @@ internal fun AppPage(container: AppContainer, title: String, packageName: String
     val choices = appChoices(assistant)
     // It stays on the page when its last choice is taken back here.
     val also = remember(packageName) { setOf(packageName) }
-    val apps = appsToList(container, also)
+    val (apps, retry) = appsToList(container, also)
+    if (retry != null) return Page(title, onBack) { RetryApps(retry) }
     val app = apps?.firstOrNull { it.packageName == packageName }
     if (app == null) {
         // Uninstalled while its page was open.
@@ -384,7 +431,10 @@ internal fun AppPage(container: AppContainer, title: String, packageName: String
                 detail = stringResource(R.string.app_alerts_every_detail),
             ) { on -> prefs.updateProfile(packageName) { it.copy(everyAlert = on) } }
         }
-        if (!remember(context) { BannerAccess(context).on }) Note(stringResource(R.string.app_alerts_all_off))
+        val access = remember(context) { BannerAccess(context) }
+        var alerts by remember(access) { mutableStateOf(access.on) }
+        LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { alerts = access.on }
+        if (!alerts) Note(stringResource(R.string.app_alerts_all_off))
 
         SettingsGroup {
             SwitchRow(stringResource(R.string.app_pin), profile.pin != null) { prefs.pin(packageName, it) }
@@ -402,26 +452,29 @@ internal fun AppPage(container: AppContainer, title: String, packageName: String
     }
 }
 
-/** What the assistant may do in one app. Nothing while it is off and has never been allowed here. */
+/** These choices can be reviewed before turning on the assistant and after turning it off. */
 @Composable
 private fun AssistantInApp(state: AssistantSettingsUiState, packageName: String, onIntent: (SettingsIntent) -> Unit, onSetup: () -> Unit) {
     val settings = state.settings
     val may = settings.granted(packageName, Grant.CONTROL)
     val shares = settings.granted(packageName, Grant.SHARE_SCREEN)
-    if (!settings.enabled && !may && !shares) return
     SectionTitle(stringResource(R.string.settings_assistant))
     SettingsGroup {
-        // One yes, as the question for a new app is one. Sharing the screen can be taken back by itself.
         SwitchRow(stringResource(R.string.app_assistant_use), may, detail = stringResource(R.string.app_assistant_use_detail)) { on ->
-            listOf(Grant.CONTROL, Grant.SHARE_SCREEN).forEach { onIntent(SettingsIntent.SetGrant(packageName, it, on)) }
+            onIntent(SettingsIntent.SetGrant(packageName, Grant.CONTROL, on))
         }
-        if (may || shares) SwitchRow(stringResource(R.string.app_assistant_share), shares, detail = stringResource(R.string.app_assistant_share_detail)) {
+        SwitchRow(stringResource(R.string.app_assistant_share), shares, detail = stringResource(R.string.app_assistant_share_detail)) {
             onIntent(SettingsIntent.SetGrant(packageName, Grant.SHARE_SCREEN, it))
         }
-        if (may && (state.assistedControl == ServiceState.OFF || state.assistedControl == ServiceState.STUCK)) SettingRow(
+        if (settings.enabled && may && (state.assistedControl == ServiceState.OFF || state.assistedControl == ServiceState.STUCK)) SettingRow(
             stringResource(R.string.app_assistant_waiting), detail = stringResource(R.string.app_assistant_waiting_detail), warning = true,
         ) { onSetup() }
     }
-    val everyApp = settings.asking.of(AskingTopic.NEW_APPS) == Asking.NEVER
-    Note(stringResource(if (may) R.string.app_assistant_how else if (everyApp) R.string.app_assistant_every else R.string.app_assistant_asks))
+    val note = when {
+        !settings.enabled -> R.string.app_assistant_off
+        may -> R.string.app_assistant_how
+        settings.asking.of(AskingTopic.NEW_APPS) == Asking.NEVER -> R.string.app_assistant_every
+        else -> R.string.app_assistant_asks
+    }
+    Note(stringResource(note))
 }

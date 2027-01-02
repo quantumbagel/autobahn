@@ -324,6 +324,7 @@ internal class ToolRunner(
         if (stopped != null) return stopped
         if (!errand.isCurrent()) throw CancellationException("task replaced before execution")
         val result = execute(call, tool, args, key)
+        result.playback?.playerUndo = call.playerUndo
         if (tool.sensitivity != Sensitivity.READ) {
             if (result.status.succeeded) errand.done += key
             val took = result.status == ResultStatus.OK || result.status == ResultStatus.PARTIAL
@@ -422,6 +423,7 @@ internal class ToolRunner(
             }
 
             is GateVerdict.Pass -> {
+                call.playerUndo = verdict.playerUndo
                 val final = verdict.text?.let { args.with(assessment.consequence!!.draft!!.param, it) } ?: args
                 if (question != null) errand.agreed += Provenance.telling(out.of(final).orEmpty())
                 return final to null
@@ -519,6 +521,7 @@ internal class ToolRunner(
     /** One call of [errand], as the tool sees it. */
     private inner class Call(val errand: Errand, val by: Asker, private val request: ToolCallRequest) : ToolContext {
         val tool: Tool? = registry[request.name]
+        var playerUndo: ((String) -> Boolean)? = null
 
         /** Null when they are no JSON object. */
         val arguments: JsonObject? = runCatching {

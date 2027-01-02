@@ -1,9 +1,11 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package dev.quantumbagel.autobahn.theme
 
+import dev.quantumbagel.autobahn.render.PLAYBACK_SCRIM
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import kotlin.math.pow
+import kotlin.math.roundToInt
 
 /** Words can be read in every theme, by WCAG 2's measure: 4.5 for text, 3 for what only has to be seen. */
 class PaletteTest {
@@ -19,6 +21,8 @@ class PaletteTest {
 
     @Test
     fun everyInkIsReadOnEverythingItIsWrittenOn() {
+        val brightestArt = (255 * (1 - PLAYBACK_SCRIM)).roundToInt() * 0x010101
+        assertTrue("white playback symbol over white artwork", contrast(0xFFFFFF, brightestArt) >= 3)
         for (p in Appearance.entries.map(ThemeResolver::palette)) {
             val inks = mapOf("text" to p.onSurface, "quiet text" to p.onSurfaceMuted, "the accent" to p.accent, "a warning" to p.warning)
             for (ground in listOf(p.background, p.surface, p.surfaceRaised)) for ((what, ink) in inks)

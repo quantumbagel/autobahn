@@ -10,6 +10,12 @@ data class ActionContext(
     /** The decision seen immediately before this action. */
     val decision: DrivingDecision,
     val atMs: Long,
+    /** Recheck after any wait, including a later playback job. Safe to call from another thread. */
+    val current: () -> Boolean = { true },
+    /** What the person actually saw or heard, in action order, once the run finished. On the engine's worker. */
+    val observed: (List<ActionResult>) -> Unit = {},
+    /** The app pins the display before waiting for a newly connected car to open its windows. */
+    val onCar: Boolean? = null,
 )
 
 /**
@@ -74,6 +80,9 @@ interface ActionExecutor {
      * [ActionPosition.requestId] is the same for the same firing, so use it as the id of what is done.
      */
     suspend fun execute(action: ActionSpec, context: ActionContext, position: ActionPosition): ActionResult
+
+    /** Resolve a newly chosen action to its durable target before preview. Never rebind a stored action. */
+    fun bind(action: ActionSpec): ActionSpec = action
 
     /** Whether [action] can be carried out here as things are now. Asked for the preview and again at approval. */
     fun check(action: ActionSpec): ActionCheck = ActionCheck.Fine

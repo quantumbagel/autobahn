@@ -86,9 +86,10 @@ fun TalkOverlay(container: AppContainer, surface: TalkSurfaceKind, onOpenSetting
         workspace.talkOut = false
         again = false
     }
-    if (!open && !slide.seen) return
+    val conversationOn by a.conversationOn.collectAsState()
+    if (conversationOn != surface || !open && !slide.seen) return
     // The car screen's own back dispatcher: declared after the car's sheets, so it is asked first while Talk is open.
-    if (car && open) BackHandler { a.closeTalk() }
+    if (car && open && !workspace.roadVisible) BackHandler { a.closeTalk() }
     val now by a.runtime.talk.collectAsState()
     // On its way back into the edge the page still says what it said.
     var last by remember { mutableStateOf(now) }
@@ -118,7 +119,7 @@ fun TalkOverlay(container: AppContainer, surface: TalkSurfaceKind, onOpenSetting
             most = talkWidth(state, LocalDensity.current.fontScale),
         ) {
             val fill = Modifier.weight(1f, fill = false)
-            if (car) CompactTalkSurface(state, intent, fill)
+            if (car) CompactTalkSurface(state, intent, fill, carMicrophone)
             else TalkSurface(
                 state, intent, fill,
                 onOpenSettings = onOpenSettings?.let { { a.closeTalk(); container.phonePages.open(SettingsPage.ASSISTANT) } },

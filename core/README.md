@@ -50,13 +50,21 @@ The preview needs no edit of its own.
 Pushing a window away and `EditOp.TakeOut` remove the same membership. The app stays open, listed
 in `SetShelf.resting` if no other set uses it. `CloseApp` removes the app everywhere on that display.
 Removing the last window takes you to the previous set, its nearest neighbour or an empty dashboard.
+The empty dashboard has its own ID, even when apps remain under Open. The file reader repairs
+older layouts that gave it the ID of a resting app.
+
+Up to 12 apps can stay open outside sets. The editor checks that limit after the entire move,
+so putting one app back can free room for another. If removing a set would push out a resting
+app, the edit is refused and the original set stays intact. A placement from full screen must
+also preserve the windows behind it.
 
 `SetShelf.splits` remembers recent arrangements for the same group of apps, including each orientation.
 It has no say in which apps are open. The file reader moves older hidden windows to Open and restores
 a split if an older version had covered it with one app. Ordinary splits keep all their visible members.
 
 The phone and each car have an editor, a history and an Undo of their own (`DisplayScreens`), so plugging in a car
-leaves the phone as it was. Only the theme is shared. A document can hold a different arrangement for upright, small
+leaves the phone as it was. A new car can start with the windows in sight, provided they fit. A full-screen
+window goes alone. Hidden sets and resting apps stay on the phone. Only the theme is shared. A document can hold a different arrangement for upright, small
 and wide displays. Leave choosing between them to `LayoutSolver`, or drawing and touch will disagree.
 
 ## Test it

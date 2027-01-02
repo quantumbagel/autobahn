@@ -12,6 +12,8 @@ import dev.quantumbagel.autobahn.vehicle.time.VehicleClock
 import kotlinx.coroutines.CancellationException
 import java.io.IOException
 import java.time.LocalDateTime
+import java.util.UUID
+import java.util.concurrent.ConcurrentHashMap
 
 /** The outcome of changing the rule set. */
 sealed interface RuleChange {
@@ -54,6 +56,7 @@ data class PendingRun(
     val fingerprint: String,
     val why: String,
     val needsSession: Boolean = true,
+    val instanceId: String? = null,
 )
 
 /** What the engine did with one edge. */
@@ -118,6 +121,9 @@ class AutomationEngine(
     private val words = RuleWords(registry)
     private val checks = ConditionCheck(registry)
     private val rules = LinkedHashMap<String, AutomationRule>()
+    // Deferred actions can read this from a media worker. An explicit change permanently retires that run.
+    private class LiveRun(val key: RunKey, val link: LinkState)
+    private val liveRuns = ConcurrentHashMap<String, LiveRun>()
     private val detectors = HashMap<String, Pair<String, EdgeDetector>>()
 
     /** When a rule was turned on or redefined in this process. Absent: before it started. */
@@ -153,11 +159,14 @@ class AutomationEngine(
     /** Stores a new rule, always unapproved (any approval it carries is dropped). It does nothing until [approve]. */
     fun propose(rule: AutomationRule): RuleChange {
         if (rule.id in rules) return RuleChange.DuplicateId(rule.id)
-        val proposed = rule.copy(approval = null, paused = false)
+        val proposed = rule.copy(approval = null, paused = false, instanceId = UUID.randomUUID().toString())
         val problems = RuleValidator.validate(proposed, registry)
         if (problems.isNotEmpty()) return RuleChange.Invalid(problems)
         return commit(proposed, stricter = false, resetTrigger = false) { it[proposed.id] = proposed }
     }
+
+    /** Bind a choice the person just made. An old rule must never silently pick up a new target by name. */
+    fun bind(action: ActionSpec): ActionSpec = executor.bind(action)
 
     fun preview(id: String): RulePreview? = rules[id]?.let(::preview)
 
@@ -174,11 +183,7 @@ class AutomationEngine(
      */
     fun approve(id: String, reviewedFingerprint: String, approvedBy: String = "user"): RuleChange {
         val rule = rules[id] ?: return RuleChange.NotFound(id)
-        val problems = RuleValidator.validate(rule, registry) + rule.actions.mapIndexedNotNull { i, action ->
-            (executor.check(action) as? ActionCheck.Refused)?.let { RuleProblem("actions[$i]", it.why) }
-        } + RuleReadings.of(rule).mapNotNull { id ->
-            (reading(id) as? ActionCheck.Refused)?.let { RuleProblem("readings", it.why) }
-        }
+        val problems = problems(rule)
         if (problems.isNotEmpty()) return RuleChange.Invalid(problems)
         if (rule.fingerprint != reviewedFingerprint) return RuleChange.StaleReview(preview(rule))
         val approved = rule.approvedAs(approvedBy, clock.nowMs())
@@ -205,7 +210,21 @@ class AutomationEngine(
     /** Stops the rule watching its trigger. It forgets what it had seen, so it resumes disarmed. */
     fun pause(id: String): RuleChange = setPaused(id, true)
 
-    fun resume(id: String): RuleChange = setPaused(id, false)
+    /** A paused rule may have lost its permission, a saved destination, or its approval. */
+    fun resume(id: String): RuleChange {
+        val rule = rules[id] ?: return RuleChange.NotFound(id)
+        if (!rule.isApproved) return RuleChange.Invalid(listOf(RuleProblem("approval", "Review and turn it on in Automations first.")))
+        val problems = problems(rule)
+        if (problems.isNotEmpty()) return RuleChange.Invalid(problems)
+        return setPaused(id, false)
+    }
+
+    private fun problems(rule: AutomationRule): List<RuleProblem> =
+        RuleValidator.validate(rule, registry) + rule.actions.mapIndexedNotNull { i, action ->
+            (executor.check(action) as? ActionCheck.Refused)?.let { RuleProblem("actions[$i]", it.why) }
+        } + RuleReadings.of(rule).mapNotNull { id ->
+            (reading(id) as? ActionCheck.Refused)?.let { RuleProblem("readings", it.why) }
+        }
 
     fun delete(id: String): RuleChange {
         val removed = rules[id] ?: return RuleChange.NotFound(id)
@@ -236,8 +255,11 @@ class AutomationEngine(
         change: (MutableMap<String, AutomationRule>) -> Unit,
     ): RuleChange {
         val next = LinkedHashMap(rules).also(change)
+        // A pause or deletion takes effect even on a write failure. Stop pending work before waiting for storage.
+        if (stricter) liveRuns.remove(rule.id)
         val failure = store(next.values.sortedBy { it.id })
         if (failure != null && !stricter) return RuleChange.NotSaved(rule, inEffect = false, failure = failure)
+        if (!stricter) liveRuns.remove(rule.id)
         rules.clear()
         rules.putAll(next)
         if (resetTrigger) {
@@ -333,7 +355,7 @@ class AutomationEngine(
     ): EdgeOutcome {
         val session = about ?: view.link.sessionId ?: awaySession()
         val key = RunKey(rule.id, session, ledger.nextEdge(rule.id, session))
-        val record = RunRecord(key, rule.revision, view.atMs, RunStatus.CLAIMED, why = why)
+        val record = RunRecord(key, rule.revision, view.atMs, RunStatus.CLAIMED, why = why, instanceId = rule.instanceId)
         when (val claim = ledger.claim(record)) {
             is ClaimResult.Duplicate -> return EdgeOutcome.Duplicate(key)
             is ClaimResult.Unavailable -> return EdgeOutcome.LedgerUnavailable(claim.message)
@@ -351,7 +373,9 @@ class AutomationEngine(
                 else -> EdgeOutcome.LedgerUnavailable("could not record that $key was held back")
             }
         }
-        return EdgeOutcome.Pending(PendingRun(key, rule.revision, rule.fingerprint, why, rule.trigger.needsCar))
+        // Another rule from the same step may have to wait before this one even starts.
+        liveRuns[rule.id] = LiveRun(key, view.link)
+        return EdgeOutcome.Pending(PendingRun(key, rule.revision, rule.fingerprint, why, rule.trigger.needsCar, rule.instanceId))
     }
 
     private fun awaySession(): String =
@@ -365,7 +389,7 @@ class AutomationEngine(
         lastConnected?.takeIf { rule.trigger == Trigger.CarDisconnected && it.link.sessionId == key.sessionId }?.copy(atMs = now.atMs) ?: now
 
     private fun holdFor(rule: AutomationRule, view: VehicleView, now: LocalDateTime?, key: RunKey): Pair<HoldReason, String>? {
-        val latest = ledger.recordsFor(rule.id).lastOrNull { it.key != key && it.status.counts }
+        val latest = ledger.recordsFor(rule.id).lastOrNull { it.key != key && it.countsFor(rule) }
         cooldownUntil(latest, view.atMs)?.let {
             return HoldReason.COOLDOWN to "It ran too recently. It can run again in ${durationText(it - view.atMs)}."
         }
@@ -380,6 +404,10 @@ class AutomationEngine(
         }
         return null
     }
+
+    /** An interrupted legacy run may already have acted. Guard that uncertainty for one cooldown across the upgrade. */
+    private fun RunRecord.countsFor(rule: AutomationRule): Boolean =
+        status.counts && (instanceId == rule.instanceId || instanceId == null && holdReason == HoldReason.INTERRUPTED)
 
     /** Null if the car is parked, or driving, as [rule] asks, in the run's own session; otherwise why not. */
     private fun carNotAsAsked(rule: AutomationRule, view: VehicleView, key: RunKey): String? =
@@ -427,7 +455,10 @@ class AutomationEngine(
             is TransitionResult.Unavailable -> return RunOutcome.LedgerUnavailable(begun.message)
         }
         val rule = rules[key.ruleId]
-        if (rule == null || !rule.isActive || rule.fingerprint != run.fingerprint) {
+        val live = liveRuns[key.ruleId]
+        if (live == null || live.key != key || rule == null || !rule.isActive || rule.instanceId != run.instanceId ||
+            rule.revision != run.ruleRevision || rule.fingerprint != run.fingerprint
+        ) {
             return hold(
                 key,
                 HoldReason.RULE_CHANGED,
@@ -435,13 +466,18 @@ class AutomationEngine(
             )
         }
         val first = monitor.recheck()
-        if (run.needsSession && first.link.sessionId != key.sessionId) {
+        if (first.link !== live.link || first.link is LinkState.Lost || run.needsSession && first.link.sessionId != key.sessionId) {
             return hold(key, HoldReason.SESSION_ENDED, "The car disconnected before it ran.")
         }
         carNotAsAsked(rule, asked(rule, key, first), key)?.let { return hold(key, HoldReason.POLICY_RESTRICTED, it) }
 
         // Before it acts: whatever ends this process then, it doesn't run a second time.
-        if (rule.once) spend(rule)
+        if (rule.once) {
+            spend(rule)
+            // Automatic consumption belongs to this run. A later explicit pause still cancels it.
+            liveRuns[rule.id] = live
+        }
+        fun current() = liveRuns[rule.id] === live && monitor.linkState === live.link
         val results = ArrayList<String>()
         var ran = 0
         val reduced = ArrayList<String>()
@@ -450,8 +486,8 @@ class AutomationEngine(
             val view = monitor.recheck()
             // The one before can have taken a while, and the person or the car did something meanwhile.
             val held = when {
-                !goesOn(rule) -> HoldReason.RULE_CHANGED to "The rule was changed or turned off."
-                run.needsSession && view.link.sessionId != key.sessionId -> HoldReason.SESSION_ENDED to "The car disconnected."
+                liveRuns[rule.id] !== live -> HoldReason.RULE_CHANGED to "The rule was changed or turned off."
+                !current() -> HoldReason.SESSION_ENDED to "The car disconnected."
                 else -> carNotAsAsked(rule, asked(rule, key, view), key)?.let { HoldReason.POLICY_RESTRICTED to it }
             }
             if (held != null) {
@@ -463,7 +499,7 @@ class AutomationEngine(
             val result = try {
                 executor.execute(
                     action,
-                    ActionContext(key, key.sessionId, view.decision, view.atMs),
+                    ActionContext(key, key.sessionId, view.decision, view.atMs, ::current, { observed(key, rule, it) }),
                     ActionPosition(key, index, rule.actions.size),
                 )
             } catch (e: CancellationException) {
@@ -523,9 +559,35 @@ class AutomationEngine(
     /** A rule for one time has had it. It is paused and not deleted, so that the person sees what became of it and can use it again. */
     private fun spend(rule: AutomationRule) = setPaused(rule.id, true)
 
-    /** Nobody changed, paused or deleted [rule] since it began to run. One that runs once has paused itself ([spend]). */
-    private fun goesOn(rule: AutomationRule): Boolean =
-        rules[rule.id]?.let { it.fingerprint == rule.fingerprint && it.isApproved && (rule.once || !it.paused) } == true
+    /** Update only this run. A successful Retry of one action never completes any later actions that were skipped. */
+    private fun observed(key: RunKey, rule: AutomationRule, results: List<ActionResult>) {
+        val record = ledger.get(key) ?: return
+        if (record.instanceId != rule.instanceId || results.isEmpty() || record.holdReason != null) return
+        val failed = results.filterIsInstance<ActionResult.Failed>()
+        val reduced = results.filterIsInstance<ActionResult.Partial>()
+        val skipped = results.size < rule.actions.size
+        val status = when {
+            failed.size == results.size -> RunStatus.FAILED
+            failed.isNotEmpty() || skipped -> RunStatus.PARTIAL
+            reduced.isNotEmpty() -> RunStatus.EXECUTED_REDUCED
+            else -> RunStatus.EXECUTED
+        }
+        val detail = when {
+            failed.isNotEmpty() -> failed.joinToString(" ") { it.reason }
+            skipped -> "The remaining actions didn't run."
+            else -> reduced.joinToString(" ") { it.detail }
+        }
+        if (status == record.status && detail == record.detail) return
+        val actions = rule.actions.zip(results) { action, result ->
+            val what = when (result) {
+                is ActionResult.Done -> "done"
+                is ActionResult.Partial -> result.detail
+                is ActionResult.Failed -> result.reason
+            }
+            "${action.command}: $what"
+        }
+        ledger.observed(key, status, detail, actions)
+    }
 
     private fun hold(key: RunKey, reason: HoldReason, detail: String): RunOutcome =
         when (val done = ledger.finish(key, RunStatus.HELD_BACK, clock.nowMs(), reason, detail)) {
@@ -541,7 +603,7 @@ class AutomationEngine(
         val rule = rules[id] ?: return null
         val view = monitor.view()
         val records = ledger.recordsFor(id)
-        val last = records.lastOrNull()
+        val last = records.lastOrNull { it.instanceId == rule.instanceId }
         val outcome = when (last?.status) {
             null -> Outcome.NEVER_FIRED
             RunStatus.CLAIMED, RunStatus.EXECUTING -> Outcome.IN_PROGRESS
@@ -579,7 +641,7 @@ class AutomationEngine(
                         it.sentence
                     )
                 }
-                cooldownUntil(records.lastOrNull { it.status.counts }, view.atMs)?.let { reasons += Reason.CooldownActive(it) }
+                cooldownUntil(records.lastOrNull { it.countsFor(rule) }, view.atMs)?.let { reasons += Reason.CooldownActive(it) }
                 val now = localTime()
                 for (condition in rule.conditions) {
                     val verdict = checks.check(condition, view, now)

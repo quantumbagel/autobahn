@@ -2,12 +2,16 @@
 package dev.quantumbagel.autobahn.it
 
 import android.os.SystemClock
+import android.view.KeyEvent
+import android.view.ViewGroup
+import androidx.compose.ui.platform.ComposeView
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import dev.quantumbagel.autobahn.R
 import dev.quantumbagel.autobahn.car.service.SurfacePhase
 import dev.quantumbagel.autobahn.carlink.CarLinkPhase
+import dev.quantumbagel.autobahn.carlink.Leave
 import dev.quantumbagel.autobahn.core.pane.PaneState
 import dev.quantumbagel.autobahn.core.screen.PaneContent
 import dev.quantumbagel.autobahn.core.screen.PaneId
@@ -19,6 +23,8 @@ import dev.quantumbagel.autobahn.home.OnDisplay
 import dev.quantumbagel.autobahn.it.Device.observe
 import dev.quantumbagel.autobahn.link.message.KeyCode
 import dev.quantumbagel.autobahn.link.message.SensorBatch
+import dev.quantumbagel.autobahn.panes.CarNow
+import dev.quantumbagel.autobahn.ui.CarLocked
 import dev.quantumbagel.autobahn.vehicle.policy.DrivingDecision
 import dev.quantumbagel.autobahn.vehicle.policy.GearDeliverySetting
 import dev.quantumbagel.autobahn.windows.ModeState
@@ -164,6 +170,24 @@ class S5b_AppWindowsOnTest {
             assertEquals(display, Device.onMain { controls.displayFor(Device.CLOCK_APP) })
         }
         val controller = Device.container.controller
+        // Enter navigates the app without a tap. Escape leaves the same window selected on the dashboard.
+        val enter = Device.string(R.string.hosted_keys_enter, slot.label)
+        val inside = Device.string(R.string.hosted_keys_phone)
+        fun key(code: Int) = Device.instrumentation.sendKeyDownUpSync(code)
+        for (step in 1..20) {
+            key(KeyEvent.KEYCODE_TAB)
+            SystemClock.sleep(100)
+            if (Device.node(enter) != null) break
+        }
+        Device.awaitNode(enter)
+        key(KeyEvent.KEYCODE_ENTER)
+        Device.awaitNode(inside)
+        key(KeyEvent.KEYCODE_TAB)
+        key(KeyEvent.KEYCODE_ESCAPE)
+        Device.awaitNode(enter)
+        key(KeyEvent.KEYCODE_ENTER)
+        Device.awaitNode(inside)
+        // A window that stays bound behind the counter must give up the keyboard, including its Back handler.
         controller.onIntent(EditIntent.Fullscreen(counter))
         Device.await("counter in front") { Device.home.document!!.fullscreen == counter }
         SystemClock.sleep(450)
@@ -401,6 +425,37 @@ class S5c_RelaunchAndLostTest {
         Device.await("interactive after reconnecting", 30_000) { Device.home.appPanes[pane]?.state == PaneState.INTERACTIVE }
         assertEquals("every launch reached Interactive", cycles, reached)
         scenario.close()
+    }
+
+    /** Render the locked states over the test activity. The device stays unlocked and Exit stops the actual bench. */
+    @Test
+    fun anUnknownCarAndLockdownBothKeepExit() {
+        val scenario = Device.launch()
+        val activity = Device.activity(scenario)
+        val bench = Device.developer.bench
+        val cases = listOf(
+            CarNow(leave = Leave.ASK, open = false) to R.string.car_locked_then_asks,
+            CarNow(leave = Leave.YES, open = false, barred = true) to R.string.car_locked_android,
+        )
+        try {
+            for ((now, explanation) in cases) {
+                assertTrue(bench.connect(HeadUnitProfile.WIDE))
+                Device.await("bench showing", 30_000) { bench.active!!.host.state.value.surface.phase == SurfacePhase.SHOWING }
+                val gate = Device.onMain {
+                    ComposeView(activity).also { view ->
+                        view.setContent { CarLocked(Device.container, now) }
+                        activity.addContentView(view, ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
+                    }
+                }
+                Device.awaitNode(Device.string(explanation))
+                Device.tapNode(Device.string(R.string.page_exit))
+                Device.await("Exit released the bench", 15_000) { Device.container.car.state.value.phase == CarLinkPhase.NONE }
+                Device.onMain { (gate.parent as ViewGroup).removeView(gate) }
+            }
+        } finally {
+            bench.stop()
+            scenario.close()
+        }
     }
 
     /** The dashboard's edge goes with the dashboard, and Exit with it: the car must not be left without a way out. */

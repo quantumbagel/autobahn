@@ -10,13 +10,15 @@ import dev.quantumbagel.autobahn.core.screen.PaneContent
 import dev.quantumbagel.autobahn.core.screen.PaneId
 import dev.quantumbagel.autobahn.core.screen.ScreenDocument
 import dev.quantumbagel.autobahn.core.screen.ScreenLayout
+import dev.quantumbagel.autobahn.core.screen.ScreenLimits
 import dev.quantumbagel.autobahn.core.screen.allSets
 import dev.quantumbagel.autobahn.core.screen.arranged
 import dev.quantumbagel.autobahn.core.screen.bothWays
 import dev.quantumbagel.autobahn.core.screen.closing
 import dev.quantumbagel.autobahn.core.screen.dockings
-import dev.quantumbagel.autobahn.core.screen.movingSet
 import dev.quantumbagel.autobahn.core.screen.freshId
+import dev.quantumbagel.autobahn.core.screen.leaves
+import dev.quantumbagel.autobahn.core.screen.movingSet
 import dev.quantumbagel.autobahn.core.screen.openPanes
 import dev.quantumbagel.autobahn.core.screen.paneIdFor
 import dev.quantumbagel.autobahn.core.screen.replacing
@@ -70,6 +72,10 @@ internal class EditPlanner(
     ): Plan {
         val result = candidate(op, live, profile, defaults, displays, fits)
         if (result !is Plan.Ready || op == EditOp.Reset || op is EditOp.ReplaceScreen) return result
+        // A move can free a place and use it again. Old layouts over the limit can still be reduced.
+        if (result.document.sets.resting.size > maxOf(ScreenLimits.MAX_RESTING, live.sets.resting.size)) {
+            return Plan.Refused("Up to ${ScreenLimits.MAX_RESTING} apps can stay outside sets. Close some in Apps → Open or put them in a set first.")
+        }
         return result.copy(document = result.document.rememberSplits(live))
     }
 
@@ -88,6 +94,13 @@ internal class EditPlanner(
 
             is EditOp.Arrange -> {
                 val set = op.set ?: live.sets.current
+                if (set == live.sets.current && live.fullscreen != null) {
+                    val ids = op.root.leaves()
+                    val placing = op.moved != null || ids.any { it !in layout.ids }
+                    if (placing && layout.ids.any { it != live.fullscreen && it !in ids }) {
+                        return Plan.Refused("Exit full screen before placing an app in this set.")
+                    }
+                }
                 live.arranged(set, op.root, op.new, op.ground, shape)
                     ?.let { doc -> if (op.visit && set != doc.sets.current) doc.visiting(set) else doc }
                     ?.let { doc ->
@@ -105,7 +118,7 @@ internal class EditPlanner(
 
             is EditOp.NewSet -> {
                 val pane = Pane(live.paneIdFor(op.content), op.content)
-                val own = live.allSets.firstOrNull { set -> set.members.singleOrNull()?.id == pane.id }
+                val own = live.allSets.firstOrNull { set -> set.members.singleOrNull()?.takeUnless { it.content == PaneContent.Empty }?.id == pane.id }
                 when {
                     own == null -> {
                         val created = live.withSet(ScreenLayout.single(pane), pane.id, op.shown, op.before)

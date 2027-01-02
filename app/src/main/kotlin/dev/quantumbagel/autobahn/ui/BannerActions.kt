@@ -19,6 +19,7 @@ import androidx.compose.ui.semantics.semantics
 import dev.quantumbagel.autobahn.R
 import dev.quantumbagel.autobahn.banners.HomeBanner
 import dev.quantumbagel.autobahn.banners.MessageReader
+import dev.quantumbagel.autobahn.banners.MessageReply
 import dev.quantumbagel.autobahn.banners.Spoken
 import dev.quantumbagel.autobahn.banners.SpokenMessages
 import dev.quantumbagel.autobahn.banners.homeBanners
@@ -37,7 +38,7 @@ internal fun opensOnPhone(car: Boolean, appsOnCar: Boolean, windowsOn: Boolean):
  */
 @Composable
 internal fun BannerActions(
-    item: HomeBanner, messages: SpokenMessages, replying: Boolean,
+    item: HomeBanner, messages: SpokenMessages, replying: MessageReply?,
     reply: () -> Unit, open: (() -> Unit)?, handed: (String) -> Unit, muted: (String, () -> Unit) -> Unit,
     close: () -> Unit,
 ) {
@@ -46,9 +47,9 @@ internal fun BannerActions(
     val reader = messages.reader
     Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(Dash.space2)) {
         // The title names the app, or who gets the answer; then the app is said here.
-        BannerIdentity(item, app, Modifier.fillMaxWidth(), named = replying)
-        if (replying) {
-            ReplyPanel(item, messages) {
+        BannerIdentity(item, app, Modifier.fillMaxWidth(), named = replying != null)
+        if (replying != null) {
+            ReplyPanel(item, messages, replying) {
                 close()
                 handed(app.label)
             }

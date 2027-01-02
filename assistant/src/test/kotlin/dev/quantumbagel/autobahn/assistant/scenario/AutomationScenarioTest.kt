@@ -24,7 +24,9 @@ import dev.quantumbagel.autobahn.assistant.support.settle
 import dev.quantumbagel.autobahn.assistant.support.step
 import dev.quantumbagel.autobahn.assistant.support.timeline
 import dev.quantumbagel.autobahn.assistant.tool.ConsequenceKind
+import dev.quantumbagel.autobahn.assistant.tool.PrivateData
 import dev.quantumbagel.autobahn.assistant.tool.ResultStatus
+import dev.quantumbagel.autobahn.assistant.tool.TakesBack
 import dev.quantumbagel.autobahn.core.Clock
 import dev.quantumbagel.autobahn.core.edit.CapabilityCheck
 import dev.quantumbagel.autobahn.core.edit.CapabilityVerdict
@@ -42,6 +44,7 @@ import dev.quantumbagel.autobahn.vehicle.automation.AutomationRule
 import dev.quantumbagel.autobahn.vehicle.automation.CarState
 import dev.quantumbagel.autobahn.vehicle.automation.Condition
 import dev.quantumbagel.autobahn.vehicle.automation.InMemoryRunLedger
+import dev.quantumbagel.autobahn.vehicle.automation.RuleEdit
 import dev.quantumbagel.autobahn.vehicle.automation.RunKey
 import dev.quantumbagel.autobahn.vehicle.automation.RunOutcome
 import dev.quantumbagel.autobahn.vehicle.automation.RunStatus
@@ -441,7 +444,49 @@ class AutomationScenarioTest {
         assertTrue(twice.second, "can't be saved" in twice.second)
     }
 
-    /** Nobody is asked, so it says what the rule does from now on, and "undo that" brings back what it did before. */
+    @Test
+    fun changingOnlyTheTimeKeepsTheSavedDestinationOffTheWire() = runTest {
+        val provider = ScriptedProvider(listOf(
+            step(call("automation_propose", "rule" to "Morning", "time" to "07:45", "completes_request" to false)),
+            say("Changed."), say("Yes."),
+        ))
+        val r = rig(provider = provider)
+        r.kept = setOf(PrivateData.PLACES_AND_ROUTE)
+        val place = "Juniper Cove"
+        val rule = AutomationRule("morning", "Morning", Trigger.TimeOfDay(420), actions = listOf(ActionSpec("navigate", mapOf("place" to place))))
+        r.engine.propose(rule)
+        r.engine.approve(rule.id, rule.fingerprint)
+        val result = r.session.submit(UserInput.Speech("Change Morning to 7:45.")).exec("automation_propose").result
+        assertTrue(result.message, place in result.message)
+        r.session.submit(UserInput.Speech("Did you change it?"))
+        assertFalse(provider.requests.any { place in it.toString() })
+    }
+
+    @Test
+    fun anUndoCardOnlyOwnsTheVersionItCreated() = runTest {
+        for (after in listOf("unchanged", "rename", "pause", "replace")) {
+            val provider = ScriptedProvider(listOf(
+                step(call("automation_propose", "name" to "Morning", "trigger" to "car_connected", "action" to "play_music")), say("Done."),
+            ))
+            val r = rig(provider = provider)
+            val token = r.session.submit(UserInput.Speech("Play music when my car connects.")).exec("automation_propose").result.undo!!
+            val rule = r.engine.rules().single()
+            when (after) {
+                "rename" -> r.engine.edit(rule.id, RuleEdit(name = "Evening"))
+                "pause" -> r.engine.pause(rule.id)
+                "replace" -> {
+                    r.engine.delete(rule.id)
+                    r.engine.propose(rule)
+                    r.engine.approve(rule.id, rule.fingerprint)
+                }
+            }
+            val taken = (r.registry["automation_propose"] as TakesBack).takeBack(token)
+            assertEquals(after, after == "unchanged", taken.done)
+            assertEquals(after, taken.done, r.engine.rules().isEmpty())
+        }
+    }
+
+    /** The result describes the new rule. Removing a restriction asks first. Undo restores the previous version. */
     @Test
     fun aRuleGetsSeveralActionsIsChangedInOnePartAndGoesBackWithUndo() = runTest {
         val provider = ScriptedProvider()
@@ -460,7 +505,7 @@ class AutomationScenarioTest {
             "Every morning at 7:30 open Moonfin and play music, but only once.", "name" to "Morning", "trigger" to "time_of_day", "time" to "07:30",
             "action" to "play_music", "then" to "open_app: Moonfin; navigate: Work", "once" to true,
         ).message
-        assertTrue(told, told.startsWith("The automation is on. At 07:30 every day: ") && told.endsWith("Only once. Then it pauses itself."))
+        assertTrue(told, told.startsWith("The automation is on. At 07:30 every day: ") && told.endsWith("It tries once, then pauses, even if an action fails."))
         val made = rule()
         assertEquals(listOf("play_music", "open_app", "navigate"), made.actions.map { it.command })
         assertEquals("com.example.moonfin", made.actions[1].parameters["package"])
@@ -488,10 +533,24 @@ class AutomationScenarioTest {
         assertEquals(listOf(Condition.Between(18 * 60, 20 * 60, listOf(6, 7))), rule().conditions)
         ask("Call it Evening.", "rule" to "Morning", "name" to "Morning evening")
         assertEquals(listOf(Condition.Between(18 * 60, 20 * 60, listOf(6, 7))), rule().conditions)
+        r.confirmations.answer(ConfirmationAnswer.APPROVED)
         ask("Change it to any time and any day.", "rule" to "Morning", "only_from" to "none", "days" to "every_day")
+        assertTrue("the dropped condition is in the question", "on weekends" in r.confirmations.asked.single().whatWillHappen)
         assertEquals(emptyList<Condition>() to made.actions, rule().conditions to rule().actions)
         repeat(4) { undo() }
         assertEquals(made.fingerprint to made.name, rule().fingerprint to rule().name)
+
+        ask("Only on weekdays.", "rule" to "Morning", "days" to "weekdays")
+        ask("Make it when the car connects.", "rule" to "Morning", "trigger" to "car_connected")
+        val weekdays = (1..5).toList()
+        assertEquals(listOf(Condition.Between(days = weekdays)), rule().conditions)
+        ask("Make it 8 instead.", "rule" to "Morning", "trigger" to "time_of_day", "time" to "08:00")
+        assertEquals(Trigger.TimeOfDay(480, weekdays), rule().trigger)
+        r.confirmations.answer(ConfirmationAnswer.APPROVED)
+        ask("Pause instead of playing music.", "rule" to "Morning", "action" to "pause_music")
+        assertEquals(listOf(ActionSpec("pause_music")) + made.actions.drop(1), rule().actions)
+        repeat(4) { undo() }
+        assertEquals(made.fingerprint, rule().fingerprint)
 
         // A page can be behind an app that the person didn't name. And who wants to be asked is.
         provider.enqueue(
@@ -507,5 +566,17 @@ class AutomationScenarioTest {
         provider.enqueue(step(call("automation_change", "rule" to "that automation", "change" to "pause")), say("Paused."))
         r.session.submit(UserInput.Speech("Pause that automation."))
         assertTrue(rule().paused)
+        suspend fun resume(): ResultStatus {
+            provider.enqueue(step(call("automation_change", "rule" to "Morning", "change" to "resume")), say("All right."))
+            return r.session.submit(UserInput.Speech("Resume Morning.")).exec("automation_change").result.status
+        }
+        assertEquals(ResultStatus.DECLINED, resume())
+        assertTrue(rule().paused)
+        r.asking = AskingChoices()
+        assertEquals(ResultStatus.OK, resume())
+        assertTrue(rule().isActive)
+        r.engine.edit(rule().id, RuleEdit(trigger = Trigger.CarConnected))
+        assertEquals(ResultStatus.REJECTED, resume())
+        assertFalse(rule().isActive)
     }
 }

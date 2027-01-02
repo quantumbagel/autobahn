@@ -1,12 +1,10 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package dev.quantumbagel.autobahn.windows.ui
 
-import android.content.ActivityNotFoundException
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
-import android.util.Log
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
@@ -124,7 +122,8 @@ fun TurnOnAppWindowsPage(
     // Kept here, so a helper that connects and is lost again does not close what the person had open.
     var computer by rememberSaveable { mutableStateOf(false) }
     var about by rememberSaveable { mutableStateOf(false) }
-    if (again && onDevice == ShizukuState.NotInstalled) LaunchedEffect(Unit) { computer = true }
+    val computerFirst = again && onDevice == ShizukuState.NotInstalled
+    if (computerFirst) LaunchedEffect(Unit) { computer = true }
 
     Column(
         modifier = modifier
@@ -148,10 +147,12 @@ fun TurnOnAppWindowsPage(
             PageButton(stringResource(R.string.windows_guide_turn_off), onTurnOff, Modifier.fillMaxWidth())
         }
 
+        // A returning helper may have used either route. Keep both within reach.
+        if (settingUp && computerFirst) ComputerRoute(guide, computer) { computer = it }
         // Started from here, the line stays until Home takes over. From a computer there is none to show.
         if (settingUp || mode == ModeState.Connecting && underway) OnDeviceRoute(onDevice, shizuku, again, stop, onAsked)
         else if (mode == ModeState.Connecting) Says(stringResource(R.string.windows_guide_status_connecting))
-        if (settingUp) ComputerRoute(guide, computer) { computer = it }
+        if (settingUp && !computerFirst) ComputerRoute(guide, computer) { computer = it }
         Disclosure(stringResource(R.string.windows_guide_know_heading), about, { about = it }) {
             // No helper runs or can be started where the mode is not supported.
             if (mode !is ModeState.Unsupported) {
@@ -173,7 +174,7 @@ fun TurnOnAppWindowsPage(
 private fun HelperFacts() {
     for (fact in listOf(
         R.string.windows_guide_know_purpose, R.string.windows_guide_know_privileges,
-        R.string.windows_guide_know_only_autobahn, R.string.windows_guide_know_again,
+        R.string.windows_guide_know_only_autobahn, R.string.windows_guide_know_bluetooth, R.string.windows_guide_know_again,
         R.string.windows_guide_know_anyone,
     )) Detail(stringResource(fact))
 }
@@ -188,6 +189,7 @@ internal fun Detail(text: String) = Text(text, style = MaterialTheme.typography.
 @Composable
 private fun ComputerRoute(guide: EnableGuide, open: Boolean, onChange: (Boolean) -> Unit) {
     Disclosure(stringResource(R.string.windows_guide_use_computer), open, onChange) {
+        Detail(stringResource(R.string.windows_guide_access))
         Steps(guide.steps) { step ->
             if (guide.command in step) {
                 step.substringBefore(guide.command).trim().takeIf { it.isNotEmpty() }?.let {
@@ -221,7 +223,7 @@ private fun WaysToStop(guide: EnableGuide) {
 
 /** A row that shows or hides [content] below it, and tells a screen reader which it is. */
 @Composable
-private fun Disclosure(
+internal fun Disclosure(
     label: String,
     open: Boolean,
     onChange: (Boolean) -> Unit,
@@ -267,6 +269,7 @@ private fun Heading(text: String) {
 private fun CommandBlock(command: String, clipLabel: String) {
     val context = LocalContext.current
     var copied by remember(command) { mutableStateOf(false) }
+    var failure by remember(command) { mutableStateOf<Int?>(null) }
     Surface(
         color = MaterialTheme.colorScheme.surfaceVariant,
         shape = BUTTON,
@@ -286,29 +289,32 @@ private fun CommandBlock(command: String, clipLabel: String) {
             val copies = stringResource(R.string.windows_guide_copy_description)
             val shares = stringResource(R.string.windows_guide_share_description)
             FlowRow(Modifier.align(Alignment.End), Arrangement.spacedBy(8.dp, Alignment.End), Arrangement.spacedBy(8.dp)) {
-                PageButton(stringResource(R.string.windows_guide_share), { share(context, command) }, Modifier.semantics { contentDescription = shares })
+                PageButton(stringResource(R.string.windows_guide_share), {
+                    failure = if (share(context, command)) null else R.string.windows_guide_share_failed
+                }, Modifier.semantics { contentDescription = shares })
                 PageButton(
                     stringResource(if (copied) R.string.windows_guide_copied else R.string.windows_guide_copy),
                     {
-                        val clipboard = context.getSystemService(ClipboardManager::class.java)
-                        clipboard?.setPrimaryClip(ClipData.newPlainText(clipLabel, command))
-                        copied = true
+                        copied = runCatching {
+                            val clipboard = checkNotNull(context.getSystemService(ClipboardManager::class.java))
+                            clipboard.setPrimaryClip(ClipData.newPlainText(clipLabel, command))
+                        }.isSuccess
+                        failure = if (copied) null else R.string.windows_guide_copy_failed
                     },
                     Modifier.semantics { contentDescription = copies },
                 )
             }
+            failure?.let { Says(stringResource(it)) }
         }
     }
 }
 
-/** Android's own sheet. It says itself when no app can take a text. */
-private fun share(context: Context, text: String) {
+private fun share(context: Context, text: String): Boolean = try {
     val send = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, text)
-    try {
-        context.startActivity(Intent.createChooser(send, null).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-    } catch (e: ActivityNotFoundException) {
-        Log.w("AutobahnWindows", "no share sheet: ${e.javaClass.simpleName}")
-    }
+    context.startActivity(Intent.createChooser(send, null).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+    true
+} catch (_: RuntimeException) {
+    false
 }
 
 /** What the state means, or null where the page says it another way. */
@@ -331,7 +337,7 @@ private fun lostText(reason: LostReason): String = when (reason) {
 private fun reasonOf(mode: ModeState): String? = when (mode) {
     is ModeState.Lost -> when (val r = mode.reason) {
         is LostReason.CompanionStopped -> r.detail
-        is LostReason.CompanionOutdated -> r.detail
+        is LostReason.CompanionOutdated -> null
         is LostReason.HandshakeFailed -> r.detail
     }
 

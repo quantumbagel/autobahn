@@ -6,17 +6,16 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.input.InputMode
-import androidx.compose.ui.platform.LocalInputModeManager
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.Lifecycle
-import androidx.lifecycle.compose.LifecycleStartEffect
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.repeatOnLifecycle
 import dev.quantumbagel.autobahn.R
@@ -32,8 +31,8 @@ import dev.quantumbagel.autobahn.core.screen.ScreenDocument
 import dev.quantumbagel.autobahn.core.screen.isBare
 import dev.quantumbagel.autobahn.core.screen.lastSet
 import dev.quantumbagel.autobahn.core.screen.openPanes
-import dev.quantumbagel.autobahn.home.EditIntent
 import dev.quantumbagel.autobahn.home.HomeUiState
+import dev.quantumbagel.autobahn.home.NoticeKind
 import dev.quantumbagel.autobahn.home.Sheet
 import dev.quantumbagel.autobahn.home.ShellIntent
 import dev.quantumbagel.autobahn.home.SurfaceIntent
@@ -57,27 +56,25 @@ import dev.quantumbagel.autobahn.render.HomeWay
 import dev.quantumbagel.autobahn.render.RailTalk
 import dev.quantumbagel.autobahn.render.key
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.delay
-import kotlinx.coroutines.flow.collectIndexed
 import kotlinx.coroutines.withContext
 
-/** A finger is quicker to take something back than the knob is. */
-private const val UNDO_BY_HAND_MS = 5_000L
+private val REJECTIONS = setOf(
+    NoticeKind.REJECTED_REQUEST, NoticeKind.REJECTED_FIT, NoticeKind.REJECTED_REVISION, NoticeKind.REJECTED_CAPABILITY, NoticeKind.SAVE_FAILED,
+)
 
 /** Whether [pkg] can be seen in a window of the set on screen. */
 private fun ScreenDocument.shows(pkg: String): Boolean =
     layout.panes.any { (it.content as? PaneContent.App)?.packageName == pkg && (fullscreen == null || fullscreen == it.id) }
 
 /**
- * What plays, while this edge can be seen: a stopped activity keeps its composition, and would have it read all day. Back again,
- * the edge stays as it was until the first read.
+ * Read only while this edge is on screen. Clear a stale cover when access changes or a read fails.
  */
 @Composable
 private fun playing(feed: MediaFeed): MediaSnapshot? {
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     return produceState<MediaSnapshot?>(null, feed, lifecycle) {
         lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
-            feed.state.collectIndexed { i, now -> if (i > 0 || now != null) value = now }
+            feed.state.collect { value = it }
         }
     }.value
 }
@@ -90,26 +87,24 @@ internal fun edgeState(container: AppContainer, ui: HomeUiState, frame: Workspac
     val time by container.clockService.reading.collectAsState()
     val media = playing(container.mediaFeed)
     val turn by routeAhead.turn.collectAsState()
-    val fresh by homeBanners.fresh.collectAsState()
+    val unread by homeBanners.freshApps.collectAsState()
     val source by container.carSources.collectAsState()
     val projection by source.state.collectAsState()
     val wireless by WirelessProjection.state.collectAsState()
     val link = companionLink(projection.phase, wireless.active)
     val talk = container.environment.railTalk()
     val session = media?.takeIf { it.consent == MediaConsent.GRANTED }?.current
-    val message = fresh?.takeUnless(doc::shows)
+    val hasChoices = session != null && media.sessions.size > 1
+    val message = unread.firstOrNull { pkg ->
+        !doc.shows(pkg) || ui.appsElsewhere.any { (doc.layout.content(it) as? PaneContent.App)?.packageName == pkg }
+    }
     val sheet = ui.sheetFor(car)
     val resources = LocalResources.current
     val going by phoneCalls.going.collectAsState()
-    val byKnob = LocalInputModeManager.current.inputMode == InputMode.Keyboard
-    var undo by remember(ui.offer) { mutableStateOf(ui.offer != null) }
-    if (undo && !byKnob) LaunchedEffect(ui.offer) {
-        delay(UNDO_BY_HAND_MS)
-        undo = false
-    }
+    val undo = ui.offer != null
     val clockwise = projection.driverOnRight
     val backApp = ui.backApp?.content.takeIf { car }
-    return remember(time, session, turn, message, link, talk, doc, sheet, undo, ui.offer, going, frame.talkEnabled, talking, backApp, ui.returnSet, car, clockwise) {
+    return remember(time, session, hasChoices, turn, message, link, talk, doc, sheet, undo, ui.offer, going, frame.talkEnabled, talking, backApp, ui.returnSet, car, clockwise) {
         EdgeState(
             time = time,
             message = message,
@@ -121,7 +116,7 @@ internal fun edgeState(container: AppContainer, ui: HomeUiState, frame: Workspac
             },
             // A call has the sound, so it has the place of what plays.
             playing = going?.let { EdgeState.Playing(it.packageName, it.who ?: resources.getString(R.string.edge_call), null, on = true, call = true) } ?: session?.let {
-                EdgeState.Playing(it.packageName, it.title ?: it.appLabel, it.artwork?.image, it.playback == Playback.PLAYING, visible = doc.shows(it.packageName))
+                EdgeState.Playing(it.packageName, it.title ?: it.appLabel, it.artwork?.image, it.playback == Playback.PLAYING, visible = doc.shows(it.packageName), session = it, hasChoices = hasChoices)
             },
             last = doc.lastSet?.layout?.takeUnless { it.isBare }?.panes?.map { it.content }.orEmpty(),
             back = car,
@@ -139,13 +134,25 @@ internal fun edgeState(container: AppContainer, ui: HomeUiState, frame: Workspac
 /** The apps of the set view: all of them by name, with where the open ones are. [playing] is the app whose music goes on. */
 @Composable
 private fun deskApps(container: AppContainer, doc: ScreenDocument, playing: String?, frame: WorkspaceFrame): DeskApps {
-    LaunchedEffect(container) { withContext(Dispatchers.IO) { runCatching { container.apps.list() } } }
+    var attempt by remember(container) { mutableIntStateOf(0) }
+    var failed by remember(container, attempt) { mutableStateOf(false) }
     val installed by container.apps.apps.collectAsState()
+    LaunchedEffect(container, attempt) {
+        try {
+            withContext(Dispatchers.IO) {
+                if (attempt == 0) container.apps.list() else container.apps.retry()
+            }
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
+        } catch (_: RuntimeException) {
+            failed = true
+        }
+    }
     val profiles by frame.prefs.profiles.collectAsState()
     val sleeping by container.sleepingApps.collectAsState()
     val guiding by routeAhead.running.collectAsState()
     val resources = LocalResources.current
-    return remember(installed, profiles, sleeping, doc, playing, guiding, resources) {
+    return remember(installed, profiles, sleeping, doc, playing, guiding, resources, failed, attempt) {
         val open = doc.openPanes.associate { it.content.key to it.id }
         fun titleOf(content: PaneContent) = container.contentName(content, resources)
 
@@ -156,7 +163,8 @@ private fun deskApps(container: AppContainer, doc: ScreenDocument, playing: Stri
             if (!doc.shows(pkg) && pkg in sleeping) return resources.getString(R.string.where_sleeping)
             if (doc.shows(pkg)) return resources.getString(R.string.where_on_screen)
             if (id in doc.layout.ids) return resources.getString(R.string.where_behind_fullscreen)
-            val home = doc.sets.others.firstOrNull { set -> set.members.any { it.id == id } } ?: return resources.getString(R.string.where_resting)
+            val home = doc.lastSet?.takeIf { set -> set.members.any { it.id == id } }
+                ?: doc.sets.others.firstOrNull { set -> set.members.any { it.id == id } } ?: return resources.getString(R.string.where_resting)
             val with = home.layout.panes.filter { it.id != id }
             return when (with.size) {
                 0 -> resources.getString(R.string.where_alone)
@@ -164,15 +172,20 @@ private fun deskApps(container: AppContainer, doc: ScreenDocument, playing: Stri
                 else -> resources.getQuantityString(R.plurals.where_with_more, with.size, with.size)
             }
         }
+        fun addHere(pkg: String): Boolean {
+            val id = open[pkg] ?: return false
+            return !doc.layout.isBare && id !in doc.layout.ids && doc.sets.others.any { set -> set.members.any { it.id == id } }
+        }
         val listed = installed.orEmpty().map { it to PaneContent.App(it.packageName, it.label) }
-            .map { (app, content) -> DeskApp(content, app.label, app.packageName in open, where(app.packageName)) }
+            .map { (app, content) -> DeskApp(content, app.label, app.packageName in open, where(app.packageName), canAddHere = addHere(app.packageName)) }
         val known = listed.associateBy { it.key }
         // What isn't installed any more.
         val others = doc.openPanes.filter { it.content.key !in known && it.content != PaneContent.Empty }
-            .map { DeskApp(it.content, titleOf(it.content), true, where(it.content.key)) }
+            .map { DeskApp(it.content, titleOf(it.content), true, where(it.content.key), canAddHere = addHere(it.content.key)) }
         val all = (known.values + others).sortedBy { it.label.lowercase() }
         val pins = profiles.keys.filter { profiles[it]?.pin != null }.sortedBy { profiles[it]?.pin }
-        DeskApps(all, pins)
+        val retry = if (installed.isNullOrEmpty() && (failed || installed != null)) ({ attempt++; Unit }) else null
+        DeskApps(all, pins, loading = installed == null && !failed, retry = retry)
     }
 }
 
@@ -216,9 +229,9 @@ internal fun DeskHost(
     val edge = edgeState(container, ui, frame, talking)
     // The assistant, a key or an old shortcut may ask for the apps. They are the set view.
     val workspace = frame.workspace
-    LifecycleStartEffect(workspace) {
+    LifecycleResumeEffect(workspace) {
         workspace.dashboardShown.value = true
-        onStopOrDispose { workspace.dashboardShown.value = false }
+        onPauseOrDispose { workspace.dashboardShown.value = false }
     }
     val sleepingApps by container.sleepingApps.collectAsState()
     val full = stringResource(R.string.sets_full)
@@ -230,7 +243,8 @@ internal fun DeskHost(
     }
     DeskSurface(
         state, profile, container.environment, send, modifier, edge = edge, apps = deskApps(container, state.document, edge.playing?.takeIf { it.on && !it.call }?.packageName, frame),
-        car = car, pauseWhenHidden = sleepingApps, memory = container.controller.deskMemory(if (car) AppDisplay.CAR else AppDisplay.PHONE), ask = workspace.ask, onFar = { workspace.far = it }, covered = talking || edge.open || workspace.center || workspace.bannerDetail,
+        car = car, pauseWhenHidden = sleepingApps, memory = container.controller.deskMemory(if (car) AppDisplay.CAR else AppDisplay.PHONE), ask = workspace.ask, onFar = { workspace.far = it }, covered = talking || edge.open || workspace.center || workspace.bannerDetail || workspace.roadVisible,
+        rejection = ui.notice?.takeIf { it.kind in REJECTIONS }?.id,
         systemControls = {
             if (car) ExitButton(container)
             else Row {
@@ -240,7 +254,7 @@ internal fun DeskHost(
         },
         onReveal = workspace::reset,
         onFull = { container.controller.tell(full, car) },
-        onUndo = { ui.offer?.let { send(EditIntent.TakeBack(it)) } },
+        undo = ui.offer,
         way = homeWay(container, car),
         onPage = { place ->
             when (place) {
@@ -257,7 +271,7 @@ internal fun DeskHost(
             when (place) {
                 EdgePlace.NOW -> frame.alerts()
                 EdgePlace.PLAY -> edge.playing?.let {
-                    container.mediaTransport(it.packageName, if (it.on) Transport.PAUSE else Transport.PLAY)
+                    it.session?.let { session -> container.mediaTransport(session, if (it.on) Transport.PAUSE else Transport.PLAY, car) }
                 }
 
                 EdgePlace.LAST -> send(ShellIntent.Back)

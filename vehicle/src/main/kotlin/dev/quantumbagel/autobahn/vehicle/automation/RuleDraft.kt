@@ -27,6 +27,21 @@ data class RuleDraft(
             else -> null
         }
 
+    /** Days live on a time trigger, or on its time condition. Keep them when switching either way. */
+    fun triggered(next: Trigger): RuleDraft {
+        val time = trigger as? Trigger.TimeOfDay
+        val span = conditions.filterIsInstance<Condition.Between>().singleOrNull()
+        return when {
+            next is Trigger.TimeOfDay && time == null -> copy(
+                trigger = next.copy(days = span?.days ?: next.days),
+                conditions = conditions.filterNot { it is Condition.Between },
+            )
+            next !is Trigger.TimeOfDay && time != null && time.days.isNotEmpty() ->
+                copy(trigger = next, conditions = conditions + Condition.Between(days = time.days))
+            else -> copy(trigger = next)
+        }
+    }
+
     /** The rule as it stands, or null while something is [missing]. [name] is used when none was typed. */
     fun rule(id: String, name: String = this.name): AutomationRule? {
         val trigger = trigger ?: return null

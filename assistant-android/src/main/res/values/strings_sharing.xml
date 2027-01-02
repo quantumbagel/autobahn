@@ -4,8 +4,8 @@
 <resources>
     <string name="assistant_sharing_goes">May go to %1$s</string>
     <string name="assistant_sharing_goes_later">your AI provider</string>
-    <string name="assistant_sharing_off">Only what a request needs goes there. Turn one off, and your phone tells you the answer itself. Your AI provider learns only that it did, and whether it worked. This starts a new conversation, and doesn’t take back what was sent before.</string>
-    <string name="assistant_sharing_always">Your own words always go there, also when they name a person or a place. Messages and app screens go as they are, also with login codes, passwords as Android shows them (mostly as dots), or payments.</string>
+    <string name="assistant_sharing_off">These switches don’t grant Android permissions. Turn one off to have your phone give you those results directly. That starts a new conversation and can’t take back anything already sent.</string>
+    <string name="assistant_sharing_always">Your own words can still include private details. Messages and app screens you allow your provider to see can include login codes and payment details. You choose screen sharing separately for each app.</string>
 
     <!-- One switch per kind under this heading. The line under it says what goes out. -->
     <string name="assistant_sharing_messages">Messages</string>

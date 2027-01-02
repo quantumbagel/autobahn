@@ -87,7 +87,6 @@ import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.json.JsonPrimitive
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
-import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -143,6 +142,7 @@ class ProductTest {
         assertEquals("nothing is there yet", RanState.WAITS to null, line()?.let { it.state to it.press })
         app.musicIs(HostState.Failed("gone"))
         assertEquals(RanState.FAILED to RanPress.AGAIN, line()?.let { it.state to it.press })
+        assertEquals(RunStatus.FAILED, app.talk.host.engine.explain(rule.id)!!.lastRun!!.status)
         val failed = app.musicOnCar
         app.talk.host.onRanPress(line()!!.id, RanPress.AGAIN)
         app.after(200)
@@ -150,6 +150,7 @@ class ProductTest {
         assertEquals(RanState.WAITS to null, line()?.let { it.state to it.press })
         app.musicIs(HostState.FrameSeen(3), HostState.AppConfirmed(3, "$MUSIC/.Main"), HostState.Interactive(3, "$MUSIC/.Main"))
         assertEquals(RanState.DONE to RanPress.UNDO, line()?.let { it.state to it.pressAt(app.home.onCar.document!!.revision) })
+        assertEquals(RunStatus.EXECUTED, app.talk.host.engine.explain(rule.id)!!.lastRun!!.status)
         app.talk.host.onRanPress(line()!!.id, RanPress.UNDO)
         app.after(200)
         assertNull(line())
@@ -230,7 +231,7 @@ class ProductTest {
     }
 
     @Test
-    fun aQuestionLeftOpenOnThePhoneIsAnsweredInTheCarAndStillAboutThePhone() = runTest {
+    fun aPhoneQuestionCannotBeReadOrAnsweredInTheCar() = runTest {
         val app = App(this, temp.root.toPath())
         val host = app.talk.askingEverything().host
         app.plugIn()
@@ -250,12 +251,13 @@ class ProductTest {
         assertFalse("nothing listens for it", app.talk.capturing)
         app.home.sendOnCar(SurfaceIntent.RailTapped(RailItem.Talk))
         app.after(40_000)
-        assertEquals("the same question, and the time to read it", question, app.talk.runtime.talk.value.confirmation)
+        assertNull("the phone's question is private", app.talk.runtime.talk.value.confirmation)
+        assertTrue("the phone's conversation stays off the car", app.talk.runtime.talk.value.entries.isEmpty())
+        assertFalse(host.questionWaits.value)
         assertEquals("nothing happened yet", phone, app.home.state.document!!.layout)
         host.onTalkIntent(TalkIntent.Answer(question.id, approved = true))
-        assertEquals("it goes on", RailTalk.BUSY, onEdge(app.talk.runtime.talk.value.copy(confirmation = null)))
         app.after(300)
-        assertNotEquals("the phone starts over", phone, app.home.state.document!!.layout)
+        assertEquals("a late Yes cannot change the phone", phone, app.home.state.document!!.layout)
         assertEquals("the car keeps its windows", car, app.home.onCar.document!!.layout)
 
         // The next request is the car's again.

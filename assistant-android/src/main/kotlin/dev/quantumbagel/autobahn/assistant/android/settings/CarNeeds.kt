@@ -36,8 +36,9 @@ interface AndroidSwitch {
     /** Has Android list Autobahn on that page. It takes Android a moment, so this comes well before [open]. */
     fun offer() {}
 
-    /** Turns on what Autobahn itself has to have on for the feature, and opens Android's page with the switch unless that is on there already. */
-    fun open()
+    /** Opens Android's switch. Return instructions if the phone has no page for it. */
+    @StringRes
+    fun open(): Int?
 
     /** What to do on the page that [open] opens, where that isn't turning Autobahn on there. */
     @get:StringRes
@@ -68,8 +69,21 @@ enum class NeedStep {
     STUCK,
 }
 
-/** [need] as it stands. [missing]: the permissions Android would be asked for. */
-data class NeedRow(val need: CarNeed, val step: NeedStep, val missing: List<String> = emptyList())
+/** What is still missing can differ from what Android needs in a single request. */
+data class NeedRow(
+    val need: CarNeed,
+    val step: NeedStep,
+    val missing: List<String> = emptyList(),
+    @param:StringRes val openFailure: Int? = null,
+) {
+    // Android 12+ requires both permissions even when upgrading an existing approximate grant.
+    val upgradingLocation: Boolean
+        get() = Manifest.permission.ACCESS_FINE_LOCATION in missing &&
+                Manifest.permission.ACCESS_COARSE_LOCATION in need.permissions &&
+                Manifest.permission.ACCESS_COARSE_LOCATION !in missing
+
+    val request: List<String> get() = if (upgradingLocation) need.permissions else missing
+}
 
 /** What still waits for the person: a row each on Setup. */
 val AssistantSettingsUiState.needsWaiting: List<NeedRow> get() = needs.filter { it.step != NeedStep.READY }
@@ -81,6 +95,7 @@ internal class CarNeeds(private val needs: List<CarNeed>, private val assistantO
     }
 
     private var opened: String? = null
+    private val failures = mutableMapOf<String, Int>()
 
     /** Whose switch the person has been to, and came back without. */
     private val tried = HashSet<String>()
@@ -89,12 +104,21 @@ internal class CarNeeds(private val needs: List<CarNeed>, private val assistantO
 
     fun rows(): List<NeedRow> = needs.filter { it.used(assistantOn()) }.map { need ->
         val missing = need.permissions.filterNot(permitted)
+        // A grant in App info clears an earlier silent refusal, even if the person later downgrades it.
+        refused.removeAll { it in need.permissions && it !in missing }
         val switch = need.switch
         when {
             missing.any { it in refused } -> NeedRow(need, NeedStep.REFUSED, missing)
             missing.isNotEmpty() -> NeedRow(need, NeedStep.ASK, missing)
             switch?.stuck == true -> NeedRow(need, NeedStep.STUCK)
-            switch == null || switch.on() -> NeedRow(need, NeedStep.READY)
+            switch == null || switch.on() -> {
+                // A later revocation is a fresh choice, not a failed trip to a restricted switch.
+                if (opened == need.id) opened = null
+                tried.remove(need.id)
+                failures.remove(need.id)
+                NeedRow(need, NeedStep.READY)
+            }
+            need.id in failures -> NeedRow(need, NeedStep.SWITCH, openFailure = failures[need.id])
             need.id in tried && switch.restricted -> NeedRow(need, NeedStep.RESTRICTED)
             else -> NeedRow(need, NeedStep.SWITCH)
         }
@@ -122,8 +146,11 @@ internal class CarNeeds(private val needs: List<CarNeed>, private val assistantO
         val row = rows().firstOrNull { it.need.id == id } ?: return
         when (row.step) {
             NeedStep.SWITCH -> {
-                opened = id
-                row.need.switch?.open()
+                val failure = row.need.switch?.open()
+                if (failure == null) {
+                    failures.remove(id)
+                    opened = id
+                } else failures[id] = failure
             }
 
             NeedStep.RESTRICTED -> {
@@ -143,13 +170,16 @@ internal class CarNeeds(private val needs: List<CarNeed>, private val assistantO
 internal fun ownNeeds(access: SpecialAccessControls, screens: SystemScreens, repliesByVoice: () -> Boolean): List<CarNeed> {
     val music = object : AndroidSwitch {
         override fun on() = access.mediaAccess()
-        override fun open() = screens.notificationAccess()
+        override fun open() = if (screens.notificationAccess()) null else R.string.assistant_music_access_unavailable
         override val restricted get() = access.restrictedSettingsLikely()
     }
     val apps = object : AndroidSwitch {
         override fun on() = access.assistedControl() != ServiceState.OFF
         override fun offer() = screens.offerAccessibility()
-        override fun open() = screens.accessibility()
+        override fun open(): Int? {
+            screens.accessibility()
+            return null
+        }
         override val restricted get() = access.restrictedSettingsLikely()
         override val stuck get() = access.assistedControl() == ServiceState.STUCK
     }

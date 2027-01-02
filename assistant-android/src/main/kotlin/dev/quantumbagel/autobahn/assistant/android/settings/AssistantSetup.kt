@@ -6,6 +6,7 @@ import android.content.Context
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -13,6 +14,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalUriHandler
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardType
 import dev.quantumbagel.autobahn.assistant.android.R
@@ -24,6 +26,7 @@ import dev.quantumbagel.autobahn.assistant.android.ui.BigButton
 import dev.quantumbagel.autobahn.assistant.android.ui.Field
 import dev.quantumbagel.autobahn.assistant.android.ui.Stop
 import dev.quantumbagel.autobahn.assistant.android.ui.StopState
+import dev.quantumbagel.autobahn.assistant.gate.Grant
 
 /**
  * Everything the assistant needs, on one screen, in three steps for somebody who never heard of a key: the service, which nobody chooses but
@@ -150,7 +153,18 @@ internal fun AssistantSetup(state: AssistantSettingsUiState, onIntent: (Settings
     // Only a server of their own needs it before it can work.
     if (chosen == TaskPreset.CUSTOM) Advanced()
 
-    Note(stringResource(R.string.assistant_ui_test_sends, stringResource(if (chosen == TaskPreset.CUSTOM) R.string.assistant_task_custom_named else chosen.label())))
+    val provider = providerName(address) ?: stringResource(R.string.assistant_task_custom_named)
+    Note(stringResource(R.string.assistant_setup_sharing))
+    val allowed = state.privateData.count { it !in state.settings.onPhone }
+    Disclosure(
+        stringResource(R.string.assistant_setup_choose_data),
+        stringResource(R.string.assistant_setup_data_count, allowed, state.privateData.size),
+    ) { SharingChoices(state, onIntent) }
+    val screens = state.settings.grants.values.count { Grant.SHARE_SCREEN in it }
+    if (screens > 0) Note(pluralStringResource(R.plurals.assistant_setup_screens, screens, screens, provider))
+    Note(stringResource(R.string.assistant_setup_speech))
+    Note(stringResource(R.string.assistant_ui_test_sends, provider))
+    if (state.settings.enabled) Note(stringResource(R.string.assistant_setup_pause))
     val missing = when {
         address.isBlank() -> R.string.assistant_endpoint_blank
         model.isBlank() -> R.string.assistant_setup_model_missing
@@ -168,11 +182,16 @@ internal fun AssistantSetup(state: AssistantSettingsUiState, onIntent: (Settings
         enabled = !state.testing && missing == null,
     )
     if (missing != null && !state.testing) Note(stringResource(missing))
+    // A replacement can have exactly the same masked tail as the previous key.
+    LaunchedEffect(state.testing, state.testResult) {
+        if (state.testing || state.testResult != null) key = ""
+    }
+    val savedChoice = state.taskConfigured && !moved && model.trim() == saved.model && key.isBlank()
     Announced {
         // An address hidden under Advanced must not hide what is wrong with it.
         if (!advanced && error != null) Note(error, warning = true)
         // The last failure is still true on the next visit, but only for what is saved.
-        val result = state.testResult ?: state.lastTestFailure.takeUnless { state.testing || moved }
+        val result = (state.testResult ?: state.lastTestFailure).takeIf { savedChoice }
         when {
             state.testing -> Note(stringResource(R.string.assistant_testing))
             result == ConnectionTestResult.Ok ->
@@ -184,6 +203,13 @@ internal fun AssistantSetup(state: AssistantSettingsUiState, onIntent: (Settings
                 if (!state.settings.enabled) Note(stringResource(R.string.assistant_setup_saved_not_on))
             }
         }
+    }
+    if (savedChoice && !state.testing && !state.settings.enabled && !state.isSetUp) {
+        Note(stringResource(R.string.assistant_ui_turn_on_untested, provider, saved.model), warning = true)
+        BigButton(
+            stringResource(R.string.assistant_setup_without_test),
+            { onIntent(SettingsIntent.SetEnabled(true)) }, Modifier.fillMaxWidth(),
+        )
     }
     if (chosen != TaskPreset.CUSTOM) Advanced()
 }

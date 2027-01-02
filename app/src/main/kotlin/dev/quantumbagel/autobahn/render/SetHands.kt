@@ -12,6 +12,7 @@ import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.PointerId
 import androidx.compose.ui.input.pointer.PointerInputChange
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalViewConfiguration
 import dev.quantumbagel.autobahn.core.arrange.Arranger
 import dev.quantumbagel.autobahn.core.geometry.RectDp
 import kotlin.math.abs
@@ -42,7 +43,13 @@ internal class Hands(
     val glides: Glides,
     val tick: () -> Unit,
     val remove: (Int) -> Unit,
+    undo: Boolean = false,
 ) {
+    private val undoAt = if (undo) undoBounds(places, plan.rail.upright) else null
+
+    /** Undo can sit inside the content on short edges. A press there belongs only to its button. */
+    fun onUndo(x: Double, y: Double): Boolean = undoAt?.let { x >= it.x && x < it.right && y >= it.y && y < it.bottom } == true
+
     fun mostRows(): Double {
         if (!strip.listing) return run.tall
         val (apps, columns) = rows
@@ -64,8 +71,9 @@ internal class Hands(
             if (x < v.x || x > v.right) return null
             val wide = v.width / columns
             val column = ((x - v.x) / wide).toInt().coerceIn(0, columns - 1)
-            if (x - v.x - column * wide > wide - AppRun.CLOSE) return null
-            return apps.getOrNull(((y - v.y + strip.rows.value) / run.listed).toInt() * columns + column)
+            val app = apps.getOrNull(((y - v.y + strip.rows.value) / run.listed).toInt() * columns + column) ?: return null
+            if (x - v.x - column * wide >= wide - run.openActions(app)) return null
+            return app
         }
         if (x > run.until(strip.run.value, plan)) return null
         val at = x - v.x + run.by(strip.run.value, plan)
@@ -115,7 +123,8 @@ private enum class Hold { SETS, PULL, RUN, ROWS, ROLL, ZOOM, SET, APP, STOPPED, 
 @Composable
 internal fun Modifier.setHands(hands: Hands): Modifier {
     val now by rememberUpdatedState(hands)
-    return pointerInput(Unit) {
+    val holdMillis = LocalViewConfiguration.current.longPressTimeoutMillis
+    return pointerInput(holdMillis) {
         awaitEachGesture {
             val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
             val hands = now
@@ -123,7 +132,9 @@ internal fun Modifier.setHands(hands: Hands): Modifier {
             val plan = hands.plan
             val x0 = (down.position.x / density).toDouble()
             val y0 = (down.position.y / density).toDouble()
+            if (hands.onUndo(x0, y0)) return@awaitEachGesture
             val onEdge = x0 >= hands.edge.x && x0 < hands.edge.right && y0 >= hands.edge.y && y0 < hands.edge.bottom
+            val axis = if (onEdge) plan.rail else plan
             val far = strip.zoom.value > 0.02
             if (!far && !onEdge) return@awaitEachGesture
             val edgePlace = if (onEdge) hands.pullAt(x0, y0) else null
@@ -136,10 +147,11 @@ internal fun Modifier.setHands(hands: Hands): Modifier {
             }
             if (hold != null) down.consume()
             val inRows = y0 >= hands.run.view.y - hands.run.head && y0 < hands.run.view.bottom
-            val app = if (strip.open && !onEdge && !strip.picking) hands.appAt(x0, y0) else null
-            val icon = if (strip.open && !onEdge && app == null && !strip.picking) hands.iconAt(x0, y0) else null
+            val picker = strip.acceptsPickerInput && !onEdge && !strip.picking
+            val app = if (picker) hands.appAt(x0, y0) else null
+            val icon = if (picker && app == null) hands.iconAt(x0, y0) else null
             val set = when {
-                !strip.open || strip.bare || strip.picking || onEdge || app != null -> null
+                !picker || strip.bare || app != null -> null
                 icon != null -> icon.first.takeIf(hands::loneIcon)
                 else -> hands.setAt(x0, y0)
             }
@@ -151,10 +163,16 @@ internal fun Modifier.setHands(hands: Hands): Modifier {
             var y = y0
             var carry: Carry? = null
             var pull: Pull? = null
-            val patience = if (app != null || icon != null) HOLD_APP_MS else HOLD_SET_MS
+            val patience = when {
+                // Android's medium and long touch-and-hold settings take precedence over quick pickup.
+                holdMillis > 500L -> holdMillis
+                app != null || icon != null -> HOLD_APP_MS
+                else -> HOLD_SET_MS
+            }
             var latest = down.uptimeMillis
             var done = false
             fun lift(key: Int) {
+                if (key !in strip.order) return
                 from = strip.slot(key, plan)
                 strip.lifted = Lifted(hands.glides, key, strip.order).also { it.up.to(1.0) }
             }
@@ -162,7 +180,7 @@ internal fun Modifier.setHands(hands: Hands): Modifier {
                 while (true) {
                     val change = if (lifts) withTimeoutOrNull((patience - (latest - down.uptimeMillis)).coerceAtLeast(1)) { next(down.id) } else next(down.id)
                     if (change == null) {
-                        if (!lifts) break
+                        if (!lifts || !strip.acceptsPickerInput) break
                         // It has been held still long enough.
                         lifts = false
                         if (app != null) {
@@ -188,18 +206,18 @@ internal fun Modifier.setHands(hands: Hands): Modifier {
                     val dy = y - y0
                     if (hold == null && hypot(dx, dy) > if (onEdge) EDGE_SLOP else SLOP) {
                         lifts = false
-                        val across = abs(plan.inward(dx, dy)) >= abs(plan.along(dx, dy))
+                        val across = abs(axis.inward(dx, dy)) >= abs(axis.along(dx, dy))
                         hold = when {
                             // A direct drag into Apps removes a set. Holding first still allows reordering along the strip.
-                            set != null && across && plan.inward(dx, dy) > 0 -> Hold.SET
-                            edgePlace != null && across -> if (plan.inward(dx, dy) < 0) null else {
+                            set != null && strip.acceptsPickerInput && across && axis.inward(dx, dy) > 0 -> Hold.SET
+                            edgePlace != null && across -> if (axis.inward(dx, dy) < 0) null else {
                                 pull = hands.pull(edgePlace)
                                 if (pull != null) Hold.PULL else if (hands.out(edgePlace)) Hold.PAGE else null
                             }
 
                             onEdge && !far -> if (!across && strip.order.size > 1) Hold.SETS else null
                             !onEdge && abs(dx) > abs(dy) && (plan.upright || inRows) -> if (strip.listing || hands.run.grid) null else Hold.RUN
-                            !onEdge && inRows && x0 >= hands.run.view.x && !across -> if (strip.listing) Hold.ROWS else null
+                            !onEdge && inRows && x0 in hands.run.view.x..hands.run.view.right && !across -> if (strip.listing) Hold.ROWS else null
                             // Apps that all fit have nothing to scroll, and a pull there closes the view as beside them.
                             !onEdge && inRows && !plan.upright && (strip.listing || hands.run.tall > 0 && y0 >= hands.run.view.y) -> Hold.ROWS
                             !across -> Hold.ROLL
@@ -226,8 +244,8 @@ internal fun Modifier.setHands(hands: Hands): Modifier {
                             else -> return@awaitEachGesture
                         }
                     }
-                    val by = plan.inward(x - startX, y - startY)
-                    val along = plan.along(x - startX, y - startY)
+                    val by = axis.inward(x - startX, y - startY)
+                    val along = axis.along(x - startX, y - startY)
                     when (hold) {
                         Hold.SETS -> strip.drag(from, along, plan)
                         Hold.PULL -> pull?.drag(by)
@@ -255,8 +273,8 @@ internal fun Modifier.setHands(hands: Hands): Modifier {
                 val (vx, vy) = if (done) pace.at(currentEvent.changes.firstOrNull { it.id == down.id }?.uptimeMillis ?: 0L) else 0.0 to 0.0
                 val px = vx / density
                 val py = vy / density
-                val inward = plan.inward(px, py)
-                val along = plan.along(px, py)
+                val inward = axis.inward(px, py)
+                val along = axis.along(px, py)
                 when (hold) {
                     Hold.SETS -> {
                         val to = if (done) strip.drop(from, along, plan) else strip.current
@@ -281,7 +299,7 @@ internal fun Modifier.setHands(hands: Hands): Modifier {
                         else strip.zoom.to(1.0, speed, Glide.arrival(strip.zoom.value, 1.0, speed))
                     }
 
-                    Hold.SET -> strip.lifted?.let { dropSet(hands, it, along, cancelled = !done) }
+                    Hold.SET -> strip.lifted?.let { dropSet(hands, it, along, cancelled = !done || !strip.open) }
                     Hold.APP -> carry?.let { hands.drop(it, !done) }
                     // Stopped while it came back from past its end, it still has to come back.
                     Hold.STOPPED -> {

@@ -54,6 +54,8 @@ import dev.quantumbagel.autobahn.app.AppContainer
 import dev.quantumbagel.autobahn.display.DisplayPreferences
 import dev.quantumbagel.autobahn.drive.signalLabel
 import dev.quantumbagel.autobahn.home.LaunchableApp
+import dev.quantumbagel.autobahn.places.Place
+import dev.quantumbagel.autobahn.talk.AutomationActions
 import dev.quantumbagel.autobahn.talk.AutomationIntent
 import dev.quantumbagel.autobahn.talk.EditorUi
 import dev.quantumbagel.autobahn.talk.PartHint
@@ -64,7 +66,9 @@ import dev.quantumbagel.autobahn.ui.Body
 import dev.quantumbagel.autobahn.ui.Field
 import dev.quantumbagel.autobahn.ui.IconAction
 import dev.quantumbagel.autobahn.ui.PrimaryButton
+import dev.quantumbagel.autobahn.ui.Question
 import dev.quantumbagel.autobahn.ui.Route
+import dev.quantumbagel.autobahn.ui.SecondaryButton
 import dev.quantumbagel.autobahn.ui.Stop
 import dev.quantumbagel.autobahn.ui.StopState
 import dev.quantumbagel.autobahn.ui.controlTone
@@ -72,6 +76,7 @@ import dev.quantumbagel.autobahn.vehicle.automation.ActionSpec
 import dev.quantumbagel.autobahn.vehicle.automation.Condition
 import dev.quantumbagel.autobahn.vehicle.automation.RuleDraft
 import dev.quantumbagel.autobahn.vehicle.automation.RulePreview
+import dev.quantumbagel.autobahn.vehicle.automation.RulePreviewer
 import dev.quantumbagel.autobahn.vehicle.automation.RuleValidator
 import dev.quantumbagel.autobahn.vehicle.automation.RuleWords
 import dev.quantumbagel.autobahn.vehicle.automation.Trigger
@@ -90,14 +95,14 @@ internal class EditorOptions(
     /** Null until they were read, as [places] is. */
     val apps: List<LaunchableApp>?,
     /** The places kept in Autobahn. */
-    val places: List<String>? = emptyList(),
+    val places: List<Place>? = emptyList(),
     val music: MusicAccess? = null,
 ) {
     val words = RuleWords(signals)
 }
 
 /**
- * One automation as When, Only if and Do, and one Save, which also turns it on. What a part still needs stands at that part.
+ * One automation as When, Only if and Do, and one Save. Paused rules stay paused. What a part still needs stands at that part.
  * The draft lives in the host: leaving the page keeps it for the list, which offers to go on with it or to throw it away.
  */
 @Composable
@@ -126,12 +131,13 @@ fun AutomationEditorPage(container: AppContainer, onDone: () -> Unit) {
         container.places.load()
         withContext(Dispatchers.IO) { container.apps.list() }
     }
+    LaunchedEffect(places) { if (places != null) host.refreshAutomations() }
     val hour24 = DateFormat.is24HourFormat(context)
     val music = musicAccess(container)
     val options = remember(choice, locale, apps, places, hour24, music) {
         EditorOptions(
             container.signalRegistry, choice.units(locale).copy(hour24 = hour24), apps,
-            places?.places?.map { it.label }, music,
+            places?.places, music,
         )
     }
     val here = ui.about == editor.draft.ruleId
@@ -139,7 +145,16 @@ fun AutomationEditorPage(container: AppContainer, onDone: () -> Unit) {
         editor, options,
         onChange = { host.onAutomationIntent(AutomationIntent.ChangeDraft(it)) },
         onSave = { host.onAutomationIntent(AutomationIntent.SaveDraft(it)) },
-    ) { ChangeResult(ui.message.takeIf { here }, ui.saveProblem.takeIf { here }, host::onAutomationIntent) }
+    ) {
+        ChangeResult(ui.message.takeIf { here && it != editor.conflict }, ui.saveProblem.takeIf { here }, host::onAutomationIntent)
+        editor.conflict?.let {
+            Notice(it)
+            SecondaryButton(stringResource(R.string.automation_discard), onClick = {
+                host.onAutomationIntent(AutomationIntent.DiscardDraft)
+                onDone()
+            })
+        }
+    }
 }
 
 @Composable
@@ -183,10 +198,26 @@ internal fun EditorContent(
 
     result()
     val lacks = lacks(editor)
+    val save = stringResource(if (editor.original?.paused == true) R.string.automation_save_paused else R.string.automation_save)
+    val preview = editor.preview
+    var reviewing by remember(draft) { mutableStateOf(false) }
     PrimaryButton(
-        stringResource(R.string.automation_save), { editor.preview?.let { onSave(it.fingerprint) } },
+        save, { if (editor.removed.isNotEmpty()) reviewing = true else preview?.let { onSave(it.fingerprint) } },
         Modifier.fillMaxWidth().semantics { if (lacks != null) stateDescription = lacks }, enabled = editor.ready,
     )
+    if (reviewing && editor.ready && preview != null) Question(
+        stringResource(R.string.automation_review), save, stringResource(R.string.automation_keep_editing),
+        onConfirm = {
+            reviewing = false
+            onSave(preview.fingerprint)
+        },
+        onDismiss = { reviewing = false },
+    ) {
+        Body(stringResource(R.string.automation_removed))
+        editor.removed.forEach { Body(it, muted = true) }
+        Body(stringResource(R.string.automation_instead))
+        PreviewLines(preview)
+    }
 }
 
 /** Why it can't be saved yet, for somebody who doesn't see the part where it stands. */
@@ -244,6 +275,7 @@ private fun WhenPart(editor: EditorUi, options: EditorOptions, onChange: (RuleDr
 /** The time of day on the person's own clock, and the days; none chosen means every day. */
 @Composable
 private fun TimePart(t: Trigger.TimeOfDay, options: EditorOptions, opened: Any, onChange: (Trigger.TimeOfDay) -> Unit) {
+    Note(RulePreviewer.AWAY)
     ClockField(t.minuteOfDay, options, opened) { onChange(t.copy(minuteOfDay = it)) }
     DaysPart(t.days, options) { onChange(t.copy(days = it)) }
 }
@@ -430,16 +462,16 @@ private fun ActionPart(action: ActionSpec, options: EditorOptions, hints: List<P
         ActionChoice.OPEN_APP -> AppAction(title, action.parameters, options.apps, onRemove) { with("package" to it.packageName, "label" to it.label) }
 
         ActionChoice.NAVIGATE -> {
-            val place = action.parameters["place"]
             val places = options.places
+            val place = places?.firstOrNull { it.automationId == action.parameters[AutomationActions.PLACE_ID] }
             SettingsGroup {
                 Chooser(
-                    title, places.orEmpty().map { Choice(it, selected = it == place) }, choice.icon,
-                    startOpen = place == null, detail = place ?: stringResource(
+                    title, places.orEmpty().map { Choice(it.label, selected = it == place) }, choice.icon,
+                    startOpen = place == null, detail = place?.label ?: action.parameters["place"] ?: stringResource(
                         if (places == null) R.string.automation_loading else if (places.isEmpty()) R.string.automation_no_places else R.string.automation_choose_place,
                     ),
                     end = { RemoveButton(title, onRemove) },
-                ) { i -> places?.getOrNull(i)?.let { with("place" to it) } }
+                ) { i -> places?.getOrNull(i)?.let { with("place" to it.label, AutomationActions.PLACE_ID to it.automationId) } }
             }
         }
 

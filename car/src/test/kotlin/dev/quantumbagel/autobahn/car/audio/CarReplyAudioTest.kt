@@ -21,6 +21,7 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.async
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.TestScope
@@ -92,11 +93,16 @@ class CarReplyAudioTest(private val unit: SimulatedUnit) {
 
     /** What the phone's apps play: one level, and a block a millisecond instead of every twenty. */
     private class Apps : PhoneSound {
+        override val access = MutableStateFlow<Int?>(null)
+        override val allowedGeneration get() = access.value
+        val closed = AtomicInteger()
+
         @Volatile
         var level: Byte = 0
         val blocks = AtomicInteger()
 
         override fun open(format: AudioConfig) = object : InputStream() {
+            override fun close() { closed.incrementAndGet() }
             override fun read() = error("in blocks")
             override fun read(into: ByteArray, off: Int, len: Int): Int {
                 Thread.sleep(1)
@@ -140,7 +146,11 @@ class CarReplyAudioTest(private val unit: SimulatedUnit) {
                     while (!happened()) delay(5)
                 }
 
+                apps.access.value = session.generation - 1
                 sound.start()
+                until { apps.access.subscriptionCount.value > 0 }
+                assertEquals("the previous car's permission doesn't open capture", 0, apps.blocks.get())
+                apps.access.value = session.generation
                 until { apps.blocks.get() > 60 }
                 assertFalse("silence doesn't take the speakers", car.record().audioStarted)
 
@@ -158,6 +168,11 @@ class CarReplyAudioTest(private val unit: SimulatedUnit) {
                 until { !car.record().audioStarted }
                 apps.level = 1
                 until { car.record().audioStarted }
+                apps.access.value = null
+                until { apps.closed.get() > 0 && !car.record().audioStarted }
+                val stopped = car.record().audioMessages
+                apps.access.value = session.generation
+                until { car.record().audioStarted && car.record().audioMessages > stopped }
                 sound.close()
                 until { !car.record().audioStarted }
             }

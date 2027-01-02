@@ -5,9 +5,13 @@ import android.content.Context
 import android.media.AudioManager
 import android.util.Log
 import android.view.KeyEvent
+import dev.quantumbagel.autobahn.assistant.android.ports.PlaybackRequests
 import dev.quantumbagel.autobahn.car.audio.PhoneSound
 import dev.quantumbagel.autobahn.link.message.AudioConfig
+import dev.quantumbagel.autobahn.panes.CarNow
 import dev.quantumbagel.autobahn.windows.WindowHost
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.map
 import java.io.FilterInputStream
 import java.io.InputStream
 
@@ -15,10 +19,15 @@ import java.io.InputStream
 class AppSound(
     context: Context,
     private val windows: WindowHost,
+    private val authorization: StateFlow<CarNow>,
     /** The Bluetooth address of the connected car, where it is known. */
     private val car: () -> String?,
 ) : PhoneSound {
     private val audio = context.getSystemService(AudioManager::class.java)
+
+    private fun allowed(now: CarNow) = now.generation.takeIf { now.open == true }
+    override val access = authorization.map(::allowed)
+    override val allowedGeneration get() = allowed(authorization.value)
 
     /** The apps are heard in the car through us now. */
     @Volatile
@@ -41,6 +50,7 @@ class AppSound(
 
     /** As when headphones are pulled out: nothing should play on where nobody hears it. */
     override fun onCarTookOver() {
+        PlaybackRequests.interrupt()
         for (action in intArrayOf(KeyEvent.ACTION_DOWN, KeyEvent.ACTION_UP)) {
             audio?.dispatchMediaKeyEvent(KeyEvent(action, KeyEvent.KEYCODE_MEDIA_PAUSE))
         }

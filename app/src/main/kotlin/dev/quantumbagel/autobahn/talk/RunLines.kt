@@ -6,6 +6,7 @@ import dev.quantumbagel.autobahn.R
 import dev.quantumbagel.autobahn.app.kept
 import dev.quantumbagel.autobahn.assistant.bridge.ScreenEditorActionExecutor
 import dev.quantumbagel.autobahn.car.input.MediaKey
+import dev.quantumbagel.autobahn.carlink.CarLinkPhase
 import dev.quantumbagel.autobahn.carlink.CarStatus
 import dev.quantumbagel.autobahn.carlink.MediaKeyResult
 import dev.quantumbagel.autobahn.carlink.awaitOpened
@@ -62,18 +63,40 @@ internal class RunLines(
     private val retry: suspend (onCar: Boolean, PaneId) -> PaneObservation?,
     /** How long a line stays once all is said, as the person has Android set for that. */
     private val staysMs: () -> Long,
+    /** Refresh the page if it is already open when an observation or a Retry changes the result. */
+    private val changed: () -> Unit = {},
 ) {
+    /** Capture ownership when the playback command finishes. Later steps can take several seconds. */
+    private class Sound(val failure: ConnectMusic?, val token: Any?)
+
+    private fun sound(failure: ConnectMusic?) = Sound(failure, if (failure == null) ports.playingSession() else null)
+
     private class Step(
         val action: ActionSpec, val result: ActionResult, val requestId: String, val editor: ScreenEditor?,
         /** The windows before and after it, if it moved any. */
         val offer: UndoOffer?,
-        val wasPlaying: Boolean, val late: CompletableDeferred<ConnectMusic?>,
+        val wasPlaying: Boolean, val sound: CompletableDeferred<Sound>, val context: ActionContext,
     )
 
-    private class Run(val rule: AutomationRule, val why: String) {
+    private class Run(val rule: AutomationRule, val why: String, val onCar: Boolean) {
         val steps = ArrayList<Step>()
         val over = CompletableDeferred<Unit>()
-        var seen = false
+        var context: ActionContext? = null
+
+        fun current() = context?.current?.invoke() == true
+
+        fun record(outcomes: List<Pair<ActionSpec, Went>>) {
+            context?.observed?.invoke(steps.zip(outcomes) { step, (_, outcome) ->
+                when (outcome) {
+                    Went.Unnoticed -> step.result
+                    is Went.Done -> if (outcome.there) ActionResult.Done(outcome.said) else ActionResult.Partial(outcome.said)
+                    is Went.Failed -> {
+                        val what = outcome.what.replaceFirstChar { it.uppercase() } + "."
+                        ActionResult.Failed(listOfNotNull(what, outcome.advice).joinToString(" "))
+                    }
+                }
+            })
+        }
     }
 
     /** What an action came to for somebody who looks. */
@@ -90,28 +113,33 @@ internal class RunLines(
 
     private sealed interface Undo {
         data class Windows(val offer: UndoOffer) : Undo
-        data object Music : Undo
+        class Music(val token: Any) : Undo
     }
 
     private var current: Run? = null
-    private var late = CompletableDeferred<ConnectMusic?>()
     private var ids = 0L
     private val turns = mapOf(true to Mutex(), false to Mutex())
-    private val presses = ConcurrentHashMap<Long, Channel<RanPress>>()
+
+    private sealed interface Event {
+        class Press(val what: RanPress) : Event
+        class Visible(val shown: Boolean) : Event
+    }
+
+    private val presses = ConcurrentHashMap<Long, Channel<Event>>()
 
     /** A button of line [id] was pressed. From any thread. */
     fun press(id: Long, what: RanPress) {
-        presses[id]?.trySend(what)
+        presses[id]?.trySend(Event.Press(what))
     }
 
-    /** What became of music that waited for the car's sound, a while after its action was over. From any thread. */
-    fun musicCame(why: ConnectMusic?) {
-        late.complete(why)
+    /** The card is on a resumed display and no other panel covers it. From any thread. */
+    fun visible(id: Long, visible: Boolean) {
+        presses[id]?.trySend(Event.Visible(visible))
     }
 
     /** Has the engine [execute] [run] and tells it. Returns as soon as the engine is done. */
     suspend fun tell(run: PendingRun, rule: AutomationRule?, execute: suspend () -> Unit) {
-        val now = rule?.let { Run(it, run.why) }
+        val now = rule?.let { Run(it, run.why, it.trigger != Trigger.CarDisconnected && car.value.phase != CarLinkPhase.NONE) }
         current = now
         try {
             execute()
@@ -122,30 +150,35 @@ internal class RunLines(
     }
 
     /** [actions], and what each of them did during [tell] is noticed. */
-    fun watching(actions: ActionExecutor): ActionExecutor = object : ActionExecutor by actions {
+    fun watching(actions: AutomationActions): ActionExecutor = object : ActionExecutor by actions {
         override suspend fun execute(action: ActionSpec, context: ActionContext, position: ActionPosition): ActionResult {
-            val run = current ?: return actions.execute(action, context, position)
-            if (!run.seen) {
-                run.seen = true
+            val run = current
+            val here = run?.onCar ?: (car.value.phase != CarLinkPhase.NONE)
+            val bound = context.copy(onCar = here)
+            if (run != null && run.context == null) {
+                run.context = bound
                 scope.launch { kept { show(run) } }
             }
-            // The display its window will be on.
-            if (action.command == ScreenEditorActionExecutor.OPEN_APP) car.awaitOpened()
-            val editor = if (onCar()) controller.carEditor else controller.editor
-            val before = editor?.live
-            val wasPlaying = ports.playing()
-            // What comes after music in the same run doesn't wait in its place.
-            val music = action.command == AutomationActions.PLAY_MUSIC || action.command == AutomationActions.PAUSE_MUSIC
-            val coming = CompletableDeferred<ConnectMusic?>().also { if (music) late = it }
+            val display = action.command == ScreenEditorActionExecutor.OPEN_APP || action.command == AutomationActions.NAVIGATE
+            if (here && display) car.awaitOpened()
+            val status = car.value
+            val unavailable = here && display && (!context.current() || status.opening || !status.projecting || !onCar())
+            val failed = if (unavailable) ActionResult.Failed(say(R.string.automation_car_unavailable)) else null
+            if (run == null) return failed ?: actions.execute(action, bound, position)
+            val editor = if (here) controller.carEditor else controller.editor
+            val before = editor?.live?.takeIf { action.command == ScreenEditorActionExecutor.OPEN_APP }
+            val wasPlaying = action.command in MUSIC && ports.playing()
+            val coming = CompletableDeferred<Sound>()
             fun noticed(result: ActionResult) {
+                if (action.command == AutomationActions.PLAY_MUSIC && result is ActionResult.Done && !wasPlaying) coming.complete(sound(null))
                 val now = editor?.live
                 val offer = if (before == null || now == null || before.revision == now.revision) null else UndoOffer(before.revision, now.revision)
                 // An Undo the edge still had would put back more than it says.
                 if (editor != null && before != null && offer != null) controller.edited(editor, before, undoable = false)
-                run.steps += Step(action, result, position.requestId, editor, offer, wasPlaying, coming)
+                run.steps += Step(action, result, position.requestId, editor, offer, wasPlaying, coming, bound)
             }
             try {
-                return actions.execute(action, context, position).also(::noticed)
+                return (failed ?: actions.execute(action, bound, position) { coming.complete(sound(it)) }).also(::noticed)
             } catch (e: Exception) {
                 noticed(ActionResult.Failed(""))
                 throw e
@@ -162,12 +195,16 @@ internal class RunLines(
         scope.launch {
             kept {
                 run.over.await()
-                known.complete(run.steps.map { it.action to went(it) })
+                known.complete(run.steps.map { it.action to went(it) }.also(run::record))
+                changed()
             }
             known.complete(emptyList())
         }
-        car.awaitOpened()
-        val here = onCar()
+        val here = run.onCar
+        if (here) {
+            car.awaitOpened()
+            if (car.value.opening || !onCar() || !run.current()) return
+        }
         val line = RanLine(++ids, because(run) + ".", run.rule.trigger, run.rule.actions.first(), RanState.WAITS)
         // Nothing flashes up for what is there at once, or was before.
         withTimeoutOrNull(GLANCE_MS) { known.await() }
@@ -186,21 +223,44 @@ internal class RunLines(
     /** Says what came of it until its time is up, and does what is pressed. */
     private suspend fun finish(run: Run, here: Boolean, line: RanLine, first: List<Pair<ActionSpec, Went>>) {
         var went = first
-        val pressed = Channel<RanPress>(Channel.CONFLATED)
-        presses[line.id] = pressed
+        val events = Channel<Event>(Channel.UNLIMITED)
+        presses[line.id] = events
+        var visible = false
         try {
-            while (true) {
+            while (run.current()) {
                 val now = told(run, line, went) ?: return
                 put(here, now)
-                when (withTimeoutOrNull(staysMs()) { pressed.receive() }) {
-                    null -> return
+                val token = if (now.press == RanPress.UNDO) musicToken(went) else null
+                val event = withTimeoutOrNull(if (visible) staysMs() else MAX_HIDDEN_MS) {
+                    if (token == null || !visible) events.receive() else {
+                        var received: Event? = null
+                        while (received == null && run.current() && ports.playingSession() == token) {
+                            received = withTimeoutOrNull(HEAR_MS) { events.receive() }
+                        }
+                        received
+                    }
+                } ?: return
+                if (event is Event.Visible) {
+                    visible = event.shown
+                    continue
+                }
+                if (!run.current()) return
+                when ((event as Event.Press).what) {
                     RanPress.HOLD -> Unit
-                    RanPress.UNDO -> return undo(here, now, went)
+                    RanPress.UNDO -> if (now.press == RanPress.UNDO) {
+                        val editor = if (here) controller.carEditor else controller.editor
+                        if (now.pressAt(editor?.live?.revision) != RanPress.UNDO) return
+                        if (run.steps.any { it.offer != null && it.editor !== editor }) return
+                        return undo(here, now, went)
+                    }
                     RanPress.AGAIN -> {
+                        if (now.press != RanPress.AGAIN) return
                         val failed = went.indexOfFirst { (it.second as? Went.Failed)?.again != null }
                         put(here, line)
                         val result = (went.getOrNull(failed)?.second as? Went.Failed)?.again?.invoke() ?: return
                         went = went.toMutableList().apply { set(failed, went[failed].first to result) }
+                        run.record(went)
+                        changed()
                     }
                 }
             }
@@ -228,19 +288,26 @@ internal class RunLines(
         // All of it or nothing: half an Undo would be a surprise.
         val undo = done.map { it.undo }.takeIf { null !in it }
         val moved = undo.orEmpty().filterIsInstance<Undo.Windows>().map { it.offer }
+        // A manual edit between two steps belongs to the person. Restoring the first revision would erase it.
+        val together = undo != null && moved.zipWithNext().all { (first, next) -> first.at == next.before }
         return line.copy(
             text = (listOf("$because.") + done.map { it.said }).joinToString(" "), action = went.first { it.second is Went.Done }.first,
-            state = if (done.all { it.there }) RanState.DONE else RanState.WAITS, press = RanPress.UNDO.takeIf { undo != null },
-            offer = if (moved.isEmpty()) null else UndoOffer(moved.first().before, moved.last().at),
+            state = if (done.all { it.there }) RanState.DONE else RanState.WAITS, press = RanPress.UNDO.takeIf { together },
+            offer = if (!together || moved.isEmpty()) null else UndoOffer(moved.first().before, moved.last().at),
         )
     }
 
+    private fun musicToken(went: List<Pair<ActionSpec, Went>>): Any? =
+        went.firstNotNullOfOrNull { ((it.second as? Went.Done)?.undo as? Undo.Music)?.token }
+
     private suspend fun undo(here: Boolean, line: RanLine, went: List<Pair<ActionSpec, Went>>) {
+        val music = musicToken(went)
+        if (music != null && ports.playingSession() != music) return
         line.offer?.let {
             val back = EditIntent.TakeBack(it)
             controller.onIntent(if (here) OnDisplay(controller.carState.value.profile, back) else back)
         }
-        if (went.any { (it.second as? Went.Done)?.undo == Undo.Music }) ports.music(MediaKey.PAUSE) {}
+        if (music != null) ports.pauseSession(music)
     }
 
     /** "You parked", "Your car connected", "It's 07:30": what the run's record says it ran for. */
@@ -282,7 +349,10 @@ internal class RunLines(
                 // Somebody closed its window meanwhile.
                 if (!there()) return Went.Unnoticed
                 val here = step.editor === controller.carEditor
-                fun failed(pane: PaneId): Went = Went.Failed(didnt) { if (retry(here, pane) == PaneObservation.Appeared) done else failed(pane) }
+                fun failed(pane: PaneId): Went = Went.Failed(didnt) {
+                    if (!there() || step.editor !== (if (here) controller.carEditor else controller.editor)) Went.Unnoticed
+                    else if (retry(here, pane) == PaneObservation.Appeared) done else failed(pane)
+                }
                 failed(outcome.failures.first().pane)
             }
 
@@ -291,42 +361,49 @@ internal class RunLines(
     }
 
     private suspend fun sounded(step: Step, key: MediaKey): Went = when (step.result) {
-        is ActionResult.Partial -> came(step.late, key)
-        is ActionResult.Done -> if (step.wasPlaying == (key == MediaKey.PLAY)) Went.Unnoticed else heard(key)
+        is ActionResult.Partial -> came(step.sound, key, step.context)
+        is ActionResult.Done -> when {
+            step.wasPlaying == (key == MediaKey.PLAY) -> Went.Unnoticed
+            key == MediaKey.PLAY -> heard(key, step.context, step.sound.await().token)
+            else -> heard(key, step.context, null)
+        }
         is ActionResult.Failed ->
             if (ports.musicAllowed() == false) Went.Failed(
                 // In the car the phone is away.
                 say(still(key)), say(if (step.editor === controller.carEditor) R.string.ran_music_access_later else R.string.action_music_access),
-            ) else silent(key)
+            ) else silent(key, step.context)
     }
 
     /** Music that waited for the car's sound. Something else can have taken its place, and then nobody hears of it. */
-    private suspend fun came(late: CompletableDeferred<ConnectMusic?>, key: MediaKey): Went {
-        var why: ConnectMusic? = null
-        withTimeoutOrNull(SOUND_MS) { why = late.await() } ?: return Went.Unnoticed
-        return when (why) {
-            null -> heard(key)
-            ConnectMusic.SILENT -> silent(key)
+    private suspend fun came(late: CompletableDeferred<Sound>, key: MediaKey, context: ActionContext): Went {
+        val report = withTimeoutOrNull(SOUND_MS) { late.await() } ?: return Went.Failed(say(still(key)))
+        if (!context.current()) return Went.Failed(say(still(key)), say(R.string.automation_stopped))
+        return when (report.failure) {
+            null -> heard(key, context, report.token)
+            ConnectMusic.SILENT -> silent(key, context)
             ConnectMusic.NO_SPEAKER -> Went.Failed(say(still(key)), say(R.string.music_no_speaker))
         }
     }
 
     /** A player that took the key may still need a moment. */
-    private suspend fun heard(key: MediaKey): Went {
+    private suspend fun heard(key: MediaKey, context: ActionContext, token: Any?): Went {
         val play = key == MediaKey.PLAY
         repeat(HEAR_TIMES) {
-            if (ports.playing() == play) return if (play) Went.Done(say(R.string.ran_played), Undo.Music) else Went.Done(say(R.string.ran_paused))
+            if (ports.playing() == play) return if (play) {
+                val undo = token?.takeIf { ports.playingSession() == it }?.let { Undo.Music(it) }
+                Went.Done(say(R.string.ran_played), undo)
+            } else Went.Done(say(R.string.ran_paused))
             delay(HEAR_MS)
         }
-        return silent(key)
+        return silent(key, context)
     }
 
-    private fun silent(key: MediaKey): Went = Went.Failed(say(still(key))) {
-        val late = CompletableDeferred<ConnectMusic?>()
-        when (ports.music(key) { late.complete(it) }) {
-            null -> came(late, key)
-            MediaKeyResult.Sent -> heard(key)
-            else -> silent(key)
+    private fun silent(key: MediaKey, context: ActionContext): Went = Went.Failed(say(still(key))) {
+        val late = CompletableDeferred<Sound>()
+        when (ports.music(key, context.current) { late.complete(sound(it)) }) {
+            null -> came(late, key, context)
+            MediaKeyResult.Sent -> heard(key, context, if (key == MediaKey.PLAY) ports.playingSession() else null)
+            else -> silent(key, context)
         }
     }
 
@@ -336,6 +413,9 @@ internal class RunLines(
     companion object {
         /** As long as the edge offers Undo. */
         const val STAYS_MS = 8_000L
+        // Don't block later lines forever if the display goes away.
+        private const val MAX_HIDDEN_MS = 120_000L
+        private val MUSIC = setOf(AutomationActions.PLAY_MUSIC, AutomationActions.PAUSE_MUSIC)
         private const val GLANCE_MS = 150L
 
         /** A little more than a window has to fill. */

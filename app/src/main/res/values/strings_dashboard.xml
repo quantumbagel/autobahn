@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<resources>
+    <string name="picker_move_earlier">Move set earlier</string>
+    <string name="picker_move_later">Move set later</string>
+    <string name="picker_place">Place in a set</string>
+    <string name="picker_add_here">Add %1$s to this set</string>
+    <string name="edge_unread">Unread message</string>
+    <string name="edge_unread_in">Unread message in %1$s</string>
+    <string name="edge_mic_open">Listening. Microphone on.</string>
+    <string name="edge_busy">Working</string>
+    <string name="edge_idle">Ready</string>
+    <string name="edge_transport_unavailable">The player doesn’t offer this control.</string>
+    <string name="edge_expand_turn">Show directions in larger text</string>
+    <string name="choose_player">Choose a player</string>
+    <string name="choose_player_help">Choose which player the buttons control. Playback stays as it is.</string>
+    <string name="setup_step_number">Step %1$d</string>
+    <string name="setup_step_done">Done</string>
+    <string name="setup_step_now">Current step</string>
+    <string name="setup_step_later">Up next</string>
+    <string name="setup_step_optional">Optional</string>
+</resources>

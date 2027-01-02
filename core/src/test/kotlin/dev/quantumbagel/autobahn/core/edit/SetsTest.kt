@@ -13,6 +13,9 @@ import dev.quantumbagel.autobahn.core.row
 import dev.quantumbagel.autobahn.core.rowDoc
 import dev.quantumbagel.autobahn.core.screen.Pane
 import dev.quantumbagel.autobahn.core.screen.PaneContent
+import dev.quantumbagel.autobahn.core.screen.ScreenCodec
+import dev.quantumbagel.autobahn.core.screen.ScreenLayout
+import dev.quantumbagel.autobahn.core.screen.ScreenLimits
 import dev.quantumbagel.autobahn.core.screen.allSets
 import dev.quantumbagel.autobahn.core.screen.isBare
 import dev.quantumbagel.autobahn.core.screen.lastSet
@@ -131,6 +134,60 @@ class SetsTest {
         assertEquals(setOf("music", "maps"), e.open())
         e.run(EditOp.Undo)
         assertEquals(both, e.live.allSets)
+    }
+
+    @Test
+    fun anEmptyDashboardNeverBorrowsTheIdOfAnAppInOpen() {
+        val e = editor()
+        e.run(EditOp.NewSet(maps))
+        e.add(music)
+        val player = e.live.paneIdFor(music)
+        e.run(EditOp.TakeOut(player, e.live.sets.current))
+        e.run(EditOp.CloseApp(e.live.paneIdFor(maps)))
+        assertTrue(e.live.layout.isBare)
+        assertFalse(player in e.live.layout.ids)
+
+        // RC3 could save the empty window with the same ID as the player.
+        val old = e.live.copy(layout = ScreenLayout.single(Pane(player, PaneContent.Empty)))
+        val plans = SetPlans(LayoutSolver(), null)
+        assertEquals(EditOp.NewSet(music), plans.going(old, music, profile, SetMemory())?.op)
+        val repaired = ScreenCodec.decode(ScreenCodec.encode(old)).valueOrNull()!!
+        assertFalse(player in repaired.layout.ids)
+        assertEquals(listOf(Pane(player, music)), repaired.sets.resting)
+
+        val again = editor()
+        again.run(plans.going(again.live, music, profile, SetMemory())!!.op)
+        assertEquals(listOf(Pane(player, music)), again.live.layout.panes)
+        assertTrue(again.live.sets.resting.isEmpty())
+    }
+
+    @Test
+    fun removingASetNeverClosesAnotherAppToMakeSpaceInOpen() {
+        val e = editor()
+        repeat(ScreenLimits.MAX_RESTING) { index ->
+            val content = app("com.example.resting$index")
+            e.run(EditOp.NewSet(content))
+            e.run(EditOp.TakeOut(e.live.paneIdFor(content), e.live.sets.current))
+        }
+        e.run(EditOp.NewSet(maps))
+        e.add(music)
+        val before = e.live
+        val remove = EditOp.CloseSet(before.sets.current)
+        val result = e.submit(EditRequest("full", EditSource.TOUCH, before.revision, remove))
+        assertTrue(result is EditResult.Rejected && "Open" in result.reason)
+        assertEquals(before, e.live)
+        assertEquals(before, editor().live)
+
+        // A swap at the limit makes room for the app that leaves in the very same edit.
+        val first = before.sets.resting.first()
+        e.run(EditOp.Arrange(row(leaf(first.id.value), leaf(before.paneIdFor(maps).value)), moved = first.id))
+        assertEquals(before.sets.resting.drop(1) + before.layout.panes.first { it.content == music }, e.live.sets.resting)
+        e.run(EditOp.Undo)
+
+        before.sets.resting.take(2).forEach { e.run(EditOp.CloseApp(it.id)) }
+        e.run(remove)
+        assertTrue(e.live.layout.isBare)
+        assertEquals(before.sets.resting.drop(2) + before.layout.panes, e.live.sets.resting)
     }
 
     @Test
@@ -294,6 +351,11 @@ class SetsTest {
         e.add(notes)
         val before = e.live.allSets
         e.run(EditOp.Fullscreen(e.live.paneIdFor(maps)))
+        val full = e.live
+        val visitor = full.paneIdFor(mail)
+        val partial = EditOp.Arrange(row(leaf(visitor.value), leaf(full.fullscreen!!.value)), moved = visitor)
+        assertTrue(e.submit(EditRequest("partial", EditSource.TOUCH, full.revision, partial)) is EditResult.Rejected)
+        assertEquals("placing beside a full-screen app mustn't lose its neighbours", full, e.live)
         show(mail)
         assertEquals(setOf("maps", "notes", "mail"), e.shown().toSet())
         e.run(EditOp.Undo)

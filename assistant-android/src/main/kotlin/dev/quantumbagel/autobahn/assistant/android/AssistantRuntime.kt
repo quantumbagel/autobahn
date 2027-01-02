@@ -58,6 +58,7 @@ import dev.quantumbagel.autobahn.assistant.android.settings.CredentialField
 import dev.quantumbagel.autobahn.assistant.android.settings.KeyValueStore
 import dev.quantumbagel.autobahn.assistant.android.settings.SettingsController
 import dev.quantumbagel.autobahn.assistant.android.settings.SettingsIntent
+import dev.quantumbagel.autobahn.assistant.android.settings.TaskPreset
 import dev.quantumbagel.autobahn.assistant.android.settings.SpecialAccessControls
 import dev.quantumbagel.autobahn.assistant.android.settings.SystemScreens
 import dev.quantumbagel.autobahn.assistant.android.ui.TalkAvailability
@@ -632,10 +633,13 @@ class AssistantRuntime(private val platform: AssistantPlatform, scope: Coroutine
     /**
      * The next request may come from another display. [switch] decides that in turn with the intents, so that a Stop sent just
      * before counts: it is told whether a question waits, and returns true if it went to the other display. [tapped] is the window
-     * last tapped there.
+     * last tapped there. [ready] runs once Talk can be shown without exposing the previous display's conversation.
      */
-    fun onDisplayChanged(tapped: () -> PaneId?, switch: (questionWaits: Boolean) -> Boolean) = confined {
-        if (switch(live?.talk?.state?.value?.confirmation != null)) live?.session?.displayChanged(tapped())
+    fun onDisplayChanged(tapped: () -> PaneId?, ready: () -> Unit = {}, switch: (questionWaits: Boolean) -> Boolean) = confined {
+        val talk = live?.talk
+        if (switch(talk?.state?.value?.confirmation != null)) talk?.displayChanged(tapped())
+        if (talk != null) talkFlow.value = talk.settled()
+        ready()
     }
 
     /** An app was installed, updated or removed: the next question about apps is answered from a new list. */
@@ -676,6 +680,15 @@ class AssistantRuntime(private val platform: AssistantPlatform, scope: Coroutine
         l.session.localFirst = true
         l.session.voice = s.provider.voice
         l.talk.refresh()
+    }
+
+    /** A custom address can contain credentials. Only its host belongs in a question. */
+    private fun providerName(endpoint: String): String = when (TaskPreset.forEndpoint(endpoint.trim())) {
+        TaskPreset.CLAUDE -> "Claude (Anthropic)"
+        TaskPreset.OPENAI -> "OpenAI"
+        TaskPreset.GEMINI -> "Gemini (Google)"
+        TaskPreset.OPENROUTER -> "OpenRouter"
+        TaskPreset.CUSTOM, null -> host(endpoint.trim()) ?: "your AI provider"
     }
 
     /** Read when it is needed: the person travels, and changes their phone's language. */
@@ -805,8 +818,7 @@ class AssistantRuntime(private val platform: AssistantPlatform, scope: Coroutine
             StandardTools.registry(
                 ports, deps.clock, deps.monitor, dashboard, deps.automation, memory, metrics, units = deps.units,
                 unreadable = deps.unreadable, peopleBook = people, hour24 = deps.hour24,
-                // Not in the beta (DECISIONS.md, "When it asks"). Before the release: the open points about it, and then without this line.
-                cautiousInApps = false, ways = ways,
+                ways = ways,
             )
         // A host with an App windows mode: say "off, turn it on" instead of a bare refusal (see AppWindowsTools).
         val registry = assemble(standard, deps.appPaneHosting, catalog)
@@ -832,6 +844,7 @@ class AssistantRuntime(private val platform: AssistantPlatform, scope: Coroutine
             offline = { platform.offline() && store.state.value.provider.target()?.let { EndpointPolicy.onThisPhone(it.endpoint) } != true },
             asking = { store.state.value.asking }, sharing = { store.state.value.onPhone },
             ways = ways,
+            providerName = { providerName(store.state.value.provider.endpoint) },
         )
         session.addTurnListener {
             val now = store.state.value

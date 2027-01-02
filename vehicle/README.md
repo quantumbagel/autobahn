@@ -62,7 +62,13 @@ A rule is one trigger, up to four conditions and up to five actions. All conditi
 
 Nothing runs before the user has said yes to it, and that yes is for exactly what they saw: pass `approve` the
 fingerprint of that preview. For a rule somebody makes by hand, Save is that yes. Change the trigger, a condition or an
-action and the rule needs a new one.
+action and the rule needs a new one. Saving a change keeps a paused rule paused. A stale draft
+cannot overwrite a newer edit. Each new rule has its own identity even if it reuses an old name.
+Undo and queued work check that identity, and a pause or deletion cancels pending actions.
+
+A one-time rule pauses after its attempt, including a failed attempt. Time triggers need Autobahn
+to be running. A route action keeps the chosen destination across a rename. If you replace or
+remove the place, choose it again in the rule. Older actions that only saved a name also need this step.
 
 Triggers fire when something *becomes* true. Connecting to a parked car isn't parking, and "whenever I park" fires
 only after we've seen the car drive. A rule that was just approved waits for the next time too. At least a minute lies

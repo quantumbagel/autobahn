@@ -4,23 +4,22 @@ package dev.quantumbagel.autobahn.media
 import android.content.Context
 import android.media.MediaMetadata
 import android.media.session.MediaController
-import android.media.session.MediaSessionManager
+import android.media.session.MediaSession.Token
 import android.media.session.PlaybackState
 import dev.quantumbagel.autobahn.assistant.android.ports.MediaAccess
+import dev.quantumbagel.autobahn.assistant.android.ports.PlaybackStates
+import dev.quantumbagel.autobahn.assistant.android.ports.chosenPlayer
 import dev.quantumbagel.autobahn.assistant.port.MediaAction
 import dev.quantumbagel.autobahn.assistant.port.MediaControlResponse
+import dev.quantumbagel.autobahn.assistant.port.PlaybackStatus
 import dev.quantumbagel.autobahn.banners.BannerAccess
 import dev.quantumbagel.autobahn.banners.BannerReach
 import dev.quantumbagel.autobahn.banners.Shade
 import dev.quantumbagel.autobahn.display.DisplayPreferences
 
 /**
- * Media sessions through `:assistant-android`'s notification-access consent: its [MediaAccess] says whether access is
- * on, sends the transport commands and names the listener the session list is asked for with ([MediaAccess.listener]).
- * For missing artwork only, check the matching media notification while notification access is on.
- *
- * `MediaAccess` has no public way to list sessions with their metadata, so the list (title, app, state) is
- * read here with the same component.
+ * Reads only the sessions [MediaAccess] can see. For missing artwork only, check the matching media
+ * notification while notification access is on.
  */
 class AndroidMediaSessions(
     private val context: Context,
@@ -30,54 +29,49 @@ class AndroidMediaSessions(
     private val banners = BannerAccess(context)
     private val preferences by lazy { DisplayPreferences.get(context) }
 
-    override fun read(): MediaSnapshot {
-        val listener = access.listener() ?: return MediaSnapshot(MediaConsent.NEEDS_ANDROID_SWITCH)
-        val manager = context.getSystemService(MediaSessionManager::class.java)
-            ?: return MediaSnapshot(MediaConsent.GRANTED)
-        val controllers = try {
-            // Android keeps one of its own during a call, for the button of a headset. That is no music.
-            manager.getActiveSessions(listener).filter { it.packageName != TELECOM }
-        } catch (e: SecurityException) {
-            return MediaSnapshot(MediaConsent.NEEDS_ANDROID_SWITCH)
+    override fun read(withArtwork: Boolean): MediaSnapshot {
+        // Android keeps a session of its own for headset controls during calls.
+        val controllers = access.active()?.filter { it.packageName != TELECOM }
+            ?: return MediaSnapshot(MediaConsent.NEEDS_ANDROID_SWITCH)
+        val choice = access.selection
+        // Sample the state once. Only the session that is shown needs a cover.
+        val states = controllers.map { it to it.playbackState }
+        val shown = if (withArtwork) states.chosenPlayer(choice, { it.first.sessionToken }) { playback(it.second) == Playback.PLAYING } else null
+        val sessions = states.map { sample ->
+            val (controller, state) = sample
+            session(controller, state, if (withArtwork) controller.metadata else null, sample === shown)
         }
-        // Use the same playback sample for selection and display. Only the session that is shown needs a cover.
-        val states = controllers.map { it.playbackState }
-        last.note(controllers.mapIndexed { i, c -> c.packageName to playback(states[i]) })
-        val shown = currentIndex(states, ::playback)
-        val sessions = controllers.mapIndexed { index, controller ->
-            session(controller, states[index], shown = index == shown)
-        }
-        return MediaSnapshot(MediaConsent.GRANTED, sessions)
+        return MediaSnapshot(MediaConsent.GRANTED, sessions, choice).also(last::note)
     }
 
-    private fun playback(state: PlaybackState?): Playback = when (state?.state) {
-        PlaybackState.STATE_PLAYING, PlaybackState.STATE_BUFFERING -> Playback.PLAYING
-        PlaybackState.STATE_PAUSED -> Playback.PAUSED
-        PlaybackState.STATE_STOPPED, PlaybackState.STATE_NONE -> Playback.STOPPED
-        else -> Playback.OTHER
+    override fun select(session: MediaSession) = access.select(session.token as Token)
+
+    private fun playback(state: PlaybackState?): Playback = when (PlaybackStates.of(state?.state)) {
+        PlaybackStatus.PLAYING -> Playback.PLAYING
+        PlaybackStatus.PAUSED -> Playback.PAUSED
+        PlaybackStatus.STOPPED, PlaybackStatus.NONE -> Playback.STOPPED
+        PlaybackStatus.UNKNOWN -> Playback.OTHER
     }
 
-    private fun session(c: MediaController, state: PlaybackState?, shown: Boolean): MediaSession {
-        val m = c.metadata
+    private fun session(c: MediaController, state: PlaybackState?, m: MediaMetadata?, shown: Boolean): MediaSession {
         val actions = state?.actions ?: 0L
-        fun has(flag: Long) = actions and flag != 0L
         return MediaSession(
             packageName = c.packageName,
             appLabel = label(c.packageName),
             title = m?.getString(MediaMetadata.METADATA_KEY_TITLE)?.takeIf { it.isNotBlank() }
                 ?: m?.getString(MediaMetadata.METADATA_KEY_DISPLAY_TITLE)?.takeIf { it.isNotBlank() },
             playback = playback(state),
+            token = c.sessionToken,
             artwork = if (shown) m?.let(MediaArtwork::read) ?: notificationArt(c) else null,
             artist = m?.words(MediaMetadata.METADATA_KEY_ARTIST) ?: m?.words(MediaMetadata.METADATA_KEY_ALBUM_ARTIST),
             album = m?.words(MediaMetadata.METADATA_KEY_ALBUM),
             lengthMs = m?.getLong(MediaMetadata.METADATA_KEY_DURATION)?.takeIf { it > 0 },
             played = state?.takeIf { it.position >= 0 && it.lastPositionUpdateTime > 0 }
                 ?.let { PlayedTo(it.position, it.lastPositionUpdateTime, it.playbackSpeed) },
-            // An app that publishes no actions at all is given the benefit of the doubt for play/pause.
-            canPlayPause = state == null || actions == 0L ||
-                    has(PlaybackState.ACTION_PLAY_PAUSE) || has(PlaybackState.ACTION_PLAY) || has(PlaybackState.ACTION_PAUSE),
-            canNext = has(PlaybackState.ACTION_SKIP_TO_NEXT),
-            canPrevious = has(PlaybackState.ACTION_SKIP_TO_PREVIOUS),
+            canPlay = MediaAccess.supports(actions, MediaAction.PLAY),
+            canPause = MediaAccess.supports(actions, MediaAction.PAUSE),
+            canNext = MediaAccess.supports(actions, MediaAction.NEXT),
+            canPrevious = MediaAccess.supports(actions, MediaAction.PREVIOUS),
         )
     }
 
@@ -100,14 +94,16 @@ class AndroidMediaSessions(
         pm.getApplicationLabel(pm.getApplicationInfo(packageName, 0)).toString()
     }.getOrNull()
 
-    override fun send(packageName: String, transport: Transport): Boolean {
+    fun pauseAll(packageName: String) = access.pauseAll(packageName)
+
+    override fun send(session: MediaSession, transport: Transport, current: () -> Boolean): Boolean {
         val action = when (transport) {
             Transport.PLAY -> MediaAction.PLAY
             Transport.PAUSE -> MediaAction.PAUSE
             Transport.NEXT -> MediaAction.NEXT
             Transport.PREVIOUS -> MediaAction.PREVIOUS
         }
-        return access.control(packageName, action, null) == MediaControlResponse.Sent
+        return access.controlSession(session.packageName, session.token as Token, action, current) == MediaControlResponse.Sent
     }
 
     private companion object {

@@ -13,6 +13,8 @@ import dev.quantumbagel.autobahn.core.screen.AppSet
 import dev.quantumbagel.autobahn.core.screen.PaneContent
 import dev.quantumbagel.autobahn.core.screen.PaneId
 import dev.quantumbagel.autobahn.core.screen.ScreenDocument
+import dev.quantumbagel.autobahn.core.screen.isBare
+import dev.quantumbagel.autobahn.core.screen.lastSet
 import dev.quantumbagel.autobahn.home.EditIntent
 
 /** Translate the shared tap and placement rules into Home intents. */
@@ -25,6 +27,13 @@ class DeskPlans(solver: LayoutSolver, fit: FitValidator?) {
 
     fun going(doc: ScreenDocument, content: PaneContent, profile: DisplayProfile, memory: SetMemory): EditIntent? =
         plans.going(doc, content, profile, memory)?.op?.intent(doc, content)
+
+    /** Open takes people to a set they already have. Prefer here, then the one they just left. */
+    internal fun existingSet(doc: ScreenDocument, pane: PaneId): Int? = when {
+        !doc.layout.isBare && pane in doc.layout.ids -> doc.sets.current
+        else -> doc.lastSet?.takeIf { pane in it.layout.ids }?.id
+            ?: doc.sets.others.firstOrNull { pane in it.layout.ids }?.id
+    }
 
     private fun EditOp.intent(doc: ScreenDocument, content: PaneContent): EditIntent = when (this) {
         is EditOp.VisitSet -> EditIntent.VisitSet(set)

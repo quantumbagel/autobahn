@@ -7,6 +7,7 @@ import dev.quantumbagel.autobahn.assistant.android.poster
 import dev.quantumbagel.autobahn.assistant.android.settle
 import dev.quantumbagel.autobahn.assistant.voice.AudioEvent
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
@@ -65,6 +66,15 @@ class ReplyAudioTest {
         val heard = ByteArrayOutputStream()
         var begun = 0
         var aborted = 0
+        var interruptAtDrain = false
+
+        override suspend fun drain() {
+            if (interruptAtDrain) {
+                delay(1_500)
+                error("car lost focus")
+            }
+            end()
+        }
         override fun begin(format: PcmFormat) {
             begun++
         }
@@ -122,6 +132,18 @@ class ReplyAudioTest {
         assertEquals("only the sound itself", 2 * RATE * 2, car.speakers.heard.size())
         assertEquals("a short sentence is read in the language of the reply", setOf(reply), car.engine.wholes)
         assertTrue(car.folder.list()!!.isEmpty())
+    }
+
+    @Test
+    fun aLateCarInterruptionDoesNotAcknowledgeTheLastSentence() = runTest {
+        val car = Car(this)
+        car.speakers.interruptAtDrain = true
+        car.port.speak("Call Sam.", null)
+        settle(50)
+        car.engine.finish()
+        settle(2_000)
+        assertTrue(car.heardUpTo.isEmpty())
+        assertEquals(AudioEvent.PlaybackFinished, car.events.last())
     }
 
     @Test
@@ -309,6 +331,11 @@ class ReplyAudioTest {
         assertEquals("only the one that was asked for", 1, stops)
         ends.drop(old.size).forEach { it(true) }
         assertEquals(1, done)
+
+        val heard = ArrayList<Int>()
+        output.speak("This is another reply. It has two sentences as well.", null, onHeard = { heard += it }) {}
+        ends.last()(true)
+        assertTrue("the last sentence alone doesn't count as hearing both", heard.isEmpty())
     }
 
     private companion object {

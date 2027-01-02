@@ -74,35 +74,19 @@ private fun ScreenDocument.showing(set: AppSet, others: List<AppSet>, at: Int, p
     ),
 ).rested()
 
-/** Apps that fell out of every set rest, and those that are in one don't. The oldest are let go of when there are too many. */
+/** Keep every app outside the remaining sets. The editor checks the limit after the whole move. */
 internal fun ScreenDocument.rested(gone: List<Pane> = emptyList()): ScreenDocument {
-    val inSets = allSets.flatMap { set -> set.members.map { it.id } }.toSet()
+    val inSets = allSets.flatMap { set -> set.members.filter { it.content != PaneContent.Empty }.map { it.id } }.toSet()
     val apps = (sets.resting + gone.filter { it.content is PaneContent.App }).filter { it.id !in inSets }
         .asReversed().distinctBy { it.id }.asReversed()
-    return copy(sets = sets.copy(resting = apps.takeLast(ScreenLimits.MAX_RESTING)))
+    return copy(sets = sets.copy(resting = apps))
 }
 
-/**
- * What another display starts with: the sets that have room there ([fits]), and the one on screen here if it is among them. Apps that rest
- * here have no part in it. Null when no set has room.
- */
+/** A new display may inherit only what is visible. Never bring forward a resting app or an unseen set. */
 fun ScreenDocument.forDisplay(fits: (ScreenLayout) -> Boolean): ScreenDocument? {
-    return keeping(allSets.filter { fits(it.layout) })?.let { it.copy(
-        fullscreen = null, sets = it.sets.copy(resting = emptyList(), splits = emptyList()),
-    ) }
-}
-
-/** This document with only [all] of its sets, as they are now. The one on screen gives way to the one before it when it is gone. */
-private fun ScreenDocument.keeping(all: List<AppSet>): ScreenDocument? {
-    val first = all.firstOrNull { it.id == sets.current } ?: all.firstOrNull { it.id == sets.previous } ?: all.firstOrNull() ?: return null
-    val stays = first.id == sets.current
-    return copy(
-        layout = first.layout, fullscreen = fullscreen?.takeIf { stays && it in first.layout.ids },
-        sets = sets.copy(
-            current = first.id, at = all.indexOf(first), others = all - first,
-            previous = sets.previous?.takeIf { p -> p != first.id && all.any { it.id == p } }, ground = first.ground,
-        ),
-    )
+    val shown = if (fullscreen == null) layout else layout.keeping(listOf(fullscreen)) ?: return null
+    if (!fits(shown)) return null
+    return copy(layout = shown, fullscreen = null, sets = SetShelf(ground = sets.ground?.takeIf { it in shown.ids }))
 }
 
 /** Match both id and content. Android can reuse a closed app's slot for a different app. */
@@ -250,7 +234,7 @@ internal fun ScreenDocument.closing(id: PaneId): ScreenDocument {
         ),
     )
     if (here != null) return next.copy(layout = here.layout)
-    val bare = next.copy(layout = ScreenLayout.single(Pane(freeId(next.sets.others.flatMap { set -> set.members.map { it.id } } + id), PaneContent.Empty)))
+    val bare = next.copy(layout = ScreenLayout.single(Pane(next.freshId(), PaneContent.Empty)))
     if (others.isEmpty()) return bare
     // As when the set itself is closed, stay next to its old position if the previous set has gone.
     val target = next.sets.previous ?: others[ahead.coerceAtMost(others.lastIndex)].id

@@ -30,7 +30,7 @@ sealed interface UserInput {
     }
 
     /** A button of a card. [text] is what it says. */
-    data class Pressed(val action: CardAction) : UserInput {
+    data class Pressed(val action: CardAction, override val aloud: Boolean = false) : UserInput {
         override val text: String get() = action.label
         override val mode: InputMode get() = InputMode.TYPED
     }

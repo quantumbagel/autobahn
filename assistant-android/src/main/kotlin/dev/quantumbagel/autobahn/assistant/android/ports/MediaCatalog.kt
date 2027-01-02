@@ -7,6 +7,7 @@ import dev.quantumbagel.autobahn.assistant.port.MediaControlResponse
 import dev.quantumbagel.autobahn.assistant.port.MediaItem
 import dev.quantumbagel.autobahn.assistant.port.MediaKind
 import dev.quantumbagel.autobahn.assistant.port.MediaSearchResponse
+import dev.quantumbagel.autobahn.assistant.port.PlaybackRequest
 import dev.quantumbagel.autobahn.assistant.port.PlaybackState
 import dev.quantumbagel.autobahn.assistant.port.PlaybackStatus
 import dev.quantumbagel.autobahn.core.Clock
@@ -40,7 +41,7 @@ interface MediaBrowserHandle {
     /** The session's playback as its controller reports it, or null when there is no controller. */
     fun playback(): PlaybackState?
 
-    fun control(action: MediaAction, item: BrowsedItem?, itemId: String?): MediaControlResponse
+    fun control(action: MediaAction, item: BrowsedItem?, itemId: String?, request: PlaybackRequest): MediaControlResponse
 
     fun disconnect()
 }
@@ -64,13 +65,13 @@ interface ActiveSessions {
 
     fun playback(packageName: String): PlaybackState?
 
-    fun control(packageName: String, action: MediaAction, itemId: String?): MediaControlResponse?
+    fun control(packageName: String, action: MediaAction, itemId: String?, request: PlaybackRequest): MediaControlResponse?
 
     /** The app is active and its session says it plays what it is asked for by name. */
     fun playsFromSearch(packageName: String): Boolean
 
     /** Asks the app to play what it finds for [query]. Null with no active session. */
-    fun playFromSearch(packageName: String, query: String): MediaControlResponse?
+    fun playFromSearch(packageName: String, query: String, request: PlaybackRequest): MediaControlResponse?
 }
 
 object MediaKinds {
@@ -160,13 +161,15 @@ class AndroidMediaCatalog(
         return MediaSearchResponse.ByName(MediaItem(BY_NAME + words, words, null, MediaKind.OTHER), clock.nowMillis())
     }
 
-    private fun askByName(packageName: String, action: MediaAction, words: String): MediaControlResponse {
+    private fun askByName(packageName: String, action: MediaAction, words: String, request: PlaybackRequest): MediaControlResponse {
         if (action != MediaAction.PLAY) return MediaControlResponse.Unsupported("without its library it can only play this")
         val s = sessions?.takeIf { it.accessGranted() }
             ?: return MediaControlResponse.Unsupported("asking it to play by name needs notification access, which is off")
-        askedAt[packageName] = clock.nowMillis() to s.playback(packageName)
-        return s.playFromSearch(packageName, words)
-            ?: MediaControlResponse.Unsupported("it has no active media session right now")
+        val before = clock.nowMillis() to s.playback(packageName)
+        val result = s.playFromSearch(packageName, words, request)
+            ?: return MediaControlResponse.Unsupported("it has no active media session right now")
+        if (result == MediaControlResponse.Sent) askedAt[packageName] = before
+        return result
     }
 
     override fun playback(packageName: String): PlaybackState {
@@ -181,17 +184,26 @@ class AndroidMediaCatalog(
         return PlaybackState(PlaybackStatus.UNKNOWN)
     }
 
-    override suspend fun control(packageName: String, action: MediaAction, itemId: String?): MediaControlResponse {
-        if (itemId?.startsWith(BY_NAME) == true) return askByName(packageName, action, itemId.removePrefix(BY_NAME))
+    override fun begin(action: MediaAction) =
+        if (action == MediaAction.QUEUE) PlaybackRequest() else PlaybackRequest(PlaybackRequests.begin())
+
+    override suspend fun control(
+        packageName: String, action: MediaAction, itemId: String?, request: PlaybackRequest,
+    ): MediaControlResponse {
+        if (!request.current()) return MediaControlResponse.Failed("another playback request took its place")
+        if (itemId?.startsWith(BY_NAME) == true) return askByName(packageName, action, itemId.removePrefix(BY_NAME), request)
         askedAt.remove(packageName)
         val s = sessions?.takeIf { it.accessGranted() }
-        if (itemId == null && action != MediaAction.QUEUE) s?.control(packageName, action, null)?.let { return it }
+        if (itemId == null && action != MediaAction.QUEUE) s?.control(packageName, action, null, request)?.let { return it }
+        // Undo can use the original, still-connected library. Never wake a replacement to find out.
+        if (request.bound && open[packageName]?.connected != true) return MediaControlResponse.Failed("that player is gone")
         val c = connection(packageName)
+        if (!request.current()) return MediaControlResponse.Failed("another playback request took its place")
         if (c is Connection.Open) {
-            return c.handle.control(action, itemId?.let { lastItems[packageName]?.get(it) }, itemId)
+            return c.handle.control(action, itemId?.let { lastItems[packageName]?.get(it) }, itemId, request)
         }
         if (s != null) {
-            return s.control(packageName, action, itemId)
+            return s.control(packageName, action, itemId, request)
                 ?: MediaControlResponse.Unsupported("it has no active media session right now")
         }
         return MediaControlResponse.Unsupported(

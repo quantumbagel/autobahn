@@ -77,17 +77,18 @@ We don't hide or leave out anything because of what it says. If you ask about a 
 code goes along. The same goes for a payment page or a password in an app that the assistant uses, though Android
 shows most passwords as dots.
 
-Each app has its own switches. In Settings → Apps, open an app to choose whether the assistant **May use this app**,
-and whether to **Share its screen with your AI provider**. If you name an app in a request, or ask for music, both
-turn on for that app and stay on. If an app draws its own buttons, as games do, your provider gets a picture of its
-window.
+In Settings → Apps, choose separately whether the assistant may control an app and whether your
+provider may see its screen. A shared screen can include text and pictures. Asking for a song can
+use that player once. It leaves both switches alone. If you turn off **What plays**, results from
+steps inside apps stay on the phone too, since they can include a title or artist.
 
-For an app that seems to be about money or passwords, the assistant asks you the first time. We recognize those by
-name, so we'll miss some. Once you've said yes, it reads, uses and pictures that app like any other. If you don't want
-your bank's screen at your AI provider, don't allow the app.
+Older versions could turn on both switches for a music request. We can't tell those grants apart
+from choices you made yourself. After updating, you'll need to allow access again. You can say no
+to sharing and still let the assistant work with controls on the phone. Changing your provider’s
+address also clears screen sharing for all apps.
 
-Your first words may go out early. To answer sooner, Autobahn sends your request when you seem to be done. If you then
-correct yourself, the provider has already had the first version. Nothing is done with that answer.
+Talk waits for the recognizer’s final words before sending a request to your AI provider. The speech
+recognizer itself may use a network service.
 
 If you use Gemini, Google [says](https://aistudio.google.com/docs/pricing) it uses what you send with a free Gemini
 key to improve its products, and doesn't with a paid one. Autobahn can't see which one you have.
@@ -120,7 +121,7 @@ It asks before it sends, calls, deletes or replaces something, changes your cale
 an app that you didn't name. Everything else just happens, and it tells you. Under Settings → Assistant → **When to
 ask** you can change that for eleven topics, or for all of them at once.
 
-It always asks before it pays. Android's own permission questions are left to you.
+It asks before pressing a payment button it recognizes. Android’s permission questions are left to you.
 
 If it has just read a web page, a message or an app, somebody else's text could be behind what it wants to do. So it
 also asks before it starts a route, plays something, makes an automation or remembers something that you didn't ask
@@ -131,9 +132,12 @@ Some things you should know:
 
 - It doesn't recognize voices. Anyone in the car can ask for anything, also while your phone is locked, and everyone
   hears the answer.
-- It can press the wrong button. Inside apps it goes by the words on a button. In this early version it doesn't ask
-  about buttons it doesn't know, and a misleading one could send or delete something.
-- You get five seconds to say "stop" or tap Cancel if you've turned off the question for messages or calls.
+- An app can give a button a misleading name. If the assistant can only see a picture, you make the tap.
+- If you turn off questions for messages or calls, the five seconds to stop an action start after the
+  warning finishes playing. If the warning fails, the identity is uncertain, or the message doesn't
+  match the full request, the assistant waits for your approval.
+- Changing displays clears the current conversation. A confirmation from the phone can't be answered
+  in the car.
 
 The microphone opens when you press Talk. It opens once more by itself if the assistant has asked you something aloud,
 and closes after 8 seconds of silence.
@@ -187,7 +191,9 @@ If you allow it, the assistant, messages and calls work in that car right after 
 in the car can use them. So can somebody who takes both your car and your phone. Your apps stop while the phone is
 locked.
 
-If you don't, the car shows only "Unlock your phone" until you've done that once per connection.
+If you don't, the car offers Exit and asks you to unlock your phone once per connection.
+Until then it can't play your app audio or use the playback keys. On first connection only phone
+windows already in view can appear in the car. A set that won’t fit stays on the phone.
 
 **While a car shows Autobahn, your phone stays on and unlocked,** so that your apps keep running. Whoever holds the
 phone can use it. Turn off its screen to lock it, or turn off **Keep the screen on** in Settings → Display.
@@ -212,7 +218,9 @@ notification. It checks that the notification belongs to the same playback sessi
 Notifications stay in memory and are never written to a file. Turn off **Show its alerts** on an app's
 page to hide its messages. The assistant won't read them then either. **Show calls and directions**
 controls that app's ongoing calls and turns separately. Apps muted before this choice was added keep
-both off. **Show notifications** turns off all of it.
+both off. **Show notifications** stops these alerts. If you separately gave Android permission for
+music controls, you can review that access from Settings → Apps. A reply or reading stops when
+permission changes or the conversation disappears.
 
 **Hear it** reads a message aloud with a voice on the phone, and no AI provider gets it. A reply you dictate there
 isn't sent until you've seen it and tapped **Send**.
@@ -226,7 +234,8 @@ A recording has everything the assistant heard, said and did, what your provider
 the screens of apps it used. That includes login codes, card numbers, passwords that you said, and what you otherwise
 keep from your provider. It has no sound, no pictures and none of Autobahn's keys.
 
-It stays on your phone until you share it, so look through it first. While it's recording, Autobahn deletes what's
+Stop recording and read the preview before sharing. If the file changes, review it again. You can still
+read and delete recordings after removing your key. While it's recording, Autobahn deletes what's
 older than 14 days, and the oldest when it gets larger than 100 MB. **Delete recordings** removes them all.
 
 ## Moving to a new phone

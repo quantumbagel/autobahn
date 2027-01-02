@@ -1,9 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- SPDX-License-Identifier: GPL-3.0-or-later -->
-<!-- Settings, Setup: a row for each thing that is still missing, and gone once it is there. -->
+<!-- The dashboard is ready. These permissions depend on which features the person uses. -->
 <resources>
     <string name="settings_setup">Setup</string>
-    <string name="setup_all_ready">Nothing is missing.</string>
+    <string name="setup_all_ready">Dashboard ready</string>
 
     <!-- The button at the side of a row. -->
     <string name="setup_do_set_up">Set up</string>
@@ -19,19 +19,24 @@
 
     <!-- The rows. Those of the assistant are in its own strings. -->
     <string name="setup_car">Your car\'s display</string>
-    <string name="setup_car_why">Needs a certificate.</string>
+    <string name="setup_car_why">Needs a certificate to connect.</string>
+    <string name="setup_car_repair">The saved certificate can’t be used. Check it in Car.</string>
     <string name="setup_assistant_why">Needs a key from an AI provider.</string>
-    <!-- Over the row of the car, as long as nobody started with it. -->
-    <string name="setup_if_you_like">If you like</string>
+    <string name="setup_if_you_like">Optional features</string>
+    <string name="setup_optional_permissions">Optional permissions</string>
+    <string name="setup_manage_access">Manage access in Apps.</string>
     <string name="setup_notifications">Notifications from your apps</string>
     <string name="setup_own">Notifications from Autobahn</string>
     <string name="setup_own_why">Shows when the car display runs, with a way to end it.</string>
     <string name="setup_battery">Running in the background</string>
     <string name="setup_battery_why">Or Android may stop Autobahn.</string>
     <string name="setup_battery_how">In App info, open Battery and choose Unrestricted.</string>
+    <string name="setup_battery_unavailable">Couldn’t open battery settings. In Android settings, find Autobahn, then Battery.</string>
     <string name="setup_location">Location</string>
-    <string name="setup_location_why">For the weather. “Precise” is for saving the place you’re at.</string>
-    <string name="setup_progress">%1$d of %2$d done</string>
-    <string name="setup_done">Done</string>
-    <string name="setup_left">%1$d left</string>
+    <string name="setup_location_why">Approximate location works for weather. Choose Precise to save your current place.</string>
+    <string name="setup_location_precise">Weather already works. Allow precise location if you want to save your current place.</string>
+    <string name="setup_location_refused">Weather already works. To save your current place, open Permissions in App info, then Location and turn on Use precise location.</string>
+    <string name="setup_location_info">If Android doesn’t ask, open Permissions, then Location and turn on Use precise location.</string>
+    <string name="setup_info_unavailable">In Android settings, find Autobahn, then Permissions.</string>
+    <string name="setup_done">Already set up</string>
 </resources>

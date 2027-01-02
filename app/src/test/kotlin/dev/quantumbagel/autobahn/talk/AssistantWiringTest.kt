@@ -70,6 +70,8 @@ import dev.quantumbagel.autobahn.vehicle.automation.AutomationRule
 import dev.quantumbagel.autobahn.vehicle.automation.CarState
 import dev.quantumbagel.autobahn.vehicle.automation.Condition
 import dev.quantumbagel.autobahn.vehicle.automation.HoldReason
+import dev.quantumbagel.autobahn.vehicle.automation.RuleChange
+import dev.quantumbagel.autobahn.vehicle.automation.RuleEdit
 import dev.quantumbagel.autobahn.vehicle.automation.RunStatus
 import dev.quantumbagel.autobahn.vehicle.automation.Trigger
 import dev.quantumbagel.autobahn.vehicle.policy.DrivingDecision
@@ -119,7 +121,7 @@ class AssistantWiringTest {
         }
 
         override fun screens(): SystemScreens = object : SystemScreens {
-            override fun notificationAccess() = Unit
+            override fun notificationAccess() = false
             override fun accessibility() = Unit
             override fun appInfo() = Unit
         }
@@ -346,22 +348,23 @@ class AssistantWiringTest {
 
     @Test
     fun aReplyFromTheCarBehindTheLockIsShownWholeAndGoesAfterAYesOrAfterSecondsToStopIt() = runTest {
-        val rig = TalkRig(this, temp.root.toPath()).ready()
+        val phone = RigPhone(carSynthesizer = TalkLifecycleTest.CarVoice)
+        val rig = TalkRig(this, temp.root.toPath(), phone = phone).ready()
         rig.home.connectCar()
         rig.projectRealCar()
         rig.host.openTalk(TalkSurfaceKind.CAR)
         rig.home.phoneLocked = true
         // The commonest words need no network either.
         rig.offline = true
-        fun send(words: String): ConfirmationUi? {
-            rig.host.onTalkIntent(TalkIntent.Send(words))
+        fun send(words: String, aloud: Boolean = false): ConfirmationUi? {
+            rig.host.onTalkIntent(TalkIntent.Send(words, aloud = aloud))
             rig.step()
             return rig.runtime.talk.value.confirmation
         }
-        fun reply(): ConfirmationUi {
+        fun reply(aloud: Boolean = true): ConfirmationUi {
             rig.people.wrote("Signal", "Anna", "Where are you?")
             send("read my messages")
-            return send("reply that I'm late")!!
+            return send("reply that I'm late", aloud)!!
         }
         fun answer(c: ConfirmationUi, yes: Boolean) {
             rig.host.onTalkIntent(TalkIntent.Answer(c.id, yes))
@@ -379,6 +382,10 @@ class AssistantWiringTest {
         rig.runtime.onSettingsIntent(SettingsIntent.SetAskingPreset(AskingPreset.NEVER))
         rig.step()
 
+        val silent = reply(aloud = false)
+        assertFalse("a silent request needs an explicit Yes", silent.goes)
+        answer(silent, false)
+        rig.people.waiting.clear()
         val stopped = reply()
         assertTrue("the same is shown, and goes by itself", stopped.goes && stopped.draft == asked.draft)
         answer(stopped, false)
@@ -568,6 +575,45 @@ class AssistantWiringTest {
         editor.save(open, open.preview!!.fingerprint)
         assertEquals(listOf(rule.id to "At seven"), engine.rules().map { it.id to it.name })
         assertTrue("whoever saves it wants it", engine.rules().single().isActive)
+
+        engine.pause(rule.id)
+        fun rename() = editor.edit(rule.id)!!.let { editor.change(it, it.draft.copy(name = "Morning")) }
+        val paused = rename()
+        assertEquals(PageChange.Done, editor.save(paused, paused.preview!!.fingerprint).change)
+        assertTrue(engine.rules().single().paused)
+        val stale = rename().let { editor.change(it, it.draft.copy(name = "Earlier")) }
+        engine.edit(rule.id, RuleEdit(trigger = Trigger.TimeOfDay(510)))
+        assertTrue(editor.save(stale, stale.preview!!.fingerprint).change is PageChange.Refused)
+        assertEquals(Trigger.TimeOfDay(510), engine.rule(rule.id)!!.trigger)
+        engine.delete(rule.id)
+        val gone = editor.refreshed(stale)
+        assertFalse(gone.ready)
+        assertTrue(editor.save(gone, gone.preview!!.fingerprint).change is PageChange.Refused)
+        assertTrue(engine.rules().isEmpty())
+    }
+
+    @Test
+    fun aRouteNeedsTheSavedDestinationEvenAfterSomeoneReusesItsName() = runTest {
+        val places = mutableMapOf("original" to "Lake")
+        val s = Setup(this, temp.root.toPath(), ports = object : AutomationPorts by NoAutomationPorts {
+            override fun savedPlaceId(label: String) = places.entries.singleOrNull { it.value == label }?.key
+            override fun savedPlaceName(id: String) = places[id]
+            override fun canNavigate() = true
+        })
+        val engine = s.host.engine
+        val byName = ActionSpec("navigate", mapOf("place" to "Lake"))
+        val rule = AutomationRule("lake", "Trip", Trigger.CarConnected, actions = listOf(byName))
+        assertTrue("old labels need a fresh choice", engine.preview(rule).problems.isNotEmpty())
+        val chosen = rule.copy(actions = listOf(engine.bind(byName)))
+        engine.propose(chosen)
+        assertTrue(engine.approve(rule.id, chosen.fingerprint) is RuleChange.Changed)
+        engine.pause(rule.id)
+        places["original"] = "Cove"
+        assertTrue("a rename follows the saved place", "Cove" in engine.preview(rule.id)!!.actions.single())
+        places.remove("original")
+        places["different"] = "Lake"
+        assertTrue(engine.resume(rule.id) is RuleChange.Invalid)
+        assertTrue(engine.rule(rule.id)!!.paused)
     }
 
     @Test
@@ -694,21 +740,64 @@ class AssistantWiringTest {
         assertTrue(s.home.state.hasMusic)
     }
 
+    @Test
+    fun aCarActionNeverFallsBackToThePhoneOrAReplacementCarWhileWaiting() = runTest {
+        for (end in listOf("timeout", "unplug", "replace")) {
+            val s = Setup(this, temp.root.toPath().resolve(end), tickMs = 250)
+            s.home.controller.start()
+            s.host.start()
+            s.home.appWindowsOn = true
+            runCurrent()
+            val rule = AutomationRule("come", "Music", Trigger.CarConnected, actions = listOf(openMusic), once = true)
+            s.host.engine.propose(rule)
+            s.host.engine.approve(rule.id, rule.fingerprint)
+            fun after(ms: Long) {
+                s.home.vehicleClock.advance(ms)
+                testScheduler.advanceTimeBy(ms)
+                runCurrent()
+            }
+            s.car.value = CarStatus(CarLinkPhase.CONNECTED, opening = true)
+            s.home.localMonitor.onLink(LinkEvent.LinkUp("car-1"))
+            after(1_000)
+            if (end != "timeout") {
+                s.home.localMonitor.onLink(LinkEvent.SurfaceReleased("car-1"))
+                s.car.value = CarStatus()
+                if (end == "replace") {
+                    s.home.localMonitor.onLink(LinkEvent.LinkUp("car-2"))
+                    s.home.connectCar()
+                    s.car.value = CarStatus(CarLinkPhase.CONNECTED, DisplayProfiles.WIDE_CAR)
+                }
+            }
+            after(25_000)
+            assertFalse(end, s.home.state.hasMusic)
+            if (end == "replace") assertFalse(end, s.home.onCar.hasMusic)
+            assertEquals(end, RunStatus.FAILED, s.host.engine.explain(rule.id)!!.lastRun!!.status)
+        }
+    }
+
     /** Music comes over a connection of its own, later than the picture, and a player can take a key and stay silent. */
     @Test
     fun musicThatStartsWithTheCarIsToldOnceItSoundsAndUndoPausesIt() = runTest {
         val keys = ArrayList<MediaKey>()
         var sounds = false
+        var player = "first"
         var came: (ConnectMusic?) -> Unit = {}
         val s = Setup(this, temp.root.toPath(), tickMs = 250, ports = object : AutomationPorts by NoAutomationPorts {
-            override suspend fun music(key: MediaKey, late: (ConnectMusic?) -> Unit): MediaKeyResult? {
+            override suspend fun music(key: MediaKey, current: () -> Boolean, late: (ConnectMusic?) -> Unit): MediaKeyResult? {
+                assertTrue(current())
                 keys += key
-                if (key == MediaKey.PAUSE) return MediaKeyResult.Sent.also { sounds = false }
                 came = late
                 return null
             }
 
             override fun playing() = sounds
+            override fun playingSession() = player.takeIf { sounds }
+            override suspend fun pauseSession(token: Any): Boolean {
+                assertEquals(player, token)
+                keys += MediaKey.PAUSE
+                sounds = false
+                return true
+            }
         })
         s.home.controller.start()
         s.host.start()
@@ -739,6 +828,10 @@ class AssistantWiringTest {
         came(ConnectMusic.SILENT)
         after(200)
         assertEquals(RanState.FAILED to RanPress.AGAIN, line())
+        assertEquals(RunStatus.PARTIAL, s.host.engine.explain(rule.id)!!.lastRun!!.status)
+        after(12_000)
+        assertEquals("covered cards still have their full time", RanState.FAILED to RanPress.AGAIN, line())
+        s.host.onRanVisible(s.home.onCar.ran!!.id, true)
         s.host.onRanPress(s.home.onCar.ran!!.id, RanPress.AGAIN)
         after(200)
         assertEquals(RanState.WAITS to null, line())
@@ -746,11 +839,25 @@ class AssistantWiringTest {
         came(null)
         after(200)
         assertEquals(RanState.DONE to RanPress.UNDO, line())
+        assertEquals(RunStatus.EXECUTED, s.host.engine.explain(rule.id)!!.lastRun!!.status)
         s.host.onRanPress(s.home.onCar.ran!!.id, RanPress.UNDO)
         after(200)
         assertNull(line())
         assertEquals(listOf(MediaKey.PLAY, MediaKey.PLAY, MediaKey.PAUSE), keys)
         assertNull("the phone is away", s.home.state.ran)
+
+        after(61_000)
+        s.home.localMonitor.onLink(LinkEvent.LinkUp("car-2"))
+        after(1_000)
+        sounds = true
+        came(null)
+        after(200)
+        assertEquals(RanState.DONE to RanPress.UNDO, line())
+        player = "someone else"
+        s.host.onRanPress(s.home.onCar.ran!!.id, RanPress.UNDO)
+        after(200)
+        assertTrue("Undo can't pause another player", sounds)
+        assertEquals(1, keys.count { it == MediaKey.PAUSE })
     }
 
     /**

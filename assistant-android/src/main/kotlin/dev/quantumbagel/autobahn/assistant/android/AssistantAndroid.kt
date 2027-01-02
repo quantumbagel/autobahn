@@ -4,7 +4,6 @@ package dev.quantumbagel.autobahn.assistant.android
 import android.app.AppOpsManager
 import android.content.ActivityNotFoundException
 import android.content.ClipData
-import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.content.pm.ApplicationInfo
@@ -338,16 +337,12 @@ class AndroidAssistantPlatform(
             runCatching { context.startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
         }
 
-        override fun notificationAccess() {
-            MediaAccess(context).offer()
-            val component = ComponentName(
-                context,
-                dev.quantumbagel.autobahn.assistant.android.ports.MediaAccessListenerService::class.java
-            )
-            start(
-                Intent(Settings.ACTION_NOTIFICATION_LISTENER_DETAIL_SETTINGS)
-                    .putExtra(Settings.EXTRA_NOTIFICATION_LISTENER_COMPONENT_NAME, component.flattenToString()),
-            )
+        override fun notificationAccess(): Boolean = try {
+            val media = MediaAccess(context)
+            media.offer()
+            media.reviewMusicAccess()
+        } catch (_: SecurityException) {
+            false
         }
 
         override fun offerAccessibility() = AssistedControlService.offer(context)

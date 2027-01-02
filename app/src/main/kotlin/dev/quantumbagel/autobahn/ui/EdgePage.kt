@@ -275,12 +275,12 @@ internal fun ExitButton(container: AppContainer) {
     val context = LocalContext.current
     val palette = LocalPalette.current
     Box(
-        Modifier.fillMaxWidth().heightIn(min = targetSize()).padding(4.dp).clip(Dash.control)
+        Modifier.fillMaxWidth().heightIn(min = targetSize()).clip(Dash.control)
             .background(palette.surfaceRaised.toColor()).edged(Dash.control)
             .clickable(role = Role.Button) {
                 // Read now: a cable can replace a simulated session at any moment.
                 if (container.carSources.value.simulated) host.stopSimulated?.invoke() else CarProjection.stop(context.applicationContext)
-            }.testTag("exit"),
+            }.testTag("exit").padding(4.dp),
         contentAlignment = Alignment.Center,
     ) {
         Text(
@@ -301,7 +301,7 @@ internal fun ConnectionLine(container: AppContainer) {
     val session = companionSession(projection)
     val link = companionLink(phase, wireless.active)
     val detail = connectionDetail(link, phase, wireless, session.reason, session.black)?.let { stringResource(it) } ?: session.reason
-    for (line in listOfNotNull(load?.let { stringResource(it) }, detail)) Text(
+    for (line in listOfNotNull(load?.let { stringResource(it) }, detail, parkAutomationWarning(container))) Text(
         line, Modifier.padding(horizontal = Dash.space4, vertical = Dash.space2), style = MaterialTheme.typography.bodyMedium,
         color = LocalPalette.current.onSurfaceMuted.toColor(),
     )

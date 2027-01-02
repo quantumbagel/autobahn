@@ -25,7 +25,7 @@ class IntentTranslator(private val newRequestId: () -> String) {
         EditIntent.AddWindow -> EditOp.AddPane(dev.quantumbagel.autobahn.core.screen.PaneContent.Empty)
         is EditIntent.Fullscreen -> EditOp.Fullscreen(intent.pane)
         EditIntent.ExitFullscreen -> EditOp.ExitFullscreen
-        EditIntent.Undo -> EditOp.Undo
+        EditIntent.Undo, is EditIntent.UndoNotice -> EditOp.Undo
         EditIntent.Reset -> EditOp.Reset
         is EditIntent.SetTheme -> EditOp.SetTheme(intent.theme)
         is EditIntent.SetDock -> EditOp.SetDockPosition(intent.position)
@@ -45,9 +45,11 @@ class IntentTranslator(private val newRequestId: () -> String) {
         is EditIntent.Arrange -> intent.shownRevision
         is EditIntent.NewSet -> intent.shownRevision
         is EditIntent.CloseSet -> intent.shownRevision
+        is EditIntent.MoveSet -> intent.shownRevision
         is EditIntent.CloseApp -> intent.shownRevision
         is EditIntent.TakeOut -> intent.shownRevision
         is EditIntent.TakeBack -> intent.offer.at
+        is EditIntent.UndoNotice -> intent.revision
         else -> null
     }
 }

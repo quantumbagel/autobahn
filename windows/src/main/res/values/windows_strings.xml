@@ -25,7 +25,7 @@
     <string name="windows_stop_start_again">Start Shizuku</string>
     <string name="windows_stop_back">Your apps come back</string>
     <!-- The first start, by Shizuku's own guide. The names of buttons are Android's and Shizuku's. -->
-    <string name="windows_pair_intro">Have you started Shizuku before? Then open it and tap Start. If not, you need Wi-Fi and a few minutes, but only once:</string>
+    <string name="windows_pair_intro">To pair Shizuku with this device, connect to Wi-Fi and follow these steps. If you’ve already paired it, open Shizuku and tap Start.</string>
     <string name="windows_pair_developer">In Android’s settings, search for “Build number” and tap it seven times.</string>
     <string name="windows_pair_wireless">Open Developer options there. Turn on USB debugging and Wireless debugging.</string>
     <string name="windows_pair_open">In Shizuku, tap Pairing and allow its notifications.</string>
@@ -36,7 +36,9 @@
     <!-- One sentence and at most one action per state. -->
     <string name="windows_shizuku_checking">Checking Shizuku.</string>
     <string name="windows_shizuku_not_installed">Install it, then come back.</string>
-    <string name="windows_shizuku_start_again">In Shizuku, tap Start. You need Wi-Fi for that, but you don’t have to pair again. If it doesn’t start, turn Wireless debugging off and on in Developer options.</string>
+    <string name="windows_shizuku_start_again">If Shizuku is paired, connect to Wi-Fi and tap Start in Shizuku. If it won’t start, check Wireless debugging in Developer options.</string>
+    <string name="windows_pair_help">I need to pair Shizuku</string>
+    <string name="windows_pair_guide_failed">Couldn’t open the guide. Visit shizuku.rikka.app/guide/setup/ in a browser.</string>
     <string name="windows_shizuku_too_old">Update Shizuku and start it again, then come back.</string>
     <string name="windows_shizuku_needs_permission">Allow Autobahn to use Shizuku.</string>
     <string name="windows_shizuku_denied">Autobahn needs access to Shizuku.</string>
@@ -75,17 +77,20 @@
     <string name="windows_guide_step_repeat">After every phone restart or Autobahn update, run the command shown here again. Updates change it.</string>
     <string name="windows_guide_copy">Copy</string>
     <string name="windows_guide_copied">Copied</string>
+    <string name="windows_guide_copy_failed">Couldn’t copy the command. Select the text above or tap Share.</string>
+    <string name="windows_guide_share_failed">Couldn’t open the share sheet. You can still copy the command.</string>
     <string name="windows_guide_copy_description">Copy the command</string>
     <string name="windows_guide_share">Share</string>
     <string name="windows_guide_share_description">Share the command</string>
 
     <!-- What turning it on means. The first one stands over the button that allows it, the rest is one step away. -->
-    <string name="windows_guide_access">The helper can do what a computer with a USB cable can (adb). It only listens to Autobahn, and you can turn it off.</string>
+    <string name="windows_guide_access">The helper has Android debugging (adb) privileges. After an update, it can reconnect Autobahn’s accessibility service if you allowed it. It can turn off Bluetooth media audio while it sends sound to your car.</string>
     <string name="windows_guide_know_heading">What is this?</string>
     <string name="windows_guide_know_purpose">App windows runs your other apps inside Autobahn. Android only allows that with a helper.</string>
     <string name="windows_guide_know_privileges">The helper has Android debugging (adb) privileges until you turn it off or restart the phone.</string>
-    <string name="windows_guide_know_only_autobahn">It accepts requests only from Autobahn and manages only Autobahn windows. It changes one setting: if an update cuts off Autobahn\'s accessibility access, it turns that back on.</string>
-    <string name="windows_guide_know_again">Once you allow Autobahn in Shizuku, the helper starts automatically when the phone or car needs it. Turn off stops that.</string>
+    <string name="windows_guide_know_only_autobahn">It answers only Autobahn and manages only its windows. If an update disconnects Autobahn’s accessibility service, the helper can reconnect it if you already allowed it.</string>
+    <string name="windows_guide_know_bluetooth">To avoid playing music twice, it can turn off Bluetooth media audio for your car. It tries to restore your setting when you disconnect. If music stays off after an interruption, open the car in Android’s Bluetooth settings and turn Media audio back on.</string>
+    <string name="windows_guide_know_again">If Shizuku is running and you’ve allowed Autobahn, opening the dashboard on either display can start the helper. Turn off stops that.</string>
     <string name="windows_guide_know_anyone">Anyone with USB debugging access can start it, as can any app you allow in Shizuku.</string>
 
     <!-- Also shown while it is off, so nothing here names the Turn off button. -->
@@ -100,7 +105,7 @@
 
     <!-- Lost reasons, shown under "Turn it on again" -->
     <string name="windows_lost_stopped">The helper stopped.</string>
-    <string name="windows_lost_outdated">The helper doesn\'t match this version of Autobahn.</string>
+    <string name="windows_lost_outdated">Start the helper again to use this version of Autobahn.</string>
     <string name="windows_lost_handshake">The helper couldn\'t connect.</string>
 
     <!-- Window placeholder: one short line and one action -->

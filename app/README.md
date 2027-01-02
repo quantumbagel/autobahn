@@ -59,9 +59,15 @@ Pushing a window away and choosing **Remove from this set** do the same thing. T
 A window that's open in several sets keeps the same task and its last surface size while it's out of sight.
 
 The grid starts with the apps you pinned in Settings, then the rest by name. Earlier launches never move
-the icons. Undo has its own space between the two groups of edge buttons.
+the icons. Open takes you back to an existing set. The **+** beside the row adds it here. A background app
+outside every set opens in the current one if it fits.
 
-Under Apps, the × on each window closes the app. Tap the icon beside the set for its other actions.
+On a short edge, Undo sits just inside the dashboard. A resize has one Undo. You can inspect another
+set after closing a window and still undo the close within the original time. Android’s accessibility
+timeout applies. Both the edge and a notice check that the same edit is still current.
+
+Under Apps, tap a window’s icon for Remove or Close. Larger previews also have ×. A shared app
+offers removal from just this set and shows how many sets a close would affect.
 Drag the preview into Apps to remove the set, or to close the app if it's the last window. The target
 shows what will happen before you let go.
 
@@ -96,22 +102,29 @@ In the car nobody has the phone in hand. So nothing that's pressed or said there
 need an answer on it. `ProductTest` checks that. If your feature needs a permission, ask for it beforehand: add a
 `CarNeed` in `onboarding/SetupNeeds.kt`, and it gets a row on the Setup page.
 
-A car we don't know shows nothing until the phone was unlocked once with it connected (`panes/CarWhileLocked.kt`).
+A new car starts with the visible phone windows if they fit. Hidden sets stay on the phone.
+Until you unlock it once, the car offers Exit and keeps audio and playback controls off
+(`panes/CarWhileLocked.kt`).
 Apps in windows stop while the phone is locked. `panes/PhoneLock.kt` knows about that, and everything that touches an
 app's window should ask it.
 
 ## Notifications, messages and calls
 
 `BannerAccess` is the only place where the user says yes to notifications. That one yes covers alerts, calls, the next
-turn, music and the assistant's messages. You can mute an app's messages separately from calls and directions.
+turn, music and the assistant's messages. Music can also have separate access through Android.
+You can mute an app's messages separately from calls and directions.
 An app muted in an older version keeps both off.
 
 We don't keep messages. `ShadeMessages` looks at the notifications as they are, each time somebody asks. Opening one
 uses the link the app itself gave it, once. We reuse its window or open one as a tap would. If the
-link fails, we say so and don't try another one.
+link fails, we say so and don't try another one. The display, window and conversation must still match.
+When a call or route question is on top, Back goes to it first. A hidden reply stops listening.
+Its reviewed text stays available while the same conversation can still receive it.
 
 For a background player without a cover in its metadata, we look for a picture in the notification for that exact
 media session. We only use embedded images. We never follow a link to fetch a cover.
+Hold the player to choose between active sessions. A later Pause also cancels a pending Play.
+The wheel, edge and assistant use the same selection. Undo can only act on the original player.
 
 To say something nobody asked for, use `SpokenMessages.announcer`. It waits while somebody talks, listens or is on the
 phone, and turns the music down. Don't play sound next to it.

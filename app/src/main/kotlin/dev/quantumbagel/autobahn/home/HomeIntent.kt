@@ -70,6 +70,9 @@ sealed interface Sheet {
 
     data object AssistantOff : Sheet
 
+    /** Choose which live session the edge and playback keys control. */
+    data object Players : Sheet
+
     /** Actions for the window in a set's picture. A later layout may reuse the pane number. */
     data class Window(val set: Int, val pane: PaneId, val label: String, val revision: Long) : Sheet
 }
@@ -103,7 +106,7 @@ data class OnDisplay(val display: DisplayProfile, val intent: HomeIntent) : Home
 /** The connected car's own display: its current layout opens with it, and is kept when it goes. The phone's stays as it is. */
 sealed interface CarScreenIntent : HomeIntent {
     /**
-     * The car [key] shows our picture at [display]'s size. A car that has no layout of its own yet starts with the phone's.
+     * The car [key] shows our picture at [display]'s size. A car that has no layout of its own yet starts with visible windows that fit.
      */
     data class Connected(val key: String, val display: DisplayProfile) : CarScreenIntent
 
@@ -147,7 +150,7 @@ sealed interface EditIntent : HomeIntent {
     /** Its apps stay open. */
     data class CloseSet(val set: Int, val shownRevision: Long? = null) : ArrangeIntent
 
-    data class MoveSet(val set: Int, val to: Int) : ArrangeIntent
+    data class MoveSet(val set: Int, val to: Int, val shownRevision: Long? = null) : ArrangeIntent
 
     /** Closes an app in every set. It goes on out of sight until Undo has gone. */
     data class CloseApp(val pane: PaneId, val shownRevision: Long? = null) : ArrangeIntent
@@ -163,6 +166,9 @@ sealed interface EditIntent : HomeIntent {
     data object ExitFullscreen : EditIntent
 
     data object Undo : EditIntent
+
+    /** Undo only the edit named by the notice the person actually pressed. */
+    data class UndoNotice(val id: Long, val revision: Long?) : EditIntent
 
     data object Reset : EditIntent
 

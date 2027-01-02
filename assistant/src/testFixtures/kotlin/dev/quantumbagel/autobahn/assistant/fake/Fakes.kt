@@ -34,6 +34,7 @@ import dev.quantumbagel.autobahn.assistant.port.NotHere
 import dev.quantumbagel.autobahn.assistant.port.PaneBinding
 import dev.quantumbagel.autobahn.assistant.port.Picture
 import dev.quantumbagel.autobahn.assistant.port.PlaceChange
+import dev.quantumbagel.autobahn.assistant.port.PlaybackRequest
 import dev.quantumbagel.autobahn.assistant.port.PlaybackState
 import dev.quantumbagel.autobahn.assistant.port.PlaybackStatus
 import dev.quantumbagel.autobahn.assistant.port.Player
@@ -233,9 +234,20 @@ class FakeMediaCatalog(apps: List<FakeMediaApp>, private val clock: Clock, priva
         return byPackage[packageName]?.playback ?: PlaybackState(PlaybackStatus.UNKNOWN)
     }
 
-    override suspend fun control(packageName: String, action: MediaAction, itemId: String?): MediaControlResponse {
-        controlCalls += Triple(packageName, action, itemId)
+    private var playbackRequest = 0
+
+    override fun begin(action: MediaAction): PlaybackRequest {
+        if (action == MediaAction.QUEUE) return PlaybackRequest()
+        val id = ++playbackRequest
+        return PlaybackRequest { playbackRequest == id }
+    }
+
+    override suspend fun control(
+        packageName: String, action: MediaAction, itemId: String?, request: PlaybackRequest,
+    ): MediaControlResponse {
         val app = byPackage[packageName] ?: return MediaControlResponse.Unsupported("no media session")
+        if (!request.bind(app)) return MediaControlResponse.Failed("the player changed")
+        controlCalls += Triple(packageName, action, itemId)
         before[packageName] = app.playback to looksBehind
         app.playback = when (action) {
             MediaAction.PLAY -> itemId?.let(app.told) ?: PlaybackState(PlaybackStatus.PLAYING, app.playback.itemId)
@@ -264,9 +276,12 @@ class FakePlayer(private val media: FakeMediaCatalog, private val apps: AppCatal
 
     override fun last(): String? = last
 
-    override suspend fun perform(action: MediaAction): PlayerAnswer {
+    override fun begin() = media.begin(MediaAction.PLAY)
+
+    override suspend fun perform(action: MediaAction, request: PlaybackRequest): PlayerAnswer {
         if (!access) return PlayerAnswer.NeedsAccess
         val app = app() ?: return PlayerAnswer.NothingPlaying
+        if (!request.bind(app)) return PlayerAnswer.NothingPlaying
         presses += action
         when (action) {
             MediaAction.PLAY -> app.playback = app.playback.copy(status = PlaybackStatus.PLAYING)
@@ -330,8 +345,11 @@ class FakeRoute(private val navigation: FakeNavigation) : RoutePort {
 
     override fun app(): RouteApp? = chosen ?: apps.firstOrNull()
 
-    override suspend fun end(): RouteEnd {
+    override fun activeRoute(): Any? = look as? RouteLook.Running
+
+    override suspend fun end(expected: Any?): RouteEnd {
         if (look !is RouteLook.Running) return RouteEnd.NoRoute
+        if (expected !== activeRoute()) return RouteEnd.Changed
         val works = ends ?: return RouteEnd.NoWay(navigation.app)
         told++
         if (!works) return RouteEnd.Told(navigation.app)

@@ -2,6 +2,7 @@
 package dev.quantumbagel.autobahn.vehicle.automation
 
 import dev.quantumbagel.autobahn.vehicle.parkRule
+import dev.quantumbagel.autobahn.vehicle.replay.RecordingActionExecutor
 import dev.quantumbagel.autobahn.vehicle.replay.ReplaySession
 import dev.quantumbagel.autobahn.vehicle.signals.SignalRegistry
 import dev.quantumbagel.autobahn.vehicle.timeline
@@ -104,6 +105,26 @@ class ConditionsTest {
             listOf("only between 18:00 and midnight", "only between 08:00 and 17:00 on weekdays", "only between 22:00 and 06:00 starting on Friday", "only before 09:00", "only on weekends"),
             listOf(evening, work, fridayNight, Condition.Between(0, 9 * 60), Condition.Between(days = listOf(6, 7))).map(words::condition),
         )
+    }
+
+    @Test
+    fun aOneShotTimeCanBeMissedOrFailAndRestartDoesNotReplayIt() = runTest {
+        suspend fun after(event: String): RuleExplanation {
+            val session = ReplaySession(
+                timeline("0 mark start\n$event"), startsAt = day.withHour(7).withMinute(59), tickMs = 1_000_000,
+                executor = RecordingActionExecutor { ActionResult.Failed("Music needs access.") },
+            )
+            session.install(parkRule(conditions = emptyList()).copy(trigger = Trigger.TimeOfDay(480), once = true))
+            session.runToEnd()
+            return session.explain("on-park")
+        }
+        val late = after("900000 mark awake")
+        late.assertHas<Reason.Paused>()
+        assertEquals(HoldReason.MISSED, late.lastRun!!.holdReason)
+        val failed = after("60000 mark awake")
+        failed.assertHas<Reason.Paused>()
+        assertEquals(RunStatus.FAILED, failed.lastRun!!.status)
+        assertEquals(Outcome.NEVER_FIRED, after("900000 restart").outcome)
     }
 
     @Test

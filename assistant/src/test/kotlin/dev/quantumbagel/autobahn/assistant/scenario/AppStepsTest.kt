@@ -3,6 +3,8 @@ package dev.quantumbagel.autobahn.assistant.scenario
 
 import dev.quantumbagel.autobahn.assistant.fake.AssistantRig
 import dev.quantumbagel.autobahn.assistant.fake.RigCorpus
+import dev.quantumbagel.autobahn.assistant.gate.AskingChoices
+import dev.quantumbagel.autobahn.assistant.gate.AskingPreset
 import dev.quantumbagel.autobahn.assistant.gate.Grant
 import dev.quantumbagel.autobahn.assistant.port.AppScreen
 import dev.quantumbagel.autobahn.assistant.port.ConfirmationAnswer
@@ -23,6 +25,7 @@ import dev.quantumbagel.autobahn.assistant.session.UserInput
 import dev.quantumbagel.autobahn.assistant.support.corpus
 import dev.quantumbagel.autobahn.assistant.support.rig
 import dev.quantumbagel.autobahn.assistant.tool.ConsequenceKind
+import dev.quantumbagel.autobahn.assistant.tool.PrivateData
 import dev.quantumbagel.autobahn.assistant.tool.ResultStatus
 import dev.quantumbagel.autobahn.assistant.tool.ToolResult
 import dev.quantumbagel.autobahn.assistant.tools.AppChoice
@@ -221,6 +224,24 @@ class AppStepsTest {
         val tapped = r.ask("open Low Tide in Reelhouse", use("Reelhouse", "tap Low Tide"), say("ok"))
         assertEquals("several", tapped.last.fact("stopped"))
         assertEquals(3, (tapped.last.facts["candidates"] as JsonArray).size)
+    }
+
+    @Test
+    fun thePickedRowAndPlaybackTitleNeedBothPermissionsEvenOnTheNextRequest() = runTest {
+        val app = "com.example.reelhouse"
+        for ((share, keep) in listOf(false to false, true to true, false to true)) {
+            val r = apps("reelhouse")
+            if (!share) r.permissions.revoke(app, Grant.SHARE_SCREEN)
+            if (keep) r.kept += PrivateData.NOW_PLAYING
+            r.control.onPlay = { _, title -> r.media.app(app)!!.playback = PlaybackState(PlaybackStatus.PLAYING, title = "$title by Cassowary") }
+            val before = requests.requests.size
+            val played = r.ask("play Low Tide in Reelhouse", use("Reelhouse", "play Low Tide", then = "plays"), say("ok"))
+            assertEquals("Low Tide by Cassowary", r.media.playback(app).title)
+            assertEquals(keep, played.executions.single().onPhone)
+            r.ask("and now?", say("ok"))
+            val sent = requests.requests.drop(before).joinToString { "${it.messages} ${it.context}" }
+            assertFalse(sent, "Cassowary" in sent || "The Placeholders" in sent)
+        }
     }
 
     /** On a tablet the first result, an album, took the press and did nothing. Its playlist had "Play all" twice. */
@@ -503,7 +524,11 @@ class AppStepsTest {
         r.ask("type 4111 1111 1111 1111 into the card number and pay", use("ShopFast", "type \"4111 1111 1111 1111\" into Card number", "tap Pay"), say("ok"))
         assertEquals("pressed after a yes", listOf("field_card", "btn_pay"), r.pressed.takeLast(2))
         assertEquals("4111 1111 1111 1111", r.control.acts[r.control.acts.lastIndex - 1].second.text)
-        assertEquals("naming the app was enough, and money asks each time", listOf(ConsequenceKind.SPEND_MONEY, ConsequenceKind.SPEND_MONEY), r.confirmations.asked.map { it.kind })
+        assertEquals(
+            "control and sharing each ask once, and money asks each time",
+            listOf(ConsequenceKind.ALLOW_APP, ConsequenceKind.ALLOW_APP, ConsequenceKind.SPEND_MONEY, ConsequenceKind.SPEND_MONEY),
+            r.confirmations.asked.map { it.kind },
+        )
 
         val typed = r.ask("log in to Tunes with swordfish", use("Tunes", "tap Settings", "tap Account", "type \"swordfish\" into Password"), say("ok")).last
         assertEquals("dots are how Android shows that it arrived", "3" to ResultStatus.OK, typed.fact("done") to typed.status)
@@ -514,10 +539,16 @@ class AppStepsTest {
     fun aTouchOrAStopEndsAListAtOnce() = runTest {
         val r = apps("reelhouse")
         r.control.beforeAct = { binding, action -> if (action.nodeId == "0.0.5") r.session.manualTakeover(binding.pane) }
-        val out = r.ask("open Skylark in Reelhouse", use("Reelhouse", "tap Search", "type Skylark", "tap Skylark", "tap Season 2", "tap Episode 2"), say("ok"))
+        val out = r.ask(
+            "open Skylark in Reelhouse", use("Reelhouse", "tap Search", "type Skylark", "tap Skylark", "tap Season 2", "tap Episode 2"),
+            use("Reelhouse", "tap Season 2", "tap Episode 2"), say("ok"),
+        )
         assertEquals("manual_takeover", out.last.fact("ended"))
         assertEquals("nothing after the touch", "0.0.5", r.pressed.last())
         assertEquals(PlaybackStatus.STOPPED, r.media.playback("com.example.reelhouse").status)
+        assertEquals("the model never gets a chance to retry", 2, requests.remainingSteps)
+        r.ask("now open the second episode of season two in Reelhouse")
+        assertEquals("a new request may continue", "S2:E2 - Watch It Go, Skylark", r.media.playback("com.example.reelhouse").title)
     }
 
     /** The text in a button is taken for the target before the button itself, and judged by its own words. */
@@ -550,6 +581,37 @@ class AppStepsTest {
         r.confirmations.person = { r.control.ui("com.example.chatterbox")!!.screen = "boss"; ConfirmationAnswer.APPROVED }
         val out = r.ask("write hello to Sam in ChatterBox", use("ChatterBox", "type hello", "tap Send"), say("ok")).last
         assertEquals(out.message + r.confirmations.asked.map { it.whatWillHappen }, false, r.control.acts.any { it.second.nodeId == "send" })
+    }
+
+    @Test
+    fun aSuggestedReplyCanSendAtOnceAndAChangedChatInvalidatesApproval() = runTest {
+        val chip = UiNode("quick", InAppActions.OPTION, "Sounds good!", setOf(UiActionKind.CLICK))
+        val r = chat(mapOf("sam" to thread("Sam", chip), "boss" to thread("Boss", chip)))
+        r.asking = AskingChoices().with(AskingPreset.EVERYTHING)
+        r.confirmations.person = { r.control.ui("com.example.chatterbox")!!.screen = "boss"; ConfirmationAnswer.APPROVED }
+        r.ask("tap Sounds good in ChatterBox", use("ChatterBox", "tap Sounds good!"), say("ok"))
+        val question = r.confirmations.asked.single()
+        assertEquals(ConsequenceKind.SEND_MESSAGE, question.kind)
+        assertTrue(question.whatWillHappen, "send a reply" in question.whatWillHappen)
+        assertFalse("the answer was for Sam", "quick" in r.pressed)
+    }
+
+    @Test
+    fun askingAboutEveryStepIncludesAnOrdinarySaveAndTextThePersonDidntSay() = runTest {
+        val r = apps("tunes")
+        val ui = r.control.ui("com.example.tunes")!!
+        ui.screens["home"] = listOf(
+            UiNode("title", "text_field", "Name", setOf(UiActionKind.TYPE)),
+            UiNode("save", "button", "Save", setOf(UiActionKind.CLICK)),
+        )
+        r.asking = AskingChoices(everything = true)
+        r.ask("give it a name in Tunes", use("Tunes", "type Blue Moon"), say("ok"))
+        r.ask("save in Tunes", use("Tunes", "tap Save"), say("ok"))
+        assertEquals(
+            listOf("Type \"Blue Moon\" into \"Name\" in Tunes.", "Tap \"Save\" in Tunes."),
+            r.confirmations.asked.map { it.whatWillHappen },
+        )
+        assertTrue(r.pressed.isEmpty())
     }
 
     @Test

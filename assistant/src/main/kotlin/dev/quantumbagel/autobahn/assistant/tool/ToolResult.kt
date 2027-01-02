@@ -2,6 +2,7 @@
 package dev.quantumbagel.autobahn.assistant.tool
 
 import dev.quantumbagel.autobahn.assistant.port.Picture
+import dev.quantumbagel.autobahn.assistant.port.PlaybackRequest
 import dev.quantumbagel.autobahn.assistant.select.ReferenceResolver
 import dev.quantumbagel.autobahn.core.screen.PaneContent
 import kotlinx.serialization.json.JsonElement
@@ -133,6 +134,8 @@ data class ToolResult(
     val question: String? = null,
     val picture: Picture? = null,
     val way: WayTaken? = null,
+    /** In-memory receipt for spoken Undo. Never sent to a provider. */
+    internal val playback: PlaybackRequest? = null,
 ) {
     /**
      * What there is to show: [card], else the names of what can be chosen. An empty list is nothing to look at, and where the

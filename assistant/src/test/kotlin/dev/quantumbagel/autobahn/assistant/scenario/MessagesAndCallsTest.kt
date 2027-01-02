@@ -29,7 +29,6 @@ import dev.quantumbagel.autobahn.assistant.tool.PrivateData
 import dev.quantumbagel.autobahn.assistant.tool.ResultStatus
 import dev.quantumbagel.autobahn.assistant.voice.AudioEvent
 import dev.quantumbagel.autobahn.assistant.voice.MicState
-import kotlinx.coroutines.async
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
@@ -182,7 +181,8 @@ class MessagesAndCallsTest {
             ConfirmationAnswer.APPROVED
         }
         val out = r.ask("reply that I'm ten minutes late", "message_reply", "text" to "I'm ten minutes late.")
-        assertEquals("Signal has your reply to Anna and sends it.", out.exec("message_reply").result.message)
+        assertEquals("Signal accepted your reply to Anna.", out.exec("message_reply").result.message)
+        assertFalse("acceptance doesn't confirm delivery", out.exec("message_reply").result.verified)
         assertEquals(listOf("Anna" to "I'm twelve minutes late."), r.people.replies)
         assertEquals("who, where and all of it", listOf("Anna, Signal"), r.drafts().map { it.substringBefore(":") })
 
@@ -195,6 +195,48 @@ class MessagesAndCallsTest {
         assertEquals(ResultStatus.REJECTED, late.status)
         assertTrue(late.message, late.message.startsWith("Nothing was sent"))
         assertEquals(1, r.people.replies.size)
+    }
+
+    @Test
+    fun aMissingConversationCannotBeReplacedByTheOnlyOneLeft() = runTest {
+        val r = people()
+        r.offline = true
+        val first = r.people.wrote("Signal", "Anna", "Where are you?")
+        val second = r.people.wrote("Chat", "Sam", "Lunch?", minutesAgo = 9)
+        r.speak("Read my messages")
+        r.people.waiting.remove(first)
+        assertEquals(ResultStatus.REJECTED, r.speak("Mark it as read").exec("message_handle").result.status)
+        assertEquals(ResultStatus.REJECTED, r.speak("Reply that yes").exec("message_reply").result.status)
+        assertTrue(r.people.read.isEmpty() && r.people.replies.isEmpty())
+        assertEquals(listOf(second), r.people.waiting)
+
+        // With no prior reference the sole conversation is still an available destination.
+        r.session.end()
+        r.offline = false
+        r.ask("reply yes", "message_reply", "text" to "Yes")
+        assertEquals(listOf("Sam" to "Yes"), r.people.replies)
+    }
+
+    @Test
+    fun offlineSmsUsesTheNamedNumberEvenWithASimilarlyNamedChat() = runTest {
+        val r = people()
+        r.offline = true
+        r.people.knows("Sam", "+1 555 0101" to NumberKind.MOBILE)
+        r.people.knows("Ann", "+1 555 0102" to NumberKind.MOBILE)
+        r.people.wrote("Chat", "Sam", "Lunch?")
+        r.people.wrote("Signal", "Anna", "Where?", minutesAgo = 5)
+        r.speak("Read my messages")
+        r.speak("Send an SMS to Sam saying hello")
+        r.speak("Send an SMS to Ann saying yes")
+        assertEquals(listOf("+1 555 0101" to "Hello", "+1 555 0102" to "Yes"), r.people.texts)
+        assertTrue(r.people.replies.isEmpty())
+        r.speak("Text Sam that I'm outside")
+        assertEquals(listOf("Sam" to "I'm outside"), r.people.replies)
+        r.offline = false
+        r.confirmations.person = { ConfirmationAnswer.DECLINED }
+        val uncertain = r.ask("mark Ann as read", "message_handle", "action" to "mark_read", "to" to "Ann")
+        assertEquals(ResultStatus.DECLINED, uncertain.exec("message_handle").result.status)
+        assertTrue("Ann is not a definite match for Anna", r.people.read.isEmpty())
     }
 
     @Test
@@ -224,31 +266,75 @@ class MessagesAndCallsTest {
     }
 
     @Test
+    fun aSharedNameDoesNotChooseBetweenDifferentConversations() = runTest {
+        val r = people()
+        val first = r.people.wrote("Chat", "Anna", "Hi")
+        val second = r.people.wrote("Signal", "Anna", "Coming?", minutesAgo = 5)
+        val choices = r.asksBack("tell Anna I'm outside", "message_send", "to" to "Anna", "text" to "I'm outside.")
+        assertEquals(listOf("Chat", "Signal"), choices.clarification?.candidates?.map { it.detail })
+        assertTrue(r.people.replies.isEmpty())
+        r.ask("the second one", "message_send", "to" to "the second one", "text" to "I'm outside.")
+        assertEquals(listOf(first), r.people.waiting)
+        assertEquals(second.app, r.confirmations.asked.single().draft?.how)
+
+        // Losing the chosen notification must not redirect the message to a namesake.
+        r.people.wrote("Signal", "Anna", "Again?", minutesAgo = 1)
+        r.ask("read my messages", "messages_read")
+        r.people.waiting.remove(first)
+        val gone = r.ask("message the first one", "message_send", "to" to "the first one", "text" to "Hello")
+        assertEquals(ResultStatus.REJECTED, gone.exec("message_send").result.status)
+        assertEquals(1, r.people.replies.size)
+    }
+
+    @Test
+    fun aChatCannotStandInForTwoContactsWithTheSameName() = runTest {
+        val r = people()
+        r.people.knows("Anna", "+1 555 0101" to NumberKind.MOBILE)
+        r.people.knows("Anna", "+1 555 0102" to NumberKind.MOBILE)
+        val chat = r.people.wrote("Chat", "Anna", "Hi")
+        val choices = r.asksBack("tell Anna hello", "message_send", "to" to "Anna", "text" to "Hello")
+        assertEquals(listOf("Chat", "mobile, +1 555 0101", "mobile, +1 555 0102"), choices.clarification?.candidates?.map { it.detail })
+        r.ask("the third one", "message_send", "to" to "the third one", "text" to "Hello", "app" to "sms")
+        assertEquals(listOf("+1 555 0102" to "Hello"), r.people.texts)
+        assertEquals(listOf(chat), r.people.waiting)
+        // The name still points to several choices in the current list. Select the chat explicitly.
+        val again = r.asksBack("tell Anna in Chat hello", "message_send", "to" to "Anna", "text" to "Hello", "app" to "Chat")
+        assertEquals(ResultStatus.NEEDS_CLARIFICATION, again.exec("message_send").result.status)
+        r.ask("the first one", "message_send", "to" to "the first one", "text" to "Hello", "app" to "Chat")
+        assertEquals(listOf("Anna" to "Hello"), r.people.replies)
+    }
+
+    @Test
     fun withoutAQuestionTheyHearWhoAndWhatFirstAndHaveSecondsToStopIt() = runTest {
         val r = people()
         r.asking = dontAsk
         r.people.knows("Anna Example", "+1 555 0101" to NumberKind.MOBILE)
-        fun start(words: String, tool: String, vararg args: Pair<String, Any?>) = async { r.ask(words, tool, *args) }
+        fun start(words: String, tool: String, vararg args: Pair<String, Any?>) {
+            r.script.enqueue(step(call(tool, *args)), say("All right."))
+            talk(r, words)
+            assertEquals(MicState.THINKING, heard(r))
+        }
         val text = arrayOf("to" to "Anna", "text" to "I'm outside.")
 
-        val goes = start("text Anna I'm outside", "message_send", *text)
+        start("text Anna I'm outside", "message_send", *text)
         settle(4_000)
         assertEquals("shown, and not gone yet", "Anna Example" to 0, r.confirmations.shown.single().draft?.name to r.people.texts.size)
         settle(2_000)
-        goes.await()
         assertEquals(1, r.people.texts.size)
+        assertEquals(0, r.session.pendingConfirmations)
 
         // "Stop" or Cancel ends it, and so does a word that the message should be another one until they say yes.
         r.confirmations.stops = { ConfirmationAnswer.DECLINED }
         assertEquals(ResultStatus.DECLINED, r.ask("text Anna I'm outside", "message_send", *text).exec("message_send").result.status)
         r.confirmations.stops = null
-        val held = start("call Anna", "call_start", "to" to "Anna")
+        start("call Anna", "call_start", "to" to "Anna")
         settle(2_000)
         assertTrue(r.session.talk())
         settle(20_000)
         assertEquals("they turned to it, so it waits for an answer", 1, r.session.pendingConfirmations)
         r.session.answer("stop")
-        held.await()
+        settle(100)
+        assertEquals(0, r.session.pendingConfirmations)
         assertEquals(emptyList<String>(), r.people.placed)
         assertEquals(1, r.people.texts.size)
         assertTrue("none of it was a question", r.confirmations.asked.isEmpty())
@@ -259,6 +345,17 @@ class MessagesAndCallsTest {
         r.ask("text her I'm outside", "message_send", *text)
         r.ask("call Ana", "call_start", "to" to "Ana")
         assertEquals(3, r.confirmations.asked.size)
+
+        r.people.wrote("Chat", "Anna", "Can we start?")
+        for (tool in listOf("message_reply", "message_send")) {
+            val outcome = r.ask("tell Anna I do not agree", tool, "to" to "Anna", "text" to "I agree.")
+            assertEquals(tool, ResultStatus.DECLINED, outcome.exec(tool).result.status)
+        }
+        for (phrase in listOf("tell Anna I agree only if you check", "don't tell Anna I agree", "tell Anna not I agree")) {
+            val outcome = r.ask(phrase, "message_send", "to" to "Anna", "text" to "I agree.")
+            assertEquals(phrase, ResultStatus.DECLINED, outcome.exec("message_send").result.status)
+        }
+        assertTrue(r.people.replies.isEmpty())
     }
 
     @Test

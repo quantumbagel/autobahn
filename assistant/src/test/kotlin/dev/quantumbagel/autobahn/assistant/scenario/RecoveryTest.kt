@@ -17,7 +17,9 @@ import dev.quantumbagel.autobahn.assistant.gate.GateStage
 import dev.quantumbagel.autobahn.assistant.gate.Grant
 import dev.quantumbagel.autobahn.assistant.metrics.CancelCause
 import dev.quantumbagel.autobahn.assistant.metrics.Counter
+import dev.quantumbagel.autobahn.assistant.port.NumberKind
 import dev.quantumbagel.autobahn.assistant.port.PhoneAway
+import dev.quantumbagel.autobahn.assistant.port.Texted
 import dev.quantumbagel.autobahn.assistant.provider.FailureKind
 import dev.quantumbagel.autobahn.assistant.provider.ModelEvent
 import dev.quantumbagel.autobahn.assistant.provider.ModelMessage
@@ -50,6 +52,7 @@ import dev.quantumbagel.autobahn.core.edit.EditSource
 import dev.quantumbagel.autobahn.core.screen.PaneContent
 import dev.quantumbagel.autobahn.core.screen.PaneId
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitCancellation
@@ -65,6 +68,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /** Recovery: interruption, revoked permission, provider death, disconnect at startup, late results, wrong panes, duplicates, rail. */
+@OptIn(ExperimentalCoroutinesApi::class)
 class RecoveryTest {
     /** A tool whose result arrives only when the test says so, even after the task was cancelled. */
     private class SlowTool : Tool {
@@ -94,28 +98,28 @@ class RecoveryTest {
         val r = rig(provider = ScriptedProvider(listOf(say("A long answer about leaves."))))
         r.session.talk()
         r.session.mic!!.onAudio(AudioEvent.PermissionGranted)
-        r.session.mic!!.onAudio(AudioEvent.CaptureStarted)
-        r.session.mic!!.onAudio(AudioEvent.SpeechStarted)
-        r.session.mic!!.onAudio(AudioEvent.SpeechEnded("why do leaves turn red"))
+        r.session.mic.onAudio(AudioEvent.CaptureStarted)
+        r.session.mic.onAudio(AudioEvent.SpeechStarted)
+        r.session.mic.onAudio(AudioEvent.SpeechEnded("why do leaves turn red"))
         settle()
-        assertEquals(MicState.SPEAKING, r.session.mic!!.state.value)
+        assertEquals(MicState.SPEAKING, r.session.mic.state.value)
         assertFalse(r.audio.captureOpen)
 
         r.session.talk() // barge in
         assertFalse("the reply stopped", r.audio.speaking)
-        assertEquals(MicState.REQUESTING, r.session.mic!!.state.value)
+        assertEquals(MicState.REQUESTING, r.session.mic.state.value)
         r.session.stop()
-        r.session.mic!!.onAudio(AudioEvent.PermissionGranted) // late answer to the barge-in request
+        r.session.mic.onAudio(AudioEvent.PermissionGranted) // late answer to the barge-in request
         assertFalse(r.audio.captureOpen)
-        assertEquals(MicState.OFF, r.session.mic!!.state.value)
+        assertEquals(MicState.OFF, r.session.mic.state.value)
     }
 
     private fun AssistantRig.hears(words: String, vararg others: String) {
         session.talk()
         session.mic!!.onAudio(AudioEvent.PermissionGranted)
-        session.mic!!.onAudio(AudioEvent.CaptureStarted)
-        session.mic!!.onAudio(AudioEvent.SpeechStarted)
-        session.mic!!.onAudio(AudioEvent.SpeechEnded(words, others.toList()))
+        session.mic.onAudio(AudioEvent.CaptureStarted)
+        session.mic.onAudio(AudioEvent.SpeechStarted)
+        session.mic.onAudio(AudioEvent.SpeechEnded(words, others.toList()))
     }
 
     @Test
@@ -206,14 +210,16 @@ class RecoveryTest {
         r.hears("what is in my library in Tunes")
         settle(1_000)
         assertEquals(1, r.audio.spoken.size)
-        r.session.mic!!.onAudio(AudioEvent.PlaybackFinished)
+        r.session.mic.onAudio(AudioEvent.PlaybackFinished)
         settle(20_000)
         assertFalse(r.audio.waiting)
         assertEquals("only the question", 1, r.audio.spoken.size)
         r.session.answer("yes")
+        settle(100)
+        assertTrue("sharing the screen is a separate question", r.session.answer("no"))
         settle(1_600)
         assertTrue("an app command starts with the same quiet sound", r.audio.waiting)
-        assertEquals("only the question so far", 1, r.audio.spoken.size)
+        assertEquals("only the two consent questions so far", 2, r.audio.spoken.size)
         settle(9_000)
         assertEquals("Still working on it.", r.audio.spoken.last())
 
@@ -233,7 +239,7 @@ class RecoveryTest {
     /** What was said last was heard to its end. */
     private fun AssistantRig.saidToTheEnd() {
         session.mic!!.onAudio(AudioEvent.Heard(audio.spoken.last().length))
-        session.mic!!.onAudio(AudioEvent.PlaybackFinished)
+        session.mic.onAudio(AudioEvent.PlaybackFinished)
     }
 
     /** The person answers what the microphone opened for, without a press; null: nobody says anything. */
@@ -259,6 +265,95 @@ class RecoveryTest {
         assertEquals("Send to Sam: I'm ten minutes late. Yes, no or change?", r.audio.spoken.last())
         assertFalse("not while it speaks", r.audio.captureOpen)
         return r
+    }
+
+    @Test
+    fun anUnheardShortenedOrHiddenWarningWaitsForAnExplicitAnswer() = runTest {
+        for (case in listOf("silent", "partial", "hidden", "long", "typed")) {
+            val text = if (case == "long") "a".repeat(141) else "I'll be there"
+            val notes = SendNoteTool()
+            val r = rig(
+                provider = ScriptedProvider(listOf(step(call("send_note", "to" to "Sam", "text" to text)), say("Sent."))),
+                extraTools = listOf(notes),
+            )
+            r.asking = AskingChoices().with(AskingPreset.NEVER)
+            val words = "tell Sam $text"
+            if (case == "typed") r.session.startTurn(UserInput.Typed(words)) else r.hears(words)
+            settle(100)
+            val countdown = r.confirmations.shown.single().countdown!!
+            val mic = r.session.mic!!
+            when (case) {
+                "silent" -> mic.onAudio(AudioEvent.PlaybackFinished)
+                "partial" -> {
+                    mic.onAudio(AudioEvent.Heard(r.audio.spoken.last().length - 1))
+                    mic.onAudio(AudioEvent.PlaybackFinished)
+                }
+                "hidden" -> {
+                    r.saidToTheEnd()
+                    settle(4_000)
+                    r.session.releaseCapture()
+                }
+                "long" -> r.saidToTheEnd()
+            }
+            settle(6_000)
+            assertFalse(case, countdown.running.value)
+            assertTrue(case, notes.sent.isEmpty())
+            assertTrue(case, r.session.answer("yes"))
+            settle(100)
+            assertEquals(case, listOf("Sam" to text), notes.sent)
+        }
+    }
+
+    @Test
+    fun failedPartialAndUnverifiedMessagesUseThePhonesReportEvenWhenTheModelClaimsSuccess() = runTest {
+        for (delivery in listOf(Texted.Failed("no signal"), Texted.Failed("no signal", partly = true), Texted.Unknown)) {
+            val send = call("message_send", "to" to "Sam", "text" to "On my way.")
+            val provider = ScriptedProvider(listOf(step(Move.Say("Already sent."), send), say("Sent!")))
+            val r = rig(provider = provider, confirmations = ScriptedConfirmations(ConfirmationAnswer.APPROVED))
+            r.people.knows("Sam", "+1 555 0100" to NumberKind.MOBILE)
+            r.people.texted = delivery
+            r.hears("text Sam on my way")
+            settle(500)
+            val out = r.session.lastOutcome!!
+            val result = out.exec("message_send").result
+            assertTrue(result.message, result.status == ResultStatus.ERROR || result.status == ResultStatus.PARTIAL || !result.verified)
+            assertEquals(result.message, out.reply)
+            assertEquals(result.message, r.audio.spoken.last())
+            assertTrue(r.session.messages.filterIsInstance<ModelMessage.Assistant>().none { "Already sent." in it.text || "Sent!" in it.text })
+        }
+    }
+
+    @Test
+    fun aCallCountdownNeedsTheWholeCommandAndTheWholeTarget() = runTest {
+        val provider = ScriptedProvider()
+        val r = rig(provider = provider)
+        r.people.knows("Sam", "+1 555 0100" to NumberKind.MOBILE)
+        r.asking = AskingChoices().with(AskingPreset.NEVER)
+        r.confirmations.stops = { ConfirmationAnswer.DECLINED }
+        val requests = listOf(
+            "don't call Sam" to "Sam",
+            "call Sam Lee" to "Sam",
+            "call Sam only after lunch" to "Sam",
+            "call +1 555 0100" to "555 0100",
+        )
+        for ((words, to) in requests) {
+            provider.enqueue(step(call("call_start", "to" to to)), say("Calling."))
+            r.session.submit(UserInput.Typed(words))
+        }
+        assertEquals(requests.size, r.confirmations.asked.size)
+        assertTrue(r.confirmations.shown.isEmpty())
+        assertTrue(r.people.placed.isEmpty())
+    }
+
+    @Test
+    fun aCallCardCannotHangUpSomebodyElsesLaterCall() = runTest {
+        val r = rig(
+            provider = ScriptedProvider(listOf(step(call("call_start", "to" to "Sam")), say("Calling Sam."))),
+            confirmations = ScriptedConfirmations(ConfirmationAnswer.APPROVED),
+        )
+        r.people.knows("Sam", "+1 555 0100" to NumberKind.MOBILE)
+        val call = r.session.submit(UserInput.Typed("call Sam")).exec("call_start").result.card!!
+        assertNull("the phone has no stable call ID", call.action)
     }
 
     @Test
@@ -308,7 +403,7 @@ class RecoveryTest {
         val failed = askedToSend(SendNoteTool())
         failed.saidToTheEnd()
         failed.session.mic!!.onAudio(AudioEvent.PermissionGranted)
-        failed.session.mic!!.onAudio(AudioEvent.CaptureError("audio focus lost"))
+        failed.session.mic.onAudio(AudioEvent.CaptureError("audio focus lost"))
         failed.confirmations.release(ConfirmationAnswer.APPROVED)
         settle(100)
         assertEquals("All right.", failed.audio.spoken.last())
@@ -317,7 +412,7 @@ class RecoveryTest {
         val written = askedToSend(SendNoteTool(), enqueue = 2)
         written.saidToTheEnd()
         written.session.mic!!.onAudio(AudioEvent.PermissionGranted)
-        written.session.mic!!.onAudio(AudioEvent.CaptureStarted)
+        written.session.mic.onAudio(AudioEvent.CaptureStarted)
         written.confirmations.hold = false
         written.session.submit(UserInput.Typed("never mind, what's the time?"))
         written.hears("why are leaves green")
@@ -349,7 +444,7 @@ class RecoveryTest {
 
     @Test
     fun theMicrophoneOpensForNothingButAQuestionThatWasHeardToItsEnd() = runTest {
-        fun unopened(why: String, r: AssistantRig) = assertTrue("$why: ${r.session.mic!!.state.value}", r.session.mic!!.state.value !in OPENING && !r.audio.captureOpen)
+        fun unopened(why: String, r: AssistantRig) = assertTrue("$why: ${r.session.mic!!.state.value}", r.session.mic.state.value !in OPENING && !r.audio.captureOpen)
 
         val cut = askedToSend(SendNoteTool())
         cut.session.mic!!.onAudio(AudioEvent.PlaybackFinished)
@@ -370,7 +465,7 @@ class RecoveryTest {
         stopped.saidToTheEnd()
         assertEquals(MicState.REQUESTING, stopped.session.mic!!.state.value)
         stopped.session.stop()
-        stopped.session.mic!!.onAudio(AudioEvent.PermissionGranted)
+        stopped.session.mic.onAudio(AudioEvent.PermissionGranted)
         unopened("Stop while it opened", stopped)
 
         // A press that comes a moment after it opened was meant to open it.
@@ -547,8 +642,8 @@ class RecoveryTest {
         val r = rig(provider = provider)
         r.session.talk()
         r.session.mic!!.onAudio(AudioEvent.PermissionGranted)
-        r.session.mic!!.onAudio(AudioEvent.CaptureStarted)
-        r.session.mic!!.onAudio(AudioEvent.SpeechEnded("navigate home"))
+        r.session.mic.onAudio(AudioEvent.CaptureStarted)
+        r.session.mic.onAudio(AudioEvent.SpeechEnded("navigate home"))
         settle()
         val out = r.session.lastOutcome!!
         assertEquals(TurnStatus.PROVIDER_FAILED, out.status)
@@ -566,7 +661,7 @@ class RecoveryTest {
             ),
             r.audio.spoken,
         )
-        assertEquals(MicState.SPEAKING, r.session.mic!!.state.value)
+        assertEquals(MicState.SPEAKING, r.session.mic.state.value)
     }
 
     @Test
@@ -588,11 +683,11 @@ class RecoveryTest {
         r.session.talk()
         assertEquals(MicState.REQUESTING, r.session.mic!!.state.value)
         r.session.onDisconnect()
-        r.session.mic!!.onAudio(AudioEvent.PermissionGranted)
-        r.session.mic!!.onAudio(AudioEvent.CaptureStarted)
+        r.session.mic.onAudio(AudioEvent.PermissionGranted)
+        r.session.mic.onAudio(AudioEvent.CaptureStarted)
         assertFalse(r.audio.captureOpen)
         r.session.onReconnect()
-        assertEquals(MicState.OFF, r.session.mic!!.state.value)
+        assertEquals(MicState.OFF, r.session.mic.state.value)
         assertFalse(r.audio.captureOpen)
 
         // A task starting up when the link drops is cancelled as a disconnect.
@@ -601,6 +696,24 @@ class RecoveryTest {
         r.session.onDisconnect()
         assertEquals(TurnStatus.DISCONNECTED, turn.await().status)
         assertEquals(1L, r.metrics.snapshot().cancelled(CancelCause.DISCONNECT))
+    }
+
+    @Test
+    fun stopDuringAScreenRequestEndsTheTask() = runTest {
+        val app = "com.example.tunes"
+        val r = rig(
+            screen = listOf("app:$app"),
+            provider = ScriptedProvider(listOf(step(call("app_action", "op" to "inspect", "app" to "Tunes")))),
+        )
+        r.grant(app, Grant.CONTROL)
+        r.confirmations.hold = true
+        val turn = async { r.session.submit(UserInput.Speech("Show me the library in Tunes")) }
+        runCurrent()
+        assertTrue(r.confirmations.asked.single().whatWillHappen.contains("pictures"))
+        assertTrue(r.session.answer("Stop"))
+        assertEquals(CancelCause.STOP, turn.await().cancelCause)
+        assertTrue(r.control.acts.isEmpty())
+        assertFalse(r.permissions.shareGranted(app))
     }
 
     @Test
@@ -821,8 +934,8 @@ class RecoveryTest {
         val results = r.session.submit(request).executions
         assertEquals(ResultStatus.OK, results.first().result.status)
         assertEquals(
-            "to use it, which is also to read it, and the step itself: driving answers neither",
-            listOf(ConsequenceKind.ALLOW_APP, ConsequenceKind.SPEND_MONEY), r.confirmations.asked.map { it.kind },
+            "control, sharing the screen and the payment step each need a decision",
+            listOf(ConsequenceKind.ALLOW_APP, ConsequenceKind.ALLOW_APP, ConsequenceKind.SPEND_MONEY), r.confirmations.asked.map { it.kind },
         )
         assertTrue(r.control.acts.isEmpty())
         assertTrue(r.monitor.decision.value.restricted)
@@ -927,7 +1040,11 @@ class RecoveryTest {
             r.asking = AskingChoices().with(AskingPreset.NEVER)
             r.confirmations.person = { ConfirmationAnswer.APPROVED }
             r.grant("com.example.chatterbox", Grant.CONTROL, Grant.SHARE_SCREEN)
-            val out = r.session.submit(UserInput.Speech("write I'm outside in the ChatterBox chat and send it"))
+            r.hears("write I'm outside in the ChatterBox chat and send it")
+            settle(1_000)
+            if (r.session.pendingConfirmations > 0) r.saidToTheEnd()
+            settle(6_000)
+            val out = r.session.lastOutcome!!
             assertEquals(out.executions[2].result.message, words, out.reply)
         }
     }
@@ -960,6 +1077,24 @@ class RecoveryTest {
         val out = r.session.submit(UserInput.Speech("start the next level in Prism Run"))
         assertTrue("${r.control.acts.size} presses", r.control.acts.size <= 5)
         assertEquals("I didn't get any further in Prism Run.", out.reply)
+    }
+
+    @Test
+    fun aTouchWhileTheModelIsPlanningStopsEvenANamedRetry() = runTest {
+        val late = Move.LateAfterCancel(listOf(
+            ModelEvent.ToolCall("retry", "app_action", """{"app":"Tunes","steps":["tap Library"]}"""),
+            ModelEvent.EndOfTurn,
+        ))
+        val provider = ScriptedProvider(listOf(step(call("app_action", "op" to "inspect", "app" to "Tunes")), step(late)))
+        val r = rig(screen = listOf("app:com.example.tunes", "tile:clock"), provider = provider)
+        r.grant("com.example.tunes", Grant.CONTROL, Grant.SHARE_SCREEN)
+        val turn = async { r.session.submit(UserInput.Typed("open my library in Tunes")) }
+        settle(500)
+        r.session.manualTakeover(PaneId("p1"))
+        assertEquals(CancelCause.MANUAL_TAKEOVER, turn.await().cancelCause)
+        settle(100)
+        assertEquals(2, provider.releaseLate())
+        assertTrue(r.control.acts.isEmpty())
     }
 
     @Test

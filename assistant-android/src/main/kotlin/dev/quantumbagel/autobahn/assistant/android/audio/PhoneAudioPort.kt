@@ -199,14 +199,22 @@ class PhoneAudioPort(
             return
         }
         speaking = true
+        var lastSentence: Int? = null
         output.speak(
             text, voice,
-            onHeard = { upTo -> poster.post { if (token == speechToken && speaking) events(AudioEvent.Heard(upTo)) } },
+            onHeard = { upTo ->
+                poster.post {
+                    if (token != speechToken || !speaking) return@post
+                    // Losing focus before playback ends must also discard the final acknowledgment.
+                    if (upTo >= text.trimEnd().length) lastSentence = upTo else events(AudioEvent.Heard(upTo))
+                }
+            },
         ) {
             poster.post {
                 if (token != speechToken || !speaking) return@post
                 speaking = false
                 held.release(FocusPurpose.SPEECH)
+                lastSentence?.let { events(AudioEvent.Heard(it)) }
                 events(AudioEvent.PlaybackFinished)
             }
         }

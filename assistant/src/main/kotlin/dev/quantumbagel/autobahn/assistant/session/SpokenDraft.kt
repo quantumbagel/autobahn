@@ -17,7 +17,11 @@ internal sealed interface SpokenDraft {
     companion object {
         /** Said before what matters: "no, say I'm late", "yes, but change ten to twelve". */
         private val LEAD = Regex("^(?:(?:no|nope|yes|yeah|okay|ok|but|and|wait|actually|please|um|uh)\\b[\\s,.]*)+", RegexOption.IGNORE_CASE)
-        private val SEND = Regex("(?:send|sende|senden|abschicken|envoie|envoyer|envía|enviar|invia|verstuur)(?: (?:it|that|this|es|das|le|la|lo|het))?(?: now)?")
+        // Only an affirmative or polite lead-in may precede a send command. LEAD also strips "no" and "wait".
+        private val SEND = Regex(
+            "(?:(?:yes|yeah|okay|ok|please)\\b[\\s,.]+)*(?:send|sende|senden|abschicken|envoie|envoyer|envía|enviar|invia|verstuur)" +
+                "(?: (?:it|that|this|es|das|le|la|lo|het))?(?: now)?",
+        )
         private val REWORD = Regex("(?:change|edit|reword|rewrite)(?: (?:it|that|this|the (?:text|message)))?")
         private val KEEP = Regex("(?:never ?mind|cancel|stop|leave it|keep it)(?: (?:as it is|like that))?")
         private val WHOLE = Regex(
@@ -40,7 +44,7 @@ internal sealed interface SpokenDraft {
             val wanted = words.replace(LEAD, "").ifEmpty { words }
             val short = wanted.lowercase().trimEnd('.', '!', '?', ',')
             return when {
-                SEND.matches(short) -> Answer(true)
+                !rewording && SEND.matches(plain) -> Answer(true)
                 rewording && KEEP.matches(plain) -> Keep
                 REWORD.matches(short) -> Reword
                 else -> change(wanted, now)?.let(::Text) ?: when {

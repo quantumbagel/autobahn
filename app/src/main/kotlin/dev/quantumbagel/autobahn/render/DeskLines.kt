@@ -44,6 +44,7 @@ import dev.quantumbagel.autobahn.core.arrange.Rest
 import dev.quantumbagel.autobahn.core.arrange.Standing
 import dev.quantumbagel.autobahn.core.geometry.RectDp
 import dev.quantumbagel.autobahn.core.screen.Axis
+import dev.quantumbagel.autobahn.theme.Dash
 import dev.quantumbagel.autobahn.theme.LocalPalette
 import dev.quantumbagel.autobahn.theme.toColor
 import kotlin.math.abs
@@ -108,7 +109,8 @@ internal fun DeskLine(
     val hot by animateFloatAsState(if (held || pressed || arranging) 1f else 0f, tween(120), label = "line")
     val shown by animateFloatAsState(if (!enabled) 0f else if (others) 0.35f else if (line.main) 1f else 0.8f, tween(120), label = "others")
     val b = line.bounds
-    val wide = target.value.toDouble()
+    // Only the central grip needs the full target. Keep the rest of the divider clear for app gestures.
+    val wide = if (line.ref == null) target.value.toDouble() else maxOf(target, Dash.CAR_TARGET).value.toDouble()
     val centre = b.x + b.width / 2 to b.y + b.height / 2
     val grip = RectDp(centre.first - wide / 2, centre.second - wide / 2, wide, wide)
     val slit = if (row) RectDp(centre.first - SLIT / 2, b.y + CLEAR, SLIT, (b.height - 2 * CLEAR).coerceAtLeast(0.0))
@@ -167,17 +169,16 @@ internal fun DeskLine(
         }
     }
     Box(Modifier.layoutId(slit).then(moved(strip = true)).then(hand))
+    val control = if (!enabled) Modifier else Modifier.semantics {
+        contentDescription = label
+        state?.let { stateDescription = it }
+        role = Role.Button
+        onClick { tap(); true }
+        if (nextSize != null) customActions = listOf(CustomAccessibilityAction(resize) { nextSize(); true })
+    }.then(if (nextSize != null) Modifier.keyboardPress(RoundedCornerShape(12.dp), onHold = nextSize, onPress = tap)
+        else Modifier.keyboardPress(RoundedCornerShape(12.dp), tap))
     Box(
-        Modifier.layoutId(grip).then(moved(strip = false)).then(hand)
-            .semantics {
-                contentDescription = label
-                state?.let { stateDescription = it }
-                role = Role.Button
-                onClick { tap(); true }
-                if (nextSize != null) customActions = listOf(CustomAccessibilityAction(resize) { nextSize(); true })
-            }
-            .then(if (nextSize != null) Modifier.keyboardPress(RoundedCornerShape(12.dp), onHold = nextSize, onPress = tap)
-                else Modifier.keyboardPress(RoundedCornerShape(12.dp), tap))
+        Modifier.layoutId(grip).then(moved(strip = false)).then(hand).then(control)
             .drawBehind {
                 if (shown <= 0.01f) return@drawBehind
                 val long = if (row) live.height else live.width

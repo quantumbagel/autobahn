@@ -61,12 +61,11 @@ import dev.quantumbagel.autobahn.app.AppContainer
 import dev.quantumbagel.autobahn.app.SafeStart
 import dev.quantumbagel.autobahn.app.SafeStartPage
 import dev.quantumbagel.autobahn.assistant.android.settings.AssistantSettingsScreen
-import dev.quantumbagel.autobahn.car.identity.IdentityStatus
 import dev.quantumbagel.autobahn.car.wireless.WirelessProjection
 import dev.quantumbagel.autobahn.home.HomeIntent
 import dev.quantumbagel.autobahn.home.HomeUiState
 import dev.quantumbagel.autobahn.onboarding.SetupPage
-import dev.quantumbagel.autobahn.onboarding.setupLeft
+import dev.quantumbagel.autobahn.prefs.Route
 import dev.quantumbagel.autobahn.prefs.SettingsPage
 import dev.quantumbagel.autobahn.theme.Dash
 import dev.quantumbagel.autobahn.theme.LocalPalette
@@ -76,6 +75,7 @@ import dev.quantumbagel.autobahn.ui.CarLink
 import dev.quantumbagel.autobahn.ui.CarScreenContent
 import dev.quantumbagel.autobahn.ui.HelperRoadStop
 import dev.quantumbagel.autobahn.ui.IconAction
+import dev.quantumbagel.autobahn.ui.LocalPageBackLabel
 import dev.quantumbagel.autobahn.ui.LocalPageBesideList
 import dev.quantumbagel.autobahn.ui.Page
 import dev.quantumbagel.autobahn.ui.PlainPage
@@ -93,16 +93,16 @@ import dev.quantumbagel.autobahn.windows.ui.TurnOnAppWindowsPage
  * In a window at least [SETTINGS_TWO_PANE_FROM] wide the list stays on the left with the current page’s
  * destination selected, and the page is on the right; otherwise the list and the page take turns.
  *
- * [onBack] is Back from the page shown (the activity's navigator decides where that goes), [onOpen] opens a page and
- * [onExit] leaves settings from the list column's own back arrow.
+ * [onBack] is Back from the page shown (the activity's navigator decides where that goes), [onNavigate] opens a page and
+ * [onExit] closes Settings from the list column.
  */
 @Composable
 fun SettingsScreen(
-    page: SettingsPage?,
+    route: Route.Settings,
     ui: HomeUiState,
     container: AppContainer,
     palette: Palette,
-    onOpen: (SettingsPage) -> Unit,
+    onNavigate: (Route.Settings) -> Unit,
     onBack: () -> Unit,
     onExit: () -> Unit,
     /** To Home with Talk open and this in its text field; null where Home isn't what comes next. */
@@ -111,27 +111,31 @@ fun SettingsScreen(
     val twoPane = settingsTwoPane()
     val safe = WindowInsets.systemBars.union(WindowInsets.displayCutout).union(keyboardInsets())
     // Beside the list the first destination is shown at the list level, so the right side is never empty.
-    val shown = page ?: SettingsPage.destinations.first().takeIf { twoPane }
-    // The package travels between two separately saved panes. Forget it when leaving Apps.
-    var appPackage by rememberSaveable(shown == SettingsPage.APPS || shown == SettingsPage.APP) { mutableStateOf<String?>(null) }
+    val shown = route.page ?: SettingsPage.destinations.first().takeIf { twoPane }
+    // A sidebar selection starts a new journey. A link on the visible page should take us back there.
+    val select: (SettingsPage) -> Unit = { onNavigate(Route.Settings(it)) }
+    val onOpen: (SettingsPage) -> Unit = { onNavigate(route.copy(page = shown).open(it)) }
+    val visitingApps = shown?.destination == SettingsPage.APPS || SettingsPage.APP in route.history
+    var appPackage by rememberSaveable(visitingApps) { mutableStateOf<String?>(null) }
     var license by rememberSaveable { mutableStateOf<String?>(null) }
     val sides = if (twoPane) WindowInsetsSides.End + WindowInsetsSides.Vertical
     else WindowInsetsSides.Horizontal + WindowInsetsSides.Vertical
     Box(Modifier.fillMaxSize().background(palette.background.toColor())) {
         Row(Modifier.fillMaxSize()) {
-            if (twoPane && shown != null) DestinationColumn(shown.destination, onOpen, onExit)
+            if (twoPane && shown != null) DestinationColumn(shown.destination, select, onExit)
             SettingsPane(
-                shown, twoPane, surfaceStill(),
+                shown, route.history, twoPane, surfaceStill(),
                 Modifier.weight(1f).fillMaxHeight().windowInsetsPadding(safe.only(sides)),
             ) {
                 if (shown == null) {
-                    DestinationList(ui, container, onOpen, onBack)
+                    DestinationList(ui, container, select, onBack)
                 } else {
-                    // A top-level page is the list level beside the list, so only a sub-page has a back arrow there.
-                    CompositionLocalProvider(LocalPageBesideList provides twoPane) {
+                    val backTo = route.history.lastOrNull() ?: shown.parent
+                    val label = backTo?.let { stringResource(R.string.settings_back_to, stringResource(SettingsLabels.title(it))) }
+                    CompositionLocalProvider(LocalPageBesideList provides twoPane, LocalPageBackLabel provides label) {
                         PageFor(
                             shown, ui, container, onOpen,
-                            if (!twoPane || shown.parent != null) onBack else null,
+                            if (!twoPane || shown.parent != null || route.history.isNotEmpty()) onBack else null,
                             appPackage,
                             onApp = { packageName ->
                                 appPackage = packageName
@@ -195,27 +199,30 @@ internal object SettingsLabels {
     }
 }
 
-/** The one-column list: the car first, what Setup still misses, and the other pages with what they are set to. */
+/** Summaries here must be safe to read even if the assistant caused the previous crash. */
 @Composable
 private fun DestinationList(ui: HomeUiState, container: AppContainer, onOpen: (SettingsPage) -> Unit, onBack: () -> Unit) {
-    val left = setupLeft(container)
-    val assistant by container.assistant.enabled.collectAsState()
-    val automations by container.assistant.automations.collectAsState()
     Page(stringResource(R.string.settings_title), onBack, drawing = { Wordmark() }) {
+        if (container.safeStart) SettingsGroup {
+            SettingRow(stringResource(R.string.report_title)) { container.phonePages.open(SettingsPage.REPORT) }
+        }
         CarRow(container) { onOpen(SettingsPage.CAR_SCREEN) }
         @Composable
         fun row(page: SettingsPage, value: String?) =
             SettingRow(stringResource(SettingsLabels.title(page)), icon = SettingsLabels.icon(page), value = value) { onOpen(page) }
-        if (left != 0) SettingsGroup { row(SettingsPage.SETUP, left?.let { stringResource(R.string.setup_left, it) }) }
         SettingsGroup(inset = ICON_ROWS) {
             for (page in SettingsPage.destinations) when (page) {
                 SettingsPage.CAR_SCREEN -> Unit
-                SettingsPage.SETUP -> if (left == 0) row(page, stringResource(R.string.setup_done))
+                SettingsPage.SETUP -> row(page, if (container.safeStart) null else stringResource(R.string.setup_all_ready))
                 SettingsPage.DISPLAY -> row(page, ui.document?.let { stringResource(themeLabel(it.theme.mode)) })
-                SettingsPage.ASSISTANT -> row(page, stringResource(if (assistant) R.string.apps_state_on else R.string.apps_state_off))
-                SettingsPage.AUTOMATIONS -> row(
-                    page, automations.rules.count { it.state == ApprovalState.APPROVED }.takeIf { it > 0 }?.let { stringResource(R.string.automations_on, it) },
-                )
+                SettingsPage.ASSISTANT -> {
+                    val enabled = !container.safeStart && container.assistant.enabled.collectAsState().value
+                    row(page, stringResource(if (enabled) R.string.apps_state_on else R.string.apps_state_off))
+                }
+                SettingsPage.AUTOMATIONS -> {
+                    val approved = if (container.safeStart) 0 else container.assistant.automations.collectAsState().value.rules.count { it.state == ApprovalState.APPROVED }
+                    row(page, approved.takeIf { it > 0 }?.let { stringResource(R.string.automations_on, it) })
+                }
                 else -> row(page, null)
             }
         }
@@ -228,7 +235,7 @@ private fun CarRow(container: AppContainer, onOpen: () -> Unit) {
     val source by container.carSources.collectAsState()
     val projection by source.state.collectAsState()
     val wireless by WirelessProjection.state.collectAsState()
-    val certificate = container.certificate.collectAsState().value?.let { it is IdentityStatus.Ready }
+    val certificate by container.certificate.collectAsState()
     val link = linkLook(projection, wireless, certificate)
     val palette = LocalPalette.current
     Column(
@@ -258,7 +265,7 @@ internal fun Wordmark() {
 }
 
 /**
- * The list column of the two-column settings, a tone above the page: its own title with Back to Home, and the
+ * The list column of the two-column settings, a tone above the page: its own title with Close Settings, and the
  * destinations, the selected one in the page's tone with its icon in the accent. It scrolls by itself on a short
  * screen and keeps its place while pages change.
  */
@@ -280,7 +287,7 @@ private fun DestinationColumn(
             Modifier.fillMaxWidth().padding(horizontal = Dash.space2, vertical = Dash.space1),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            IconAction(R.drawable.ic_back, stringResource(R.string.action_back), onClick = onExit)
+            IconAction(R.drawable.ic_close, stringResource(R.string.settings_close), onClick = onExit)
             Spacer(Modifier.width(Dash.space1))
             Text(
                 stringResource(R.string.settings_title),
@@ -349,6 +356,10 @@ private fun SideRow(
             title, Modifier.weight(1f),
             style = MaterialTheme.typography.titleMedium, color = palette.onSurface.toColor(),
         )
+        if (selected) Icon(
+            painterResource(R.drawable.ic_check), contentDescription = null,
+            tint = palette.accent.toColor(), modifier = Modifier.size(20.dp),
+        )
     }
 }
 
@@ -373,7 +384,7 @@ private fun PageFor(
     val title = stringResource(SettingsLabels.title(page))
     val scrolling: @Composable (@Composable ColumnScope.() -> Unit) -> Unit =
         { content -> Page(title, onBack, content = content) }
-    if (container.safeStart && SafeStart.leavesOut(page)) return scrolling { SafeStartPage(container::startNormally) }
+    if (container.safeStart && SafeStart.leavesOut(page)) return scrolling { SafeStartPage(container::startNormally, { onOpen(SettingsPage.REPORT) }) }
     when (page) {
         SettingsPage.SETUP -> scrolling {
             SetupPage(container, onOpen)
@@ -419,7 +430,7 @@ private fun PageFor(
         }
 
         SettingsPage.ABOUT -> scrolling { AboutPage(container.developer != null, onOpen) }
-        SettingsPage.PRIVACY -> scrolling { PrivacyPage() }
+        SettingsPage.PRIVACY -> scrolling { PrivacyPage { onOpen(SettingsPage.APPS) } }
         SettingsPage.REPORT -> PlainPage(title, onBack) { ReportPage(container) }
         SettingsPage.LICENSES -> scrolling { LicensesPage(onLicense) }
         SettingsPage.LICENSE ->

@@ -267,6 +267,9 @@ class CarAudioPort(
             var format: PcmFormat? = null
             var playedAt = 0L
             val sentences = ArrayList<Job>()
+            var hasAudio = false
+            var lastSentence: Int? = null
+            var drained = false
             try {
                 before?.join()
                 sounds.quiet()
@@ -280,27 +283,38 @@ class CarAudioPort(
                         is PcmChunk.Data -> format?.let { f ->
                             playedAt = maxOf(playedAt, now()) + chunk.bytes.size * 1_000L / f.bytesPerSecond
                             seam.replies.write(chunk.bytes)
+                            if (chunk.bytes.isNotEmpty()) hasAudio = true
                         }
 
-                        is PcmChunk.Said -> if (format != null) sentences += launch {
-                            delay(playedAt - now())
-                            poster.post { if (t == speechToken && speaking) events(AudioEvent.Heard(chunk.upTo)) }
+                        is PcmChunk.Said -> {
+                            check(hasAudio)
+                            hasAudio = false
+                            // The elapsed time is only an estimate. The final sentence needs the car's acknowledgment.
+                            if (chunk.upTo >= text.trimEnd().length) lastSentence = chunk.upTo
+                            else sentences += launch {
+                                delay(playedAt - now())
+                                poster.post { if (t == speechToken && speaking) events(AudioEvent.Heard(chunk.upTo)) }
+                            }
                         }
                     }
                 }
                 if (format != null) seam.replies.drain()
                 // The car has played it all.
                 sentences.forEach { it.join() }
+                delay(playedAt - now())
+                drained = true
             } catch (e: CancellationException) {
                 throw e
             } catch (_: Exception) {
                 // The car could not play it, or stopped it.
                 sentences.forEach { it.cancel() }
+                if (format != null && t == speechToken) step { seam.replies.abort() }
             } finally {
                 poster.post {
                     if (t == speechToken && speaking) {
                         speaking = false
                         held?.release(FocusPurpose.SPEECH)
+                        if (drained) lastSentence?.let { events(AudioEvent.Heard(it)) }
                         events(AudioEvent.PlaybackFinished)
                     }
                 }

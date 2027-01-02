@@ -23,9 +23,6 @@ internal interface AppHands {
     /** Waits [ms], as the model asked for: a game that loads says nothing about it. */
     suspend fun pause(ms: Long)
 
-    /** Presses [place], for which the model has to have been shown a picture. Null where it wasn't. */
-    suspend fun touch(place: AppStep.Place, screen: AppScreen): Used?
-
     /** This app took a [UiActionKind.SEARCH] and showed nothing for it, while its own search found something. */
     fun searchLedNowhere()
 
@@ -67,9 +64,8 @@ internal class Walked(
         NOT_PLAYING("everything was opened, but nothing plays yet"),
         PLAYS_OTHER("something else plays than what was asked for"),
         TOO_LONG("the time for one call was up: go on with the rest"),
-        NO_STEP("that is no step. Steps begin with tap, type, enter, back, scroll to, wait for or play, and a place in a picture needs what is there: \"tap 50% 89% Claim\""),
-        NO_PICTURE("a place needs a picture, and there was none: go by the names"),
-        NEXT_PICTURE("the app looks different after a press: go on from this picture"),
+        NO_STEP("that is no step. Steps begin with tap, type, enter, back, scroll to, wait for or play"),
+        NEEDS_TOUCH("only the person can tap a spot in a picture"),
     }
 }
 
@@ -193,18 +189,10 @@ internal class StepWalk(private val hands: AppHands, private val clock: Clock) {
                 halt(Walked.Stop.NO_STEP)
             }
             is AppStep.Pause -> hands.pause(step.ms)
+            // A name supplied by the model cannot establish what is under these coordinates, even on an unchanged screen.
             is AppStep.Place -> {
-                // Where things are is only known from the picture, and that is out of date with the first press.
-                if (touched) halt(Walked.Stop.NEXT_PICTURE)
-                when (hands.touch(step, look())) {
-                    null -> halt(Walked.Stop.NO_PICTURE)
-                    AppHands.Used.OVER -> halt(null)
-                    AppHands.Used.DONE -> Unit
-                    else -> halt(Walked.Stop.REFUSED)
-                }
-                touched = true
-                before = null
-                usedAt = clock.nowMillis()
+                look()
+                halt(Walked.Stop.NEEDS_TOUCH)
             }
             is AppStep.Play -> play(step)
         }
@@ -270,9 +258,6 @@ internal class StepWalk(private val hands: AppHands, private val clock: Clock) {
     /** The field that a step named, for the text of the next one. */
     private var aimed: AppName? = null
     private var lastText: String? = null
-
-    /** A place in the picture was pressed. */
-    private var touched = false
 
     private suspend fun type(text: String, into: AppName?, said: String) {
         val began = clock.nowMillis()

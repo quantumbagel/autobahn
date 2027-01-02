@@ -3,6 +3,7 @@
 
 package dev.quantumbagel.autobahn.carlink
 
+import dev.quantumbagel.autobahn.R
 import dev.quantumbagel.autobahn.car.service.ProjectionState
 import dev.quantumbagel.autobahn.car.service.SurfacePhase
 import dev.quantumbagel.autobahn.car.service.SurfaceStatus
@@ -13,6 +14,12 @@ import dev.quantumbagel.autobahn.link.message.SensorType
 import dev.quantumbagel.autobahn.link.session.SensorChannelEvent
 import dev.quantumbagel.autobahn.link.session.SensorUnavailableReason
 import dev.quantumbagel.autobahn.link.state.LinkState
+import dev.quantumbagel.autobahn.ui.parkWarning
+import dev.quantumbagel.autobahn.vehicle.automation.ActionSpec
+import dev.quantumbagel.autobahn.vehicle.automation.AutomationRule
+import dev.quantumbagel.autobahn.vehicle.automation.CarState
+import dev.quantumbagel.autobahn.vehicle.automation.Condition
+import dev.quantumbagel.autobahn.vehicle.automation.Trigger
 import dev.quantumbagel.autobahn.vehicle.policy.DrivingDecision
 import dev.quantumbagel.autobahn.vehicle.policy.DrivingMonitor
 import dev.quantumbagel.autobahn.vehicle.policy.GearHoldCode
@@ -152,7 +159,14 @@ class SensorChannelWiringTest {
         assertNull("a movement sensor failing is not a lost channel", view.gear.sensorsLost)
         val line = CarDataPresenter.lines(view.gear).first()
         assertEquals(CarDataLine.HoldEnded(GearHoldCode.NOT_HELD_MOVEMENT_LOST, view.gear.sentence), line)
-        assertTrue((line as CarDataLine.HoldEnded).movementLost)
+        val ended = line as CarDataLine.HoldEnded
+        assertTrue(ended.movementLost)
+        val rule = AutomationRule("park", "On parking", Trigger.BecameParked(), actions = listOf(ActionSpec("pause_music")))
+        val active = rule.approvedAs("test", 0)
+        val unrelated = rule.copy(trigger = Trigger.CarConnected).approvedAs("test", 0)
+        val conditional = unrelated.copy(conditions = listOf(Condition.While(CarState.PARKED))).approvedAs("test", 0)
+        assertNull(parkWarning(ended, listOf(rule, active.copy(paused = true), unrelated)))
+        assertEquals(R.string.car_park_automation_lost, parkWarning(ended, listOf(conditional)))
 
         // Speed comes back: the old Park is still not kept until the car reports its gear again.
         clock.advance(500)
@@ -165,6 +179,8 @@ class SensorChannelWiringTest {
             CarDataLine.HoldEnded(GearHoldCode.NOT_HELD_GEAR_NOT_REESTABLISHED, back.gear.sentence),
             CarDataPresenter.lines(back.gear).first(),
         )
+        val recovered = CarDataPresenter.lines(back.gear).first() as CarDataLine.HoldEnded
+        assertEquals(R.string.car_park_automation_returned, parkWarning(recovered, listOf(active)))
         link.onBatch(SensorBatch(speedE3 = listOf(0), gear = listOf(SensorBatch.GEAR_PARK)), clock.nowMs())
         assertTrue(monitor.recheck().decision is DrivingDecision.VerifiedPark)
     }

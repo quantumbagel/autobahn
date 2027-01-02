@@ -19,7 +19,8 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.absoluteOffset
+import androidx.compose.foundation.layout.absolutePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -30,11 +31,15 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.ui.AbsoluteAlignment
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -48,33 +53,42 @@ import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.FilterQuality
-import androidx.compose.ui.graphics.Outline
 import androidx.compose.ui.graphics.Path
-import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.LayoutCoordinates
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.layoutId
 import androidx.compose.ui.layout.onPlaced
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.CustomAccessibilityAction
+import androidx.compose.ui.semantics.ScrollAxisRange
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.horizontalScrollAxisRange
 import androidx.compose.ui.semantics.isTraversalGroup
+import androidx.compose.ui.semantics.onLongClick
 import androidx.compose.ui.semantics.paneTitle
+import androidx.compose.ui.semantics.scrollBy
+import androidx.compose.ui.semantics.scrollToIndex
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.verticalScrollAxisRange
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
@@ -91,12 +105,16 @@ import dev.quantumbagel.autobahn.theme.LocalPalette
 import dev.quantumbagel.autobahn.theme.iconScale
 import dev.quantumbagel.autobahn.theme.labelLines
 import dev.quantumbagel.autobahn.theme.toColor
+import kotlin.math.ceil
 import kotlin.math.floor
 import kotlin.math.roundToInt
 
 /** The apps of the set view. [first] are the ones to have beside the sets, most wanted first. */
 @Immutable
-data class DeskApps(val all: List<DeskApp> = emptyList(), val first: List<String> = emptyList()) {
+data class DeskApps(
+    val all: List<DeskApp> = emptyList(), val first: List<String> = emptyList(),
+    val loading: Boolean = false, val retry: (() -> Unit)? = null,
+) {
     val names: Map<String, String> = all.associate { it.key to it.label }
 }
 
@@ -104,10 +122,11 @@ data class DeskApps(val all: List<DeskApp> = emptyList(), val first: List<String
 internal class SetActions(
     val visit: (Int) -> Unit,
     val closeSet: (Int) -> Unit,
-    val closeWindow: (PaneId) -> Unit,
+    val closeWindow: (Int, PaneId) -> Unit,
     val takeOut: (Int, PaneId) -> Unit,
     val options: (Int, PaneId) -> Unit,
     val app: (DeskApp, RectDp?) -> Unit,
+    val addHere: (DeskApp, RectDp?) -> Unit,
     val closeApp: (DeskApp) -> Unit,
     val newSet: () -> Unit,
     val insert: (before: Int) -> Unit,
@@ -116,6 +135,7 @@ internal class SetActions(
     /** What the knob does by being held on an app or a set. */
     val holdApp: (DeskApp) -> Unit,
     val holdSet: (Int) -> Unit,
+    val moveSet: (Int, Int) -> Unit,
     /** The app the knob holds. A press on a set, or on New set, puts it there. */
     val taken: DeskApp? = null,
 ) {
@@ -123,11 +143,12 @@ internal class SetActions(
         /** Does what [latest] does by then, and stays the same meanwhile: nothing in the set view is composed again for it. */
         fun of(taken: DeskApp?, latest: () -> SetActions) = SetActions(
             visit = { latest().visit(it) }, closeSet = { latest().closeSet(it) }, takeOut = { set, id -> latest().takeOut(set, id) },
-            closeWindow = { latest().closeWindow(it) },
+            closeWindow = { set, id -> latest().closeWindow(set, id) },
+            addHere = { app, origin -> latest().addHere(app, origin) },
             options = { set, id -> latest().options(set, id) },
             app = { app, origin -> latest().app(app, origin) }, closeApp = { latest().closeApp(it) },
             newSet = { latest().newSet() }, insert = { latest().insert(it) }, list = { latest().list(it) }, sets = { latest().sets() }, holdApp = { latest().holdApp(it) },
-            holdSet = { latest().holdSet(it) }, taken = taken,
+            holdSet = { latest().holdSet(it) }, moveSet = { set, to -> latest().moveSet(set, to) }, taken = taken,
         )
     }
 }
@@ -147,7 +168,30 @@ internal class SetsSeen(
 @Immutable
 class HomeWay(val words: String, val icon: Int, val close: (() -> Unit)? = null, val go: () -> Unit)
 
-internal const val HEAD_DP = 60.0
+/** Absolute placement uses display coordinates. Words and navigation icons use the reader's direction. */
+internal val LocalDeskDirection = staticCompositionLocalOf { LayoutDirection.Ltr }
+
+@Composable
+internal fun rememberPickerText(apps: DeskApps, scale: Float): PickerText {
+    val measure = rememberTextMeasurer()
+    val title = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold)
+    val name = MaterialTheme.typography.titleSmall
+    val tabs = listOf(stringResource(R.string.sets_apps), stringResource(R.string.sets_open))
+    val actions = listOf(stringResource(R.string.sets_new), stringResource(R.string.action_cancel))
+    val density = LocalDensity.current.density
+    return remember(measure, title, name, tabs, actions, apps.names, scale, density) {
+        val display = Density(density, scale)
+        fun width(label: String, style: TextStyle) = measure.measure(
+            label, style, softWrap = false, maxLines = 1, density = display,
+        ).size.width / density.toDouble()
+        PickerText(
+            tabs.maxOf { width(it, title) } + 20, actions.maxOf { width(it, title) } + 52,
+            apps.names.mapValues { (_, label) -> width(label, name) },
+        )
+    }
+}
+
+internal const val HEAD_DP = FarPlan.TARGET
 
 /** The room for a [HomeWay], and the line itself. */
 internal const val WAY_DP = 72.0
@@ -246,10 +290,22 @@ internal fun SetView(strip: Strip, shown: SetsSeen, images: DashboardImages, act
     // The knob starts on the set that is on screen, and goes back to where it was when this closes.
     val here = remember { FocusRequester() }
     val inside = remember { FocusRequester() }
-    if (strip.open && strip.seen) FocusSurface(here, inside)
+    val active by remember(strip) { derivedStateOf { strip.acceptsPickerInput } }
+    if (active) FocusSurface(here, inside)
     val panel = remember { Position() }
-    Desktop(modifier.onPlaced { panel.at = it }.semantics { paneTitle = title; isTraversalGroup = true }.focusRequester(inside).focusGroup()) {
-        for (set in sets) key(set.id) { SetMarks(set, set.id == shown.current, shown.plates[set.id].orEmpty(), shown.stands[set.id].orEmpty(), strip, plan, images, sets.size > 1, actions, target, here, calm = carry == null && actions.taken == null && strip.lifted == null) }
+    val access = if (active) Modifier.semantics { paneTitle = title; isTraversalGroup = true }.focusRequester(inside).focusGroup()
+    else Modifier.clearAndSetSemantics { }.outOfReach()
+    Desktop(modifier.onPlaced { panel.at = it }.then(access)) {
+        val previews = plan.at(0.0, 0.0, FarPlan.INSET + plan.long * plan.small + plan.buttons, plan.cross)
+        if (sets.isNotEmpty()) Desktop(Modifier.layoutId(previews).pickerScroll(strip.roll, strip.most(plan), plan.upright, sets.size) {
+            strip.run.to(0.0)
+            strip.show(strip.order[it], plan)
+        }) {
+            for (set in sets) key(set.id) {
+                SetMarks(set, set.id == shown.current, shown.plates[set.id].orEmpty(), shown.stands[set.id].orEmpty(),
+                    strip, plan, previews, images, sets.size > 1, actions, target, here, calm = carry == null && actions.taken == null && strip.lifted == null)
+            }
+        }
         if (carry?.held == true || strip.picking || actions.taken != null) {
             for (set in sets.drop(1)) {
                 val gap = strip.gapBefore(set.id, plan) ?: continue
@@ -262,7 +318,7 @@ internal fun SetView(strip: Strip, shown: SetsSeen, images: DashboardImages, act
         }
         val fresh = carry?.held == true && carry.aim == Aim(null)
         if (fresh && strip.emptyTail(plan) != null) {
-            val next = plan.at(FarPlan.INSET, sets.size * plan.pitch - strip.roll.value + FarPlan.LEAD, plan.long * plan.small, plan.cross * plan.small)
+            val next = plan.at(FarPlan.INSET, sets.size * plan.pitch - strip.roll.value + plan.lead, plan.long * plan.small, plan.cross * plan.small)
             Box(
                 Modifier.layoutId(next.copy(x = next.x + strip.aside(plan))).border(2.dp, LocalPalette.current.onSurface.toColor(), RoundedCornerShape(8.dp)),
                 contentAlignment = Alignment.Center,
@@ -271,13 +327,31 @@ internal fun SetView(strip: Strip, shown: SetsSeen, images: DashboardImages, act
         if (systemControls != null && !strip.picking && actions.taken == null) {
             val end = if (strip.bare || strip.leaving) run.view.right else newSetAt(plan, run).x
             Box(
-                Modifier.layoutId(RectDp(end - run.controls, run.area.y, run.controls, HEAD_DP)).beside(strip, plan, run),
+                Modifier.layoutId(RectDp(end - run.controls, run.area.y, run.controls, run.lineHeight)).beside(strip, plan, run),
                 contentAlignment = Alignment.CenterEnd,
-            ) { systemControls() }
+            ) { CompositionLocalProvider(LocalLayoutDirection provides LocalDeskDirection.current) { systemControls() } }
         }
-        Head(strip, plan, run, actions, fresh, several = !(strip.bare || strip.leaving) || strip.bare && shown.apps.all.any { it.open })
-        if (strip.listing) OpenApps(strip, plan, run, shown.apps.all.filter { it.open }, images, carry, actions, panel)
-        else Run(strip, plan, run, images, carry, actions, panel)
+        CompositionLocalProvider(LocalLayoutDirection provides LocalDeskDirection.current) {
+            Head(strip, plan, run, actions, fresh, several = !(strip.bare || strip.leaving) || strip.bare && shown.apps.all.any { it.open })
+        }
+        val retry = shown.apps.retry
+        when {
+            strip.listing -> OpenApps(strip, plan, run, shown.apps.all.filter { it.open }, images, carry, actions, panel)
+            retry != null -> {
+                val label = stringResource(R.string.apps_load_failed) + " " + stringResource(R.string.action_retry)
+                val area = run.view.copy(height = minOf(run.view.height, FarPlan.TARGET * 1.5))
+                Pressed(area, Modifier.beside(strip, plan, run), label, retry, tag = "apps_retry") {
+                    Text(label, Modifier.padding(8.dp), color = LocalPalette.current.onSurface.toColor(), style = MaterialTheme.typography.titleMedium)
+                }
+            }
+            shown.apps.loading && run.cells.isEmpty() -> Box(Modifier.layoutId(run.view), contentAlignment = Alignment.Center) {
+                Text(stringResource(R.string.apps_loading), color = LocalPalette.current.onSurfaceMuted.toColor())
+            }
+            else -> Run(strip, plan, run, images, carry, actions, panel)
+        }
+        if (carry?.from != null && carry.held && strip.open) {
+            SetDropArea(run.view, null, carry.aim?.out == true, member = true)
+        }
         strip.lifted?.takeIf { it.held }?.let { lifted ->
             val last = sets.singleOrNull()?.let { shown.plates[it.id]?.singleOrNull() }
             SetDropArea(run.area, last?.content, lifted.removing)
@@ -288,7 +362,7 @@ internal fun SetView(strip: Strip, shown: SetsSeen, images: DashboardImages, act
             Pressed(room, Modifier.beside(strip, plan, run), way.words, way.go, tag = "home_way") {
                 Row(
                     Modifier.fillMaxSize().padding(horizontal = 8.dp).clip(RoundedCornerShape(14.dp)).background(LocalPalette.current.surface.toColor())
-                        .padding(start = 16.dp, end = if (way.close == null) 16.dp else (room.height + 8).dp),
+                        .absolutePadding(left = 16.dp, right = if (way.close == null) 16.dp else (room.height + 8).dp),
                     verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp),
                 ) {
                     Icon(painterResource(way.icon), null, Modifier.size(24.dp), ink)
@@ -307,12 +381,12 @@ internal fun SetView(strip: Strip, shown: SetsSeen, images: DashboardImages, act
 
 /** While a preview is held, Apps shows what dropping it there will do. */
 @Composable
-private fun SetDropArea(area: RectDp, last: PaneContent?, active: Boolean) {
+private fun SetDropArea(area: RectDp, last: PaneContent?, active: Boolean, member: Boolean = false) {
     val palette = LocalPalette.current
     val ink = palette.onSurface.toColor()
     val paper = palette.surface.toColor()
     val shape = RoundedCornerShape(16.dp)
-    val label = if (last == null) stringResource(R.string.sets_remove_group)
+    val label = if (member) stringResource(R.string.sets_remove) else if (last == null) stringResource(R.string.sets_remove_group)
     else stringResource(R.string.sets_app_close, nameOf(last))
     Box(
         Modifier.layoutId(area).padding(6.dp).clip(shape).background(palette.background.toColor().copy(alpha = if (active) 0.8f else 0.66f))
@@ -326,7 +400,7 @@ private fun SetDropArea(area: RectDp, last: PaneContent?, active: Boolean) {
         ) {
             Icon(painterResource(if (last == null) R.drawable.ic_trash else R.drawable.ic_close), null, Modifier.size(28.dp), color)
             Words(label, 22f, FontWeight.Bold, color, lines = 2)
-            if (last == null) Words(stringResource(R.string.sets_apps_stay_open), 17f, FontWeight.Medium, color, lines = 2)
+            if (last == null) Words(stringResource(if (member) R.string.sets_remove_detail else R.string.sets_apps_stay_open), 17f, FontWeight.Medium, color, lines = 2)
         }
     }
 }
@@ -341,10 +415,10 @@ private fun InsertionMark(bounds: RectDp, upright: Boolean, selected: Boolean, l
     Pressed(bounds, Modifier.semantics { this.selected = selected }, label, choose, tag = "insert_before_$key", quiet = true) {
         val length = if (upright) Modifier.fillMaxWidth() else Modifier.fillMaxHeight()
         Box(length.then(if (upright) Modifier.height(3.dp) else Modifier.width(3.dp)).graphicsLayer { alpha = amount }
-            .background(palette.signal.toColor(), CircleShape))
+            .background(palette.accent.toColor(), CircleShape))
         Box(
             Modifier.size(32.dp).graphicsLayer { scaleX = 0.82f + 0.18f * amount; scaleY = scaleX }
-                .background(fill, CircleShape).border(1.dp, if (selected) palette.signal.toColor() else palette.control.toColor(), CircleShape),
+                .background(fill, CircleShape).border(1.dp, if (selected) palette.accent.toColor() else palette.control.toColor(), CircleShape),
             contentAlignment = Alignment.Center,
         ) { Icon(painterResource(R.drawable.ic_add), null, Modifier.size(20.dp), ink) }
     }
@@ -353,7 +427,7 @@ private fun InsertionMark(bounds: RectDp, upright: Boolean, selected: Boolean, l
 /** A preview opens its set. The cross on a window closes that app. Its icon has the other actions. */
 @Composable
 private fun SetMarks(
-    set: AppSet, here: Boolean, members: List<Member>, stands: Map<PaneId, RectDp>, strip: Strip, plan: FarPlan, images: DashboardImages, several: Boolean, actions: SetActions, target: Double,
+    set: AppSet, here: Boolean, members: List<Member>, stands: Map<PaneId, RectDp>, strip: Strip, plan: FarPlan, previews: RectDp, images: DashboardImages, several: Boolean, actions: SetActions, target: Double,
     focus: FocusRequester, calm: Boolean,
 ) {
     val palette = LocalPalette.current
@@ -372,32 +446,43 @@ private fun SetMarks(
         }
         val wide = w * (more - 1)
         val high = h * (more - 1)
-        translationX = ((spot.x + if (!beside) 0.0 else if (plan.dock == DockPosition.START) wide else 0.0) * density).toFloat()
-        translationY = ((spot.y + if (beside && plan.upright) high / 2 else 0.0) * density).toFloat()
+        translationX = ((spot.x - previews.x + if (!beside) 0.0 else if (plan.dock == DockPosition.START) wide else 0.0) * density).toFloat()
+        translationY = ((spot.y - previews.y + if (beside && plan.upright) high / 2 else 0.0) * density).toFloat()
         val hand = strip.lifted
         // The outline of another would show through the one in the hand, and its own icons would run over the others.
         val clear = if (hand != null && (hand.key != set.id) != beside) 1 - hand.up.value.coerceIn(0.0, 1.0).toFloat() else 1f
         alpha = strip.farness() * strip.shown(set.id) * clear
     }
+    fun Modifier.showSet() = whenFocused { strip.run.to(0.0); strip.show(set.id, plan) }
+    val earlier = stringResource(R.string.picker_move_earlier)
+    val later = stringResource(R.string.picker_move_later)
+    val index = strip.index(set.id)
     Pressed(
-        RectDp(0.0, 0.0, w, h), Modifier.follow(false).then(if (here) Modifier.focusRequester(focus) else Modifier).whenFocused { strip.run.to(0.0); strip.show(set.id, plan) }, stringResource(R.string.sets_here, title).takeIf { here } ?: title, { actions.visit(set.id) },
-        onHold = { actions.holdSet(set.id) }, tag = "set_${set.id}", quiet = true,
+        RectDp(0.0, 0.0, w, h), Modifier.follow(false).then(if (here) Modifier.focusRequester(focus) else Modifier).showSet().semantics {
+            if (calm && several) customActions = buildList {
+                if (index > 0) add(CustomAccessibilityAction(earlier) { actions.moveSet(set.id, index - 1); true })
+                if (index in 0 until strip.order.lastIndex) add(CustomAccessibilityAction(later) { actions.moveSet(set.id, index + 1); true })
+            }
+        }, stringResource(R.string.sets_here, title).takeIf { here } ?: title, { actions.visit(set.id) },
+        onHold = if (several && calm) ({ actions.holdSet(set.id) }) else null, tag = "set_${set.id}", quiet = true,
     ) {
         if (here) Box(Modifier.matchParentSize().padding(0.dp).border(3.dp, outline, RoundedCornerShape((WINDOW_CORNER.value * plan.small).dp + 3.dp)))
     }
-    // Closing the app is useful even in the very first window.
+    // Small previews leave Close in the full-size options sheet. Keep the centre for selecting the set.
     if (calm) Box(Modifier.layoutId(RectDp(0.0, 0.0, w, h)).then(Modifier.follow(false))) {
         for (member in members) stands[member.id]?.let { r ->
             // The centre of even a small preview must select it, never close a neighbour.
             val side = minOf(target, r.width * plan.small * 0.45, r.height * plan.small)
+            if (side < FarPlan.COMPACT) return@let
             val x = (r.right - plan.content.x) * plan.small - side
             val y = (r.y - plan.content.y) * plan.small
+            if (w / 2 in (x - 8)..(x + side + 8) && h / 2 in (y - 8)..(y + side + 8)) return@let
             key(member.id.value) {
                 PressBox(
-                    Modifier.offset(x.dp, y.dp).size(side.dp), stringResource(R.string.sets_app_close, nameOf(member.content)), { actions.closeWindow(member.id) }, null,
+                    Modifier.absoluteOffset(x.dp, y.dp).size(side.dp).showSet(), stringResource(R.string.sets_app_close, nameOf(member.content)), { actions.closeWindow(set.id, member.id) }, null,
                     "close_window_${set.id}_${member.content.key}", quiet = true,
                 ) {
-                    Box(Modifier.align(Alignment.TopEnd).padding(5.dp).size(26.dp).clip(CircleShape).background(palette.background.toColor()), contentAlignment = Alignment.Center) {
+                    Box(Modifier.align(AbsoluteAlignment.TopRight).padding(5.dp).size(26.dp).clip(CircleShape).background(palette.background.toColor()), contentAlignment = Alignment.Center) {
                         Icon(painterResource(R.drawable.ic_close), null, Modifier.size(19.dp), outline)
                     }
                 }
@@ -405,25 +490,20 @@ private fun SetMarks(
         }
     }
     val canRemoveSet = several || members.size > 1
-    val cells = plan.iconCells(members.size, canRemoveSet)
+    val cells = plan.buttonCells(members.size, canRemoveSet)
     members.zip(cells).forEach { (member, cell) ->
         key(member.id.value, "icon") {
             val size = (cell.width - 6).coerceIn(12.0, if (plan.upright) 36.0 else 30.0).dp
             val leave = stringResource(R.string.sets_take_out, nameOf(member.content))
             Pressed(
-                cell, Modifier.follow(true).semantics { customActions = listOf(CustomAccessibilityAction(leave) { actions.takeOut(set.id, member.id); true }) },
+                cell, Modifier.follow(true).showSet().semantics { customActions = listOf(CustomAccessibilityAction(leave) { actions.takeOut(set.id, member.id); true }) },
                 stringResource(R.string.sets_options, nameOf(member.content)),
                 { actions.options(set.id, member.id) }, tag = "options_${set.id}_${member.content.key}",
             ) { ContentIcon(member.content, images, size) }
         }
     }
     if (canRemoveSet) {
-        val shut = when (plan.dock) {
-            DockPosition.START -> RectDp(w + AppRun.ICONS + 16, (h - target) / 2, target, target)
-            DockPosition.END -> RectDp(-AppRun.ICONS - 16 - target, (h - target) / 2, target, target)
-            DockPosition.BOTTOM -> RectDp(w - AppRun.SHUT, -64.0, AppRun.SHUT, AppRun.SHUT)
-        }
-        Pressed(shut, Modifier.follow(true), stringResource(R.string.sets_close, title), { actions.closeSet(set.id) }, tag = "close_set_${set.id}") {
+        Pressed(cells.last(), Modifier.follow(true).showSet(), stringResource(R.string.sets_close, title), { actions.closeSet(set.id) }, tag = "close_set_${set.id}") {
             Icon(painterResource(R.drawable.ic_trash), null, Modifier.size(22.dp), palette.onSurfaceMuted.toColor())
         }
     }
@@ -457,7 +537,7 @@ internal fun nameOf(content: PaneContent): String = content.named(LocalAppNames.
 @Composable
 private fun Head(strip: Strip, plan: FarPlan, run: AppRun, actions: SetActions, aimed: Boolean, several: Boolean) {
     val palette = LocalPalette.current
-    val y = run.view.y - run.hint - HEAD_DP
+    val y = run.view.y - run.hint - run.lineHeight
     val top = run.view.y - run.head
     val c = plan.content
     // How far the sets are gone, near the end of their way.
@@ -467,11 +547,11 @@ private fun Head(strip: Strip, plan: FarPlan, run: AppRun, actions: SetActions, 
     val ink = palette.onSurface.toColor()
     val muted = palette.onSurfaceMuted.toColor()
     if (back) Pressed(
-        RectDp(c.x + 8, top, 112.0, HEAD_DP), Modifier.beside(strip, plan, run).graphicsLayer { alpha = gone() }, stringResource(R.string.sets_back), actions.sets, tag = "sets_back",
+        RectDp(if (plan.dock == DockPosition.END) c.right - 120 else c.x + 8, top, 112.0, run.lineHeight), Modifier.beside(strip, plan, run).graphicsLayer { alpha = gone() }, stringResource(R.string.sets_back), actions.sets, tag = "sets_back",
     ) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             Icon(painterResource(R.drawable.ic_back), null, Modifier.size(22.dp), ink)
-            Text(stringResource(R.string.sets_back), style = large, color = ink, maxLines = 1)
+            if (LocalDensity.current.fontScale <= 1.3f) Text(stringResource(R.string.sets_back), style = large, color = ink, maxLines = 2, overflow = TextOverflow.Ellipsis)
         }
     }
     val tight = run.compactHeader
@@ -479,40 +559,43 @@ private fun Head(strip: Strip, plan: FarPlan, run: AppRun, actions: SetActions, 
     val start = run.view.x
     // They keep clear of Sets, wherever the run is.
     fun Modifier.tabs() = graphicsLayer {
-        val to = if (plan.dock == DockPosition.START) maxOf(start - strip.run.value.coerceAtLeast(0.0), minOf(start, c.x + 124)) else mix(start, c.x + 124, gone().toDouble())
+        val to = if (plan.dock == DockPosition.START) maxOf(start - strip.run.value.coerceAtLeast(0.0), minOf(start, c.x + 124)) else start
         translationX = ((to - start) * density).toFloat()
     }
     val taken = actions.taken
     val button = newSetAt(plan, run)
     val ground = button.x
     if (strip.picking || taken != null) Box(
-        Modifier.layoutId(RectDp(start, y, maxOf(tab, (if (run.twoLines) c.right else ground) - maxOf(start, c.x + 124)), HEAD_DP)).then(Modifier.beside(strip, plan, run)).tabs().padding(start = 12.dp),
+        Modifier.layoutId(RectDp(start, y, (if (run.twoLines) run.view.right else ground) - start, run.lineHeight)).then(Modifier.beside(strip, plan, run)).tabs().padding(start = 12.dp),
         contentAlignment = Alignment.CenterStart,
     ) {
         Text(
-            if (taken == null) stringResource(R.string.sets_pick) else stringResource(R.string.sets_put, taken.label), style = large, color = ink, maxLines = 1,
+            if (taken == null) stringResource(R.string.sets_pick) else stringResource(R.string.sets_put, taken.label), style = MaterialTheme.typography.titleMedium, color = ink, maxLines = 2,
             overflow = TextOverflow.Ellipsis,
         )
     }
-    else if (!several) Box(Modifier.layoutId(RectDp(start, y, run.view.width, HEAD_DP)).then(Modifier.beside(strip, plan, run)).padding(start = 12.dp), contentAlignment = Alignment.CenterStart) {
-        Text(stringResource(R.string.sets_apps), Modifier.semantics { heading() }, style = large, color = ink, maxLines = 1)
+    else if (!several) Box(Modifier.layoutId(RectDp(start, y, run.view.width - run.controls, run.lineHeight)).then(Modifier.beside(strip, plan, run)).padding(start = 12.dp), contentAlignment = Alignment.CenterStart) {
+        Text(stringResource(R.string.sets_apps), Modifier.semantics { heading() }, style = large, color = ink, maxLines = 2, overflow = TextOverflow.Ellipsis)
     }.also {
-        if (run.hint > 0) Box(Modifier.layoutId(RectDp(start, y + HEAD_DP - 8, run.view.width, run.hint)).then(Modifier.beside(strip, plan, run)).padding(horizontal = 12.dp)) {
+        if (run.hint > 0) Box(Modifier.layoutId(RectDp(start, y + run.lineHeight - 8, run.view.width, run.hint)).then(Modifier.beside(strip, plan, run)).padding(horizontal = 12.dp)) {
             Text(stringResource(R.string.sets_first), style = MaterialTheme.typography.bodyLarge, color = muted, maxLines = labelLines(), overflow = TextOverflow.Ellipsis)
         }
     }
     else listOf(false to R.string.sets_apps, true to R.string.sets_open).forEach { (open, word) ->
         val on = strip.listing == open
         Pressed(
-            RectDp(start + if (open) tab else 0.0, y, tab, HEAD_DP), Modifier.beside(strip, plan, run).tabs().semantics { selected = on },
+            RectDp(start + if (open) tab else 0.0, y, tab, run.lineHeight), Modifier.beside(strip, plan, run).tabs().semantics { selected = on },
             stringResource(word), { actions.list(open) }, tag = if (open) "sets_open" else "sets_apps",
         ) {
             Column(Modifier.width(IntrinsicSize.Max)) {
                 // As much room over the word as the line takes under it, so the word stays on the height of New set.
                 Spacer(Modifier.height(9.dp))
-                Text(stringResource(word), style = large, color = if (on) ink else muted, maxLines = 1)
+                Text(
+                    stringResource(word), style = if (run.tab < 56 * LocalDensity.current.fontScale) MaterialTheme.typography.titleSmall else large,
+                    color = if (on) ink else muted, maxLines = 2, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center,
+                )
                 Spacer(Modifier.height(4.dp))
-                Box(Modifier.fillMaxWidth().height(5.dp).clip(CircleShape).background(if (on) palette.signal.toColor() else Color.Transparent))
+                Box(Modifier.fillMaxWidth().height(5.dp).clip(CircleShape).background(if (on) palette.accent.toColor() else Color.Transparent))
             }
         }
     }
@@ -532,9 +615,9 @@ private fun Head(strip: Strip, plan: FarPlan, run: AppRun, actions: SetActions, 
 
 /** Where a new set starts, on the display: on New set. */
 internal fun newSetAt(plan: FarPlan, run: AppRun): RectDp {
-    val width = if (run.compactHeader) AppRun.NEW_SET else 148.0
+    val width = run.newWidth
     val end = if (plan.dock == DockPosition.END) run.view.right else plan.content.right - 4
-    return RectDp(end - width, run.view.y - run.head, width, HEAD_DP)
+    return RectDp(end - width, run.view.y - run.head, width, run.lineHeight)
 }
 
 /**
@@ -567,16 +650,16 @@ internal fun AppRun.by(at: Double, plan: FarPlan): Double = if (plan.dock == Doc
 internal fun AppRun.until(at: Double, plan: FarPlan): Double =
     if (plan.dock == DockPosition.END && sets > 0) view.right + 8 + at.coerceIn(0.0, sets) else plan.content.right
 
-private fun Modifier.clearOfSets(strip: Strip, plan: FarPlan, run: AppRun): Modifier = graphicsLayer {
-    clip = true
-    shape = UpTo(((run.until(strip.run.value, plan) - plan.content.x) * density).toFloat())
-}
+/** Keep the scroll node off the previews. Cells keep their size while the viewport opens beside them. */
+private fun AppRun.left(at: Double, plan: FarPlan): Double =
+    if (plan.dock == DockPosition.START && sets > 0) (view.x - plan.content.x - at.coerceAtLeast(0.0)).coerceAtLeast(0.0) else 0.0
 
-/** The part of something from its left side to [x], in pixels. */
-private data class UpTo(val x: Float) : Shape {
-    override fun createOutline(size: Size, layoutDirection: LayoutDirection, density: Density) =
-        Outline.Rectangle(Rect(0f, 0f, x.coerceIn(0f, size.width), size.height))
-}
+private fun Modifier.clearOfSets(strip: Strip, plan: FarPlan, run: AppRun): Modifier = layout { child, bounds ->
+    val left = (run.left(strip.run.value, plan) * density).roundToInt()
+    val right = ((run.until(strip.run.value, plan) - plan.content.x) * density).roundToInt()
+    val visible = child.measure(Constraints.fixed((right - left).coerceAtLeast(0), bounds.maxHeight))
+    layout(bounds.maxWidth, bounds.maxHeight) { visible.place(left, 0) }
+}.clipToBounds()
 
 /** Read the icon's real position at the press, including scroll and any unfinished movement. */
 private class Position {
@@ -594,12 +677,18 @@ private class Position {
 @Composable
 private fun Run(strip: Strip, plan: FarPlan, run: AppRun, images: DashboardImages, carry: Carry?, actions: SetActions, panel: Position) {
     val view = RectDp(plan.content.x, run.view.y, plan.content.width, run.view.height)
-    val small = run.cellWidth < 96
     val px = LocalDensity.current.density
-    Box(Modifier.layoutId(view).then(Modifier.beside(strip, plan, run)).clearOfSets(strip, plan, run)) {
+    val scroll = Modifier.pickerScroll(if (run.grid) strip.rows else strip.run, if (run.grid) run.tall else run.end, run.grid, run.cells.size) {
+        strip.follow(run.cells[it], run, plan)
+    }
+    Box(Modifier.layoutId(view).beside(strip, plan, run).clearOfSets(strip, plan, run).then(scroll)) {
         Box(
-            Modifier.fillMaxSize().graphicsLayer {
-                translationX = ((run.view.x - view.x - run.by(strip.run.value, plan)) * density).toFloat()
+            // Only the scroll node changes width. Don't measure every app again as the previews move.
+            Modifier.layout { child, bounds ->
+                val cells = child.measure(Constraints.fixed((view.width * density).roundToInt(), bounds.maxHeight))
+                layout(bounds.maxWidth, bounds.maxHeight) { cells.place(0, 0) }
+            }.graphicsLayer {
+                translationX = ((run.view.x - view.x - run.by(strip.run.value, plan) - run.left(strip.run.value, plan)) * density).toFloat()
                 if (run.grid) translationY = (-strip.rows.value * density).toFloat()
             },
         ) {
@@ -609,22 +698,20 @@ private fun Run(strip: Strip, plan: FarPlan, run: AppRun, images: DashboardImage
                 val lifted = (carry?.held == true && carry.content.key == app.key) || actions.taken?.key == app.key
                 val label = if (app.open) stringResource(R.string.sets_app_open, app.label) else app.label
                 PressBox(
-                    Modifier.offset(cell.x.dp, cell.y.dp).size(run.cellWidth.dp, cell.height.dp).graphicsLayer { alpha = if (lifted) 0.36f else 1f }.whenFocused { strip.follow(cell, run, plan) },
-                    label, { actions.app(app, icon.inside(panel, px)) }, { actions.holdApp(app) }, "app_${app.key}",
+                    Modifier.absoluteOffset(cell.x.dp, cell.y.dp).size(run.cellWidth.dp, cell.height.dp).graphicsLayer { alpha = if (lifted) 0.36f else 1f }.whenFocused { strip.follow(cell, run, plan) },
+                    label, { actions.app(app, icon.inside(panel, px)) }, if (strip.bare) null else ({ actions.sets(); actions.holdApp(app) }), "app_${app.key}",
+                    holdLabel = stringResource(R.string.picker_place),
                 ) {
                     Column(
                         Modifier.fillMaxSize().padding(horizontal = 4.dp), horizontalAlignment = Alignment.CenterHorizontally,
                         verticalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterVertically),
                     ) {
                         ContentIcon(app.content, images, run.icon.dp, Modifier.onPlaced { icon.at = it })
-                        val style = if (small) MaterialTheme.typography.labelMedium else MaterialTheme.typography.titleSmall
-                        // In large letters as large as it fits whole, and never smaller than in normal ones.
-                        Box(Modifier.weight(1f, fill = false)) {
-                            Words(
-                                app.label, style.fontSize.value, style.fontWeight ?: FontWeight.Medium, LocalPalette.current.onSurface.toColor(),
-                                least = style.fontSize.value / maxOf(1f, LocalDensity.current.fontScale), lines = labelLines(),
-                            )
-                        }
+                        Text(
+                            app.label, Modifier.weight(1f, fill = false), style = MaterialTheme.typography.titleSmall,
+                            color = LocalPalette.current.onSurface.toColor(), textAlign = TextAlign.Center,
+                            maxLines = cell.lines, overflow = TextOverflow.Ellipsis,
+                        )
                         Box(
                             Modifier.size(20.dp, 5.dp).clip(CircleShape)
                                 .background(if (app.open) LocalPalette.current.accent.toColor() else Color.Transparent),
@@ -637,42 +724,83 @@ private fun Run(strip: Strip, plan: FarPlan, run: AppRun, images: DashboardImage
 }
 
 /** How many columns the list of open apps has, and so how long it is. */
-internal fun openColumns(run: AppRun, font: Float): Int = maxOf(1, floor(run.view.width / (220 * maxOf(1f, font * 0.85f))).toInt())
+internal fun openColumns(run: AppRun, font: Float): Int = maxOf(1, floor(run.view.width / (320 * maxOf(1f, font * 0.85f))).toInt())
 
 @Composable
 private fun OpenApps(strip: Strip, plan: FarPlan, run: AppRun, apps: List<DeskApp>, images: DashboardImages, carry: Carry?, actions: SetActions, panel: Position) {
     val px = LocalDensity.current.density
+    val font = LocalDensity.current.fontScale
     val palette = LocalPalette.current
-    val columns = openColumns(run, LocalDensity.current.fontScale)
+    val columns = openColumns(run, font)
     val wide = run.view.width / columns
-    Box(Modifier.layoutId(run.view).then(Modifier.beside(strip, plan, run)).clipToBounds()) {
+    val end = (ceil(apps.size / columns.toDouble()) * run.listed - run.view.height).coerceAtLeast(0.0)
+    LaunchedEffect(end) { if (strip.rows.target > end) strip.rows.to(end) }
+    fun show(i: Int) {
+        val top = (i / columns) * run.listed
+        strip.rows.to(strip.rows.target.coerceAtLeast(top + run.listed - run.view.height).coerceAtMost(top).coerceIn(0.0, end))
+    }
+    Box(Modifier.layoutId(run.view).beside(strip, plan, run).clipToBounds().pickerScroll(strip.rows, end, true, apps.size, ::show)) {
         Box(Modifier.fillMaxSize().graphicsLayer { translationY = (-strip.rows.value * density).toFloat() }) {
             apps.forEachIndexed { i, app ->
                 key(app.key) {
                     val icon = remember { Position() }
-                    val lifted = carry?.held == true && carry.content.key == app.key
+                    val lifted = carry?.held == true && carry.content.key == app.key || actions.taken?.key == app.key
+                    val showIcon = wide - run.openActions(app) >= 88 + 104 * font
+                    val action = Modifier.width(run.actionWidth.dp).fillMaxHeight().whenFocused { show(i) }
                     Row(
-                        Modifier.whenFocused {
-                            val top = (i / columns) * run.listed
-                            strip.rows.to(strip.rows.target.coerceAtLeast(top + run.listed - run.view.height).coerceAtMost(top).coerceAtLeast(0.0))
-                        }.offset(((i % columns) * wide).dp, ((i / columns) * run.listed).dp).size(wide.dp, run.listed.dp)
+                        Modifier.absoluteOffset(((i % columns) * wide).dp, ((i / columns) * run.listed).dp).size(wide.dp, run.listed.dp)
                             .graphicsLayer { alpha = if (lifted) 0.36f else 1f },
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        PressBox(Modifier.weight(1f).fillMaxHeight(), listOfNotNull(app.label, app.where).joinToString(), { actions.app(app, icon.inside(panel, px)) }, { actions.holdApp(app) }, "open_${app.key}") {
-                            Row(Modifier.fillMaxSize().padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                                ContentIcon(app.content, images, 40.dp * iconScale(LocalDensity.current.fontScale), Modifier.onPlaced { icon.at = it })
+                        PressBox(
+                            Modifier.weight(1f).fillMaxHeight().whenFocused { show(i) }, listOfNotNull(app.label, app.where).joinToString(),
+                            { actions.app(app, icon.inside(panel, px)) }, if (strip.bare) null else ({ actions.sets(); actions.holdApp(app) }), "open_${app.key}",
+                            holdLabel = stringResource(R.string.picker_place),
+                        ) {
+                            Row(Modifier.fillMaxSize().padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                                if (showIcon) ContentIcon(app.content, images, 40.dp * iconScale(font), Modifier.onPlaced { icon.at = it })
                                 Column {
-                                    Text(app.label, style = MaterialTheme.typography.titleMedium, color = palette.onSurface.toColor(), maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                    app.where?.let { Text(it, style = MaterialTheme.typography.bodyMedium, color = palette.onSurfaceMuted.toColor(), maxLines = 1, overflow = TextOverflow.Ellipsis) }
+                                    Text(app.label, style = MaterialTheme.typography.titleMedium, color = palette.onSurface.toColor(), maxLines = 2, overflow = TextOverflow.Ellipsis)
+                                    app.where?.let { Text(it, style = MaterialTheme.typography.bodyMedium, color = palette.onSurfaceMuted.toColor(), maxLines = 2, overflow = TextOverflow.Ellipsis) }
                                 }
                             }
                         }
-                        PressBox(Modifier.width(AppRun.CLOSE.dp).fillMaxHeight(), stringResource(R.string.sets_app_close, app.label), { actions.closeApp(app) }, null, "close_${app.key}") {
-                            Words(stringResource(R.string.action_close), 17f, FontWeight.Bold, palette.onSurface.toColor())
+                        if (app.canAddHere) PressBox(
+                            action, stringResource(R.string.picker_add_here, app.label), { actions.addHere(app, icon.inside(panel, px)) }, null, "add_here_${app.key}",
+                        ) {
+                            Icon(painterResource(R.drawable.ic_add), null, Modifier.size(24.dp), palette.onSurface.toColor())
+                        }
+                        PressBox(action, stringResource(R.string.sets_app_close, app.label), { actions.closeApp(app) }, null, "close_${app.key}") {
+                            if (run.actionWidth >= 60 * font) Text(stringResource(R.string.action_close), style = MaterialTheme.typography.labelLarge, color = palette.onSurface.toColor())
+                            else Icon(painterResource(R.drawable.ic_close), null, Modifier.size(24.dp), palette.onSurface.toColor())
                         }
                     }
                 }
+            }
+        }
+    }
+}
+
+/** Accessibility scrolls the same strip, in the same physical pixels, as a drag. */
+@Composable
+private fun Modifier.pickerScroll(position: Glide, end: Double, vertical: Boolean, count: Int, show: (Int) -> Unit): Modifier {
+    if (end <= 0) return this
+    val px = LocalDensity.current.density
+    return semantics {
+        val range = ScrollAxisRange({ (position.value.coerceIn(0.0, end) * px).toFloat() }, { (end * px).toFloat() })
+        if (vertical) verticalScrollAxisRange = range else horizontalScrollAxisRange = range
+        scrollBy { dx, dy ->
+            val delta = (if (vertical) dy else dx) / px
+            val next = (position.target + delta).coerceIn(0.0, end)
+            if (next == position.target) false else {
+                position.to(next)
+                true
+            }
+        }
+        scrollToIndex { index ->
+            if (index !in 0 until count) false else {
+                show(index)
+                true
             }
         }
     }
@@ -696,7 +824,7 @@ private fun Pressed(
 
 @Composable
 private fun PressBox(
-    modifier: Modifier, label: String, onPress: () -> Unit, onHold: (() -> Unit)?, tag: String, quiet: Boolean = false, keys: Boolean = true,
+    modifier: Modifier, label: String, onPress: () -> Unit, onHold: (() -> Unit)?, tag: String, quiet: Boolean = false, holdLabel: String? = null,
     content: @Composable BoxScope.() -> Unit,
 ) {
     val source = remember { MutableInteractionSource() }
@@ -705,14 +833,17 @@ private fun PressBox(
     Box(
         modifier
             // Before the finger's: the first of the two says whether it has the focus.
-            .then(if (!keys) Modifier else if (onHold == null) Modifier.keyboardPress(shape, onPress) else Modifier.keyboardPress(shape, onHold, onPress))
+            .then(if (onHold == null) Modifier.keyboardPress(shape, onPress) else Modifier.keyboardPress(shape, onHold, onPress))
             .touchPress(source, onPress = onPress)
             .testTag(tag)
-            .semantics { contentDescription = label },
+            .semantics {
+                contentDescription = label
+                if (onHold != null && holdLabel != null) onLongClick(holdLabel) { onHold(); true }
+            },
         contentAlignment = Alignment.Center,
     ) {
         if (pressed && !quiet) Box(Modifier.matchParentSize().padding(2.dp).clip(shape).background(LocalPalette.current.surfaceRaised.toColor()))
-        content()
+        CompositionLocalProvider(LocalLayoutDirection provides LocalDeskDirection.current) { content() }
     }
 }
 

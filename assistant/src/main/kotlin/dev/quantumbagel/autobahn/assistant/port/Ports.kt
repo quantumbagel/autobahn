@@ -148,13 +148,36 @@ sealed interface MediaControlResponse {
     data class Failed(val reason: String) : MediaControlResponse
 }
 
+/** A newer key or player choice ends this request. Undo may use only the session that took the original command. */
+class PlaybackRequest(val current: () -> Boolean = { true }) {
+    private var session: Any? = null
+    val bound: Boolean get() = session != null
+
+    /** Only the gate can authorize reversing a named command without a permanent control grant. */
+    internal var playerUndo: ((String) -> Boolean)? = null
+
+    internal fun guarded(allowed: () -> Boolean) = PlaybackRequest { current() && allowed() }.also { it.session = session }
+
+    /** Called at dispatch. The platform session stays on the phone and never becomes a tool fact. */
+    fun bind(token: Any): Boolean {
+        if (!current()) return false
+        if (session == null) session = token
+        return session == token
+    }
+}
+
 interface MediaCatalogPort {
     /** Searches [packageName]'s catalog. Must not start, change or prepare playback. */
     suspend fun search(packageName: String, query: String, limit: Int): MediaSearchResponse
 
     fun playback(packageName: String): PlaybackState
 
-    suspend fun control(packageName: String, action: MediaAction, itemId: String?): MediaControlResponse
+    /** Take ownership before looking up a song. A search on its own doesn't own playback. */
+    fun begin(action: MediaAction): PlaybackRequest
+
+    suspend fun control(
+        packageName: String, action: MediaAction, itemId: String?, request: PlaybackRequest = begin(action),
+    ): MediaControlResponse
 }
 
 /** The player the person's own playback keys are for: the one on the edge, or with none active the last one. */
@@ -165,7 +188,9 @@ interface PlayerPort {
     /** The package of the app that played last, also long after it stopped. Null when that isn't known. */
     fun last(): String? = null
 
-    suspend fun perform(action: MediaAction): PlayerAnswer
+    fun begin(): PlaybackRequest
+
+    suspend fun perform(action: MediaAction, request: PlaybackRequest = begin()): PlayerAnswer
 }
 
 data class Player(val packageName: String, val label: String, val playing: Boolean)

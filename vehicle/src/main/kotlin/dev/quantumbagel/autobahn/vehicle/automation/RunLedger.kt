@@ -94,6 +94,8 @@ data class RunRecord(
      */
     val bootId: String? = null,
     val wallMs: Long? = null,
+    /** The particular automation that ran, even if its readable id is reused. */
+    val instanceId: String? = null,
 )
 
 /**
@@ -157,6 +159,9 @@ interface RunLedger {
         detail: String = "",
         actionResults: List<String> = emptyList(),
     ): TransitionResult
+
+    /** Replace a provisional outcome with what was observed, without reopening the run or changing its cooldown. */
+    fun observed(key: RunKey, status: RunStatus, detail: String, actionResults: List<String>): TransitionResult
 
     fun get(key: RunKey): RunRecord?
 
@@ -287,6 +292,14 @@ abstract class BaseRunLedger(
                 finishedAtMs = atMs,
                 actionResults = actionResults
             )
+        }
+    }
+
+    override fun observed(key: RunKey, status: RunStatus, detail: String, actionResults: List<String>): TransitionResult {
+        val counted = setOf(RunStatus.EXECUTED, RunStatus.EXECUTED_REDUCED, RunStatus.PARTIAL, RunStatus.FAILED)
+        require(status in counted)
+        return transition(key, counted) {
+            it.copy(status = status, detail = detail, actionResults = actionResults)
         }
     }
 

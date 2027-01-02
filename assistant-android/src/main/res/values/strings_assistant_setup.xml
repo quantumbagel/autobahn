@@ -2,7 +2,7 @@
 <!-- SPDX-License-Identifier: GPL-3.0-or-later -->
 <!-- Setting up the assistant: one screen. -->
 <resources>
-    <string name="assistant_setup_intro">Say or write what you want. An AI provider on the internet works out what you mean, and gets what a request needs, such as a message or an app\'s screen.</string>
+    <string name="assistant_setup_intro">Say or type what you need. Choose an AI provider and decide what it can see.</string>
     <!-- The three steps the first time -->
     <string name="assistant_setup_step_provider">Choose your AI provider</string>
     <!-- By the live benchmark. Gemini has only had a part of it. -->
@@ -24,10 +24,20 @@
     <string name="assistant_setup_paste">Paste</string>
     <string name="assistant_setup_paste_field">Paste your key</string>
     <string name="assistant_setup_new_key">This provider needs its own key. Saving removes your current key.</string>
+    <string name="assistant_setup_sharing">When you use Talk, your provider gets your words, layout and saved memories. It can also get details you leave on below, like messages and calendar events.</string>
+    <string name="assistant_setup_choose_data">Choose what to share</string>
+    <string name="assistant_setup_data_count">%1$d of %2$d categories allowed when needed. Your choices apply to all providers until you change them.</string>
+    <plurals name="assistant_setup_screens">
+        <item quantity="one">You’ve allowed screen sharing for %1$d app. %2$s can see that screen too. You can change this in Settings → Apps.</item>
+        <item quantity="other">You’ve allowed screen sharing for %1$d apps. %2$s can see those screens too. You can change this in Settings → Apps.</item>
+    </plurals>
+    <string name="assistant_setup_speech">You can type without microphone access. If you speak, Android’s speech service may send audio online. By default, Talk waits for the final text before sending it to your AI provider.</string>
+    <string name="assistant_setup_pause">Saving turns Talk off until the test passes.</string>
+    <string name="assistant_setup_without_test">Turn on anyway</string>
     <string name="assistant_setup_go">Save, test and turn on</string>
     <string name="assistant_setup_again">Save and test</string>
     <string name="assistant_setup_done">Connected. The assistant is on.</string>
-    <string name="assistant_setup_saved_not_on">Saved, but the assistant is still off.</string>
+    <string name="assistant_setup_saved_not_on">Your choices are saved. Talk is off.</string>
     <string name="assistant_setup_advanced">Advanced</string>
     <string name="assistant_setup_model">Model</string>
     <string name="assistant_setup_model_id">Model ID</string>

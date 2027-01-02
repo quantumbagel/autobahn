@@ -37,6 +37,9 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
@@ -67,7 +70,7 @@ private fun DrawScope.road(done: Float, ahead: Color, green: Color, across: Bool
     if (length <= 0f) return
     val round = CornerRadius(thick / 2)
     fun piece(at: Float, long: Float, color: Color) = drawRoundRect(
-        color, if (across) Offset(from + at, 0f) else Offset(0f, from + at), if (across) Size(long, thick) else Size(thick, long), round,
+        color, if (across) Offset(if (layoutDirection == LayoutDirection.Rtl) size.width - from - at - long else from + at, 0f) else Offset(0f, from + at), if (across) Size(long, thick) else Size(thick, long), round,
     )
     if (done >= 1f) return piece(0f, length, green)
     val count = ((length + gap.toPx()) / (dash + gap).toPx()).roundToInt().coerceAtLeast(1)
@@ -82,23 +85,6 @@ internal fun RoadLine(done: Float, modifier: Modifier = Modifier, ahead: Color =
     val green = LocalPalette.current.signal.toColor()
     val at = followed(done)
     Canvas(modifier.fillMaxWidth().height(6.dp)) { road(at, ahead, green, across = true, dash = dash, gap = gap) }
-}
-
-/** How many of a few things are done: one long piece each. */
-@Composable
-internal fun LaneProgress(done: Int, of: Int, modifier: Modifier = Modifier) {
-    val p = LocalPalette.current
-    val at = followed(if (of == 0) 1f else done.toFloat() / of) * of
-    Canvas(modifier.fillMaxWidth().height(6.dp)) {
-        val gap = 8.dp.toPx()
-        val long = (size.width - gap * (of - 1)) / of
-        repeat(of) {
-            val from = Offset(it * (long + gap), 0f)
-            drawRoundRect(p.lane.toColor(), from, Size(long, size.height), CornerRadius(size.height / 2))
-            val part = (at - it).coerceIn(0f, 1f)
-            if (part > 0f) drawRoundRect(p.signal.toColor(), from, Size(long * part, size.height), CornerRadius(size.height / 2))
-        }
-    }
 }
 
 /** How far along a [Stop] is. */
@@ -128,6 +114,15 @@ internal fun Stop(
     val done = followed(if (state == StopState.DONE) 1f else 0f)
     val lane = p.lane.toColor()
     val green = p.signal.toColor()
+    val description = listOfNotNull(
+        number?.let { stringResource(R.string.setup_step_number, it) },
+        when {
+            state == StopState.DONE -> stringResource(R.string.setup_step_done)
+            optional -> stringResource(R.string.setup_step_optional)
+            state == StopState.NOW -> stringResource(R.string.setup_step_now)
+            else -> stringResource(R.string.setup_step_later)
+        },
+    ).joinToString(", ")
     Row(
         modifier.fillMaxWidth().then(
             if (last) Modifier else Modifier.drawBehind {
@@ -136,7 +131,7 @@ internal fun Stop(
                 val to = size.height - 4.dp.toPx()
                 if (to <= from) return@drawBehind
                 val wide = 5.dp.toPx()
-                val x = 17.dp.toPx() - wide / 2
+                val x = (if (layoutDirection == LayoutDirection.Rtl) size.width - 17.dp.toPx() else 17.dp.toPx()) - wide / 2
                 val dash = 12.dp.toPx()
                 val step = 20.dp.toPx()
                 var y = from
@@ -153,7 +148,7 @@ internal fun Stop(
         Column(Modifier.weight(1f).padding(bottom = if (last) 0.dp else Dash.space4), Arrangement.spacedBy(Dash.space2)) {
             Box(Modifier.heightIn(min = 34.dp), Alignment.CenterStart) {
                 Text(
-                    title, Modifier.semantics { heading() }, (if (state == StopState.LATER) p.onSurfaceMuted else p.onSurface).toColor(),
+                    title, Modifier.semantics { heading(); stateDescription = description }, (if (state == StopState.LATER) p.onSurfaceMuted else p.onSurface).toColor(),
                     style = MaterialTheme.typography.titleMedium,
                 )
             }
@@ -170,7 +165,7 @@ private fun StopMark(state: StopState, number: Int?, @DrawableRes icon: Int?, op
     val ground = if (open) p.background else if (state == StopState.DONE) p.signal else p.onSurface
     val ink = (if (optional) p.onSurface else if (open) p.onSurfaceMuted else if (state == StopState.DONE) p.onSignal else p.surface).toColor()
     Box(
-        Modifier.size(34.dp).clip(shape).background(ground.toColor())
+        Modifier.size(34.dp).clearAndSetSemantics { }.clip(shape).background(ground.toColor())
             .then(if (open) Modifier.border(2.5.dp, (if (state == StopState.DONE) p.signal else p.lane).toColor(), shape) else Modifier),
         Alignment.Center,
     ) {

@@ -64,6 +64,7 @@ import dev.quantumbagel.autobahn.assistant.json.obj
 import dev.quantumbagel.autobahn.assistant.memory.InMemoryPreferenceStore
 import dev.quantumbagel.autobahn.assistant.memory.PreferenceStore
 import dev.quantumbagel.autobahn.assistant.port.MediaAction
+import dev.quantumbagel.autobahn.assistant.port.PlaybackRequest
 import dev.quantumbagel.autobahn.assistant.port.PlaybackState
 import dev.quantumbagel.autobahn.assistant.provider.chat.HttpPort
 import dev.quantumbagel.autobahn.assistant.provider.chat.HttpRequest
@@ -348,9 +349,9 @@ class RigPhone(
     object NoSessions : ActiveSessions {
         override fun accessGranted() = false
         override fun playback(packageName: String): PlaybackState? = null
-        override fun control(packageName: String, action: MediaAction, itemId: String?) = null
+        override fun control(packageName: String, action: MediaAction, itemId: String?, request: PlaybackRequest) = null
         override fun playsFromSearch(packageName: String) = false
-        override fun playFromSearch(packageName: String, query: String) = null
+        override fun playFromSearch(packageName: String, query: String, request: PlaybackRequest) = null
     }
 }
 
@@ -408,7 +409,7 @@ class TalkRig(
         }
 
         override fun screens(): SystemScreens = object : SystemScreens {
-            override fun notificationAccess() = Unit
+            override fun notificationAccess() = false
             override fun accessibility() = Unit
             override fun appInfo() = Unit
         }

@@ -91,8 +91,12 @@ fun CarCompanion(
     val stoppable = link != CompanionLink.NONE && (transport != CompanionTransport.SIMULATED || onStopSimulated != null)
     val stop = rememberStopCheck(link)
     val title = stringResource(R.string.car_companion_title)
-    val words = companionWords(link, session.phase, transport, wireless, session.black, lasting(session.black))
-    val lines = listOfNotNull(words.step, R.string.car_touch_off.takeIf { session.touchOff }).map { stringResource(it) }
+    val words = companionWords(link, session.phase, transport, wireless, session.black, lasting(session.black), wirelessInternet(wireless))
+    val lines = listOfNotNull(
+        words.step?.let { stringResource(it) },
+        if (session.touchOff) stringResource(R.string.car_touch_off) else null,
+        if (link == CompanionLink.CONNECTED) parkAutomationWarning(container) else null,
+    )
     val liveKey = connectedKey(status)
     val live = link != CompanionLink.NONE
     val previous by container.carDisplays.lastDisplay.collectAsStateWithLifecycle()
@@ -101,7 +105,6 @@ fun CarCompanion(
     val key = if (live) liveKey else last?.key
     val autoName = if (live) status.carName else last?.name
     val certificate by container.certificate.collectAsStateWithLifecycle()
-    val ready = certificate is IdentityStatus.Ready
     val palette = LocalPalette.current
     var asking by remember(link) { mutableStateOf(false) }
     var moving by rememberSaveable { mutableStateOf(false) }
@@ -136,7 +139,7 @@ fun CarCompanion(
         ) {
             val short = maxHeight < SHORT
             val width = Modifier.widthIn(max = Dash.pageWidth).fillMaxWidth().padding(horizontal = Dash.space6)
-            val idle = !live && key == null && session.reason == null && wireless.failure == null && !ready
+            val idle = !live && key == null && session.reason == null && wireless.failure == null && certificate == IdentityStatus.None
             Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally) {
                 Column(
                     Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()),
@@ -163,7 +166,7 @@ fun CarCompanion(
                                 container, key, autoName ?: stringResource(R.string.companion_my_car),
                                 profile, short,
                             ) else {
-                                val look = linkLook(projection.value, wireless, ready)
+                                val look = linkLook(projection.value, wireless, certificate)
                                 if (!short) CarLink(look.done, look.there, broken = look.broken != null)
                                 Text(
                                     autoName ?: title, Modifier.semantics { heading() },
@@ -182,7 +185,7 @@ fun CarCompanion(
                                 Icon(painterResource(R.drawable.ic_mic), null, Modifier.size(20.dp), palette.onSurface.toColor())
                                 Text(stringResource(R.string.control_center_microphone_car), color = palette.onSurface.toColor())
                             }
-                            if (!live) Connect(container, session, wireless, ready, autoName, onOpenCar)
+                            if (!live) Connect(container, session, wireless, certificateUse(projection.value, wireless, certificate), autoName, onOpenCar)
                             if (lines.isNotEmpty()) Notice(lines)
                             if (cable && live) CableOffer()
                             if (stoppable) OpenOnPhone(
@@ -289,23 +292,32 @@ private fun rememberStopCheck(link: CompanionLink): StopCheck {
 
 private const val STOP_LATE_MILLIS = 5_000L
 
-/** The normal cable path starts on attachment. Manual USB diagnosis and alternate cars stay on the Car page. */
+/** A cable starts on attachment. The Car page can also check it when Android didn't tell us about it. */
 @Composable
 private fun Connect(
-    container: AppContainer, session: CompanionSession, wireless: WirelessStatus, ready: Boolean, displayName: String?, onOpenCar: () -> Unit,
+    container: AppContainer, session: CompanionSession, wireless: WirelessStatus, use: CertificateUse?, displayName: String?, onOpenCar: () -> Unit,
 ) {
-    val lines = listOfNotNull(wirelessFailure(wireless, session) ?: session.reason, session.fixes.firstOrNull())
-    if (lines.isNotEmpty()) Notice(lines)
-    if (!ready) {
-        PrimaryButton(stringResource(R.string.companion_certificate), onOpenCar, Modifier.fillMaxWidth())
+    val picker = remember(use) { mutableStateOf<WirelessPicker?>(null) }
+    if (picker.value == null && use != CertificateUse.REPLACED) {
+        val wirelessReason = wirelessFailure(wireless, session)
+        val lines = if (wirelessReason != null) listOf(wirelessReason) else listOfNotNull(session.reason, session.fixes.firstOrNull())
+        if (lines.isNotEmpty()) Notice(lines)
+    }
+    val action = stringResource(companionCarAction(use))
+    if (use == null || use == CertificateUse.REFUSED) {
+        PrimaryButton(action, onOpenCar, Modifier.fillMaxWidth())
         return
     }
-    val picker = remember { mutableStateOf<WirelessPicker?>(null) }
-    WirelessFixButton(wireless.problem)
-    WirelessSetup(container, picker, retry = false, knownOnly = true, displayName = displayName, main = true)
-    if (lines.isNotEmpty() && picker.value == null) {
-        SecondaryButton(stringResource(R.string.car_help_title), onOpenCar, Modifier.fillMaxWidth())
+    val cableFailed = session.reason != null && wireless.failure == null && use != CertificateUse.REPLACED
+    if (picker.value == null) {
+        if (cableFailed) PrimaryButton(action, onOpenCar, Modifier.fillMaxWidth(), icon = R.drawable.ic_cable)
+        else ListRow(
+            title = action, detail = stringResource(R.string.car_usb_help_detail), icon = R.drawable.ic_cable,
+            ground = LocalPalette.current.surface.toColor(), onClick = onOpenCar, trailing = { OpensPage() },
+        )
+        WirelessFixButton(wireless.problem)
     }
+    WirelessSetup(container, picker, retry = false, knownOnly = true, displayName = displayName, main = !cableFailed || picker.value != null)
 }
 
 /** Why wireless failed, as the Car page words it; null when it did not, or when the session itself knows better. */

@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<resources>
+    <string name="car_certificate_accepted">This car accepted your certificate</string>
+    <string name="car_usb_help">USB isn’t starting?</string>
+    <string name="car_usb_help_detail">Use your car’s phone projection port. Tap for connection help.</string>
+    <string name="car_choose_another">Choose another car</string>
+    <string name="car_wireless_internet">Connecting to your car’s Wi-Fi may leave this device without internet. You can use USB instead.</string>
+    <string name="car_wireless_offline">This device may be offline while it’s on your car’s Wi-Fi. Try USB if you need internet.</string>
+    <string name="car_park_waiting">Park unconfirmed</string>
+    <string name="car_park_automation_lost">Your car stopped sending movement data. Automations that need Park can’t run.</string>
+    <string name="car_park_automation_returned">Movement data is back. Automations that need Park have to wait for a new gear report.</string>
+</resources>

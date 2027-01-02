@@ -1,17 +1,11 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package dev.quantumbagel.autobahn.assistant.android.settings
 
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.relocation.BringIntoViewRequester
-import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.runtime.withFrameNanos
-import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import dev.quantumbagel.autobahn.assistant.android.R
@@ -45,13 +39,25 @@ internal fun privacySummary(state: AssistantSettingsUiState): String {
 
 /** The service as its owner is called, or the address of a server of the person's own. Null while none is chosen. */
 @Composable
-private fun service(settings: AssistantSettings): String? {
-    val address = settings.provider.endpoint
+internal fun providerName(address: String): String? {
     return when (val preset = TaskPreset.forEndpoint(address)) {
         null -> null
         TaskPreset.CUSTOM -> runCatching { URI(address.trim()).host }.getOrNull() ?: stringResource(preset.label())
         else -> stringResource(preset.label())
     }
+}
+
+/** Also editable in setup, without leaving the page and losing the unsaved key. */
+@Composable
+internal fun SharingChoices(state: AssistantSettingsUiState, onIntent: (SettingsIntent) -> Unit) {
+    Rows {
+        PrivateData.entries.filter { it in state.privateData }.forEach { kind ->
+            val (title, detail) = kind.words()
+            SwitchRow(stringResource(title), stringResource(detail), kind !in state.settings.onPhone) { onIntent(SettingsIntent.SetSharing(kind, it)) }
+        }
+    }
+    Note(stringResource(R.string.assistant_sharing_off))
+    Note(stringResource(R.string.assistant_sharing_always))
 }
 
 /**
@@ -61,29 +67,15 @@ private fun service(settings: AssistantSettings): String? {
 @Composable
 internal fun PrivacyPage(state: AssistantSettingsUiState, onIntent: (SettingsIntent) -> Unit) {
     val s = state.settings
-    val service = service(s)
-    Section(stringResource(R.string.assistant_sharing_goes, service ?: stringResource(R.string.assistant_sharing_goes_later)))
-    Rows {
-        PrivateData.entries.filter { it in state.privateData }.forEach { kind ->
-            val (title, detail) = kind.words()
-            SwitchRow(stringResource(title), stringResource(detail), kind !in s.onPhone) { onIntent(SettingsIntent.SetSharing(kind, it)) }
-        }
-    }
-    if (EndpointPolicy.isGoogle(s.provider.endpoint)) GoogleFreeTier()
-    Note(stringResource(R.string.assistant_sharing_off))
-    Note(stringResource(R.string.assistant_sharing_always))
-
     Section(stringResource(R.string.assistant_ui_privacy_phone))
-    val place = remember { BringIntoViewRequester() }
-    var open by remember { mutableStateOf(state.atRecordings) }
-    if (state.atRecordings) LaunchedEffect(Unit) {
-        // Once it has its place.
-        withFrameNanos {}
-        place.bringIntoView()
-    }
-    Box(Modifier.bringIntoViewRequester(place)) {
-        Disclosure(stringResource(R.string.assistant_recording_title), recordingSummary(state), open, { open = !open }) { Recordings(state, onIntent) }
-    }
+    var open by remember(state.atRecordings) { mutableStateOf(state.atRecordings || s.record || state.recordingProblem != null) }
+    Disclosure(stringResource(R.string.assistant_recording_title), recordingSummary(state), open, { open = !open }) { Recordings(state, onIntent) }
+
+    val service = providerName(s.provider.endpoint)
+    Section(stringResource(R.string.assistant_sharing_goes, service ?: stringResource(R.string.assistant_sharing_goes_later)))
+    SharingChoices(state, onIntent)
+    if (EndpointPolicy.isGoogle(s.provider.endpoint)) GoogleFreeTier()
+
     Rows { NavRow(stringResource(R.string.assistant_privacy_all), null) { onIntent(SettingsIntent.SetUp(OwnPage.PRIVACY)) } }
 }
 

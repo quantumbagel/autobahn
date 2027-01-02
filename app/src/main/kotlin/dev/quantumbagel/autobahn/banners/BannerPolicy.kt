@@ -14,7 +14,10 @@ internal enum class BannerReach {
 
     /** The phone is locked in a car it wasn't allowed for: the car display says that something arrived, and from which app. */
     LOCKED,
-    OPEN,
+    OPEN;
+
+    /** The assistant and message actions need the contents, even when an app-only row may be shown. */
+    val allowsMessages get() = this == OPEN
 }
 
 /** What a post says about itself, without its text. */

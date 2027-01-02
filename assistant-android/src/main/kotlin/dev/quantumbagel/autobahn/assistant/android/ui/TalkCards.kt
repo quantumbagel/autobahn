@@ -95,7 +95,7 @@ internal fun CardView(s: ShownCard, onIntent: (TalkIntent) -> Unit, car: Boolean
         }
         card.action?.let { action ->
             BigButton(
-                action.label, { onIntent(TalkIntent.Press(action)) }, Modifier.fillMaxWidth(), minHeight = if (car) 76 else 56,
+                action.label, { onIntent(TalkIntent.Press(action, aloud = car)) }, Modifier.fillMaxWidth(), minHeight = if (car) 76 else 56,
             )
         }
         if (next && s.chosen != null) {
@@ -170,7 +170,7 @@ private fun CardRowView(s: ShownCard, r: CardRow, onIntent: (TalkIntent) -> Unit
         car = car,
         clickLabel = action?.label ?: stringResource(R.string.assistant_select_item),
         onClick = when {
-            action != null -> ({ onIntent(TalkIntent.Press(action)) })
+            action != null -> ({ onIntent(TalkIntent.Press(action, aloud = car)) })
             id != null -> ({ onIntent(TalkIntent.TapResult(s.resultId, id)) })
             else -> null
         },
@@ -336,7 +336,7 @@ internal fun Choices(c: ClarificationUi, onIntent: (TalkIntent) -> Unit, car: Bo
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         c.candidates.forEach { cand ->
             ChoiceRow(
-                cand.label, cand.detail, car, stringResource(R.string.assistant_select_item), { onIntent(TalkIntent.Pick(cand)) }, whole = true,
+                cand.label, cand.detail, car, stringResource(R.string.assistant_select_item), { onIntent(TalkIntent.Pick(cand, aloud = car)) }, whole = true,
             )
         }
     }
@@ -347,7 +347,7 @@ internal fun Choices(c: ClarificationUi, onIntent: (TalkIntent) -> Unit, car: Bo
  * them it would go from the top of a long text straight to what is below it, past lines nobody saw.
  */
 @Composable
-internal fun Reading(text: String, style: TextStyle, car: Boolean, modifier: Modifier = Modifier) {
+fun Reading(text: String, style: TextStyle, car: Boolean, modifier: Modifier = Modifier) {
     val color = MaterialTheme.colorScheme.onSurface
     if (!car) return Text(text, modifier, style = style, color = color)
     var stops by remember(text) { mutableStateOf(emptyList<Float>()) }

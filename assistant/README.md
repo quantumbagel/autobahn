@@ -48,12 +48,16 @@ of thing. The text of a question is always written in code, and what was shown i
 
 Some questions come whatever the user chose: spending money, an app they turned off again, or something that only a
 stranger's text asked for. Where they don't want to be asked about a message or a call, they're told who and what, and
-have a few seconds to stop it.
+have five seconds to stop it after the complete warning plays. If the warning is interrupted or
+the recipient or message is uncertain, the assistant waits for an explicit yes. The same applies to a
+silent request. A reply handed to another app is reported as a handoff. Only that app knows delivery.
 
 A `CONSEQUENTIAL` tool has to name its `Consequence`, or say why there is none, or the gate refuses it. If you add a
 `ConsequenceKind`, put it into an `AskingTopic` and decide whether it's harmless.
 
-We don't ask about unknown buttons inside other apps in the beta (`cautiousInApps`).
+A named music request can use a player for that request. Screen sharing has its own question.
+Unknown actions follow the app-step policy. For a button visible only in a picture, you make the tap.
+A touch in the app stops the rest of that request, including any planned retries.
 
 ## What leaves the phone
 
@@ -107,8 +111,8 @@ assistant says it's still working. An app command follows the same timing as any
 Search", "type Skylark", "tap Skylark"), because every extra request takes a second or two. `StepWalk` goes through
 the steps, and each press is checked by itself, right before it happens. A touch of yours or Stop ends it.
 
-If an app shows hardly any named buttons, the model gets a picture and names a place in it, but only if the user
-shares that app's screen. Nothing on the phone can check what the model says is there.
+If an app shows hardly any named buttons, the provider can help identify what to press in a picture
+only if you share that screen. The phone can't check what a coordinate in a picture does.
 
 `WayBook` remembers ways that worked, such as how to play an episode in an app, and takes them again without the
 model. It only stores words from a fixed list, so nothing private ends up in it.

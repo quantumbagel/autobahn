@@ -24,6 +24,8 @@ import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onKeyEvent
 import androidx.compose.ui.input.key.type
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalInputModeManager
 import androidx.compose.ui.platform.LocalViewConfiguration
 import androidx.compose.ui.semantics.Role
@@ -103,3 +105,16 @@ internal fun pressOf(key: Key, type: KeyEventType, repeat: Int): Boolean? = when
 /** Nothing in here can be reached with the keyboard: it is not on screen, or something is over it. */
 internal fun Modifier.outOfReach(): Modifier =
     focusProperties { canFocus = false; onEnter = { cancelFocusChange() } }.focusGroup()
+
+/** Controls fade before the grid leaves the screen. A closing grid must never act on a new press. */
+internal val Strip.acceptsPickerInput: Boolean get() = open && farness() > 0f
+
+/** The outer gesture handler can still reverse the motion or finish a drag already in progress. */
+internal fun Modifier.pickerTouches(strip: Strip): Modifier = pointerInput(strip) {
+    awaitPointerEventScope {
+        while (true) {
+            val event = awaitPointerEvent(PointerEventPass.Initial)
+            if (!strip.acceptsPickerInput) event.changes.forEach { it.consume() }
+        }
+    }
+}

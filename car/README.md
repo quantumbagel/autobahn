@@ -44,6 +44,10 @@ screen back, the codec configuration goes out first and then a full picture.
 
 Until the car has switched to us for the first time, we don't even build an encoder.
 
+The lock screen keeps Exit available. App audio and playback keys wait for permission for this
+connection. When the connection changes, the last car’s permission can’t start sound on the next
+one. An unexpected prompt also needs a fresh press before it can take an answer.
+
 ## When something fails
 
 The worst we could do is leave a frozen picture on a session that looks fine. So if an encoder stops, `VideoPump`
@@ -92,7 +96,7 @@ Leave out `-e headUnit real` for the simpler one. USB itself can't be tried on a
 ## Things that cost us hours
 
 - A car's Talk key may send only the press and never the release. So keys act on the press, and `KeyRouter` sorts out
-  repeats. Don't wait for a release anywhere.
+  repeats. For Center and Back, ignore releases with no corresponding press on the current display.
 - Android's `FileInputStream` takes an empty USB packet for the end of the stream. That's why `AccessoryStreams` reads
   for itself.
 - Android may hand a second session the unread bytes of the first one. So we don't open the same accessory twice. The

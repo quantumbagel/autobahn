@@ -8,9 +8,14 @@ import dev.quantumbagel.autobahn.assistant.journal.JournalSink
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import java.io.DataInputStream
 import java.io.File
 import java.io.FileOutputStream
 import java.io.IOException
+import java.nio.file.Files
+import java.nio.file.LinkOption.NOFOLLOW_LINKS
+import java.nio.file.StandardOpenOption.CREATE_NEW
+import java.security.MessageDigest
 import java.time.Instant
 import java.time.ZoneOffset
 import java.time.format.DateTimeFormatter
@@ -18,8 +23,50 @@ import java.util.concurrent.LinkedBlockingQueue
 import java.util.concurrent.ThreadPoolExecutor
 import java.util.concurrent.TimeUnit
 
-/** A conversation as it was recorded, or a part of a long one. [id] is its file's name. */
-data class Recording(val id: String, val sinceMs: Long, val bytes: Long)
+/** [bytes] includes any pictures beside the journal. Only the [fileBytes] of the journal itself are shared. */
+data class Recording(val id: String, val sinceMs: Long, val bytes: Long, val fileBytes: Long = bytes)
+
+/** The share request carries a fingerprint of what was displayed, never the conversation. */
+class ReviewedRecording private constructor(val recording: Recording, private val digest: ByteArray) {
+    internal class Preview(val reviewed: ReviewedRecording, val blocks: List<String>)
+
+    internal fun verifiedBytes(folder: File): ByteArray? =
+        read(folder, recording)?.takeIf { MessageDigest.isEqual(digest, fingerprint(it)) }
+
+    companion object {
+        private fun fingerprint(bytes: ByteArray) = MessageDigest.getInstance("SHA-256").digest(bytes)
+
+        // The writer rolls over after finishing an entry. Bound the read itself even if the file grows.
+        private fun read(folder: File, recording: Recording): ByteArray? {
+            val file = File(folder, recording.id)
+            if (file.name != recording.id || !file.name.endsWith(".jsonl") || !Files.isRegularFile(file.toPath(), NOFOLLOW_LINKS)) return null
+            if (recording.fileBytes !in 1L..(JournalLimits().fileBytes * 2) || file.length() != recording.fileBytes) return null
+            val bytes = ByteArray(recording.fileBytes.toInt())
+            DataInputStream(Files.newInputStream(file.toPath(), NOFOLLOW_LINKS)).use {
+                it.readFully(bytes)
+                if (it.read() != -1) return null
+            }
+            return bytes
+        }
+
+        /** Split long requests for Android's text layout. Keep every character, including line breaks. */
+        internal fun preview(folder: File, recording: Recording): Preview? = runCatching {
+            val bytes = read(folder, recording) ?: return null
+            val text = bytes.decodeToString(throwOnInvalidSequence = true)
+            if (text.isBlank()) return null
+            val blocks = buildList {
+                var start = 0
+                while (start < text.length) {
+                    var end = minOf(text.length, start + 2_048)
+                    if (end < text.length && text[end - 1].isHighSurrogate()) end--
+                    add(text.substring(start, end))
+                    start = end
+                }
+            }
+            Preview(ReviewedRecording(recording, fingerprint(bytes)), blocks)
+        }.getOrNull()
+    }
+}
 
 /** Why nothing more is recorded. */
 enum class RecordingProblem {
@@ -40,8 +87,8 @@ interface Recordings {
     /** All of them, and the copy that was shared last. [done] comes on another thread. */
     fun deleteAll(done: () -> Unit)
 
-    /** Shows Android's share sheet with one of them. */
-    fun share(id: String)
+    /** Show Android's share sheet only for exactly the bytes the person reviewed. */
+    fun share(reviewed: ReviewedRecording, unavailable: () -> Unit = {})
 }
 
 data class JournalLimits(
@@ -192,7 +239,7 @@ class JournalFiles(
 
     override fun kept(): List<Recording> = files().map { f ->
         val since = runCatching { Instant.from(NAME.parse(f.name.take(LENGTH))).toEpochMilli() }.getOrDefault(f.lastModified())
-        Recording(f.name, since, size(f))
+        Recording(f.name, since, size(f), f.length())
     }.sortedByDescending { it.sinceMs }
 
     override fun deleteAll(done: () -> Unit) = writer.execute {
@@ -202,13 +249,17 @@ class JournalFiles(
         done()
     }
 
-    override fun share(id: String) = writer.execute {
+    override fun share(reviewed: ReviewedRecording, unavailable: () -> Unit) = writer.execute {
         val copy = runCatching {
-            // One at a time lies there, and only a name from the list is one.
+            // Check after queued writes. Copy the checked bytes, without reopening the live journal.
+            val bytes = reviewed.verifiedBytes(folder) ?: return@runCatching null
             shared.deleteRecursively()
-            files().firstOrNull { it.name == id }?.copyTo(File(shared, id).also { it.parentFile?.mkdirs() })
+            shared.mkdirs()
+            // Never reuse a FileProvider URI. A recipient might still hold its previous grant.
+            val dir = Files.createTempDirectory(shared.toPath(), "share-")
+            Files.write(dir.resolve(reviewed.recording.id), bytes, CREATE_NEW).toFile()
         }.getOrNull()
-        if (copy != null) send(copy)
+        if (copy != null) send(copy) else unavailable()
     }
 
     /** If Autobahn crashes, the reason is the last line. Whoever dealt with crashes before still does. */

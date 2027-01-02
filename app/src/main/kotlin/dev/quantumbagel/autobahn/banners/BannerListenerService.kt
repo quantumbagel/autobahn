@@ -57,6 +57,7 @@ class BannerListenerService : NotificationListenerService() {
     private val modeListener = AudioManager.OnModeChangedListener { soundModeChanged() }
     private var guard: Job? = null
     private var connected = false
+    private val refresh = { follow(); watchAccess() }
     private val lock = object : BroadcastReceiver() {
         override fun onReceive(context: Context, intent: Intent) =
             if (intent.action == Intent.ACTION_USER_BACKGROUND) homeBanners.clearHistory() else follow()
@@ -93,6 +94,10 @@ class BannerListenerService : NotificationListenerService() {
         }
     }
 
+    private fun conceal() {
+        if (access.on && personalProfile()) homeBanners.conceal() else homeBanners.clear()
+    }
+
     /** Brings what is listed in line with the lock and the grant: gone, only the app's name, or whole again. */
     private fun follow() {
         try {
@@ -100,14 +105,20 @@ class BannerListenerService : NotificationListenerService() {
                 BannerReach.NONE -> {
                     phoneCalls.clear()
                     routeAhead.clear()
-                    homeBanners.clearHistory()
+                    conceal()
                 }
 
                 BannerReach.LOCKED -> homeBanners.lock()
                 BannerReach.OPEN -> {
                     val keys = homeBanners.lockedKeys.takeIf { it.isNotEmpty() && connected } ?: return
                     val ranking = currentRanking
-                    getActiveNotifications(keys.toTypedArray())?.forEach { offer(it, ranking, refresh = true) }
+                    getActiveNotifications(keys.toTypedArray())?.sortedBy { it.postTime }?.forEach { sbn ->
+                        try {
+                            offer(sbn, ranking, refresh = true, since = sbn.postTime)
+                        } catch (_: RuntimeException) {
+                            homeBanners.remove(sbn.key)
+                        }
+                    }
                     // What is still without its content has left the shade, or may not be shown any more.
                     homeBanners.lockedKeys.forEach(homeBanners::remove)
                 }
@@ -119,6 +130,7 @@ class BannerListenerService : NotificationListenerService() {
 
     override fun onListenerConnected() {
         connected = true
+        homeBanners.refreshLocked = refresh
         Shade.look = {
             if (!personalProfile()) emptyList() else activeNotifications.orEmpty().filter { it.user == Process.myUserHandle() }
         }
@@ -126,6 +138,7 @@ class BannerListenerService : NotificationListenerService() {
             val ranking = currentRanking ?: return
             activeNotifications.orEmpty().sortedBy { it.postTime }.forEach { sbn ->
                 try {
+                    if (sbn.user == Process.myUserHandle() && personalProfile()) Shade.posted(sbn.key)
                     offerCall(sbn, ranking)
                     offerTurn(sbn)
                     offer(sbn, ranking, since = sbn.postTime)
@@ -142,7 +155,8 @@ class BannerListenerService : NotificationListenerService() {
 
     override fun onListenerDisconnected() {
         connected = false
-        Shade.look = null
+        if (homeBanners.refreshLocked === refresh) homeBanners.refreshLocked = null
+        Shade.disconnect()
         phoneCalls.clear()
         routeAhead.clear()
         homeBanners.clear()
@@ -150,7 +164,8 @@ class BannerListenerService : NotificationListenerService() {
 
     override fun onDestroy() {
         connected = false
-        Shade.look = null
+        if (homeBanners.refreshLocked === refresh) homeBanners.refreshLocked = null
+        Shade.disconnect()
         scope.cancel()
         phoneCalls.clear()
         routeAhead.clear()
@@ -163,6 +178,7 @@ class BannerListenerService : NotificationListenerService() {
     override fun onNotificationPosted(sbn: StatusBarNotification, rankingMap: RankingMap) {
         if (!connected) return
         try {
+            if (sbn.user == Process.myUserHandle() && personalProfile()) Shade.posted(sbn.key)
             offerCall(sbn, rankingMap)
             offerTurn(sbn)
             offer(sbn, rankingMap)
@@ -229,7 +245,7 @@ class BannerListenerService : NotificationListenerService() {
     private fun offer(sbn: StatusBarNotification, rankingMap: RankingMap, refresh: Boolean = false, since: Long? = null) {
         val reach = access.reach()
         if (reach == BannerReach.NONE) {
-            homeBanners.clearHistory()
+            conceal()
             return
         }
         val locked = reach == BannerReach.LOCKED
@@ -258,7 +274,7 @@ class BannerListenerService : NotificationListenerService() {
         val shows = if (locked) BannerDetail.APP else access.shows
         val context = applicationContext
         val permission = access
-        val content = notification.contentIntent?.takeIf { it.canOpen(pkg) }
+        val content = notification.contentIntent?.takeIf { !locked && it.canOpen(pkg) }
         val answer by lazy(LazyThreadSafetyMode.NONE) { notification.directReply(context, pkg) }
         homeBanners.post(
             sbn.key, pkg, shows, notification.category,
@@ -279,6 +295,7 @@ class BannerListenerService : NotificationListenerService() {
     }
 
     override fun onNotificationRemoved(sbn: StatusBarNotification) {
+        Shade.removed(sbn.key)
         phoneCalls.end(sbn.key)
         routeAhead.end(sbn.key)
         homeBanners.remove(sbn.key)
@@ -287,7 +304,7 @@ class BannerListenerService : NotificationListenerService() {
     override fun onNotificationRankingUpdate(rankingMap: RankingMap) {
         if (!connected || !homeBanners.hasData) return
         try {
-            if (access.reach() == BannerReach.NONE) homeBanners.clearHistory()
+            if (access.reach() == BannerReach.NONE) conceal()
             else homeBanners.retain { rankingMap.allows(it) }
         } catch (_: RuntimeException) {
             homeBanners.clearHistory()
@@ -383,13 +400,9 @@ internal fun Notification.bannerSummary(): String? {
     )
 }
 
-internal fun Notification.conversationId(): String? {
-    shortcutId?.takeIf { it.isNotBlank() && it.length <= 128 }?.let { return "shortcut:$it" }
-    if (category != Notification.CATEGORY_MESSAGE) return null
-    val title = extras.getCharSequence(Notification.EXTRA_CONVERSATION_TITLE)
-        ?: extras.getCharSequence(Notification.EXTRA_TITLE)
-    return BannerPolicy.line(title, 64)?.let { "title:$it" }
-}
+/** Titles can be reused, truncated or shared. Only the posting app can identify a thread across updates. */
+internal fun Notification.conversationId(): String? =
+    shortcutId?.takeIf { it.isNotBlank() && it.length <= 128 }?.let { "shortcut:$it" }
 
 internal fun PendingIntent.belongsTo(pkg: String) = creatorPackage == pkg && creatorUserHandle == Process.myUserHandle()
 

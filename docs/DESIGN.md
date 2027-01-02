@@ -52,7 +52,8 @@ marks the tab you're on and the apps that are open.
 ## Rules that hold everywhere
 
 - Every drag or hold has a button, a press on a line or a key that does the same.
-- In the set view, × closes the app. The bin beside a set removes the group and leaves the apps open.
+- In the set view, × closes the app. For an app in several sets, show the scope and let the person choose.
+  The bin beside a set removes the group and leaves its apps open.
 - Back goes one step at a time, and what's on top goes first.
 - A page or message belongs on the display where you asked for it.
 - In the car the phone is away. Nothing there opens something on the phone, waits for it or shows a settings page. If
@@ -112,7 +113,8 @@ Whatever stands together is a set, however you opened the windows. Opening anoth
 beside them when there's room, or in its own set if there isn't. Selecting a window in the current
 set should leave the others where they are.
 
-Pushing a window away removes it from the set. It stays open under **Apps → Open**. If the same
+Pushing a window away removes it from the set. It stays open under **Apps → Open**. A row there
+returns you to an existing window. The **+** beside the row puts it in the current set too. If the same
 apps meet again, use their previous sizes when they fit. **Close** removes an app from all sets on
 the display. Removing a whole set leaves its apps open.
 
@@ -142,7 +144,7 @@ The rules for all this are in `arrange/Arranger` in `:core`. Take limits from th
 Talk is as big as what it says, and you can see your apps around it. It has no title and no button that repeats the
 one on the edge. It gets wider before it scrolls. The answers to a question stay right under it and never scroll away.
 
-On the edge, three dots mean that it's working. A speech bubble with a question mark means that it waits for your
+On the edge, a small clock beside the microphone means Talk is working. A speech bubble with a question mark means that it waits for your
 answer.
 
 Show what people can say, and don't explain it. In the car, show only as many examples as fit.
@@ -155,7 +157,8 @@ so use `touchPress` and `keyboardPress` on the same element. Long text needs a s
 
 If something opens by itself, a key that was already on its way mustn't answer it. The first press only shows the
 ring. The line about an automation doesn't take the focus at all. The knob gets to its button right after the edge, and
-the line stays longer while you use the knob.
+the line’s timeout counts the time you can see it. On a phone keyboard, Enter moves navigation
+into a live window and Escape brings it back to the dashboard. Tap a field to type.
 
 ## Motion
 

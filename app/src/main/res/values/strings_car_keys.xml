@@ -6,4 +6,7 @@
     <string name="car_key_media_declined">%1$s can\'t do that right now.</string>
     <!-- Shown for a moment in an app's window when the car's knob goes into the app. -->
     <string name="hosted_keys_inside">The knob now works in this app. Back returns to the dashboard.</string>
+    <string name="hosted_keys_enter">Press Enter to use %1$s</string>
+    <string name="hosted_keys_phone">Esc returns to the dashboard. Tap the app to type.</string>
+    <string name="hosted_keys_action">Use keyboard in %1$s</string>
 </resources>

@@ -42,7 +42,7 @@ enum class AskingTopic(vararg kinds: ConsequenceKind) {
     ROUTES(ConsequenceKind.START_NAVIGATION, ConsequenceKind.END_ROUTE),
     PLAYBACK(ConsequenceKind.START_PLAYBACK_UNASKED),
 
-    /** The permission can be taken back, but not what the provider has read on the app's screen by then. */
+    /** Permission to control an app. Sending its screen to the provider always takes a separate yes. */
     NEW_APPS(ConsequenceKind.ALLOW_APP),
     APP_STEPS(ConsequenceKind.SUBMIT_IN_APP, ConsequenceKind.UNCLASSIFIED_APP_ACTION),
     APP_DELETIONS(ConsequenceKind.DELETE_CONTENT, ConsequenceKind.REPLACE_CONTENT, ConsequenceKind.CHANGE_ACCOUNT),

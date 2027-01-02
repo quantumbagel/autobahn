@@ -91,9 +91,8 @@ enum class ConditionChoice(@param:StringRes val title: Int, @param:DrawableRes v
             entries.filter { it.fits(draft.trigger) && it.start()::class !in taken }
         }
 
-        /** [draft] with another [trigger], without the conditions that say nothing about it. */
-        fun triggered(draft: RuleDraft, trigger: Trigger): RuleDraft =
-            draft.copy(trigger = trigger, conditions = draft.conditions.filter { of(it).fits(trigger) })
+        /** Keep compatible conditions. A contradiction stays visible until the person removes it. */
+        fun triggered(draft: RuleDraft, trigger: Trigger): RuleDraft = draft.triggered(trigger)
     }
 }
 

@@ -1,14 +1,11 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package dev.quantumbagel.autobahn.banners
 
-import android.app.ActivityOptions
 import android.app.Notification
 import android.app.PendingIntent
 import android.app.Person
 import android.content.Context
 import android.media.AudioManager
-import android.os.Build
-import android.view.Display
 import androidx.core.app.NotificationCompat
 import dev.quantumbagel.autobahn.assistant.android.ports.AndroidTelecom
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -127,7 +124,9 @@ private fun Notification.caller(): String? {
 private fun Notification.button(context: Context, pkg: String, name: String, type: Int): (() -> Boolean)? {
     if (extras.getInt(NotificationCompat.EXTRA_CALL_TYPE) != type) return null
     @Suppress("DEPRECATION") // The typed getter is broken on Android 13.
-    return (extras.get(name) as? PendingIntent)?.takeIf { it.belongsTo(pkg) }?.let { { it.press(context) } }
+    return (extras.get(name) as? PendingIntent)?.takeIf {
+        it.belongsTo(pkg) && callButtonAllowed(it.isActivity, it.isBroadcast, it.isService || it.isForegroundService)
+    }?.let { { it.press(context) } }
 }
 
 internal fun Notification.incomingCall(context: Context, key: String, pkg: String, phone: AndroidTelecom?): IncomingCall {
@@ -138,13 +137,12 @@ internal fun Notification.incomingCall(context: Context, key: String, pkg: Strin
     )
 }
 
+/** Call buttons must work with the phone in a pocket. Don't give a receiver permission to open a screen. */
+internal fun callButtonAllowed(activity: Boolean, broadcast: Boolean, service: Boolean): Boolean =
+    !activity && (broadcast || service)
+
 private fun PendingIntent.press(context: Context): Boolean = try {
-    val options = ActivityOptions.makeBasic().setLaunchDisplayId(Display.DEFAULT_DISPLAY)
-    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
-        @Suppress("DEPRECATION") // Its replacements need Android 16.
-        options.setPendingIntentBackgroundActivityStartMode(ActivityOptions.MODE_BACKGROUND_ACTIVITY_START_ALLOWED)
-    }
-    send(context, 0, null, null, null, null, options.toBundle())
+    send(context, 0, null)
     true
 } catch (_: PendingIntent.CanceledException) {
     false

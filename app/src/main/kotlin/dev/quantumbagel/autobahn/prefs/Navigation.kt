@@ -40,29 +40,50 @@ enum class SettingsPage {
 sealed interface Route {
     data object Home : Route
 
-    /** The settings list ([page] null) or one page. [from]: where it was opened, if that isn't its parent. */
+    /** Links within a page keep the journey so Back can return to the exact page that opened them. */
     data class Settings(
         val page: SettingsPage? = null,
-        val from: SettingsPage? = null,
+        val history: List<SettingsPage> = emptyList(),
         /** Set up a car opens this page directly, without visiting the settings list. */
         val carShortcut: Boolean = false,
     ) : Route {
-        fun open(next: SettingsPage): Settings = Settings(next, page.takeIf { next.parent != null && it != next.parent }, carShortcut)
+        fun open(next: SettingsPage): Settings = when {
+            page == null -> Settings(next)
+            next == page -> this
+            next in history -> copy(page = next, history = history.takeWhile { it != next })
+            next == page.parent -> copy(page = next)
+            else -> copy(page = next, history = history + page)
+        }
     }
 
-    /**
-     * Back from here; null when the activity should finish. [twoPane] says that settings show the list beside the page (a wide
-     * window): there a top-level page is the list level, so Back leaves.
-     */
+    /** Wide settings already show the list beside a top-level page, so Back from there leaves. */
     fun back(twoPane: Boolean = false): Route? = when (this) {
         Home -> null
         is Settings -> when {
             page == null -> Home
-            from != null -> Settings(from, carShortcut = carShortcut)
+            history.isNotEmpty() -> copy(page = history.last(), history = history.dropLast(1))
             carShortcut && page == SettingsPage.CAR_SCREEN -> Home
             page.parent != null -> Settings(page.parent)
             twoPane -> Home
             else -> Settings()
+        }
+    }
+
+    /** Save names so a new build can still recognize the journey after pages move. */
+    fun saved(): String = when (this) {
+        Home -> "home"
+        is Settings -> (if (carShortcut) "car:" else "settings:") +
+                (history + listOfNotNull(page)).joinToString(":") { it.name }
+    }
+
+    companion object {
+        fun restore(saved: String): Route {
+            // Older versions saved just "car" for the companion shortcut.
+            if (saved == "car") return Settings(SettingsPage.CAR_SCREEN, carShortcut = true)
+            val shortcut = saved.startsWith("car:")
+            if (!shortcut && !saved.startsWith("settings:")) return Home
+            val pages = saved.substringAfter(':').split(':').map { SettingsPage.fromSavedName(it) ?: return Settings() }
+            return Settings(pages.last(), pages.dropLast(1), shortcut)
         }
     }
 }
