@@ -93,6 +93,8 @@ class InAppActionsTest {
         check(null, arrow, node("↗"))
         check(SEND_MESSAGE, arrow, scene = StepScene(conversation = true))
         check(SEND_MESSAGE, arrow, scene = StepScene(written = true))
+        check(SEND_MESSAGE, node("On my way", "option"), node("No", "option"), scene = StepScene(conversation = true, cautious = false))
+        check(ConsequenceKind.START_NAVIGATION, node("Start navigation"), said = "start navigation")
         check(null, node(null, "row"), node(null, "tab"), node(null, name = "attach file"), scene = StepScene(conversation = true))
         // No words for this language, so nobody here can tell. A title in a list only opens.
         check(UNCLASSIFIED_APP_ACTION, node("送信"), node("Отправить"))

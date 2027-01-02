@@ -70,6 +70,9 @@ sealed interface RouteEnd {
     data class NoWay(val app: String) : RouteEnd
 
     data object NoRoute : RouteEnd
+
+    /** A different route took over while the person was deciding. */
+    data object Changed : RouteEnd
 }
 
 /** The map apps here, the one the person [chosen] for routes, and the one that has a route. */
@@ -85,7 +88,10 @@ interface RoutePort {
     /** The app that a route would go to now. Null when there is none. */
     fun app(): RouteApp?
 
-    suspend fun end(): RouteEnd
+    /** Opaque for the lifetime of this route. New turn instructions keep the same identity. */
+    fun activeRoute(): Any?
+
+    suspend fun end(expected: Any? = activeRoute()): RouteEnd
 
     fun apps(): RouteApps
 

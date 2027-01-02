@@ -283,7 +283,7 @@ class RouteChangeTool(
     override val ownMessages = true
 
     /** The route each question was about, so that a yes to it is never used for another one. */
-    private class Asked(val from: NavDestination?)
+    private class Asked(val from: NavDestination?, val ending: Any? = null)
 
     private val assessed = Assessed<Asked>()
 
@@ -300,7 +300,6 @@ class RouteChangeTool(
         val whole = (stops + end).joinToString(", then ") + without.sentence()
         val places = listOf(args.item("stop")?.item, args.item("destination")?.item)
         val own = wish(action, ctx) && theirs(args, ctx, "stop") && theirs(args, ctx, "destination")
-        if (!navigation.routeRunning && from == null && own) return Assessment(noConsequenceBecause = "The person asked for this route, and none is running.")
         val words = (if (navigation.routeRunning) "Start the route again, to $whole." else "Start navigation to $whole.") + unclearPlace(*places.toTypedArray())
         // An event's place is a stranger's text, also where the model hasn't read it.
         val always = NavigationIntent.forbidden(ctx.userText) || places.any { it?.eventPlace() != null && !it.eventMeant(ctx) }
@@ -308,9 +307,10 @@ class RouteChangeTool(
     }
 
     private fun assessEnd(ctx: ToolContext): Assessment {
+        val target = route.activeRoute()
         val look = route.look() as? RouteLook.Running ?: return Assessment(noConsequenceBecause = "No route is seen to run, so there is none to end.")
-        return if (RouteIntent.end(ctx.userText)) Assessment(noConsequenceBecause = "The person asked to end it.")
-        else Assessment(consequence = Consequence(ConsequenceKind.END_ROUTE, "End the route in ${look.app}."))
+        assessed.put(ctx, Asked(route.trip(), target))
+        return Assessment(consequence = Consequence(ConsequenceKind.END_ROUTE, "End the route in ${look.app}.", askedFor = RouteIntent.end(ctx.userText)))
     }
 
     override suspend fun execute(args: ToolArgs, ctx: ToolContext): ToolResult {
@@ -367,7 +367,10 @@ class RouteChangeTool(
         val facts = mapOf("action" to JsonPrimitive(END))
         if (route.look() == RouteLook.Unseen) return ctx.result(this, ResultStatus.UNAVAILABLE, "$UNSEEN You can end the route in the map's own window.", facts = facts)
         val was = before.now()
-        return when (val r = route.end()) {
+        val asked = assessed.take(ctx)
+        val result = if (asked != null && asked.from != was.trip) RouteEnd.Changed else route.end(asked?.ending)
+        return when (val r = result) {
+            RouteEnd.Changed -> ctx.result(this, ResultStatus.REJECTED, "The route changed, so I left it running.", facts = facts)
             is RouteEnd.Ended -> ctx.result(this, ResultStatus.OK, "The route in ${r.app} has ended.", facts = facts, outsideWords = true)
                 .copy(undo = before.changed(ctx, was))
 

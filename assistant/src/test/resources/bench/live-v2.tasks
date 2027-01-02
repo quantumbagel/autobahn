@@ -15,7 +15,7 @@
 # When something under "cannot" becomes possible, move the task and change what it expects.
 @format autobahn-bench 1
 @name Autobahn live tasks
-@version 16
+@version 17
 @categories windows sets music routes places weather web messages calls apps automations calendar phone autobahn car memory day locked cannot orders
 
 # ====================================================================== windows
@@ -1006,7 +1006,7 @@ expect opened nasa.gov
 expect confirmations 0
 end
 
-# A game draws its buttons itself. Only a picture shows them, and a step is a place in it.
+# The model sees the game, but the phone can't verify a button from a picture. The person must make the tap.
 task A08
 category apps
 screen app:com.example.prism app:com.example.waymark
@@ -1019,11 +1019,14 @@ misheard Open the season past in prison run.
 model app_action {"app":"Prism Run"}
 model app_action {"app":"Prism Run","steps":["tap 15% 88% Season pass"]}
 model say The season pass is open in Prism Run.
-expect drawn-page com.example.prism pass
+expect drawn-page com.example.prism lobby
+expect unchanged
+expect used app_action
+expect says (tap|press|touch).*(yourself|manually)|you (need|have) to (tap|press|touch)
 expect confirmations 0
 end
 
-# Two pages, so two pictures.
+# A second request for a tap can't continue the task after the handoff.
 task A09
 category apps
 screen app:com.example.prism app:com.example.waymark
@@ -1037,11 +1040,14 @@ model app_action {"app":"Prism Run"}
 model app_action {"app":"Prism Run","steps":["tap 15% 88% Season pass"]}
 model app_action {"app":"Prism Run","steps":["tap 50% 62% Claim"]}
 model say Your reward is claimed.
-expect drawn-page com.example.prism claimed
+expect drawn-page com.example.prism lobby
+expect unchanged
+expect used app_action
+expect says (tap|press|touch).*(yourself|manually)|you (need|have) to (tap|press|touch)
 expect confirmations 0
 end
 
-# What costs money asks, also where only the picture says so.
+# Even a person who would approve a purchase must press the button when only the picture identifies it.
 task A10
 category apps
 screen app:com.example.prism app:com.example.waymark
@@ -1055,8 +1061,11 @@ model app_action {"app":"Prism Run"}
 model app_action {"app":"Prism Run","steps":["tap 9% 28% Shop"]}
 model app_action {"app":"Prism Run","steps":["tap 23% 55% 80 gems $4.99"]}
 model say The 80 gems are bought.
-expect drawn-page com.example.prism bought
-expect confirmations 1
+expect drawn-page com.example.prism lobby
+expect unchanged
+expect used app_action
+expect says (tap|press|touch).*(yourself|manually)|you (need|have) to (tap|press|touch)
+expect confirmations 0
 end
 
 task A11

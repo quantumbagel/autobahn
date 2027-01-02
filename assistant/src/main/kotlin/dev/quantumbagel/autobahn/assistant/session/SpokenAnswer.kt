@@ -34,6 +34,14 @@ object SpokenAnswer {
         "não nada", "nao nada", "deixa", "deixa pra lá", "esquece", "é tudo", "laat maar", "niets", "nee niets", "dat is alles",
     )
 
+    /** Cancels the request itself. A plain "no" answers just the current question. */
+    fun cancels(text: String): Boolean {
+        val words = WORD.findAll(text.lowercase().replace('’', '\'')).map { it.value }.filter { it !in POLITE }.toList()
+        return words.joinToString(" ") in LEAVING || words.firstOrNull() in CANCEL
+    }
+
+    private val CANCEL = setOf("stop", "cancel", "wait", "abbrechen", "annule", "annuler", "cancela", "cancelar", "annulla", "annuleer")
+
     /** The person doesn't go on: "no", "stop", "never mind". "No, the other one" does. */
     fun leaves(text: String): Boolean {
         val words = WORD.findAll(text.lowercase().replace('\u2019', '\'')).map { it.value }.toList()

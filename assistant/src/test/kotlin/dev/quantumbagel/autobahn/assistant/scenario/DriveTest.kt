@@ -150,6 +150,18 @@ class DriveTest {
         assertTrue(r.ask("cancel the navigation").reply.contains("End it in Waymark Maps's window"))
         r.ask("read my messages", call("read_messages"), call("route_change", "action" to "end"))
         assertEquals("somebody else may want that", ConsequenceKind.END_ROUTE, r.confirmations.asked.single().kind)
+        r.asking = AskingChoices(everything = true)
+        r.ask("End the route")
+        assertEquals("even a direct request respects Ask about everything", 2, r.confirmations.asked.size)
+        r.route.ends = true
+        val sent = r.route.told
+        r.confirmations.person = {
+            r.navigation.app = "Other Maps"
+            r.route.runs(now)
+            ConfirmationAnswer.APPROVED
+        }
+        assertEquals(ResultStatus.REJECTED, r.ask("End the route").exec("route_change").result.status)
+        assertEquals("a Yes was for Waymark only", sent, r.route.told)
     }
 
     private val gate = "500 Example Parkway, Columbus"

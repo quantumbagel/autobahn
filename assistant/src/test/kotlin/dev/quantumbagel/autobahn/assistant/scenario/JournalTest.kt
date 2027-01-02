@@ -80,7 +80,7 @@ class JournalTest {
                     look("Podcatch"), act("tab_queue"), step(call("app_action", "op" to "act", "action" to "back")), act("tab_queue"),
                     step(call("app_action", "op" to "act", "action" to "back")), step(Move.Hang),
                     // Taken over by hand.
-                    look("Podcatch"), act("tab_downloads"), say("You took over, so I stopped."),
+                    look("Podcatch"), act("tab_downloads"),
                     // A page to pay on.
                     look("Shopfast"), act("btn_checkout"), say("It asks for your card now."),
                     say("I can't search the web, because that isn't set up."),
@@ -168,6 +168,7 @@ class JournalTest {
         // Which touch, and that the run ended for it.
         assertEquals("clicked", of(Noted.TOUCH).single().str("signal"))
         assertEquals("manual_takeover", of(Noted.RUN_ENDED)[2].str("why"))
+        assertEquals("taking over ends this turn without another model request", 2, of(Noted.REQUEST, 3).size)
         // The page to pay on stands there as it was seen.
         assertTrue(screens.any { "Card number" in it && "Pay" in it })
         // What isn't set up is in what the model was told.

@@ -19,6 +19,7 @@ import dev.quantumbagel.autobahn.assistant.port.NavigationShown
 import dev.quantumbagel.autobahn.assistant.port.PhoneAway
 import dev.quantumbagel.autobahn.assistant.port.PhoneLockPort
 import dev.quantumbagel.autobahn.assistant.port.PlaybackChange
+import dev.quantumbagel.autobahn.assistant.port.PlaybackRequest
 import dev.quantumbagel.autobahn.assistant.port.PlaybackState
 import dev.quantumbagel.autobahn.assistant.port.PlaybackStatus
 import dev.quantumbagel.autobahn.assistant.port.Player
@@ -431,8 +432,9 @@ class MediaControlTool internal constructor(
     /** What a press of that playback key would do, told by what can be seen of the player before and after. */
     private suspend fun onPlayer(action: MediaAction, ctx: ToolContext): ToolResult {
         val port = player?.takeIf { action != MediaAction.QUEUE } ?: return ctx.result(this, ResultStatus.REJECTED, "Which app?")
+        val request = port.begin()
         val before = port.current()
-        val answer = port.perform(action)
+        val answer = port.perform(action, request)
         fun status(p: Player?) = JsonPrimitive(if (p == null) "none" else if (p.playing) "playing" else "paused")
         val after = if (answer != PlayerAnswer.Sent) port.current() else seen(action, { port.current() }) { it?.playing == true }
         val facts = mapOf(
@@ -443,6 +445,7 @@ class MediaControlTool internal constructor(
         return when (answer) {
             PlayerAnswer.Sent ->
                 sent(action, (after ?: before)?.label, after?.playing ?: if (action == MediaAction.PAUSE) false else null, facts, ctx)
+                    .copy(playback = request)
 
             PlayerAnswer.NeedsAccess -> ctx.result(
                 this, ResultStatus.NOT_PERMITTED,
@@ -571,11 +574,14 @@ class MediaControlTool internal constructor(
 
     /** Looks [name] up and plays or queues it, if that is clear, or if [any] that fits is good. */
     private suspend fun named(app: Resolved.App, action: MediaAction, name: String, onlyLook: Boolean, any: Boolean, ctx: ToolContext): ToolResult {
+        val request = if (onlyLook) null else media.begin(action)
         suspend fun search(words: String) = media.searched(this, app, words, MOST_FOUND, ctx)
         val first = search(name)
+        if (request != null && (!ctx.isCurrent() || !request.current())) return cancelled(ctx)
         val again = NamedMedia.bare(name)?.takeIf { (first.first as? MediaSearchResponse.Results)?.items?.isEmpty() == true }
         val (response, searched) = if (again == null) first else search(again)
-        if (onlyLook) return searched
+        if (request == null) return searched
+        if (!ctx.isCurrent() || !request.current()) return cancelled(ctx)
         val meant = when (response) {
             // The model has another way, and goes it in the same app.
             is MediaSearchResponse.Unsupported -> return searched.copy(
@@ -587,9 +593,10 @@ class MediaControlTool internal constructor(
                 found.one ?: response.items.firstOrNull { any && it.playable } ?: return choices(app, action, name, found.among, searched, ctx)
             }
         }
-        if (!ctx.isCurrent()) return ctx.result(this, ResultStatus.CANCELLED, "Cancelled. Nothing was played.")
-        return command(app, action, ctx, meant)
+        return command(app, action, ctx, meant, request)
     }
+
+    private fun cancelled(ctx: ToolContext) = ctx.result(this, ResultStatus.CANCELLED, "Cancelled. Nothing was played.")
 
     private fun choices(
         app: Resolved.App, action: MediaAction, name: String, among: List<MediaItem>, searched: ToolResult, ctx: ToolContext,
@@ -608,9 +615,13 @@ class MediaControlTool internal constructor(
         )
     }
 
-    private suspend fun command(app: Resolved.App, action: MediaAction, ctx: ToolContext, wanted: MediaItem? = null): ToolResult {
+    private suspend fun command(
+        app: Resolved.App, action: MediaAction, ctx: ToolContext, wanted: MediaItem? = null, request: PlaybackRequest = media.begin(action),
+    ): ToolResult {
         val before = media.playback(app.packageName)
-        val response = media.control(app.packageName, action, wanted?.id)
+        if (!ctx.isCurrent() || !request.current()) return cancelled(ctx)
+        val response = media.control(app.packageName, action, wanted?.id, request)
+        if (response != MediaControlResponse.Sent && !request.current()) return cancelled(ctx)
         fun playing(p: PlaybackState): Boolean? = if (p.status == PlaybackStatus.UNKNOWN) null else p.status == PlaybackStatus.PLAYING
         val look = suspend { media.playback(app.packageName) }
         val after = when {
@@ -643,8 +654,9 @@ class MediaControlTool internal constructor(
 
             MediaControlResponse.Sent -> {
                 val started = action == MediaAction.PLAY && wanted != null && playing(after) == true
-                if (started && !NamedMedia.plays(after, wanted)) somethingElse(app, wanted, before, after, facts, ctx)
+                val result = if (started && !NamedMedia.plays(after, wanted)) somethingElse(app, wanted, before, after, facts, ctx)
                 else sent(action, app.label, playing(after), facts, ctx, (after.title.takeIf { started } ?: wanted?.title))
+                result.copy(playback = request)
             }
         }
     }
@@ -752,7 +764,6 @@ class NavigateTool(
         val own = if (ref != null) chose(ref, ctx) else NavigationIntent.asked(ctx.userText) && theirs(args, ctx)
         val words = when {
             !preview && navigation.routeRunning -> "End the current route and start navigation to $where."
-            ref == null && own -> return Assessment(noConsequenceBecause = "The person asked to go there.")
             // A preview also opens a navigation app on the phone, chosen by the model: it counts like a start.
             preview -> "Show $where in the navigation app on your phone. No route is started."
             else -> "Start navigation to $where."

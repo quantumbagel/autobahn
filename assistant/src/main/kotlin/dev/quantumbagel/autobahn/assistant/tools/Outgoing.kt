@@ -12,8 +12,10 @@ import dev.quantumbagel.autobahn.assistant.tool.ConsequenceKind
  * have chosen another one than the person meant, so the question says whose it is and what goes there.
  */
 internal class Outgoing private constructor(
-    /** What stands in the app's text field now. */
+    /** What to read back, including the full text of a visibly truncated draft. */
     private val text: String?,
+    /** What the app actually showed. A shortened field cannot prove the entire draft. */
+    val shown: String?,
     /** Whose page it is, or the entry of a list of calls. */
     private val who: String?,
 ) {
@@ -39,12 +41,13 @@ internal class Outgoing private constructor(
             val field = node?.takeIf { it in fields } ?: fields.singleOrNull()
             val shown = field?.label?.trim()?.takeIf { it.isNotEmpty() }
             // A long text is cut where a screen is read. What was typed is known whole.
-            val text = if (shown != null && typed != null && typed.trim().startsWith(shown.trimEnd('…'))) typed.trim() else shown
+            val text = if (shown != null && typed != null && '…' in shown && typed.trim().startsWith(shown.substringBefore('…')) &&
+                typed.trim().endsWith(shown.substringAfter('…'))) typed.trim() else shown
             // "Reply" and "Share" without a text only open a place to write.
             if (text == null && does != ConsequenceKind.PLACE_CALL && !InAppActions.sends(node)) return null
             val entry = node?.label?.substringBefore(InAppActions.ROW_PARTS)
                 ?.takeIf { does == ConsequenceKind.PLACE_CALL && InAppWords.danger(it) == null }
-            return Outgoing(text, entry ?: screen.title)
+            return Outgoing(text, shown, entry ?: screen.title)
         }
 
         /** In the names of many chats, and in what people say anyway. */

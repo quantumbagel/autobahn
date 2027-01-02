@@ -5,6 +5,7 @@ import dev.quantumbagel.autobahn.assistant.session.PlainResults.looksAround
 import dev.quantumbagel.autobahn.assistant.tool.ResultStatus
 import dev.quantumbagel.autobahn.assistant.tool.Sensitivity
 import dev.quantumbagel.autobahn.assistant.tool.ToolCapability
+import kotlinx.serialization.json.JsonPrimitive
 
 /**
  * What a turn says once something in it was refused or couldn't be had.
@@ -18,7 +19,14 @@ internal object Refusals {
     private const val MOST = 3
     private const val MOST_CHARS = 600
 
-    fun any(executions: List<ToolExecution>): Boolean = refused(executions).isNotEmpty()
+    /** A handoff, a partial change or an error is never evidence that a request succeeded. */
+    private fun ToolExecution.needsReport(): Boolean = definition?.sensitivity != Sensitivity.READ && when (result.status) {
+        ResultStatus.OK -> !result.verified || definition?.capability == ToolCapability.APP_CONTROL && result.facts["sent"] == JsonPrimitive(false)
+        ResultStatus.ERROR, ResultStatus.REJECTED, ResultStatus.PARTIAL, ResultStatus.CANCELLED -> true
+        else -> false
+    }
+
+    fun any(executions: List<ToolExecution>): Boolean = refused(executions).isNotEmpty() || executions.telling().any { it.needsReport() }
 
     /** Without a look on the way to something that then was done: "that app can't be searched" is no answer once the song plays. */
     private fun refused(executions: List<ToolExecution>): List<ToolExecution> {
@@ -35,13 +43,17 @@ internal object Refusals {
     /** [toProvider]: as it goes into the history, which is no data envelope, so without words from outside. */
     fun reply(executions: List<ToolExecution>, toProvider: Boolean): String {
         val refused = refused(executions)
-        val rest = (executions - refused.toSet()).filterNot { it.result.status in REFUSED }.telling()
+        val rest = (executions - refused.toSet()).filterNot { it.result.status in REFUSED || it.result.status == ResultStatus.DUPLICATE }.telling()
         fun words(e: ToolExecution) = when {
             e.result.status == ResultStatus.DECLINED && executions.size > 1 -> "One action was not confirmed."
+            toProvider && e.result.status == ResultStatus.OK && !e.result.verified -> "The request was passed on. Its outcome couldn't be verified."
             toProvider -> if (e.result.outsideWords || e.onPhone) PlainResults.of(e) else e.result.message
-            else -> e.definition?.told(e.result) ?: e.result.message
+            else -> e.definition?.told(e.result)?.ifBlank { null } ?: e.result.message
         }
-        return (refused.map(::words).distinct().take(MOST) + rest.map(::words).distinct().take(MOST)).filter { it.isNotBlank() }.joinToString(" ").take(MOST_CHARS)
+        // An app's latest report includes earlier steps. Keep a late failure even after several successful changes.
+        val other = if (rest.size <= MOST) rest else rest.sortedByDescending { it.needsReport() }
+        return (refused.map(::words).distinct().take(MOST) + other.map(::words).distinct().take(MOST))
+            .filter { it.isNotBlank() }.joinToString(" ").take(MOST_CHARS)
     }
 }
 

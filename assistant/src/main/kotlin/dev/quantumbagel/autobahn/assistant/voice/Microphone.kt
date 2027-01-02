@@ -8,7 +8,9 @@ import dev.quantumbagel.autobahn.assistant.metrics.Counter
 import kotlinx.coroutines.CancellationException
 import dev.quantumbagel.autobahn.assistant.metrics.Histogram
 import dev.quantumbagel.autobahn.core.Clock
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -180,6 +182,7 @@ class Microphone(
     /** The reply being said, or else the question of the work in progress, and how much of it was heard. */
     private var reply: String? = null
     private var asked: String? = null
+    private var questionPlayback: CompletableDeferred<Boolean>? = null
     private var heard = 0
 
     /** How often in a row the microphone may have opened by itself, with this question, so that it opens for its answer. 0: it doesn't. */
@@ -302,9 +305,12 @@ class Microphone(
      * Says a question of the work in progress aloud, and listens for its answer once it was heard. Afterwards the work is waiting,
      * as before. [again]: the answer wasn't understood. That opens the microphone once more, or people talking nearby would keep
      * the question going. [listens] is false for what only tells the person something: a press of Talk is their way to stop it.
+     * The returned value belongs to this question alone. It is true only after playback of the entire question.
      */
-    fun ask(text: String, voice: String?, again: Boolean = false, listens: Boolean = true) {
-        if (state.value != MicState.THINKING) return
+    fun ask(text: String, voice: String?, again: Boolean = false, listens: Boolean = true): Deferred<Boolean>? {
+        if (state.value != MicState.THINKING || !captureAllowed()) return null
+        val playback = CompletableDeferred<Boolean>()
+        questionPlayback = playback
         questionOpen = true
         if (!again) openings = 0
         listensUpTo = if (listens) MOST_FOR_A_QUESTION else 0
@@ -315,11 +321,13 @@ class Microphone(
         heard = 0
         noteSpeaking("question", text)
         say(text, voice)
+        return playback
     }
 
-    /** The question was answered (or dropped) and the work goes on: stops asking and listening for the answer. */
-    fun answered() {
-        questionOpen = false
+    /** Stop asking and listening. If the question is still [waiting], keep the work sounds quiet as well. */
+    fun answered(waiting: Boolean = false) {
+        questionOpen = waiting
+        if (waiting) endCompany()
         if (asking && state.value == MicState.SPEAKING) {
             stopSpeaking()
             move(MicState.THINKING)
@@ -388,7 +396,7 @@ class Microphone(
                 val listens = listensFor(reply ?: asked)
                 speaking = false
                 asking = false
-                replyOver("the_sound_ended")
+                replyOver("the_sound_ended", finished = true)
                 if (listens) {
                     openings++
                     answering = forWork
@@ -520,7 +528,16 @@ class Microphone(
             guarded { stopSpeaking() }
             move(if (forWork) MicState.THINKING else MicState.OFF)
         }
-        audio.speak(text, voice)
+        try {
+            audio.speak(text, voice)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            metrics.journal.failed("speech", e)
+            val forWork = asking
+            guarded { stopSpeaking() }
+            move(if (forWork) MicState.THINKING else MicState.OFF)
+        }
     }
 
     /** New input interrupts a reply that is playing. */
@@ -677,11 +694,15 @@ class Microphone(
     }
 
     /** [why] is for the journal, where not all of it was heard. */
-    private fun replyOver(why: String) {
+    private fun replyOver(why: String, finished: Boolean = false) {
         playing?.cancel()
         playing = null
         (reply ?: asked)?.let { if (heard < it.trimEnd().length) metrics.journal.note(Noted.CUT) { mapOf("how" to if (reply != null) "reply" else "question", "why" to why, "heard" to heard, "of" to it.length) } }
+        val playback = questionPlayback
+        questionPlayback = null
+        val question = asked
         asked = null
+        playback?.complete(finished && question != null && heard >= question.trimEnd().length && captureAllowed())
         val said = reply ?: return
         reply = null
         if (heard < said.trimEnd().length) onCutShort(said, heard)

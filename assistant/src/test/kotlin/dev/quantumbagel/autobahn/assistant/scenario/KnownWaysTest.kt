@@ -17,6 +17,7 @@ import dev.quantumbagel.autobahn.assistant.support.call
 import dev.quantumbagel.autobahn.assistant.support.rig
 import dev.quantumbagel.autobahn.assistant.support.say
 import dev.quantumbagel.autobahn.assistant.support.step
+import dev.quantumbagel.autobahn.assistant.tool.PrivateData
 import dev.quantumbagel.autobahn.assistant.ways.Way
 import dev.quantumbagel.autobahn.assistant.ways.WayBook
 import dev.quantumbagel.autobahn.assistant.ways.WayWords
@@ -67,6 +68,15 @@ class KnownWaysTest {
         assertEquals("not once", 2, asked)
         r.ask("what's that about?", say("Two brothers and a boat."))
         assertTrue("the model knows of it afterwards", requests.requests.last().messages.filterIsInstance<ModelMessage.ToolOutput>().isNotEmpty())
+
+        r.session.end()
+        r.kept += PrivateData.NOW_PLAYING
+        r.control.ui("com.example.reelhouse")!!.screen = "home"
+        val local = r.ask("play Skylark season 2 episode 2 in Reelhouse")
+        assertTrue("the phone still knows the title", "Watch It Go" in local.reply)
+        r.ask("what's that about?", say("ok"))
+        val followUp = requests.requests.last()
+        assertFalse("the learned way keeps both its result and reply local", "Watch It Go" in "${followUp.messages} ${followUp.context}")
     }
 
     @Test

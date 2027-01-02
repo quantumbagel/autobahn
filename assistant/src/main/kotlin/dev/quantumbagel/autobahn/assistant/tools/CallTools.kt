@@ -17,7 +17,6 @@ import dev.quantumbagel.autobahn.assistant.session.LocalCommands
 import dev.quantumbagel.autobahn.assistant.tool.Assessment
 import dev.quantumbagel.autobahn.assistant.tool.Availability
 import dev.quantumbagel.autobahn.assistant.tool.Card
-import dev.quantumbagel.autobahn.assistant.tool.CardAction
 import dev.quantumbagel.autobahn.assistant.tool.Consequence
 import dev.quantumbagel.autobahn.assistant.tool.ConsequenceKind
 import dev.quantumbagel.autobahn.assistant.tool.OutsideText
@@ -41,10 +40,9 @@ import dev.quantumbagel.autobahn.assistant.tool.saved
 import dev.quantumbagel.autobahn.assistant.tool.sentenceOf
 import kotlinx.serialization.json.JsonObject
 
-/** One card for a call, so that "Calling" doesn't stay once it is over. */
+/** CallsPort can only act on the current call. A saved card can't identify it, so it has no live controls. */
 private fun callCard(title: String, state: String, going: Boolean = false, on: Boolean = false) = Card(
     title, Card.Call(state, going, on), about = "call",
-    action = if (going) CardAction("Hang up", "call_control", obj("action" to "hang_up")) else null,
 )
 
 /** Calls somebody. Emergency numbers are the person's own to dial, in the phone's dialer. */
@@ -120,7 +118,10 @@ class CallStartTool internal constructor(private val port: CallsPort, private va
     override fun assess(args: ToolArgs, ctx: ToolContext): Assessment {
         val who = found.take(ctx)?.also { found.put(ctx, it) } ?: return Assessment(noConsequenceBecause = "There is nobody to call.")
         val to = args.string("to").orEmpty()
-        val theirs = ctx.named(to) || to.trim().lowercase() == MISSED && PeopleWords.missed(ctx.userText)
+        // A name can also resolve to a message we just read. An ordinal, a partial label or an ID still needs a yes.
+        val item = args.item("to")?.item
+        val named = item == null || item.kind == "conversation" && ReferenceResolver.label(item).equals(to, ignoreCase = true)
+        val theirs = named && requested(ctx.userText, to, args.string("number"))
         val words = when {
             who.number == who.name -> "Call ${who.number}."
             who.key == null -> "Call ${who.name}, ${who.number}."
@@ -129,6 +130,31 @@ class CallStartTool internal constructor(private val port: CallsPort, private va
         }
         return Assessment(consequence = Consequence(ConsequenceKind.PLACE_CALL, words, always = !theirs || !who.sure))
     }
+
+    /** A name or the last few digits inside a longer sentence can't authorize a call. */
+    private fun requested(words: String, to: String, number: String?): Boolean {
+        fun plain(text: String) = text.trim().lowercase().replace('’', '\'').replace(SPACES, " ")
+        val command = plain(words).trimEnd('.', '!').removePrefix("please ")
+        val target = CALL.matchEntire(command)?.groupValues?.get(1) ?: return false
+        val proposed = plain(to)
+        if (proposed == MISSED) return number == null && BACK.matches(target)
+        if (desk.number(proposed) != null) {
+            // Preserve the international prefix. A pause, service code or extension needs a question.
+            return number == null && DIAL.matches(target) && DIAL.matches(proposed) &&
+                    target.filter { it == '+' || it.isDigit() } == proposed.filter { it == '+' || it.isDigit() }
+        }
+        val which = KIND.matchEntire(target)
+        val kind = when (val word = which?.groupValues?.get(2)) {
+            "cell", "cellphone", "phone" -> "mobile"
+            else -> word
+        }
+        return kind == number?.lowercase() && (which?.groupValues?.get(1) ?: target) == proposed
+    }
+
+    override fun told(result: ToolResult): String =
+        if (result.status == ResultStatus.REJECTED && result.message.endsWith(" Nobody was called.")) {
+            "I didn't make the call. " + result.message.removeSuffix(" Nobody was called.")
+        } else result.message
 
     /** It is there without the permission, because it also says what to do in an emergency. */
     override fun lacks(): Availability.Unavailable? = port.placeOff?.let { Availability.Unavailable(it, where = OwnPage.SETUP) }
@@ -141,7 +167,7 @@ class CallStartTool internal constructor(private val port: CallsPort, private va
             CallStep.DONE -> ctx.result(this, ResultStatus.OK, "Calling ${who.name}.", facts = facts, card = callCard(who.name, "Calling", going = true))
             CallStep.UNSEEN -> ctx.result(
                 this, ResultStatus.OK, "I asked your phone to call ${who.name}, but I don't see a call yet.", facts = facts,
-                verified = false, unverifiedReason = "No call was seen to start.", card = callCard(who.name, "Not seen yet", going = true),
+                verified = false, unverifiedReason = "No call was seen to start.", card = callCard(who.name, "Not seen yet"),
             )
 
             CallStep.NOTHING, CallStep.UNSUPPORTED -> ctx.result(this, ResultStatus.ERROR, "Your phone didn't take the call to ${who.name}. Nobody was called.")
@@ -150,6 +176,8 @@ class CallStartTool internal constructor(private val port: CallsPort, private va
 
     private companion object {
         const val MISSED = "missed"
+        val SPACES = Regex("\\s+")
+        val DIAL = Regex("\\+?[0-9 ()-]+")
         val CALL = Regex("(?:call|dial|ring|phone)(?: up)? (.+)")
         val BACK = Regex("(?:back )?(?:who|whoever|the one|the person|the call) (?:that |who )?i(?:'ve| have)? (?:just )?missed|back(?: the missed call)?|(?:back )?(?:the|my) missed call")
         val KIND = Regex("(.+?)(?: on (?:his|her|their|the))?(?:'s)? (home|mobile|cell|cellphone|work)(?: (?:phone|number))?")

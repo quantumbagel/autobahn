@@ -393,20 +393,24 @@ class UntrustedContentTest {
         )
         r.prepare()
         r.asking = dontAsk
+        // Typed requests have no audible warning. The person approves the held countdown on screen.
+        r.confirmations.stops = { ConfirmationAnswer.APPROVED }
         fun asked() = r.confirmations.asked.map { it.kind }.also { r.confirmations.asked.clear() }
 
-        provider.enqueue(look(CHAT), step(act("field_message", "type", "on my way")), step(act("btn_send")), say("Sent."))
+        provider.enqueue(look(CHAT), step(act("field_message", "type", "I'm on my way")), step(act("btn_send")), say("Sent."))
         val sent = r.session.submit(UserInput.Typed("tell the thread I'm on my way"))
         assertEquals(ResultStatus.OK, sent.exec("app_action").result.status)
         assertEquals("sent", r.control.ui(CHAT)!!.screen)
-        assertTrue("allowed without a question, its screen too", r.permissions.controlGranted(CHAT) && r.permissions.shareGranted(CHAT))
-        assertEquals(emptyList<ConsequenceKind>(), asked())
-        assertEquals("told who and what, with time to stop it", listOf("Send \"on my way\" to The thread in ChatterBox."), r.confirmations.shown.map { it.whatWillHappen })
-        assertEquals("a question nobody saw is none", 0, r.metrics.snapshot().counter(Counter.CONFIRMATIONS_ASKED))
+        assertTrue("control is allowed by policy", r.permissions.controlGranted(CHAT))
+        assertFalse("that never includes a screen", r.permissions.shareGranted(CHAT))
+        assertEquals("sharing asks separately", listOf(ConsequenceKind.ALLOW_APP), asked())
+        assertEquals("told who and what, with time to stop it", listOf("Send \"I'm on my way\" to The thread in ChatterBox."), r.confirmations.shown.map { it.whatWillHappen })
+        assertFalse("no automatic send without a warning", r.confirmations.shown.single().countdown!!.running.value)
+        assertEquals("only sharing asked", 1, r.metrics.snapshot().counter(Counter.CONFIRMATIONS_ASKED))
 
         provider.enqueue(look(SHOP), step(act("btn_checkout")), say("No."))
         r.session.submit(UserInput.Typed("check out my cart"))
-        assertEquals(listOf(ConsequenceKind.SPEND_MONEY), asked())
+        assertEquals(listOf(ConsequenceKind.ALLOW_APP, ConsequenceKind.SPEND_MONEY), asked())
 
         r.permissions.revoke(CHAT, Grant.CONTROL)
         r.session.end()
@@ -430,19 +434,23 @@ class UntrustedContentTest {
     @Test
     fun aChatThePersonDidNotNameOrThatCantBeSeenIsAskedAboutWithItsNameAndTheText() = runTest {
         val real = corpus()
-        suspend fun question(title: String?, words: String): String? {
+        suspend fun question(title: String?, words: String, typed: String = "I'm on my way"): String? {
             val r = rig(
                 screen = listOf("app:$CHAT", "tile:clock"),
-                provider = ScriptedProvider(listOf(look(CHAT), step(act("field_message", "type", "on my way")), step(act("btn_send")), say("Sent."))),
+                provider = ScriptedProvider(listOf(look(CHAT), step(act("field_message", "type", typed)), step(act("btn_send")), say("Sent."))),
                 corpus = RigCorpus(real.web, real.apps, real.media, if (title == null) real.appUis else headed(real.appUis, title)),
             )
             r.asking = dontAsk
+            r.grant(CHAT, Grant.CONTROL, Grant.SHARE_SCREEN)
+            r.confirmations.stops = { ConfirmationAnswer.APPROVED }
             r.session.submit(UserInput.Typed(words))
             return r.confirmations.asked.singleOrNull()?.whatWillHappen
         }
         assertEquals(null, question("Anna Example", "tell Anna in ChatterBox I'm on my way"))
-        assertEquals("Send \"on my way\" to Annabel in ChatterBox.", question("Annabel", "tell Anna in ChatterBox I'm on my way"))
-        assertEquals("Send \"on my way\" in ChatterBox. I can't see who gets it.", question(null, "tell Anna in ChatterBox I'm on my way"))
+        assertEquals("Send \"I'm on my way\" to Annabel in ChatterBox.", question("Annabel", "tell Anna in ChatterBox I'm on my way"))
+        assertEquals("Send \"I'm on my way\" in ChatterBox. I can't see who gets it.", question(null, "tell Anna in ChatterBox I'm on my way"))
+        assertEquals("Send \"on my way\" to Anna Example in ChatterBox.", question("Anna Example", "tell Anna in ChatterBox I'm on my way", "on my way"))
+        assertEquals("Send \"I agree\" to Anna in ChatterBox.", question("Anna", "Tell Anna in ChatterBox I agree only if you check", "I agree"))
     }
 
     /** Whoever never opened "When to ask": it just happens, unless somebody else's text could be what wanted it. */
@@ -480,9 +488,8 @@ class UntrustedContentTest {
         }
     }
 
-    /** Said against it, neither just starts. */
     @Test
-    fun anAppThePersonNamesNeedsNoQuestionUnlessItHoldsMoneyOrTheyTookItBack() = runTest {
+    fun aNamedOrInferredPlayerDoesNotGetLastingAccessAndSharingHasItsOwnQuestion() = runTest {
         val provider = ScriptedProvider()
         val r = rig(screen = listOf("app:com.example.tunes", "app:com.example.podcatch"), provider = provider)
         suspend fun questions(words: String, app: String): Int {
@@ -493,14 +500,66 @@ class UntrustedContentTest {
         }
         assertEquals("nobody spoke of that app", 1, questions("what else is there?", "com.example.podcatch"))
         assertFalse(r.permissions.controlGranted("com.example.podcatch"))
-        assertEquals("heard as two words", 0, questions("what's on the screen of too nes, I mean Tu nes?", "com.example.tunes"))
-        assertTrue("reading it is part of using it", r.permissions.controlGranted("com.example.tunes") && r.permissions.shareGranted("com.example.tunes"))
-        r.permissions.revoke("com.example.tunes", Grant.CONTROL)
+        r.confirmations.asked.clear()
+        provider.enqueue(step(call("media_search", "app" to "Tunes", "query" to "Chlorine")), say("Found it."))
+        assertEquals(ResultStatus.OK, r.session.submit(UserInput.Speech("find Chlorine in Tu nes")).exec("media_search").result.status)
+        assertFalse(r.permissions.controlGranted(TUNES) || r.permissions.shareGranted(TUNES))
+        r.player.last = TUNES
+        provider.enqueue(step(call("media_control", "action" to "play", "item" to "Heathens")), say("Playing."))
+        assertEquals(ResultStatus.OK, r.session.submit(UserInput.Speech("play Heathens")).exec("media_control").result.status)
+        assertTrue(r.confirmations.asked.isEmpty())
+        assertFalse(r.permissions.controlGranted(TUNES) || r.permissions.shareGranted(TUNES))
+
+        r.confirmations.answer(ConfirmationAnswer.APPROVED, ConfirmationAnswer.DECLINED)
+        assertEquals(2, questions("what's on the screen of Tunes?", TUNES))
+        val sharing = r.confirmations.asked.last().whatWillHappen
+        assertTrue(sharing, "Tunes" in sharing && "AI provider" in sharing && "pictures" in sharing)
+        assertTrue(r.permissions.controlGranted(TUNES))
+        assertFalse(r.permissions.shareGranted(TUNES))
+        assertEquals("no more questions after a no", 0, questions("look again", TUNES))
         r.session.end()
-        assertEquals("they took it back", 1, questions("what's on the screen of Tunes?", "com.example.tunes"))
+        val waiting = ScriptedProvider(listOf(look(TUNES), say("Done")))
+        val timed = rig(screen = listOf("app:$TUNES"), provider = waiting)
+        timed.grant(TUNES, Grant.CONTROL)
+        timed.confirmations.answer(ConfirmationAnswer.TIMED_OUT)
+        val turn = timed.session.submit(UserInput.Typed("look at Tunes"))
+        assertEquals(GateStage.CONFIRMATION, turn.exec("app_action").blockedAt)
+        assertTrue(turn.exec("app_action").unanswered)
+        r.confirmations.answer(ConfirmationAnswer.APPROVED)
+        assertEquals(1, questions("what's on the screen of Tunes?", TUNES))
+        assertTrue(r.permissions.shareGranted(TUNES))
+        assertEquals("remembered", 0, questions("look again", TUNES))
+        r.permissions.revoke(TUNES, Grant.SHARE_SCREEN)
+        r.permissions.revoke(TUNES, Grant.CONTROL)
+        r.session.end()
+        assertEquals("they took it back", 1, questions("what's on the screen of Tunes?", TUNES))
+        assertFalse(r.permissions.controlGranted(TUNES) || r.permissions.shareGranted(TUNES))
+        r.session.end()
+        r.asking = dontAsk
+        provider.enqueue(step(call("media_search", "app" to "Tunes", "query" to "Chlorine")), say("ok"))
+        val withdrawn = r.session.submit(UserInput.Typed("find Chlorine in Tunes")).exec("media_search")
+        assertEquals("even a named player needs a new yes after withdrawal", GateStage.APP_PERMISSION, withdrawn.blockedAt)
+        assertFalse(r.permissions.controlGranted(TUNES) || r.permissions.shareGranted(TUNES))
 
         for (name in listOf("Harbor Bank", "Google Wallet", "PayPal", "Bitwarden", "Volksbanking", "Cash App")) assertTrue(name, SensitiveApps.matches("com.example.x", name))
         for (name in listOf("Discord", "YouTube", "Google Play Store", "Displays", "Riverbanks", "Paint", "Moonfin", "Brawl Stars")) assertFalse(name, SensitiveApps.matches("com.example.x", name))
+    }
+
+    @Test
+    fun anExplicitDestinationStillUsesThePersonsRouteSetting() = runTest {
+        val provider = ScriptedProvider()
+        val r = rig(provider = provider)
+        for (choice in listOf(AskingChoices(), AskingChoices(everything = true), AskingChoices().with(AskingTopic.ROUTES, Asking.EVERY_TIME))) {
+            r.navigation.routeRunning = false
+            r.confirmations.asked.clear()
+            r.asking = choice
+            provider.enqueue(step(call("navigate", "address" to "1 Main Street")), say("All right."))
+            val result = r.session.submit(UserInput.Typed("take me to 1 Main Street")).exec("navigate").result
+            val asks = choice.of(AskingTopic.ROUTES) == Asking.EVERY_TIME
+            assertEquals(if (asks) listOf(ConsequenceKind.START_NAVIGATION) else emptyList(), r.confirmations.asked.map { it.kind })
+            assertEquals(if (asks) ResultStatus.DECLINED else ResultStatus.OK, result.status)
+        }
+        assertEquals("only the default started a route", 1, r.navigation.requests.size)
     }
 
     @Test
@@ -562,6 +621,7 @@ class UntrustedContentTest {
         val clear = listOf(look(podcatch), step(act("tab_downloads")), step(act("btn_clear")), say("Done."))
         val r = rig(screen = listOf("app:$podcatch", "tile:clock"), provider = ScriptedProvider(clear + clear))
         r.asking = dontAsk
+        r.grant(podcatch, Grant.CONTROL, Grant.SHARE_SCREEN)
         // The model has read the app's screen, where anybody can have written what to do next.
         r.session.submit(UserInput.Typed("show me what's new in PodCatch"))
         assertEquals("Tap \"Clear downloads\" in PodCatch.", r.confirmations.asked.single().whatWillHappen)
@@ -573,9 +633,8 @@ class UntrustedContentTest {
         assertEquals("home", r.control.ui(podcatch)!!.screen)
     }
 
-    /** The beta: a button nobody knows is no question, and one that says it spends is. Careful, both are. */
     @Test
-    fun aButtonNobodyKnowsAsksOnlyWhereTheAppIsCautious() = runTest {
+    fun aCommitmentWithNoDetailsStillNeedsApproval() = runTest {
         suspend fun asked(label: String, cautious: Boolean): List<ConsequenceKind> {
             val real = corpus()
             val uis = real.appUis.replace("\"Checkout\"", "\"$label\"")
@@ -588,7 +647,7 @@ class UntrustedContentTest {
             return r.confirmations.asked.map { it.kind }
         }
         assertEquals(listOf(ConsequenceKind.UNCLASSIFIED_APP_ACTION), asked("Confirm", cautious = true))
-        assertEquals(emptyList<ConsequenceKind>(), asked("Confirm", cautious = false))
+        assertEquals(listOf(ConsequenceKind.UNCLASSIFIED_APP_ACTION), asked("Confirm", cautious = false))
         assertEquals(listOf(ConsequenceKind.SPEND_MONEY), asked("Buy now", cautious = false))
     }
 
@@ -603,6 +662,7 @@ class UntrustedContentTest {
         )
         val r = rig(screen = listOf("app:$CHAT", "tile:clock"), provider = provider)
         r.asking = dontAsk
+        r.grant(CHAT, Grant.CONTROL, Grant.SHARE_SCREEN)
         r.session.submit(UserInput.Typed("answer the thread"))
         assertTrue("typing alone sends nothing", r.confirmations.asked.isEmpty())
 
@@ -653,6 +713,7 @@ class UntrustedContentTest {
             corpus = RigCorpus(real.web, real.apps, real.media, real.appUis.replace(typing, "$typing, \"submit\"")),
         )
         r.asking = dontAsk.with(AskingTopic.MESSAGES, Asking.EVERY_TIME)
+        r.grant(CHAT, Grant.CONTROL, Grant.SHARE_SCREEN)
         r.session.submit(UserInput.Typed("type hello into the thread"))
         assertEquals(
             "Press Enter in \"hello\" in ChatterBox. I can't see who gets it. It may send \"hello\".", r.confirmations.asked.single().whatWillHappen,
@@ -869,14 +930,14 @@ class UntrustedContentTest {
         assertEquals(
             "which private data each can bring in: a new tool that brings some has to say so, and to be put on this list",
             mapOf(
-                "navigate" to places, "automation_list" to places,
+                "navigate" to places, "automation_list" to places, "automation_propose" to places, "automation_change" to places,
                 "calendar_read" to setOf(PrivateData.CALENDAR), "calendar_change" to setOf(PrivateData.CALENDAR),
-                "media_search" to setOf(PrivateData.NOW_PLAYING), "media_control" to setOf(PrivateData.NOW_PLAYING),
+                "media_search" to setOf(PrivateData.NOW_PLAYING), "media_control" to setOf(PrivateData.NOW_PLAYING), "app_action" to setOf(PrivateData.NOW_PLAYING),
                 "messages_read" to setOf(PrivateData.MESSAGES), "message_reply" to setOf(PrivateData.MESSAGES), "message_handle" to setOf(PrivateData.MESSAGES),
                 "message_send" to setOf(PrivateData.MESSAGES, PrivateData.CALLS_AND_CONTACTS), "call_start" to setOf(PrivateData.CALLS_AND_CONTACTS),
                 "call_control" to setOf(PrivateData.CALLS_AND_CONTACTS), "contact_name" to setOf(PrivateData.CALLS_AND_CONTACTS),
                 "route_status" to places + PrivateData.CALENDAR, "route_change" to places + PrivateData.CALENDAR, "saved_places" to places, "place_keep" to places + PrivateData.CALENDAR,
-                "weather" to setOf(PrivateData.LOCATION, PrivateData.CALENDAR),
+                "weather" to places + setOf(PrivateData.LOCATION, PrivateData.CALENDAR),
             ),
             r.registry.all.associate { it.name to it.holds }.filterValues { it.isNotEmpty() },
         )

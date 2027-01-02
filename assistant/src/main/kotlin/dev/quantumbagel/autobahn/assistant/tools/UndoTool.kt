@@ -5,6 +5,7 @@ import dev.quantumbagel.autobahn.assistant.dashboard.DashboardHost
 import dev.quantumbagel.autobahn.assistant.port.MediaAction
 import dev.quantumbagel.autobahn.assistant.port.MediaCatalogPort
 import dev.quantumbagel.autobahn.assistant.port.MediaControlResponse
+import dev.quantumbagel.autobahn.assistant.port.PlaybackRequest
 import dev.quantumbagel.autobahn.assistant.port.PlayerAnswer
 import dev.quantumbagel.autobahn.assistant.port.PlayerPort
 import dev.quantumbagel.autobahn.assistant.tool.ChangeAware
@@ -68,8 +69,7 @@ class UndoTool(
     private class Request(val turn: Long) {
         val displays = LinkedHashMap<ScreenEditor, Changed>()
 
-        /** By app; null is the player the person's playback keys are for. */
-        val playback = ArrayList<Pair<String?, MediaAction>>()
+        val playback = ArrayList<PlaybackBack>()
 
         val others = ArrayList<Own>()
         val stays = LinkedHashSet<String>()
@@ -82,6 +82,9 @@ class UndoTool(
 
     /** What a [tool] calls a change of its own, and the [result] that told of it. */
     private class Own(val tool: TakesBack, val token: String, val result: String)
+
+    /** A null app means the person's playback keys. Both paths keep the original player. */
+    private class PlaybackBack(val app: String?, val action: MediaAction, val request: PlaybackRequest)
 
     private val requests = ArrayDeque<Request>()
 
@@ -146,7 +149,8 @@ class UndoTool(
             "previous" -> MediaAction.NEXT
             else -> null
         } ?: return false
-        request.playback += result.text("app") to back
+        val receipt = result.playback?.takeIf { it.bound } ?: return false
+        request.playback += PlaybackBack(result.text("app"), back, receipt)
         return true
     }
 
@@ -184,8 +188,8 @@ class UndoTool(
             if (result?.status != ResultStatus.PARTIAL) result = back
             done += "Your windows are back as they were${nameOf(changed)?.let { " on $it" }.orEmpty()}."
         }
-        for ((app, action) in request.playback.asReversed()) {
-            if (playbackBack(ctx, app, action)) done += "Playback is back." else stays += MUSIC_STAYS
+        for (change in request.playback.asReversed()) {
+            if (playbackBack(ctx, change)) done += "Playback is back." else stays += MUSIC_STAYS
         }
         val left = host.editor.live.revision
         val gone = HashSet<String>()
@@ -235,9 +239,14 @@ class UndoTool(
     private fun nameOf(changed: Changed): String? =
         if (host.display() == null) null else if (changed.editor === host.editor) host.display() else changed.display ?: "the other display"
 
-    private suspend fun playbackBack(ctx: ToolContext, app: String?, action: MediaAction): Boolean =
-        if (app == null) player?.perform(action) == PlayerAnswer.Sent
-        else media?.takeIf { ctx.permissions.controlGranted(app) }?.control(app, action, null) == MediaControlResponse.Sent
+    private suspend fun playbackBack(ctx: ToolContext, change: PlaybackBack): Boolean {
+        if (!change.request.current() || !ctx.isCurrent()) return false
+        val app = change.app ?: return player?.perform(change.action, change.request) == PlayerAnswer.Sent
+        val request = change.request.guarded {
+            ctx.isCurrent() && (ctx.permissions.controlGranted(app) || change.request.playerUndo?.invoke(app) == true)
+        }
+        return request.current() && media?.control(app, change.action, null, request) == MediaControlResponse.Sent
+    }
 
     /**
      * The editor's own Undo, as often as the request changed the screen: the next Undo, by voice or on the screen, then goes on back from

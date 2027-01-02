@@ -69,7 +69,7 @@ class WeatherTool(
     override val sayings = Sayings(Topic.NEWS, "Will it rain tonight?")
     override val plain = PlainWords("The weather was looked up.", "looking up the weather")
     override val outsideText = OutsideText.PAGE
-    override val holds = setOf(PrivateData.LOCATION, PrivateData.CALENDAR)
+    override val holds = setOf(PrivateData.LOCATION, PrivateData.CALENDAR, PrivateData.PLACES_AND_ROUTE)
     override val wordsOut = WordsOut("Look up the weather for", "place")
     override val description =
         "The weather and official warnings, now and for a week. The result's message answers the question that was asked, in the person's units."

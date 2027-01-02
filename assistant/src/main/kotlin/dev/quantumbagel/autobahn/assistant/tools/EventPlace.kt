@@ -71,7 +71,7 @@ internal fun ResultItem.eventPlace(): EventPlace? =
 /** Why this event leads nowhere. Null where it does, and for everything that is no event. */
 internal fun ResultItem.nowhere(): String? = when (eventPlace()) {
     EventPlace.None -> "That event doesn't say where it is. Tell me the address, or let me look for the place."
-    EventPlace.Online -> "That event is online or a call, so there is nowhere to drive."
+    EventPlace.Online -> "That event is online or a call. I can't start a route to it."
     else -> null
 }
 

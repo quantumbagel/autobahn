@@ -56,6 +56,7 @@ class EarlyRequestTest {
         return rig(provider = provider).also {
             provider.now = it.now
             it.session.localFirst = true
+            it.session.earlyRequests = true
         } to provider
     }
 
@@ -76,6 +77,18 @@ class EarlyRequestTest {
         // It says the same again, with another capital.
         mic.onAudio(AudioEvent.Hearing(words.replaceFirstChar(Char::uppercase)))
         settle(quietMs - 400)
+    }
+
+    @Test
+    fun onlyFinalWordsLeaveThePhoneByDefault() = runTest {
+        val provider = ScriptedProvider(listOf(say("All right.")))
+        val r = rig(provider = provider)
+        r.opens()
+        pause(r, "ask about the private appointment", 2_000)
+        assertTrue(provider.requests.isEmpty())
+        r.session.mic!!.onAudio(AudioEvent.SpeechEnded("what time is it"))
+        settle(500)
+        assertEquals("what time is it", (provider.requests.single().messages.last() as ModelMessage.User).text)
     }
 
     @Test
@@ -146,7 +159,7 @@ class EarlyRequestTest {
         s.opens()
         pause(s, "tell me about episode seven", 1_000)
         s.editor.submit(EditRequest("save", EditSource.TOUCH, s.editor.live.revision, EditOp.SetTheme(ThemeRef(ThemeMode.NIGHT))))
-        s.session.mic!!.onAudio(AudioEvent.SpeechEnded("tell me about episode seven"))
+        s.session.mic.onAudio(AudioEvent.SpeechEnded("tell me about episode seven"))
         settle(1_000)
         assertEquals("Seven.", s.session.lastOutcome!!.reply)
         assertEquals(second.asked.toString(), 5, second.asked.size)
@@ -181,14 +194,14 @@ class EarlyRequestTest {
         r.session.stop()
         hears("how tall is the lighthouse")
         assertEquals(2, provider.askedAt.size)
-        r.session.mic!!.onAudio(AudioEvent.SpeechEnded("how tall is the lighthouse"))
+        r.session.mic.onAudio(AudioEvent.SpeechEnded("how tall is the lighthouse"))
         settle(3_000)
         assertEquals(3, provider.askedAt.size)
         r.session.stop()
         settle(60_000)
         // Where the port can't tell silence, the words have to stand still for longer.
         r.opens()
-        r.session.mic!!.onAudio(AudioEvent.Hearing("the one at the harbor"))
+        r.session.mic.onAudio(AudioEvent.Hearing("the one at the harbor"))
         settle(650)
         assertEquals(3, provider.askedAt.size)
         settle(100)

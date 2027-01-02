@@ -104,8 +104,9 @@ class ExtensibilityTest {
         val notes = SendNoteTool()
         val confirmations = ScriptedConfirmations().apply { hold = true }
         val send = step(call("send_note", "to" to "Sam", "text" to "I'm ten minutes late"))
+        val declines = listOf("no", "don't send it", "No, send it", "Wait, send it")
         val r = rig(
-            provider = ScriptedProvider(List(4) { listOf(send, say("All right.")) }.flatten()), confirmations = confirmations,
+            provider = ScriptedProvider(List(2 + declines.size) { listOf(send, say("All right.")) }.flatten()), confirmations = confirmations,
             extraTools = listOf(notes),
         )
         fun shown() = confirmations.asked.last().draft!!.words.value.text
@@ -122,6 +123,12 @@ class ExtensibilityTest {
         assertEquals("What should it say?", r.audio.spoken.last())
         hear(r, "change twenty to thirty")
         assertEquals("nothing to change there, and no message either", "I'm fifteen minutes late. See you soon", shown())
+        for (replacement in listOf("Send it", "No, send it", "Wait, send it")) {
+            hear(r, replacement)
+            assertTrue("dictating a replacement never sends the old draft", notes.sent.isEmpty())
+            assertEquals(replacement, shown())
+            hear(r, "change it")
+        }
         hear(r, "no worries, take your time")
         assertEquals("a new text may begin with a no", "No worries, take your time", shown())
         assertEquals("nothing is sent before a yes", emptyList<Any>(), notes.sent)
@@ -138,7 +145,7 @@ class ExtensibilityTest {
         typed.await()
         assertEquals("Sam" to "On my way", notes.sent.last())
 
-        for (no in listOf("no", "don't send it")) {
+        for (no in declines) {
             hear(r, "tell Sam I'm late")
             hear(r, no)
             assertEquals(ResultStatus.DECLINED, r.session.lastOutcome!!.exec("send_note").result.status)

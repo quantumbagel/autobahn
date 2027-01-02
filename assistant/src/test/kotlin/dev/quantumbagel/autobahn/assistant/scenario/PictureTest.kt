@@ -24,6 +24,8 @@ import dev.quantumbagel.autobahn.assistant.support.rig
 import dev.quantumbagel.autobahn.assistant.support.say
 import dev.quantumbagel.autobahn.assistant.support.step
 import dev.quantumbagel.autobahn.assistant.tool.ConsequenceKind
+import dev.quantumbagel.autobahn.assistant.tool.PrivateData
+import dev.quantumbagel.autobahn.assistant.tool.ResultStatus
 import dev.quantumbagel.autobahn.assistant.tool.ToolResult
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runTest
@@ -35,7 +37,7 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/** An app that draws its buttons itself is seen as a picture, and pressed at a place in it. What is shown to nobody, and kept nowhere, is the other half. */
+/** A picture can be shared for a look. It can't establish what a press would do. */
 class PictureTest {
     private val requests = ScriptedProvider()
     private val game = DrawnGame()
@@ -51,12 +53,9 @@ class PictureTest {
     private fun shown(): List<List<Picture>> = requests.requests.map { r -> r.messages.filterIsInstance<ModelMessage.ToolOutput>().mapNotNull { it.picture } }
 
     @Test
-    fun aGameIsPressedAtAPlaceTheNextPictureFollowsAndNoneIsKept() = runTest {
+    fun onlyTheNewestPictureIsShownAndNoneIsKept() = runTest {
         val r = game()
-        val out = r.ask("open the season pass in Prism Run", use(), use("tap 15% 88% Season pass", "tap 50% 62% Claim"), say("It's open."))
-        assertEquals("the second place is from a picture that is out of date", listOf("SEASON PASS"), game.pressed)
-        assertEquals("pass", game.page)
-        assertEquals("next_picture", (out.facts["stopped"] as JsonPrimitive).content)
+        r.ask("look at Prism Run twice", use(), use(), say("It's open."))
         assertEquals("one at a time", listOf(0, 1, 1), shown().map { it.size })
         assertTrue("another one", shown()[1].single() !== shown()[2].single())
         assertTrue("the turn is over", shown().flatten().all { it.jpeg == null })
@@ -68,8 +67,8 @@ class PictureTest {
         r.ask("look something up", use(), step(call("web_search", "query" to "tier rewards")), say("ok"))
         assertEquals("nobody here can read whose words those are", ConsequenceKind.SEARCH_FOR_READ_WORDS, r.confirmations.asked.single().kind)
         val blind = r.ask("claim it", use("tap 50% 62% Claim"), say("ok"))
-        assertEquals("what isn't shown isn't pressed", "no_picture", (blind.facts["stopped"] as JsonPrimitive).content)
-        assertEquals(1, game.pressed.size)
+        assertEquals("what isn't shown isn't pressed", "needs_touch", (blind.facts["stopped"] as JsonPrimitive).content)
+        assertTrue(game.pressed.isEmpty())
     }
 
     /** A game's controls never change, so by them every look is the same look. It may load for longer than an app may stand still. */
@@ -102,23 +101,43 @@ class PictureTest {
     }
 
     @Test
-    fun aPressThatDidNothingIsSaidToHaveDoneNothing() = runTest {
-        val out = game().ask("press the middle in Prism Run", use(), use("tap 50% 50% the ball"), say("ok"))
-        assertTrue(out.message, "It looks as it did before the press" in out.message)
+    fun aPictureDoesNotAuthorizeEvenAnApparentlyHarmlessPressOrTheNextStep() = runTest {
+        val r = game()
+        val out = r.ask("open the season pass in Prism Run", use(), use("tap 15% 88% Season pass", "tap 50% 62% Claim"), say("It's open."))
+        assertEquals(ResultStatus.UNSUPPORTED, out.status)
+        assertTrue(out.message, "tap it yourself" in out.message)
         assertEquals(JsonPrimitive(0), out.facts["observed_successes"])
+        assertTrue(game.pressed.isEmpty())
+        assertEquals("lobby", game.page)
+        val byId = r.ask("try the first button in Prism Run", use(), use("tap #0.0.0.1"), say("ok"))
+        assertEquals("an unnamed control can't stand in for a coordinate", JsonPrimitive("needs_touch"), byId.facts["ended"])
+        assertTrue(r.control.acts.isEmpty())
     }
 
     @Test
-    fun whatIsWrittenAtThePlaceIsJudgedAsAButtonIs() = runTest {
+    fun neitherAMisleadingLabelNorAnOfferToApproveCanAuthorizeAPictureOnlyPurchase() = runTest {
         val r = game()
         game.page = "pass"
         r.confirmations.person = { ConfirmationAnswer.DECLINED }
-        r.ask("get the better pass in Prism Run", use(), use("tap 84% 90% Pass plus \$9.99"), say("ok"))
-        assertEquals(listOf(ConsequenceKind.SPEND_MONEY), r.confirmations.asked.map { it.kind })
+        val misleading = r.ask("look at my rewards in Prism Run", use(), use("tap 84% 90% Next"), say("ok"))
+        assertEquals(JsonPrimitive("needs_touch"), misleading.facts["ended"])
         assertEquals("pass", game.page)
         r.confirmations.person = { ConfirmationAnswer.APPROVED }
-        r.ask("yes, get it in Prism Run", use(), use("tap 84% 90% Pass plus \$9.99"), say("ok"))
-        assertEquals("a yes counts for the place too", "bought", game.page)
+        val purchase = r.ask("get the better pass in Prism Run", use(), use("tap 84% 90% Pass plus \$9.99"), say("ok"))
+        assertEquals(JsonPrimitive("needs_touch"), purchase.facts["ended"])
+        assertTrue("no question can vouch for this spot", r.confirmations.asked.isEmpty())
+        assertEquals("pass", game.page)
+        assertTrue(game.pressed.isEmpty())
+    }
+
+    @Test
+    fun aResultKeptOnThePhoneDoesNotSendAPictureAlongsideIt() = runTest {
+        val r = game()
+        r.kept += PrivateData.NOW_PLAYING
+        r.ask("look at Prism Run", use(), say("ok"))
+        requests.enqueue(say("ok"))
+        r.session.submit(UserInput.Typed("and now?"))
+        assertTrue(shown().flatten().isEmpty())
     }
 
     @Test

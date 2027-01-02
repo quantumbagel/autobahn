@@ -10,6 +10,7 @@ import dev.quantumbagel.autobahn.assistant.port.ConfirmationPort
 import dev.quantumbagel.autobahn.assistant.port.ConfirmationRequest
 import dev.quantumbagel.autobahn.assistant.port.Countdown
 import dev.quantumbagel.autobahn.assistant.port.OpenDraft
+import dev.quantumbagel.autobahn.assistant.session.OnPhone
 import dev.quantumbagel.autobahn.assistant.tool.Assessment
 import dev.quantumbagel.autobahn.assistant.tool.Availability
 import dev.quantumbagel.autobahn.assistant.tool.Consequence
@@ -17,10 +18,12 @@ import dev.quantumbagel.autobahn.assistant.tool.ConsequenceKind
 import dev.quantumbagel.autobahn.assistant.tool.PermissionView
 import dev.quantumbagel.autobahn.assistant.tool.ResultStatus
 import dev.quantumbagel.autobahn.assistant.tool.Sensitivity
+import dev.quantumbagel.autobahn.assistant.tool.SharingPort
 import dev.quantumbagel.autobahn.assistant.tool.Tool
 import dev.quantumbagel.autobahn.assistant.tool.ToolCapability
 import dev.quantumbagel.autobahn.assistant.tool.sentenceOf
 import dev.quantumbagel.autobahn.assistant.tools.PersonWords
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.async
@@ -151,7 +154,7 @@ enum class GateStage {
 
 sealed interface GateVerdict {
     /** [text]: the words of [Consequence.draft] the person said yes to. Null where there was no such question. */
-    data class Pass(val text: String? = null) : GateVerdict
+    data class Pass(val text: String? = null, internal val playerUndo: ((String) -> Boolean)? = null) : GateVerdict
 
     /**
      * [reason] is a sentence for people. [unanswered]: nobody said no, but nobody said yes in time either.
@@ -169,10 +172,8 @@ sealed interface GateVerdict {
  * guarded execution after. Screen-sharing grants are applied by the
  * disclosure filter, which runs on every result before a provider sees it.
  *
- * An app the person has not allowed yet is asked about in place, once: a yes is the grant (kept, and shown in settings), a
- * no holds until the conversation ends or the person allows the app themselves. One that was allowed without its screen
- * (for a search of its library, say) is asked about once more when a call works from the screen; a no there stops nothing,
- * the app is then used without its text.
+ * Naming a player can allow that media request without allowing later control of the app. Using its screen is a separate
+ * decision. Screen sharing always takes its own yes. A no still allows the phone to work with the controls locally.
  *
  * **When to ask** ([asking]) is the person's choice by kind, and decided only here, in [confirm]. It leaves out the question
  * and nothing else: every other check, the look at the effect and the report stay. A message or a call can't be taken back, so
@@ -187,10 +188,14 @@ class Gate(
     private val appName: (String) -> String = { it },
     /** A question came up for this task, for a host that says it aloud. Null: it was answered or dropped. [goes]: it is none, see [Countdown]. */
     private val onQuestion: (Consequence?, task: Long, goes: Boolean) -> Unit = { _, _, _ -> },
-    /** Returns once what [onQuestion] was told has been said. */
-    private val said: suspend () -> Unit = {},
+    /** True only after the whole warning for this action played. Silence or interrupted playback needs an explicit yes. */
+    private val said: suspend () -> Boolean = { false },
     private val asking: AskingPort = AskingPort.ALWAYS,
+    private val providerName: () -> String? = { null },
+    sharing: SharingPort = SharingPort.ALL,
 ) {
+    private val onPhone = OnPhone(sharing)
+
     /** Confirmations currently waiting for the person (End clears them by cancelling the task). */
     @Volatile
     var pendingConfirmations: Int = 0
@@ -217,6 +222,9 @@ class Gate(
     /** Apps the person said no to in this conversation, or stopped allowing during it. */
     private val refused = HashSet<String>()
 
+    /** A one-call player permission can reverse its own change only in this conversation. */
+    private var conversation = Any()
+
     /** The same for what is on their screens. */
     private val unshared = HashSet<String>()
 
@@ -226,6 +234,7 @@ class Gate(
 
     /** A new conversation may ask again. */
     fun forgetRefusals() = synchronized(refused) {
+        conversation = Any()
         refused.clear()
         unshared.clear()
     }
@@ -257,28 +266,31 @@ class Gate(
 
     private fun refusal(reason: String) = blocked(GateStage.APP_PERMISSION, ResultStatus.NOT_PERMITTED, reason)
 
-    /** Whoever names an app in the request lets it be used, unless they'd rather be asked, or took it back, or it is about money or keys. */
-    private fun named(app: String, said: String?, meant: Boolean): Boolean {
+    /** A request for a song isn't permission to tap or type in the player later. */
+    private fun playerForThisCall(tool: Tool, app: String, said: String?, meant: Boolean): ((String) -> Boolean)? {
+        val capability = tool.capability
+        if (capability != ToolCapability.MEDIA_CONTROL && capability != ToolCapability.MEDIA_CATALOG) return null
+        val scope = synchronized(refused) { conversation }
         val name = appName(app)
-        val choices = runCatching { asking.choices() }.getOrNull() ?: return false
-        return said != null && !choices.everything && ConsequenceKind.ALLOW_APP !in choices.byKind && !SensitiveApps.matches(app, name) &&
-                (meant || PersonWords.named(name, said))
+        val chosen = said != null && (meant || PersonWords.named(name, said))
+        fun allowed(target: String): Boolean {
+            if (target != app || !switches.enabled(capability) || appName(app) != name || SensitiveApps.matches(app, name)) return false
+            if (synchronized(refused) { conversation !== scope || app in refused } || permissions.withdrawn(app, Grant.CONTROL)) return false
+            val choices = runCatching { asking.choices() }.getOrNull() ?: return false
+            return choices.of(ConsequenceKind.ALLOW_APP) == Asking.NEVER ||
+                    chosen && !choices.everything && ConsequenceKind.ALLOW_APP !in choices.byKind
+        }
+        return if (allowed(app)) ::allowed else null
     }
 
-    private suspend fun allow(tool: Tool, app: String, readsScreen: Boolean, task: Long, said: String?, meant: Boolean): GateVerdict.Blocked? {
+    private suspend fun allow(tool: Tool, app: String, task: Long): GateVerdict.Blocked? {
         if (synchronized(refused) { app in refused }) {
-            return refusal("You haven't allowed that app. You can in Assistant settings, Apps.")
+            return refusal("You haven't allowed that app. You can allow it in Settings → Apps on your phone.")
         }
         val name = appName(app)
-        val unread = permissions.withdrawn(app, Grant.SHARE_SCREEN)
-        val words = if (readsScreen || !unread) {
-            "Let the assistant use $name? It searches, taps and types there, and what it reads on $name's screen goes to your AI provider."
-        } else {
-            "Let the assistant search and control $name?"
-        }
-        val withdrawn = permissions.withdrawn(app, Grant.CONTROL) || readsScreen && unread
-        val byName = !withdrawn && named(app, said, meant)
-        val answer = if (byName) ConfirmationAnswer.APPROVED else ask(tool.name, Consequence(ConsequenceKind.ALLOW_APP, words, always = withdrawn), task)
+        val words = "Let the assistant use $name? It can search, control playback, tap and type in the app."
+        val mustAsk = permissions.withdrawn(app, Grant.CONTROL) || SensitiveApps.matches(app, name)
+        val answer = ask(tool.name, Consequence(ConsequenceKind.ALLOW_APP, words, always = mustAsk), task)
         if (answer.end != End.APPROVED) {
             if (answer.end != End.DECLINED) return refusal(notDone(answer))
             synchronized(refused) { refused += app }
@@ -286,33 +298,41 @@ class Gate(
         }
         return try {
             permissions.grant(app, Grant.CONTROL)
-            if (readsScreen || !unread) permissions.grant(app, Grant.SHARE_SCREEN)
             null
         } catch (e: Exception) {
             refusal("That permission couldn't be saved. Nothing was done.")
         }
     }
 
-    /**
-     * The app may be used, and a call works from its screen. Reading it is part of that, unless the person turned it off for this
-     * app: then they are asked whether to turn it on again.
-     */
-    private suspend fun shareScreen(tool: Tool, app: String, task: Long) {
-        if (permissions.shareGranted(app) || synchronized(refused) { app in unshared }) return
-        if (permissions.withdrawn(app, Grant.SHARE_SCREEN)) {
-            val name = appName(app)
-            val words = "Let the assistant read $name's screen? What it reads there goes to your AI provider."
-            val answer = ask(tool.name, Consequence(ConsequenceKind.ALLOW_APP, words, always = true), task)
-            if (answer.end != End.APPROVED) {
-                if (answer.end == End.DECLINED) synchronized(refused) { unshared += app }
-                return
-            }
+    /** The one question where declining a permission still allows work on the phone. */
+    var offeringSharing = false
+        private set
+
+    /** Even "don't ask" about control never authorizes sending an app's screen off the phone. */
+    private suspend fun shareScreen(tool: Tool, app: String, task: Long): GateVerdict.Blocked? {
+        if (permissions.shareGranted(app) || synchronized(refused) { app in unshared }) return null
+        val provider = providerName()?.takeIf { it.isNotBlank() } ?: "your AI provider"
+        val words = "Share text and pictures from ${appName(app)}'s screen with $provider whenever the assistant uses this app?"
+        offeringSharing = true
+        val answer = try {
+            ask(tool.name, Consequence(ConsequenceKind.ALLOW_APP, words, always = true), task)
+        } finally {
+            offeringSharing = false
         }
+        if (answer.end != End.APPROVED) {
+            // Only an explicit "No" means to continue without sending the screen.
+            if (answer.end != End.DECLINED) return blocked(GateStage.CONFIRMATION, ResultStatus.DECLINED, notDone(answer)).copy(unanswered = true)
+            synchronized(refused) { unshared += app }
+            return null
+        }
+        if (!permissions.controlGranted(app) || synchronized(refused) { app in unshared }) return null
         try {
             permissions.grant(app, Grant.SHARE_SCREEN)
         } catch (_: Exception) {
-            // Not saved, so not shared: the tool says what it could not read.
+            // The permission didn't stick. Don't ask again at each step of the same conversation.
+            synchronized(refused) { unshared += app }
         }
+        return null
     }
 
     /**
@@ -330,8 +350,11 @@ class Gate(
                 "I can't tell you what that would do, so I didn't do it.",
             )
         }
-        notAllowed(assessment)?.let { app -> allow(tool, app, assessment.readsScreen, task, said, assessment.meant)?.let { return it } }
-        assessment.app?.takeIf { assessment.needsControlGrant && assessment.readsScreen }?.let { shareScreen(tool, it, task) }
+        val needed = notAllowed(assessment)
+        val player = needed?.takeUnless { assessment.readsScreen }?.let { playerForThisCall(tool, it, said, assessment.meant) }
+        if (needed != null && player == null) allow(tool, needed, task)?.let { return it }
+        assessment.app?.takeIf { assessment.needsControlGrant && assessment.readsScreen && !onPhone.keeps(tool) }
+            ?.let { shareScreen(tool, it, task) }?.let { return it }
         var text: String? = null
         assessment.consequence?.let { consequence ->
             val answer = ask(tool.name, consequence, task)
@@ -342,11 +365,13 @@ class Gate(
             if (text?.isBlank() == true) {
                 return blocked(GateStage.CONFIRMATION, ResultStatus.DECLINED, "There was nothing left to send. Nothing was done.")
             }
-            // Approval cannot override a switch or grant revoked while the question was on screen.
-            unavailable(tool)?.let { return it }
-            notAllowed(assessment)?.let { return refusal("You stopped allowing that app. Nothing was done.") }
         }
-        return GateVerdict.Pass(text)
+        // Approval cannot override a switch or grant revoked while any question was on screen.
+        unavailable(tool)?.let { return it }
+        notAllowed(assessment)?.let {
+            if (player?.invoke(it) != true) return refusal("You stopped allowing that app. Nothing was done.")
+        }
+        return GateVerdict.Pass(text, player.takeIf { tool.capability == ToolCapability.MEDIA_CONTROL })
     }
 
     /** What came of a question nobody said yes to. Only a no is a no. */
@@ -372,8 +397,8 @@ class Gate(
         val answered = covered.filter { it.task == task && it.app == wanted.app && it.choices == choices }.flatMap { it.kinds }
         fun open(kind: ConsequenceKind) = kind !in answered && choices.of(kind) != Asking.NEVER
         val anyway = wanted.always || wanted.also.any(::open)
-        val onceIsEnough = wanted.unknown && !choices.everything && choices.byKind[wanted.kind] != Asking.EVERY_TIME
-        if (onceIsEnough && !wanted.always && wanted.kind in answered) return ConfirmationAnswer.APPROVED
+        val onceIsEnough = wanted.unknown && !wanted.always && !choices.everything && choices.byKind[wanted.kind] != Asking.EVERY_TIME
+        if (onceIsEnough && wanted.kind in answered) return ConfirmationAnswer.APPROVED
         if (!anyway && !open(wanted.kind)) {
             if ((wanted.also + wanted.kind).none { it in FOR_GOOD }) {
                 metrics.journal.note(Noted.ANSWERED, task) {
@@ -414,6 +439,7 @@ class Gate(
      */
     private suspend fun put(toolName: String, consequence: Consequence, task: Long, countdown: Countdown? = null): ConfirmationAnswer {
         val draft = consequence.draft?.let { OpenDraft(it.name, it.how, it.text) }
+        val original = draft?.words?.value
         val question = Asked(draft, countdown)
         asked = question
         var how = "cancelled"
@@ -431,8 +457,8 @@ class Gate(
                     confirmations.confirm(ConfirmationRequest(consequence.kind, toolName, consequence.whatWillHappen, draft, countdown))
                 }
                 val over = async {
-                    if (countdown == null || !goes(countdown, draft)) awaitCancellation()
-                    ConfirmationAnswer.APPROVED
+                    if (countdown == null || !goes(countdown, draft, original)) awaitCancellation()
+                    ConfirmationAnswer.APPROVED.copy(text = original?.text)
                 }
                 select<ConfirmationAnswer> {
                     shown.onAwait { it.also { how = "screen" } }
@@ -455,14 +481,20 @@ class Gate(
     }
 
     /** True once [countdown] is over, false as soon as the person turned to it. It starts when what will happen has been said. */
-    private suspend fun goes(countdown: Countdown, draft: OpenDraft?): Boolean = coroutineScope {
-        val before = draft?.words?.value
+    private suspend fun goes(countdown: Countdown, draft: OpenDraft?, before: OpenDraft.Words?): Boolean = coroutineScope {
         val changed = launch {
             draft?.words?.first { it != before } ?: awaitCancellation()
             countdown.hold()
         }
-        val over = withTimeoutOrNull(LONGEST_SAID_MS) { said() } != null &&
-                withTimeoutOrNull(countdown.seconds * 1_000L) { countdown.running.first { !it } } == null
+        val heard = try {
+            withTimeoutOrNull(LONGEST_SAID_MS) { said() } == true
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            false
+        }
+        val over = heard && withTimeoutOrNull(countdown.seconds * 1_000L) { countdown.running.first { !it } } == null &&
+                draft?.words?.value == before
         changed.cancel()
         // One that nobody could be told of in that time is asked about instead.
         if (!over) countdown.hold()

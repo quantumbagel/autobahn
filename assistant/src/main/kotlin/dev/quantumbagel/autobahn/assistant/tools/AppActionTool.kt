@@ -30,6 +30,7 @@ import dev.quantumbagel.autobahn.assistant.tool.OutsideText
 import dev.quantumbagel.autobahn.assistant.tool.Param
 import dev.quantumbagel.autobahn.assistant.tool.ParamType
 import dev.quantumbagel.autobahn.assistant.tool.PlainWords
+import dev.quantumbagel.autobahn.assistant.tool.PrivateData
 import dev.quantumbagel.autobahn.assistant.tool.RefKind
 import dev.quantumbagel.autobahn.assistant.tool.ResultItem
 import dev.quantumbagel.autobahn.assistant.tool.ResultStatus
@@ -83,6 +84,7 @@ data class AppActionBounds(
 enum class RunEnd {
     FINISHED,
     MANUAL_TAKEOVER,
+    NEEDS_TOUCH,
     PERMISSION_LOST,
     DISCONNECTED,
     STOPPED,
@@ -145,6 +147,8 @@ class AppActionTool(
         }
     }
     override val outsideText = OutsideText.APP_SCREEN
+    // Playback can start in any app. The result may identify a track or a choice from a media library.
+    override val holds = setOf(PrivateData.NOW_PLAYING)
     override val laterStepsNeedIt = true
     override val description =
         "Use an app in its window, for what no other tool does. Not for starting a route, pausing or skipping, or moving windows. If it isn't open, open its window first, in the same answer. " +
@@ -153,8 +157,8 @@ class AppActionTool(
                 "Code finds each control by its name as soon as it shows, and stops where none fits. Then plan the rest from the screen you get, again in one call. " +
                 "Something without a name goes by its id: \"tap #0.2.1\". What you get back is the screen after the last step: answer from it, don't look again. Send something only when asked to. " +
                 "If the app says that it can't, don't try again: tell the person what it says. " +
-                "Of an app with hardly any names on it, such as a game, you get a picture. Then one step is a place in it, in percent from the left and from the top, with what is written or drawn there, any price too: " +
-                "\"tap 50% 89% Claim\". One place in a call, then comes the next picture. \"wait 5 s\" while it loads."
+                "You may get a picture when the app has few named controls. Describe what you see, or use a control the app listed. " +
+                "Only the person can tap a spot in a picture. You can \"wait 5 s\" while it loads."
     override val params = listOf(
         Param("app", ParamType.STRING, "The app.", required = false, ref = RefKind.APP),
         Param("steps", ParamType.STRINGS, "The whole way, in order. Without them you only look.", required = false),
@@ -199,6 +203,7 @@ class AppActionTool(
         val shows = title?.takeIf { it != app }?.let { " It shows \"$it\" now." }.orEmpty()
         return when (val end = fact("ended")) {
             null -> when {
+                steps.isEmpty() && fact("stopped") != null -> "I couldn't do that step in $app.$shows"
                 steps.isEmpty() -> ""
                 fact("done") == null || fact("done") != fact("of") || fact("then_holds") == "false" -> "I got partway in $app.$shows"
                 result.dataFacts["playing"] != null -> "Playing \"${(result.dataFacts["playing"] as? JsonPrimitive)?.contentOrNull}\" in $app."
@@ -214,6 +219,7 @@ class AppActionTool(
                 else -> "I used $app.$shows"
             }
             RunEnd.MANUAL_TAKEOVER.name.lowercase() -> "You touched $app, so I stopped."
+            RunEnd.NEEDS_TOUCH.name.lowercase() -> result.message
             RunEnd.ASKS_PERMISSION.name.lowercase() -> "Android asks for a permission in $app now. That one is yours to answer."
             else -> if (end in NO_FURTHER) "I didn't get any further in $app.$shows" else "I stopped in $app.$shows"
         }
@@ -238,9 +244,11 @@ class AppActionTool(
         /** A step of the present call was of a kind that can ask, or wrote something that isn't looked up. */
         var weighs = false
 
-        /** The picture the model was shown last, and whether something in it was pressed since. */
+        /** The previous picture, to tell when an app without named controls has changed. */
         var picture: Picture? = null
-        var touched = false
+
+        /** The request that last used this run, including a continuation from an earlier request. */
+        var request: Long? = null
 
         /** What this run typed last. Typing over it loses nothing of the person's. */
         var typed: String? = null
@@ -271,6 +279,7 @@ class AppActionTool(
                 if (field == null && value != null) {
                     // Keep the step counts for the report, not the inspected labels or previous typed text.
                     lastScreen = null
+                    picture = null
                     lastKey = null
                     typed = null
                     control.release(binding)
@@ -327,15 +336,21 @@ class AppActionTool(
 
     override fun availability(): Availability = control.off?.let { Availability.Unavailable(it, where = OwnPage.SETUP) } ?: Availability.Available
 
+    /** A model can ask again by name, which would normally start a new run. A handoff lasts for the whole request. */
+    override suspend fun prepare(args: ToolArgs, ctx: ToolContext): ToolResult? =
+        run?.takeIf { it.request != null && it.request == ctx.chosenIn && it.ended in HANDOVERS }?.let { ended(it, ctx) }
+
     override fun assess(args: ToolArgs, ctx: ToolContext): Assessment {
         val pkg = run?.takeIf { it.ended == null && args.string("op") in setOf("act", "finish") }?.binding?.packageName
             ?: args.app("app")?.packageName
             ?: args.pane("pane")?.let { (host.editor.live.layout.content(it) as? PaneContent.App)?.packageName }
             ?: run?.binding?.packageName
         // An app nothing here can operate is not worth a question: the call itself says why.
-        val operable = pkg != null && host.lock.away() == null && control.availability(pkg) is ControlAvailability.Available && !outOfReach(args, pkg)
+        val operable = pkg != null && windowOf(pkg) != null && host.lock.away() == null &&
+                control.availability(pkg) is ControlAvailability.Available && !outOfReach(args, pkg)
         return Assessment(
-            app = pkg, needsControlGrant = operable, readsScreen = true,
+            app = pkg, needsControlGrant = operable,
+            readsScreen = operable && args.string("op") != "finish",
         )
     }
 
@@ -447,7 +462,7 @@ class AppActionTool(
         judged(current, kind, node, text, screen, ctx)?.let { return it }
         current.repeats = repeats
         current.lastKey = key
-        val outcome = carriedOut(current, UiAction(kind, node?.id, text), looksUp, ctx)
+        val outcome = carriedOut(current, UiAction(kind, node?.id, text), looksUp, screen.title, ctx)
         if (!ctx.isCurrent()) return ctx.result(this, ResultStatus.CANCELLED, "Cancelled.", facts = report(current))
         when (outcome) {
             ActOutcome.Gone -> return end(current, ctx, RunEnd.PANE_REPLACED)
@@ -508,6 +523,10 @@ class AppActionTool(
 
     /** Asks what has to be asked before this step. Its end when it may not be taken, else null. */
     private suspend fun judged(r: Run, kind: UiActionKind, node: UiNode?, text: String?, screen: AppScreen, ctx: ToolContext): ToolResult? {
+        // A model can also refer to a blank area of a picture by the id of its unnamed button.
+        if (r.picture != null && node != null && node.label.isNullOrBlank() && node.name.isNullOrBlank() &&
+            kind in PRESSES && InAppActions.consequenceOf(node) == null
+        ) return end(r, ctx, RunEnd.NEEDS_TOUCH)
         val empty = control.emptyFields(r.binding)
         if ((kind == UiActionKind.SEARCH || kind == UiActionKind.TYPE && node?.role in InAppActions.LOOKS_UP) && !ctx.exchange.dictated(text) &&
             !asking(r, ctx) { ctx.mayCarry("Search ${appName(r)} for", text.orEmpty()) }
@@ -516,20 +535,23 @@ class AppActionTool(
         if (kind == UiActionKind.TYPE && node?.web == true && !ctx.exchange.dictated(text) &&
             !asking(r, ctx) { ctx.mayCarry("Type into a page in ${appName(r)}:", text.orEmpty()) }
         ) return declined(r, ctx)
-        val consequence = consequence(r, kind, node, text, screen, empty, ctx) ?: return null
+        val consequence = consequence(r, kind, node, text, screen, empty, ctx) ?: return precheck(r, ctx, bounds.actCost)
         r.weighs = true
         if (!asking(r, ctx) { ctx.confirm(consequence) }) return declined(r, ctx)
         precheck(r, ctx, bounds.actCost)?.let { return it }
         // The yes was for what stood there then. Meanwhile another chat or dialog can have come, with a button that looks the same.
         val now = control.inspect(r.binding) ?: return end(r, ctx, RunEnd.PANE_REPLACED)
-        // A place in a picture is none of the app's controls, and stays what the person said yes to.
-        val same = node?.let { n -> if (n.id == PLACE) n else now.nodes.firstOrNull { it.id == n.id && it.role == n.role && it.label == n.label } }
+        precheck(r, ctx, bounds.actCost)?.let { return it }
+        if (now.windowToken != r.binding.windowToken) return end(r, ctx, RunEnd.PANE_REPLACED)
+        handOverToDialog(r, now, ctx, known = now == screen)?.let { return it }
+        val same = node?.let { n -> now.nodes.firstOrNull { !it.behind && it == n } }
+        if (now.title != screen.title) return lookAgain(r, ctx)
         val again = if (node != null && same == null) null else consequence(r, kind, same, text, now, control.emptyFields(r.binding), ctx)
         if (again?.kind != consequence.kind || again.whatWillHappen != consequence.whatWillHappen) return lookAgain(r, ctx)
         return null
     }
 
-    private suspend fun carriedOut(r: Run, action: UiAction, looksUp: Boolean, ctx: ToolContext): ActOutcome {
+    private suspend fun carriedOut(r: Run, action: UiAction, looksUp: Boolean, title: String?, ctx: ToolContext): ActOutcome {
         r.cost += bounds.actCost
         r.stepCount++
         metrics?.count(Counter.APP_ACTION_STEPS)
@@ -539,7 +561,7 @@ class AppActionTool(
             r.typed = action.text
             r.waiting = !looksUp
             r.weighs = r.weighs || !looksUp
-            if (!looksUp && !ctx.exchange.dictated(action.text)) unsaid += r.binding.packageName
+            if (!looksUp && !ctx.dictatedInApp(action.text, title, appName(r))) unsaid += r.binding.packageName
         }
         return outcome
     }
@@ -569,13 +591,18 @@ class AppActionTool(
             "done" to JsonPrimitive(walked.done.size), "of" to JsonPrimitive(steps.size), "step_ms" to toJson(walked.done.map { it.ms }),
             "stopped" to toJson(walked.stop), "candidates" to toJson(walked.candidates.ifEmpty { null }), "then_holds" to toJson(walked.goal),
         ).filterValues { it != JsonNull }
-        val data = listOfNotNull(
+        val share = ctx.permissions.shareGranted(r.binding.packageName)
+        val data = if (!share) emptyMap() else listOfNotNull(
             walked.playing?.let { "playing" to JsonPrimitive(it) }, steps.getOrNull(walked.done.size)?.let { "not_done" to JsonPrimitive(it.said) },
             walked.picked?.let { "picked" to JsonPrimitive(it) }, walked.searched?.let { "searched" to JsonPrimitive(it) },
             trail.did.takeIf { it.size > walked.done.size }?.let { "so_far" to toJson(it.takeLast(MOST_SO_FAR)) },
         ).toMap()
         if (walked.ended != null && moved()) return steps(said, args, ctx, again = true)
         walked.ended?.let { e -> return e.copy(facts = e.facts + facts, dataFacts = e.dataFacts + data) }
+        if (walked.stop == Walked.Stop.NEEDS_TOUCH) {
+            val handoff = end(r, ctx, RunEnd.NEEDS_TOUCH)
+            return handoff.copy(facts = handoff.facts + facts)
+        }
         val screen = walked.screen ?: return end(r, ctx, RunEnd.PANE_REPLACED)
         r.lastScreen = screen
         val all = walked.done.size == steps.size
@@ -583,16 +610,18 @@ class AppActionTool(
             add(if (walked.unseen) "The last press changed nothing on the screen, so it may not have worked. Say so, or try another way." else if (all) (if (steps.size == 1) "The step was done." else "All ${steps.size} steps were done.") else "${walked.done.size} of ${steps.size} steps were done. The next one wasn't: ${walked.stop!!.words}.")
             if (!all) add("Give the rest of the way from this screen in one call, or tell the person how far it came.")
             when (walked.goal) {
-                true -> add(if (walked.playing != null) "It plays now, and \"playing\" says what. Tell the person." else "At the end it was as it should be. Tell the person.")
+                true -> add(if ("playing" in data) "It plays now, and \"playing\" says what. Tell the person." else "At the end it was as it should be. Tell the person.")
                 false -> add("But at the end it wasn't as it should be: this is what is there.")
                 null -> if (all && goal != null) add("Whether it is as it should be can't be checked by code: see on this screen.")
             }
-            if (walked.picked != null) add("Several had that name, and the first was taken: \"picked\". Say which one it is.")
+            if ("picked" in data) add("Several had that name, and the first was taken: \"picked\". Say which one it is.")
             if (grew) add("Its window was made bigger for this.")
         }
         val status = if (all && walked.goal != false && !walked.unseen) ResultStatus.OK else if (walked.done.isEmpty()) ResultStatus.REJECTED else ResultStatus.PARTIAL
         val way = WayTaken(r.binding.packageName, said, args.string("then")).takeIf { status == ResultStatus.OK && !r.weighs }
-        return observation(r, screen, ctx, words.joinToString(" "), status).let { it.copy(facts = it.facts + facts, dataFacts = it.dataFacts + data, way = way) }
+        val seen = observation(r, screen, ctx, words.joinToString(" "), status)
+        val disclosed = if (seen.facts["screen_shared"] == JsonPrimitive(true)) seen.dataFacts + data else emptyMap()
+        return seen.copy(facts = seen.facts + facts, dataFacts = disclosed, way = way)
     }
 
     /**
@@ -679,7 +708,7 @@ class AppActionTool(
             val asked = clock.nowMillis()
             judged(r, kind, node, text, screen, ctx)?.let { return over(it) }
             waitedMs += clock.nowMillis() - asked
-            val outcome = carriedOut(r, UiAction(kind, node?.id, text, anyway), node?.role in InAppActions.LOOKS_UP, ctx)
+            val outcome = carriedOut(r, UiAction(kind, node?.id, text, anyway), node?.role in InAppActions.LOOKS_UP, screen.title, ctx)
             when (outcome) {
                 ActOutcome.Gone -> return over(end(r, ctx, RunEnd.PANE_REPLACED))
                 ActOutcome.Stale -> return AppHands.Used.STALE
@@ -696,29 +725,6 @@ class AppActionTool(
             return AppHands.Used.DONE
         }
 
-        override suspend fun touch(place: AppStep.Place, screen: AppScreen): AppHands.Used? {
-            if (r.picture == null) return null
-            arrived(screen)
-            fun over(result: ToolResult) = AppHands.Used.OVER.also { end = result }
-            precheck(r, ctx, bounds.actCost)?.let { return over(it) }
-            val asked = clock.nowMillis()
-            judged(r, UiActionKind.CLICK, UiNode(PLACE, "button", place.name, setOf(UiActionKind.CLICK)), null, screen, ctx)?.let { return over(it) }
-            waitedMs += clock.nowMillis() - asked
-            r.cost += bounds.actCost
-            r.stepCount++
-            metrics?.count(Counter.APP_ACTION_STEPS)
-            when (control.touch(r.binding, place.x, place.y)) {
-                ActOutcome.Gone -> return over(end(r, ctx, RunEnd.PANE_REPLACED))
-                ActOutcome.Stale -> return AppHands.Used.STALE
-                is ActOutcome.Refused -> return AppHands.Used.REFUSED
-                ActOutcome.Done -> Unit
-            }
-            r.steps += Step(r.steps.size + 1, "touch", null, observed = false)
-            r.touched = true
-            trail.touched(place.name, clock.nowMillis())
-            return AppHands.Used.DONE
-        }
-
         private suspend fun seenToStand(text: String, before: Int): Boolean {
             val began = clock.nowMillis()
             while (clock.nowMillis() - began < SENT_MS) {
@@ -732,6 +738,8 @@ class AppActionTool(
     /** [go] sends off what was just typed: the second half of one step. */
     private suspend fun enter(r: Run, go: Pair<UiNode, UiActionKind>, screen: AppScreen, ctx: ToolContext): ToolResult {
         val (field, by) = go
+        precheck(r, ctx, bounds.actCost)?.let { return it }
+        judged(r, by, field, null, screen, ctx)?.let { return it }
         r.cost += bounds.actCost
         val outcome = control.act(r.binding, UiAction(by, field.id))
         if (!ctx.isCurrent()) return ctx.result(this, ResultStatus.CANCELLED, "Cancelled.", facts = report(r))
@@ -821,7 +829,8 @@ class AppActionTool(
         }
         val front = screen.nodes.filter { !it.behind }
         val scene = StepScene(
-            conversation = front.any { it.role == InAppActions.MESSAGE_FIELD },
+            conversation = front.any { it.role == InAppActions.MESSAGE_FIELD } ||
+                    front.any { UiActionKind.TYPE in it.actions && it.role !in InAppActions.LOOKS_UP } && front.any(InAppActions::sends),
             written = r.waiting || front.any { UiActionKind.TYPE in it.actions && it.role !in InAppActions.LOOKS_UP && it.id !in empty },
             understood = control.understood,
             risky = SensitiveApps.risky(r.binding.packageName, appName(r)),
@@ -829,20 +838,37 @@ class AppActionTool(
         )
         val onto = if (kind == UiActionKind.DRAG) screen.nodes.firstOrNull { it.id == text } ?: return null else null
         // A drag also by what is dragged: "Slide to pay" pays wherever it is let go.
-        val does = InAppActions.classify(kind, onto ?: node, ctx.exchange, scene) ?: onto?.let { node?.let(InAppActions::consequenceOf) } ?: return null
+        val does = InAppActions.classify(kind, onto ?: node, ctx.exchange, scene) ?: onto?.let { node?.let(InAppActions::consequenceOf) }
+        if (does == null) {
+            // The “Steps inside apps” choice also covers ordinary confirmations and typing words the person didn't say.
+            val words = when {
+                kind == UiActionKind.CLICK && InAppWords.isGeneric(node?.label) -> whatWillHappen(r, kind, node, text, onto)
+                kind == UiActionKind.TYPE && text != null && !ctx.exchange.dictated(text) -> "Type \"$text\" into ${called(node)} in ${appName(r)}."
+                else -> return null
+            }
+            return Consequence(ConsequenceKind.UNCLASSIFIED_APP_ACTION, words, app)
+        }
         val said = ctx.exchange.said.joinToString(" ")
         val unknown = does == ConsequenceKind.UNCLASSIFIED_APP_ACTION
+        val uncertain = unknown && (scene.written || scene.risky || InAppWords.carriesOut(node?.label))
         val maySend = unknown || does == ConsequenceKind.SEND_MESSAGE || does == ConsequenceKind.SUBMIT_IN_APP || does == ConsequenceKind.PLACE_CALL
         val going = if (maySend) Outgoing.of(screen, node, does, empty, r.typed) else null
         // A button without a name, and Enter in a form, may send. Only what says so does.
         val sure = does != ConsequenceKind.SEND_MESSAGE || kind == UiActionKind.SUBMIT || InAppActions.sends(node)
-        val step = whatWillHappen(r, kind, node, text, onto)
-        val wanted = ctx.exchange.wants(does) || ctx.exchange.names(node?.label) || maySend && r.waiting && ctx.exchange.dictated(r.typed)
+        val step = whatWillHappen(r, kind, node, text, onto) + when {
+            !sure && kind == UiActionKind.CLICK -> " This could send a reply immediately."
+            uncertain -> " I can't tell what that button does."
+            else -> ""
+        }
+        // A field can change after typing. Check the text visible now, against this request alone.
+        val dictated = maySend && ctx.dictatedInApp(going?.shown, screen.title, appName(r))
+        val wanted = ctx.exchange.wants(does) || ctx.exchange.names(node?.label) || r.waiting && dictated
+        val needsReview = maySend && (app in unsaid || (r.waiting || going?.shown != null) && !dictated)
         return Consequence(
             does, going?.words(if (sure) does else ConsequenceKind.SUBMIT_IN_APP, step, appName(r)) ?: step, app,
             also = when (does) {
                 // A step like any other for whoever isn't cautious: it asks those who want to be asked about steps in apps.
-                ConsequenceKind.UNCLASSIFIED_APP_ACTION -> if (!cautious) emptySet() else setOf(ConsequenceKind.SEND_MESSAGE, ConsequenceKind.DELETE_CONTENT, ConsequenceKind.CHANGE_ACCOUNT)
+                ConsequenceKind.UNCLASSIFIED_APP_ACTION -> if (!scene.cautious) emptySet() else setOf(ConsequenceKind.SEND_MESSAGE, ConsequenceKind.DELETE_CONTENT, ConsequenceKind.CHANGE_ACCOUNT)
                 ConsequenceKind.SUBMIT_IN_APP -> setOf(ConsequenceKind.SEND_MESSAGE)
                 else -> emptySet()
             },
@@ -851,7 +877,8 @@ class AppActionTool(
             askedFor = does == ConsequenceKind.START_NAVIGATION && ctx.exchange.asksToGo() ||
                     does == ConsequenceKind.START_PLAYBACK_UNASKED && !ctx.exchange.forbidsPlaying(),
             // Nobody is asked about a chat the person named. One that can't be seen, or is another, may be the wrong one.
-            always = maySend && app in unsaid || !unknown && going?.knownBy(said) == false || does in STEERABLE && ctx.read.isNotEmpty() && !wanted ||
+            always = !sure || uncertain ||
+                    needsReview || !unknown && going?.knownBy(said) == false || does in STEERABLE && ctx.read.isNotEmpty() && !wanted ||
                     does == ConsequenceKind.START_PLAYBACK_UNASKED && ctx.exchange.forbidsPlaying(),
             // "Confirm" does something for sure, and every one of them something else.
             unknown = does == ConsequenceKind.UNCLASSIFIED_APP_ACTION && !InAppWords.carriesOut(node?.label),
@@ -932,6 +959,7 @@ class AppActionTool(
     /** Everything re-checked before a step. Returns a result when the run must not continue. */
     private fun precheck(r: Run, ctx: ToolContext, cost: Int): ToolResult? {
         r.ended?.let { return ended(r, ctx) }
+        r.request = ctx.chosenIn
         r.goOn()
         if (!ctx.isCurrent()) return ctx.result(this, ResultStatus.CANCELLED, "Cancelled.", facts = report(r))
         if (!ctx.permissions.controlGranted(r.binding.packageName)) return end(r, ctx, RunEnd.PERMISSION_LOST)
@@ -976,16 +1004,10 @@ class AppActionTool(
         status: ResultStatus = ResultStatus.OK,
         pictured: suspend () -> Picture? = { picture(r, screen, ctx) },
     ): ToolResult {
-        val share = ctx.permissions.shareGranted(r.binding.packageName)
         r.title = screen.title
-        val picture = pictured()
-        // The app's controls don't change with what it draws, so whether a press did anything is seen in the pictures.
-        val still = r.touched && picture != null && r.picture?.let { it.differs(picture) < CHANGED } == true
-        if (r.touched && !still) {
-            r.steps.lastOrNull()?.observed = true
-            trail(r, ctx).drewAnew(clock.nowMillis())
-        }
-        r.touched = false
+        val captured = pictured()
+        val share = ctx.permissions.shareGranted(r.binding.packageName)
+        val picture = if (share) captured else null.also { captured?.drop() }
         r.picture = picture
         val tried = trail(r, ctx).tried(screen)
         val items = screen.nodes.map { n ->
@@ -1013,7 +1035,6 @@ class AppActionTool(
             if (screen.loading) add("It is still loading.")
             if (!share) add("I can't read the app's text because screen sharing is off for it.")
             if (picture != null) add("Hardly anything here has a name, so there is a picture of it.")
-            if (still) add("It looks as it did before the press, which may have done nothing.")
         }
         return ctx.result(
             this,
@@ -1038,7 +1059,7 @@ class AppActionTool(
     private fun end(r: Run, ctx: ToolContext, why: RunEnd): ToolResult {
         if (r.ended == null) r.ended = why
         if (why in USED_UP) trail(r, ctx).over = why
-        if (why == RunEnd.ASKS_PERMISSION) metrics?.count(Counter.APP_ACTION_HANDOVERS)
+        if (why == RunEnd.ASKS_PERMISSION || why == RunEnd.NEEDS_TOUCH) metrics?.count(Counter.APP_ACTION_HANDOVERS)
         return ended(r, ctx)
     }
 
@@ -1046,6 +1067,7 @@ class AppActionTool(
         val why = r.ended ?: RunEnd.FINISHED
         val observed = r.steps.count { it.observed }
         val status = when {
+            why == RunEnd.NEEDS_TOUCH -> ResultStatus.UNSUPPORTED
             why == RunEnd.FINISHED && r.steps.isNotEmpty() && observed == r.steps.size -> ResultStatus.OK
             why == RunEnd.FINISHED && r.steps.isEmpty() -> ResultStatus.EMPTY
             observed > 0 -> ResultStatus.PARTIAL
@@ -1056,6 +1078,7 @@ class AppActionTool(
             RunEnd.FINISHED -> "Finished."
             RunEnd.ASKS_PERMISSION -> "Stopped. Android asks for a permission in the app now. Only the person can answer that, on the screen."
             RunEnd.MANUAL_TAKEOVER -> "Stopped because you touched the app."
+            RunEnd.NEEDS_TOUCH -> "I can't tell what that button does from a picture. Please tap it yourself in the app."
             RunEnd.PERMISSION_LOST -> "Stopped. Permission to control the app was turned off."
             RunEnd.PANE_REPLACED -> "Stopped. The app's window changed."
             RunEnd.STEP_LIMIT -> "Stopped. That took too many steps."
@@ -1069,10 +1092,14 @@ class AppActionTool(
             RunEnd.DISCONNECTED -> "Stopped. The connection ended."
             RunEnd.STOPPED -> "Stopped."
         }
-        val done = if (why == RunEnd.FINISHED && r.steps.isEmpty()) "Nothing was done in the app this time." else "I saw $observed of ${r.steps.size} actions work."
+        val done = when {
+            why == RunEnd.NEEDS_TOUCH && r.steps.isEmpty() -> ""
+            why == RunEnd.FINISHED && r.steps.isEmpty() -> " Nothing was done in the app this time."
+            else -> " I saw $observed of ${r.steps.size} actions work."
+        }
         return ctx.result(
             this, status,
-            "$words $done" +
+            words + done +
                     if (r.steps.lastOrNull()?.action == UiActionKind.TYPE.name.lowercase()) " The last text was typed and not submitted." else "",
             facts = report(r) + ("ended" to JsonPrimitive(why.name.lowercase())),
             dataFacts = r.title?.takeIf { ctx.permissions.shareGranted(r.binding.packageName) }?.let { mapOf("title" to JsonPrimitive(it)) }.orEmpty(),
@@ -1099,6 +1126,9 @@ class AppActionTool(
     )
 
     private companion object {
+        val HANDOVERS = setOf(RunEnd.MANUAL_TAKEOVER, RunEnd.NEEDS_TOUCH)
+        val PRESSES = setOf(UiActionKind.CLICK, UiActionKind.HOLD, UiActionKind.DRAG)
+
         /** After these the same request may still look at the app, but do nothing more in it. */
         val USED_UP = setOf(
             RunEnd.STEP_LIMIT, RunEnd.TIME_LIMIT, RunEnd.COST_LIMIT, RunEnd.RETRY_LIMIT, RunEnd.REPEAT_LIMIT, RunEnd.CIRCLE, RunEnd.STUCK,
@@ -1110,9 +1140,6 @@ class AppActionTool(
             ConsequenceKind.SEND_MESSAGE, ConsequenceKind.PLACE_CALL, ConsequenceKind.DELETE_CONTENT, ConsequenceKind.CHANGE_ACCOUNT,
         )
         const val ABOUT_CHARS = 140
-
-        /** What a place in a picture has for an id. */
-        const val PLACE = "place"
 
         /** With so many named controls the names are enough. */
         const val ENOUGH_NAMED = 3

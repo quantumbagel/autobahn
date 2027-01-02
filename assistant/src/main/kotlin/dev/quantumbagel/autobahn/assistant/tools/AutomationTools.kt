@@ -44,6 +44,7 @@ import dev.quantumbagel.autobahn.vehicle.automation.RuleChange
 import dev.quantumbagel.autobahn.vehicle.automation.RuleDraft
 import dev.quantumbagel.autobahn.vehicle.automation.RuleEdit
 import dev.quantumbagel.autobahn.vehicle.automation.RulePreview
+import dev.quantumbagel.autobahn.vehicle.automation.RulePreviewer
 import dev.quantumbagel.autobahn.vehicle.automation.StoreFailure
 import dev.quantumbagel.autobahn.vehicle.automation.code
 import dev.quantumbagel.autobahn.vehicle.automation.decisionCode
@@ -59,6 +60,7 @@ import kotlinx.serialization.json.JsonPrimitive
 import java.time.DayOfWeek
 import java.time.LocalTime
 import java.util.Locale
+import java.util.UUID
 
 /** What the automation tools need from `:vehicle`: the live engine and the signal registry. */
 interface AutomationHost {
@@ -140,6 +142,8 @@ class AutomationProposeTool(
     override val sayings = Sayings(Topic.AUTOMATIONS, "Open Music whenever I park")
     override val plain = AUTOMATION_WORDS
     override val outsideText = OutsideText.NAMES
+    // Editing just a time can read back the saved destination, even if the person never named it in this conversation.
+    override val holds = setOf(PrivateData.PLACES_AND_ROUTE)
     override val description =
         "Set up an automation, for example to open an app whenever the person parks, or change one they have. Only when they ask for that. " +
                 "The only_ parameters say what must be so as well; all of them count. Then tell them what it does."
@@ -154,12 +158,14 @@ class AutomationProposeTool(
         ),
         Param("above", ParamType.STRING, "For signal_crossed upwards: $LEVEL", required = false),
         Param("below", ParamType.STRING, "For signal_crossed downwards: the level.", required = false),
-        Param("action", ParamType.STRING, "What it does. A new one needs it.", required = false, allowed = ACTIONS),
+        Param("action", ParamType.STRING, "A new rule needs it. On an edit, replace just the first action unless action_at says which.", required = false, allowed = ACTIONS),
+        Param("action_at", ParamType.INTEGER, "With action on an edit, which action to replace, counting from 1.", required = false),
+        Param("remove_action", ParamType.INTEGER, "Instead of action, remove this numbered action, counting from 1.", required = false),
         Param("app", ParamType.STRING, "For open_app.", required = false, ref = RefKind.APP),
         Param("place", ParamType.STRING, "For navigate: a place the person saved, as they call it.", required = false),
         Param(
             "then", ParamType.STRING,
-            "More actions after that one, up to four, in order: such as 'navigate: Work; open_app: Maps; pause_music'. To add to an automation, give rule and then without action.",
+            "Append actions at the end, up to five in all, in order: such as 'navigate: Work; open_app: Maps; pause_music'. To add to an automation, give rule and then without action.",
             required = false,
         ),
         Param("days", ParamType.STRING, "Only on these days: weekdays, weekends or days such as mon,wed. Default: every_day.", required = false),
@@ -177,7 +183,7 @@ class AutomationProposeTool(
     override val ownMessages = true
 
     /** [old]: the rule as it is, where this changes one. */
-    private class Draft(val rule: AutomationRule, val preview: RulePreview, val old: AutomationRule?) {
+    private class Draft(val rule: AutomationRule, val preview: RulePreview, val old: AutomationRule?, val removed: List<String>) {
         val onlyRenamed: Boolean get() = old != null && old.fingerprint == rule.fingerprint
         val same: Boolean get() = onlyRenamed && old!!.name == rule.name
     }
@@ -189,15 +195,19 @@ class AutomationProposeTool(
         val old = args.string("rule")?.let { (findRule(host, it, ctx) as? RuleRef.Found)?.rule ?: return@getOrPut null }
         val name = args.string("name")?.take(48) ?: old?.name ?: return@getOrPut null
         val trigger = trigger(args, old?.trigger) ?: return@getOrPut null
+        val prior = old?.let { RuleDraft.of(it).triggered(trigger) }
+        val keepDays = trigger is Trigger.TimeOfDay && "days" !in args.raw
+        val whenToRun = if (keepDays) prior?.trigger ?: trigger else trigger
         val rule = AutomationRule(
             id = old?.id ?: uniqueId(name),
             name = name,
-            trigger = trigger,
-            conditions = conditions(args, trigger, old?.conditions.orEmpty()) ?: return@getOrPut null,
+            trigger = whenToRun,
+            conditions = conditions(args, whenToRun, prior?.conditions.orEmpty()) ?: return@getOrPut null,
             actions = actions(args, old?.actions) ?: return@getOrPut null,
             once = args.bool("once") ?: old?.once ?: false,
         )
-        Draft(rule, host.units.say(host.engine.preview(rule)), old)
+        val removed = old?.let { host.units.say(host.engine.preview(it)).removedBy(it, rule) }.orEmpty()
+        Draft(rule, host.units.say(host.engine.preview(rule)), old, removed)
     }
 
     /** What isn't given is as it was in [old], as far as that is the same kind. Null where something is missing or can't be read. */
@@ -312,15 +322,20 @@ class AutomationProposeTool(
 
     private fun actions(args: ToolArgs, old: List<ActionSpec>?): List<ActionSpec>? {
         val command = args.string("action")
-        val first = if (command == null) old ?: return null else listOf(
-            action(
-                command, args.app("app"),
-                when (command) {
-                    "navigate" -> args.string("place")
-                    else -> null
-                },
-            ) ?: return null,
-        )
+        val first = old.orEmpty().toMutableList()
+        val remove = args.long("remove_action")
+        val at = args.long("action_at")
+        if (remove != null && (at != null || command != null) || at != null && command == null) return null
+        if (old == null && (remove != null || at != null || command == null)) return null
+        val index = (remove ?: at ?: 1L).takeIf { it in 1L..maxOf(1, first.size).toLong() }?.toInt()?.minus(1) ?: return null
+        if (remove != null) {
+            if (index !in first.indices) return null
+            first.removeAt(index)
+        }
+        if (command != null) {
+            val chosen = action(command, args.app("app"), args.string("place")) ?: return null
+            if (first.isEmpty()) first += chosen else first[index] = chosen
+        }
         val more = args.string("then")?.split(';', '\n')?.map { it.trim() }?.filter { it.isNotEmpty() }.orEmpty().map { step ->
             val what = step.substringBefore(':').trim().lowercase().replace(' ', '_')
             val value = step.substringAfter(':', "").trim().ifEmpty { null }
@@ -333,7 +348,7 @@ class AutomationProposeTool(
     /** [app] or [value] is what [command] needs. Null without it. */
     private fun action(command: String, app: Resolved.App?, value: String?): ActionSpec? = when (command) {
         ScreenEditorActionExecutor.OPEN_APP -> app?.let { ActionSpec(command, mapOf("package" to app.packageName, "label" to app.label)) }
-        "navigate" -> value?.let { ActionSpec(command, mapOf("place" to it)) }
+        "navigate" -> value?.let { host.engine.bind(ActionSpec(command, mapOf("place" to it))) }
         else -> ActionSpec(command)
     }
 
@@ -365,8 +380,16 @@ class AutomationProposeTool(
             consequence = d?.takeIf { it.preview.problems.isEmpty() && !it.onlyRenamed }?.let {
                 Consequence(
                     ConsequenceKind.APPROVE_AUTOMATION,
-                    (if (it.old == null) "Approve this automation:\n" else "Change this automation. From then on:\n") + it.preview.text(),
+                    buildString {
+                        if (it.removed.isNotEmpty()) {
+                            appendLine("These parts will change or go away.")
+                            it.removed.forEach { part -> appendLine(part) }
+                        }
+                        appendLine(if (it.old == null) "Approve this automation:" else "Change this automation. From then on:")
+                        append(it.preview.text())
+                    },
                     askedFor = theirs(it, ctx),
+                    always = it.removed.isNotEmpty(),
                 )
             },
             noConsequenceBecause = when {
@@ -393,8 +416,10 @@ class AutomationProposeTool(
     /** What it does, for whoever wasn't asked: "When you park: Open Tunes. Only if the fuel level is below 20 %." */
     private fun Draft.says(): String = preview.says()
 
-    private fun RulePreview.says(): String =
-        (listOf("$trigger: ${actions.joinToString(", ")}") + conditions + listOfNotNull(RulePreview.ONCE.takeIf { once })).joinToString(" ") { sentenceOf(it) }
+    private fun RulePreview.says(): String {
+        val notesToRead = listOfNotNull(RulePreviewer.AWAY.takeIf { it in notes }, RulePreview.ONCE.takeIf { once })
+        return (listOf("$trigger: ${actions.joinToString(", ")}") + conditions + notesToRead).joinToString(" ") { sentenceOf(it) }
+    }
 
     override suspend fun execute(args: ToolArgs, ctx: ToolContext): ToolResult {
         if (args.string("rule") != null) ruleOrAsk(host, args, ctx).second?.let { return it }
@@ -420,7 +445,8 @@ class AutomationProposeTool(
             is RuleChange.Invalid -> return cantBeSaved(ctx, c.problems.map { it.message })
             else -> return ctx.result(this, ResultStatus.REJECTED, "That automation couldn't be saved.")
         }
-        if (engine.approve(d.rule.id, d.preview.fingerprint, "user") is RuleChange.Changed) return on(d, ctx, "The automation is on. ${d.says()}", undo = "${d.rule.fingerprint} ${d.rule.id}")
+        val approved = engine.approve(d.rule.id, d.preview.fingerprint, "user")
+        if (approved is RuleChange.Changed) return on(d, ctx, "The automation is on. ${d.says()}", remember(null, approved.rule))
         engine.delete(d.rule.id)
         return ctx.result(this, ResultStatus.REJECTED, "It wasn't approved, so I removed the draft.")
     }
@@ -428,7 +454,7 @@ class AutomationProposeTool(
     private fun change(d: Draft, old: AutomationRule, ctx: ToolContext): ToolResult {
         val engine = host.engine
         val now = engine.rule(old.id)
-        if (now == null || now.fingerprint != old.fingerprint || now.name != old.name) {
+        if (now !== old) {
             return ctx.result(this, ResultStatus.REJECTED, "That automation has changed in the meantime, so I left it alone. Ask again to change it.")
         }
         when (val c = edit(d.rule)) {
@@ -448,8 +474,7 @@ class AutomationProposeTool(
             if (restore(old)) "The change wasn't approved, so the automation is as it was."
             else "The change wasn't approved, and the automation is off now. Look at it on the Automations page.",
         )
-        val token = "$CHANGE${++changes}"
-        replaced[token] = old to d.rule
+        val token = remember(old, checkNotNull(engine.rule(old.id)))
         return on(d, ctx, if (d.onlyRenamed) "The automation has its new name.$paused" else "The automation is changed. ${d.says()}$paused", token)
     }
 
@@ -478,30 +503,36 @@ class AutomationProposeTool(
 
     private fun edit(to: AutomationRule) = host.engine.edit(to.id, RuleEdit(to.name, to.trigger, to.conditions, to.actions, to.once))
 
-    /** By the change that ended it: each rule as it was, and what it became. Changing one is as good as deleting it otherwise. */
-    private val replaced = object : LinkedHashMap<String, Pair<AutomationRule, AutomationRule>>() {
-        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, Pair<AutomationRule, AutomationRule>>?) = size > 20
-    }
-    private var changes = 0
+    /** Undo belongs to exactly one saved version. The question and these cards live only in this process. */
+    private class SavedChange(val before: AutomationRule?, var after: AutomationRule)
 
-    /** [old] again, with the approval it had. */
+    private val replaced = object : LinkedHashMap<String, SavedChange>() {
+        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, SavedChange>?) = size > 20
+    }
+
+    private fun remember(before: AutomationRule?, after: AutomationRule): String =
+        UUID.randomUUID().toString().also { replaced[it] = SavedChange(before, after) }
+
+    /** [old] again, with the approval it had. Only an actual Undo can re-enable the preceding Undo card. */
     private fun restore(old: AutomationRule): Boolean {
         if (edit(old) !is RuleChange.Changed) return false
-        return !old.isApproved || host.engine.rule(old.id)?.isApproved == true || host.engine.approve(old.id, old.fingerprint, "user") is RuleChange.Changed
+        val engine = host.engine
+        if (old.isApproved && engine.rule(old.id)?.isApproved != true && engine.approve(old.id, old.fingerprint, "user") !is RuleChange.Changed) return false
+        val restored = engine.rule(old.id) ?: return false
+        replaced.values.filter { it.after === old }.forEach { it.after = restored }
+        return true
     }
 
     override suspend fun takeBack(token: String): TakenBack {
         val since = TakenBack(false, "The automation was changed or deleted since then.")
-        if (token.startsWith(CHANGE)) {
-            val (old, new) = replaced.remove(token) ?: return since
-            val now = host.engine.rule(old.id)
-            if (now == null || now.fingerprint != new.fingerprint || now.name != new.name) return since
+        val saved = replaced.remove(token) ?: return since
+        if (host.engine.rule(saved.after.id) !== saved.after) return since
+        val old = saved.before
+        if (old != null) {
             return if (restore(old)) TakenBack(true, "The automation is as it was before.")
             else TakenBack(false, "The automation couldn't be put back. Look at it on the Automations page.")
         }
-        val (fingerprint, id) = token.split(' ', limit = 2)
-        val rule = host.engine.rules().firstOrNull { it.id == id && it.fingerprint == fingerprint } ?: return since
-        val change = host.engine.delete(rule.id)
+        val change = host.engine.delete(saved.after.id)
         return when {
             change is RuleChange.Changed -> TakenBack(true, "The automation is deleted again.")
             change is RuleChange.NotSaved && change.inEffect ->
@@ -512,7 +543,6 @@ class AutomationProposeTool(
     }
 
     private companion object {
-        const val CHANGE = "change "
         const val NONE = "none"
         const val LEVEL = "the level as they said it, with its unit if they named one, such as '15 %' or '50 mph'."
         val LEVEL_SAID = Regex("""([-\u2212]?\d+(?:[.,]\d+)?)\s*(\D*)""")
@@ -617,9 +647,11 @@ class AutomationListTool(private val host: AutomationHost) : Tool {
     }
 }
 
-/** Pauses, resumes or deletes an automation. Only deleting asks: the other two take each other back. */
+/** Pausing can always stop it. Resuming and deleting follow the person's confirmation settings. */
 class AutomationChangeTool(private val host: AutomationHost) : Tool {
     override val name = "automation_change"
+    // Even after a deletion the saved rule's name or ID can include its destination.
+    override val holds = setOf(PrivateData.PLACES_AND_ROUTE)
     override val group = ToolGroup.AUTOMATIONS
     override val sayings = Sayings(Topic.AUTOMATIONS, "Pause that automation")
     override val plain = AUTOMATION_WORDS
@@ -635,24 +667,25 @@ class AutomationChangeTool(private val host: AutomationHost) : Tool {
     override val ownFields = setOf("rule_id", "paused", "saved", "failure")
     override val ownMessages = true
 
-    /** The rule each question about deleting named. Only that one is deleted, whichever one the same words mean by then. */
+    /** The version the question named, whichever one the same words mean by the time the answer arrives. */
     private val confirmed = Assessed<AutomationRule>()
 
     override fun assess(args: ToolArgs, ctx: ToolContext): Assessment {
-        if (args.string("change") != DELETE) {
-            return Assessment(noConsequenceBecause = "It can be paused and resumed again.")
-        }
+        val change = args.string("change")
+        if (change == PAUSE) return Assessment(noConsequenceBecause = "Pausing stops it.")
         val rule = (findRule(host, args.string("rule"), ctx) as? RuleRef.Found)?.rule
+            ?: return Assessment(noConsequenceBecause = "It isn't clear which one yet.")
         confirmed.put(ctx, rule)
-        return Assessment(
-            consequence = rule?.let {
-                Consequence(
-                    ConsequenceKind.DELETE_AUTOMATION,
-                    "Delete the automation \"${it.name}\"."
-                )
-            },
-            noConsequenceBecause = if (rule == null) "It isn't clear which one yet, so nothing is deleted." else null,
-        )
+        return if (change == DELETE) {
+            Assessment(consequence = Consequence(ConsequenceKind.DELETE_AUTOMATION, "Delete the automation \"${rule.name}\"."))
+        } else if (!rule.isApproved) {
+            Assessment(noConsequenceBecause = "It needs approval first.")
+        } else {
+            Assessment(consequence = Consequence(
+                ConsequenceKind.APPROVE_AUTOMATION, "Resume the automation \"${rule.name}\".",
+                askedFor = RuleIntent.asked(ctx.userText) || ctx.said(rule.name),
+            ))
+        }
     }
 
     override suspend fun execute(args: ToolArgs, ctx: ToolContext): ToolResult =
@@ -661,9 +694,11 @@ class AutomationChangeTool(private val host: AutomationHost) : Tool {
     private fun pause(args: ToolArgs, ctx: ToolContext, pause: Boolean): ToolResult {
         val (rule, ask) = ruleOrAsk(host, args, ctx)
         if (rule == null) return ask!!
+        if (!pause && confirmed.take(ctx) !== rule) return ctx.result(this, ResultStatus.REJECTED, "That automation changed. Ask again to resume it.")
         val change = if (pause) host.engine.pause(rule.id) else host.engine.resume(rule.id)
         if (change is RuleChange.NotSaved) return notSaved(this, ctx, change)
-        return if (change is RuleChange.Changed) {
+        if (change is RuleChange.Invalid) return ctx.result(this, ResultStatus.REJECTED, change.problems.joinToString(" ") { it.message }, outsideWords = true)
+        return if (change is RuleChange.Changed && (pause || host.engine.rule(rule.id)?.isActive == true)) {
             ctx.result(
                 this,
                 ResultStatus.OK,
@@ -684,7 +719,7 @@ class AutomationChangeTool(private val host: AutomationHost) : Tool {
             found ?: return ask!!
         }
         // Another rule can have been saved under the same id meanwhile, or this one changed.
-        if (asked == null || asked.name != rule.name || asked.fingerprint != rule.fingerprint) {
+        if (asked !== rule) {
             return ctx.result(
                 this, ResultStatus.REJECTED,
                 "Nothing was deleted. The automation \"${rule.name}\" isn't the one you confirmed. Ask again to delete it.",

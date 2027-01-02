@@ -102,17 +102,28 @@ private fun said(c: WaitingConversation, most: Int): Pair<String, Boolean> {
     return all.take(end).trimEnd { it == ' ' || it.isHighSurrogate() } + "…" to false
 }
 
+/** The generic list resolver accepts fragments such as "Ann" for "Anna". A name must go
+ * through the people matcher. Keep an actual choice by ID, position or the selected item. */
+private fun ToolArgs.messageItem(phone: Boolean = false): ResultItem? {
+    val item = item("to")?.item ?: return null
+    val raw = string("to") ?: return null
+    val query = ReferenceResolver.normalize(raw)
+    if (raw == item.id || query in PeopleWords.PRONOUNS || ReferenceResolver.ordinal(query) != null) return item
+    val label = ReferenceResolver.normalize(ReferenceResolver.label(item))
+    return item.takeUnless { query in label && (query != label || phone && item.kind == CONVERSATION) }
+}
+
 /** The conversation a call is about, found out before anything is asked. */
 private suspend fun MessagesPort.find(desk: PeopleDesk, args: ToolArgs): Found {
     val all = waiting()
-    val item = args.item("to")?.item
     val to = args.string("to")
-    if (item?.kind == CONVERSATION) {
-        val one = all.firstOrNull { it.id == item.id } ?: return Found.None("That conversation isn't in your notifications any more.")
+    val chosen = args.messageItem()?.takeIf { it.kind == CONVERSATION }?.id ?: desk.reading?.takeIf { to == null }
+    if (chosen != null) {
+        val one = all.firstOrNull { it.id == chosen } ?: return Found.None("That conversation isn't in your notifications any more.")
         return Found.One(one, sure = true)
     }
     if (to == null) {
-        val one = all.firstOrNull { it.id == desk.reading } ?: all.singleOrNull()
+        val one = all.singleOrNull()
         return when {
             one != null -> Found.One(one, sure = true)
             all.isEmpty() -> Found.None("There's no new message in your notifications to answer.")
@@ -154,6 +165,39 @@ private fun WaitingConversation.item(nowMs: Long, text: String?) = ResultItem(
 private fun ToolContext.chose(desk: PeopleDesk, args: ToolArgs, c: WaitingConversation): Boolean {
     val to = args.string("to")
     return if (to == null || args.item("to") != null && !said(to)) c.id == desk.reading && !PeopleWords.namesAnother(userText, c.who) else said(to)
+}
+
+// A phrase inside a longer message can mean the opposite. Only a complete instruction and
+// the whole dictated body qualify for a countdown. Other wording still gets a question.
+private val ADDRESS = Regex("^(?:please )?(?:text|message|tell|write(?: to)?|send (?:an? )?(?:text message|text|message|sms) to|(?:reply|respond|answer) to) ")
+private val REPLY_TO_LAST = Regex("(?:please )?(?:reply|answer|respond|tell (?:him|her|them)|say|write back)")
+private val SPACES = Regex("\\s+")
+
+private fun plainMessage(s: String) = s.trim().removeSuffix(".").replace('’', '\'').lowercase().replace(SPACES, " ")
+
+private fun ToolContext.messageLead(text: String): String? {
+    val request = plainMessage(userText)
+    val body = plainMessage(text)
+    if (body.isBlank() || !request.endsWith(" $body")) return null
+    val lead = request.dropLast(body.length + 1).trimEnd(',', ':')
+    return lead.removeSuffix(" that").removeSuffix(" saying").removeSuffix(" to say")
+}
+
+private fun ToolContext.dictatedMessage(args: ToolArgs, text: String): Boolean {
+    val command = messageLead(text) ?: return false
+    val to = args.string("to")?.let(::plainMessage) ?: return REPLY_TO_LAST.matches(command)
+    val address = ADDRESS.find(command) ?: return false
+    return command.removePrefix(address.value) == to
+}
+
+/** An app can show a longer contact name than the one spoken. Match it only in the address,
+ * so words dropped from either end of the message can't be mistaken for instructions. */
+internal fun ToolContext.dictatedInApp(text: String?, title: String?, app: String): Boolean {
+    if (text == null || title == null) return false
+    val command = messageLead(text) ?: return false
+    val address = ADDRESS.find(command) ?: return false
+    val to = command.removePrefix(address.value).removeSuffix(" in ${plainMessage(app)}")
+    return Names.fit(to, title)?.sure == true
 }
 
 /** Reads what waits in the phone's notifications, one conversation at a time. */
@@ -334,7 +378,7 @@ class MessageReplyTool internal constructor(private val port: MessagesPort, priv
         return Assessment(
             consequence = Consequence(
                 ConsequenceKind.SEND_MESSAGE, "Send this reply?", draft = Draft(one.it.who, one.it.app, text),
-                always = !one.sure || !ctx.chose(desk, args, one.it) || !ctx.said(text),
+                always = !one.sure || !ctx.chose(desk, args, one.it) || !ctx.dictatedMessage(args, text),
             ),
         )
     }
@@ -352,7 +396,8 @@ class MessageReplyTool internal constructor(private val port: MessagesPort, priv
 /** Hands [text] over as the answer to [c]. "Sent" would claim more than Android tells. */
 private suspend fun ToolContext.answered(tool: Tool, port: MessagesPort, c: WaitingConversation, text: String): ToolResult = when (port.reply(c.id, text)) {
     Handed.DONE -> result(
-        tool, ResultStatus.OK, "${c.app} has your reply to ${c.who} and sends it.",
+        tool, ResultStatus.OK, "${c.app} accepted your reply to ${c.who}.",
+        verified = false, unverifiedReason = "I can't check whether the app delivered it.",
         facts = obj("name" to c.who, "app" to c.app, "text" to text),
     )
 
@@ -397,7 +442,11 @@ class MessageSendTool internal constructor(
 
     override fun spoken(words: String, reachable: Boolean, after: Tool?): JsonObject? {
         if (reachable) return null
-        return TEXT.matchEntire(words.trim())?.destructured?.let { (to, text) -> obj("to" to to, "text" to text.replaceFirstChar(Char::uppercase)) }
+        return TEXT.matchEntire(words.trim())?.destructured?.let { (channel, to, text) ->
+            val body = text.replaceFirstChar(Char::uppercase)
+            if (channel.isNotEmpty()) obj("app" to "sms", "to" to to, "text" to body)
+            else obj("to" to to, "text" to body)
+        }
     }
 
     override suspend fun prepare(args: ToolArgs, ctx: ToolContext): ToolResult? = when (val meant = meant(args)) {
@@ -412,26 +461,36 @@ class MessageSendTool internal constructor(
         val to = args.string("to")!!
         val app = args.string("app")
         val sms = app != null && SMS.matches(app.trim())
-        val item = args.item("to")?.item
         val kind = kind(args)
+        val item = args.messageItem(phone = sms || kind != null)
         val offered = item?.let { desk.offered(it.id) }
-        if (offered != null && (offered.number != null || offered.conversation != null) && (kind == null || kind == offered.kind)) return Meant.One(offered)
-        // Somebody who was found another way, such as in the messages, is meant by their name.
-        val who = offered?.name ?: item?.takeIf { it.kind == CONVERSATION }?.let(ReferenceResolver::label) ?: to
+        if (offered?.number != null && (kind == null || kind == offered.kind)) {
+            if (app != null && !sms) return Meant.Nobody("That choice is a phone number. Choose a chat in $app.")
+            return Meant.One(offered)
+        }
+        val who = offered?.name ?: to
         val waiting = if (sms || kind != null || messages == null || messages.off != null) emptyList() else messages.waiting()
-        val there = waiting.filter { it.canReply && !it.group && (app == null || ReferenceResolver.normalize(it.app).contains(ReferenceResolver.normalize(app))) }
-        val chats = item?.let { i -> there.firstOrNull { it.id == i.id }?.let { null to listOf(it) } } ?: desk.among(there, who)
+        val there = waiting.filter { it.canReply && !it.group && (app == null || ReferenceResolver.normalize(it.app) == ReferenceResolver.normalize(app)) }
+        val chosen = offered?.conversation?.id ?: item?.takeIf { it.kind == CONVERSATION }?.id
+        if (chosen != null) {
+            // An explicit choice names one chat. Never substitute another chat or a phone number.
+            val selected = there.firstOrNull { it.id == chosen } ?: return Meant.Nobody("That conversation isn't available for this message.")
+            return Meant.One(Reach(selected.who, sure = offered?.sure != false, conversation = selected))
+        }
+        val chats = desk.among(there, who)
         val contacts = if (desk.number(who) != null) null else desk.contacts(who)
-        if (chats != null && (contacts == null || chats.first == null || chats.first!! <= contacts.first)) {
-            val sure = chats.first?.sure != false
+        if (chats != null && (app != null || contacts == null || chats.first <= contacts.first)) {
+            val sure = chats.first.sure
             val last = chats.second.first()
-            val writers = chats.second.distinctBy { it.who }
-            // Contacts can have more people of that name than the one who wrote.
-            val others = contacts?.takeIf { it.first == chats.first }?.second.orEmpty().filterNot { c -> writers.any { same(it.who, c.name) } }
-            if (writers.size == 1 && others.isEmpty()) {
-                return Meant.One(Reach(last.who, key = contacts?.second?.singleOrNull()?.key, sure = sure, conversation = last))
+            // Two chats can show the same name even in the same app. Only the conversation ID identifies a destination.
+            val writers = chats.second.distinctBy { it.id }
+            // A reply can stand in for a phone number only if the name identifies a single contact.
+            val tied = contacts?.takeIf { it.first == chats.first }?.second.orEmpty()
+            val matched = writers.mapNotNull { writer -> tied.singleOrNull { same(writer.who, it.name) }?.key }.toSet()
+            val phones = if (app != null) emptyList() else tied.filterNot { it.key in matched }.mapNotNull { desk.reach(it, kind, text = true, sure) }
+            if (writers.size == 1 && phones.isEmpty()) {
+                return Meant.One(Reach(last.who, key = matched.singleOrNull(), sure = sure, conversation = last))
             }
-            val phones = if (app == null) others.mapNotNull { desk.reach(it, kind, text = true, sure) } else emptyList()
             return Meant.Which("Which one?", (writers.map { Reach(it.who, sure = sure, conversation = it) } + phones).take(PeopleDesk.MOST))
         }
         if (app != null && !sms) return null
@@ -459,7 +518,7 @@ class MessageSendTool internal constructor(
         return Assessment(
             consequence = Consequence(
                 ConsequenceKind.SEND_MESSAGE, "Send this message?", draft = Draft(who.name, how, text),
-                always = !who.sure || !ctx.named(args.string("to")) || !ctx.said(text),
+                always = !who.sure || !ctx.named(args.string("to")) || !ctx.dictatedMessage(args, text),
             ),
         )
     }
@@ -489,7 +548,7 @@ class MessageSendTool internal constructor(
     private companion object {
         val SMS = Regex("(?:plain )?(?:sms|text|text message|texts?|imessage|messages?)", RegexOption.IGNORE_CASE)
         val TEXT = Regex(
-            "(?:please )?(?:text|message|write to|send (?:a |an )?(?:text|message|sms) to|tell) (.{2,40}?)(?: that|: ?| saying| to say) (.{2,})", RegexOption.IGNORE_CASE,
+            "(?:please )?(?:text|message|write to|send (?:a |an )?(?:(sms|text message)|text|message) to|tell) (.{2,40}?)(?: that|: ?| saying| to say) (.{2,})", RegexOption.IGNORE_CASE,
         )
     }
 }
@@ -538,10 +597,12 @@ class MessageHandleTool internal constructor(private val port: MessagesPort, pri
     }
 
     override fun assess(args: ToolArgs, ctx: ToolContext): Assessment {
-        val c = found.take(ctx)?.also { found.put(ctx, it) }?.it
+        val one = found.take(ctx)?.also { found.put(ctx, it) }
+            ?: return Assessment(noConsequenceBecause = "There is no conversation to change.")
+        val c = one.it
         val action = args.string("action")
-        // Harmless either way. Only where somebody else may be behind it the person is asked.
-        if (c == null || ctx.read.isEmpty() || PeopleWords.handles(action, ctx.userText)) {
+        // A partial match may be a different person even if the action was clear.
+        if (one.sure && (ctx.read.isEmpty() || PeopleWords.handles(action, ctx.userText))) {
             return Assessment(noConsequenceBecause = "It sends nothing, and nobody but the person can have wanted it.")
         }
         val words = if (action == "mute") "Mute ${c.who} in ${c.app} for this drive." else "Mark what ${c.who} wrote in ${c.app} as read."
