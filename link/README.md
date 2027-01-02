@@ -17,7 +17,8 @@ In [the main package](src/main/kotlin/dev/quantumbagel/autobahn/link/):
 - `state/LinkController.kt` sits above it: plug in, detach, stop, reconnect. `LinkMachine.kt` has its rules as a pure
   function.
 - `message/` has every message, `wire/` the frames and a small protobuf reader.
-- `secure/` checks the user's certificate and does the TLS.
+- `secure/` checks the user's certificate and handles TLS. Pass an empty character array to
+  `IdentityImporter.fromPkcs12` for a file without a password.
 - `wireless/WirelessSetup.kt` is the talk over Bluetooth before a wireless session.
 
 `CarProjectionHost` in `:car` uses all of it.

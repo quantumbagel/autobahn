@@ -6,6 +6,7 @@ import dev.quantumbagel.autobahn.link.secure.IdentityImporter
 import dev.quantumbagel.autobahn.link.secure.IdentityProblem
 import dev.quantumbagel.autobahn.link.testing.TestingOnly
 import dev.quantumbagel.autobahn.link.testing.ThrowawayIdentity
+import org.bouncycastle.jce.provider.BouncyCastleProvider
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -16,6 +17,7 @@ import org.junit.Test
 import java.io.ByteArrayInputStream
 import java.io.IOException
 import java.security.SecureRandom
+import java.security.Security
 import java.time.Duration
 import java.time.Instant
 import java.time.temporal.ChronoUnit
@@ -180,6 +182,26 @@ class IdentityVaultTest {
         assertTrue(good is ImportOutcome.Stored)
         assertEquals("PKCS#12", (v.status.value as IdentityStatus.Ready).metadata.format)
         assertEquals(fingerprint(g), okFingerprint(v))
+    }
+
+    /** Android reads these files with Bouncy Castle, which refuses an empty password for AES. Java's own reader doesn't. */
+    @Test
+    fun aPkcs12FileWithoutAPasswordOpensWithAndroidsReader() {
+        val g = generate()
+        val blank = g.pkcs12(CharArray(0))
+        val locked = g.pkcs12("right".toCharArray())
+        val bouncyCastle = BouncyCastleProvider()
+        Security.insertProviderAt(bouncyCastle, 1)
+        try {
+            val v = vault()
+            val refused = v.import(IdentityMaterial.Pkcs12(locked, CharArray(0)))
+            assertEquals(IdentityProblem.WrongPassphrase, (refused as ImportOutcome.Rejected).problem)
+            val stored = v.import(IdentityMaterial.Pkcs12(blank, CharArray(0)))
+            assertTrue("expected Stored, got $stored", stored is ImportOutcome.Stored)
+            assertEquals(fingerprint(g), okFingerprint(v))
+        } finally {
+            Security.removeProvider(bouncyCastle.name)
+        }
     }
 
     @Test

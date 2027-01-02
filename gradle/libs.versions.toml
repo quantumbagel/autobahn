@@ -12,6 +12,8 @@ coreKtx = "1.19.1"
 coroutines = "1.11.0"
 serialization = "1.13.0"
 junit = "4.13.2"
+# What Android reads PKCS#12 files with. Only tests use it.
+bouncycastle = "1.77"
 # AndroidX test versions as in the sibling project's catalog (checked to be in the Gradle cache).
 androidxTestExtJunit = "1.3.0"
 androidxTestRunner = "1.7.0"
@@ -45,6 +47,7 @@ kotlinx-coroutines-test = { group = "org.jetbrains.kotlinx", name = "kotlinx-cor
 kotlinx-serialization-json = { group = "org.jetbrains.kotlinx", name = "kotlinx-serialization-json", version.ref = "serialization" }
 
 junit = { group = "junit", name = "junit", version.ref = "junit" }
+bouncycastle-provider = { module = "org.bouncycastle:bcprov-jdk18on", version.ref = "bouncycastle" }
 androidx-test-ext-junit = { group = "androidx.test.ext", name = "junit", version.ref = "androidxTestExtJunit" }
 androidx-test-runner = { group = "androidx.test", name = "runner", version.ref = "androidxTestRunner" }
 androidx-media = { group = "androidx.media", name = "media", version.ref = "androidxMedia" }

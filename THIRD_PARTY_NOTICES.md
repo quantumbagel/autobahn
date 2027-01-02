@@ -63,6 +63,7 @@ Shizuku asks for `androidx.annotation` 1.3.0; the build resolves and pins 1.10.0
 | JUnit 4                                                               | 4.13.2       | Eclipse Public License 1.0 | every module with tests                                                         |
 | Hamcrest Core (a dependency of JUnit 4)                               | 1.3          | BSD 3-Clause               | every module with tests                                                         |
 | kotlinx.coroutines test                                               | 1.11.0       | Apache-2.0                 | JVM and Android unit tests                                                      |
+| Bouncy Castle provider (bcprov-jdk18on)                               | 1.77         | MIT                        | `:car` unit tests                                                               |
 | AndroidX Test: runner, ext-junit and their AndroidX Test dependencies | 1.7.0, 1.3.0 | Apache-2.0                 | `:app`, `:car`, `:assistant-android` and `:windows` instrumented tests          |
 
 ## Build tools (used to build, not shipped)
