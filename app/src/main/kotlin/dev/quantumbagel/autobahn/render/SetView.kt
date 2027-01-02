@@ -56,7 +56,9 @@ import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.layoutId
+import androidx.compose.ui.layout.onPlaced
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
@@ -105,7 +107,7 @@ internal class SetActions(
     val closeWindow: (PaneId) -> Unit,
     val takeOut: (Int, PaneId) -> Unit,
     val options: (Int, PaneId) -> Unit,
-    val app: (DeskApp) -> Unit,
+    val app: (DeskApp, RectDp?) -> Unit,
     val closeApp: (DeskApp) -> Unit,
     val newSet: () -> Unit,
     val insert: (before: Int) -> Unit,
@@ -123,7 +125,7 @@ internal class SetActions(
             visit = { latest().visit(it) }, closeSet = { latest().closeSet(it) }, takeOut = { set, id -> latest().takeOut(set, id) },
             closeWindow = { latest().closeWindow(it) },
             options = { set, id -> latest().options(set, id) },
-            app = { latest().app(it) }, closeApp = { latest().closeApp(it) },
+            app = { app, origin -> latest().app(app, origin) }, closeApp = { latest().closeApp(it) },
             newSet = { latest().newSet() }, insert = { latest().insert(it) }, list = { latest().list(it) }, sets = { latest().sets() }, holdApp = { latest().holdApp(it) },
             holdSet = { latest().holdSet(it) }, taken = taken,
         )
@@ -174,7 +176,7 @@ internal fun SetPicture(
                 val r = pose.rect
                 val at = Rect(Offset(((r.x - c.x) * density).toFloat(), ((r.y - c.y) * density).toFloat()), Size((r.width * density).toFloat(), (r.height * density).toFloat()))
                 if (at.width < 1 || at.height < 1) continue
-                val last = if (id == mine) null else pictures[id]
+                val last = if (id == mine) null else pictures[id, pose.target]
                 picture(at, last, if (id == mine) held else paper)
                 if (last == null && line != null) drawRoundRect(line, at.topLeft, at.size, androidx.compose.ui.geometry.CornerRadius(WINDOW_CORNER.toPx()), style = Stroke(4.dp.toPx()))
                 if (id == mine) drawRoundRect(ink, at.topLeft, at.size, androidx.compose.ui.geometry.CornerRadius(WINDOW_CORNER.toPx()), style = Stroke(6.dp.toPx()))
@@ -245,7 +247,8 @@ internal fun SetView(strip: Strip, shown: SetsSeen, images: DashboardImages, act
     val here = remember { FocusRequester() }
     val inside = remember { FocusRequester() }
     if (strip.open && strip.seen) FocusSurface(here, inside)
-    Desktop(modifier.semantics { paneTitle = title; isTraversalGroup = true }.focusRequester(inside).focusGroup()) {
+    val panel = remember { Position() }
+    Desktop(modifier.onPlaced { panel.at = it }.semantics { paneTitle = title; isTraversalGroup = true }.focusRequester(inside).focusGroup()) {
         for (set in sets) key(set.id) { SetMarks(set, set.id == shown.current, shown.plates[set.id].orEmpty(), shown.stands[set.id].orEmpty(), strip, plan, images, sets.size > 1, actions, target, here, calm = carry == null && actions.taken == null && strip.lifted == null) }
         if (carry?.held == true || strip.picking || actions.taken != null) {
             for (set in sets.drop(1)) {
@@ -273,8 +276,8 @@ internal fun SetView(strip: Strip, shown: SetsSeen, images: DashboardImages, act
             ) { systemControls() }
         }
         Head(strip, plan, run, actions, fresh, several = !(strip.bare || strip.leaving) || strip.bare && shown.apps.all.any { it.open })
-        if (strip.listing) OpenApps(strip, plan, run, shown.apps.all.filter { it.open }, images, carry, actions)
-        else Run(strip, plan, run, images, carry, actions)
+        if (strip.listing) OpenApps(strip, plan, run, shown.apps.all.filter { it.open }, images, carry, actions, panel)
+        else Run(strip, plan, run, images, carry, actions, panel)
         strip.lifted?.takeIf { it.held }?.let { lifted ->
             val last = sets.singleOrNull()?.let { shown.plates[it.id]?.singleOrNull() }
             SetDropArea(run.area, last?.content, lifted.removing)
@@ -575,10 +578,24 @@ private data class UpTo(val x: Float) : Shape {
         Outline.Rectangle(Rect(0f, 0f, x.coerceIn(0f, size.width), size.height))
 }
 
+/** Read the icon's real position at the press, including scroll and any unfinished movement. */
+private class Position {
+    var at: LayoutCoordinates? = null
+
+    fun inside(panel: Position, density: Float): RectDp? {
+        val icon = at?.takeIf { it.isAttached } ?: return null
+        val root = panel.at?.takeIf { it.isAttached } ?: return null
+        val box = root.localBoundingBoxOf(icon, clipBounds = false)
+        val d = density.toDouble()
+        return RectDp(box.left / d, box.top / d, box.width / d, box.height / d)
+    }
+}
+
 @Composable
-private fun Run(strip: Strip, plan: FarPlan, run: AppRun, images: DashboardImages, carry: Carry?, actions: SetActions) {
+private fun Run(strip: Strip, plan: FarPlan, run: AppRun, images: DashboardImages, carry: Carry?, actions: SetActions, panel: Position) {
     val view = RectDp(plan.content.x, run.view.y, plan.content.width, run.view.height)
-    val small = LocalDensity.current.let { run.cellWidth < 96 }
+    val small = run.cellWidth < 96
+    val px = LocalDensity.current.density
     Box(Modifier.layoutId(view).then(Modifier.beside(strip, plan, run)).clearOfSets(strip, plan, run)) {
         Box(
             Modifier.fillMaxSize().graphicsLayer {
@@ -588,17 +605,18 @@ private fun Run(strip: Strip, plan: FarPlan, run: AppRun, images: DashboardImage
         ) {
             for (cell in run.cells) key(cell.app.key) {
                 val app = cell.app
+                val icon = remember { Position() }
                 val lifted = (carry?.held == true && carry.content.key == app.key) || actions.taken?.key == app.key
                 val label = if (app.open) stringResource(R.string.sets_app_open, app.label) else app.label
                 PressBox(
                     Modifier.offset(cell.x.dp, cell.y.dp).size(run.cellWidth.dp, cell.height.dp).graphicsLayer { alpha = if (lifted) 0.36f else 1f }.whenFocused { strip.follow(cell, run, plan) },
-                    label, { actions.app(app) }, { actions.holdApp(app) }, "app_${app.key}",
+                    label, { actions.app(app, icon.inside(panel, px)) }, { actions.holdApp(app) }, "app_${app.key}",
                 ) {
                     Column(
                         Modifier.fillMaxSize().padding(horizontal = 4.dp), horizontalAlignment = Alignment.CenterHorizontally,
                         verticalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterVertically),
                     ) {
-                        ContentIcon(app.content, images, run.icon.dp)
+                        ContentIcon(app.content, images, run.icon.dp, Modifier.onPlaced { icon.at = it })
                         val style = if (small) MaterialTheme.typography.labelMedium else MaterialTheme.typography.titleSmall
                         // In large letters as large as it fits whole, and never smaller than in normal ones.
                         Box(Modifier.weight(1f, fill = false)) {
@@ -622,7 +640,8 @@ private fun Run(strip: Strip, plan: FarPlan, run: AppRun, images: DashboardImage
 internal fun openColumns(run: AppRun, font: Float): Int = maxOf(1, floor(run.view.width / (220 * maxOf(1f, font * 0.85f))).toInt())
 
 @Composable
-private fun OpenApps(strip: Strip, plan: FarPlan, run: AppRun, apps: List<DeskApp>, images: DashboardImages, carry: Carry?, actions: SetActions) {
+private fun OpenApps(strip: Strip, plan: FarPlan, run: AppRun, apps: List<DeskApp>, images: DashboardImages, carry: Carry?, actions: SetActions, panel: Position) {
+    val px = LocalDensity.current.density
     val palette = LocalPalette.current
     val columns = openColumns(run, LocalDensity.current.fontScale)
     val wide = run.view.width / columns
@@ -630,6 +649,7 @@ private fun OpenApps(strip: Strip, plan: FarPlan, run: AppRun, apps: List<DeskAp
         Box(Modifier.fillMaxSize().graphicsLayer { translationY = (-strip.rows.value * density).toFloat() }) {
             apps.forEachIndexed { i, app ->
                 key(app.key) {
+                    val icon = remember { Position() }
                     val lifted = carry?.held == true && carry.content.key == app.key
                     Row(
                         Modifier.whenFocused {
@@ -639,9 +659,9 @@ private fun OpenApps(strip: Strip, plan: FarPlan, run: AppRun, apps: List<DeskAp
                             .graphicsLayer { alpha = if (lifted) 0.36f else 1f },
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        PressBox(Modifier.weight(1f).fillMaxHeight(), listOfNotNull(app.label, app.where).joinToString(), { actions.app(app) }, { actions.holdApp(app) }, "open_${app.key}") {
+                        PressBox(Modifier.weight(1f).fillMaxHeight(), listOfNotNull(app.label, app.where).joinToString(), { actions.app(app, icon.inside(panel, px)) }, { actions.holdApp(app) }, "open_${app.key}") {
                             Row(Modifier.fillMaxSize().padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                                ContentIcon(app.content, images, 40.dp * iconScale(LocalDensity.current.fontScale))
+                                ContentIcon(app.content, images, 40.dp * iconScale(LocalDensity.current.fontScale), Modifier.onPlaced { icon.at = it })
                                 Column {
                                     Text(app.label, style = MaterialTheme.typography.titleMedium, color = palette.onSurface.toColor(), maxLines = 1, overflow = TextOverflow.Ellipsis)
                                     app.where?.let { Text(it, style = MaterialTheme.typography.bodyMedium, color = palette.onSurfaceMuted.toColor(), maxLines = 1, overflow = TextOverflow.Ellipsis) }

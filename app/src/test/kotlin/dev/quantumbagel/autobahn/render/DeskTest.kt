@@ -398,6 +398,55 @@ class DeskTest {
     }
 
     @Test
+    fun aJumpToLastSetShowsOnlyItsTwoEndsEvenWhenReversed() {
+        val ids = listOf(1, 2, 3)
+        val strip = Strip(Glides()).apply { follow(ids, 1, false) }
+        val plan = FarPlan(rules.room.area, DockPosition.START)
+        val first = strip.visit(3)!!
+        assertEquals("the set in between mustn't flash over the outgoing one", 3, ids.map(strip::stand).distinct().size)
+        assertEquals(1.0, strip.stand(3) - strip.stand(1), 0.001)
+        strip.drag(strip.focus.value, -plan.far * 0.25, plan)
+        strip.sweep()
+        assertEquals(1, strip.drop(1.0, 0.0, plan))
+        strip.back()
+        assertTrue("the first capture finished too late", !strip.pending(first))
+        assertEquals("the outgoing set stays under the finger", -0.25, strip.stand(1) - strip.focus.value, 0.001)
+        val second = strip.visit(3)!!
+        assertTrue(strip.pending(second) && !strip.pending(first))
+        strip.back()
+        assertTrue(!strip.pending(second))
+        strip.follow(ids, 3, true)
+        assertEquals("a late visit can't leave the desk between sets", 2.0, strip.focus.target, 0.001)
+        repeat(60) { strip.focus.step(16_000_000, 1f) }
+        strip.sweep()
+        assertTrue(!strip.away)
+        assertEquals(listOf(0.0, 1.0, 2.0), ids.map(strip::stand))
+    }
+
+    @Test
+    fun startingASetFromTheGridDoesNotAlsoSlideItAlongTheStrip() {
+        val strip = Strip(Glides()).apply { follow(listOf(1), 1, false); zoom.set(1.0) }
+        strip.near()
+        strip.follow(listOf(1, 2), 2, true)
+        assertEquals(1.0, strip.focus.value, 0.001)
+        assertTrue(strip.zoom.moving && !strip.focus.moving)
+        strip.zoom.set(0.0)
+        strip.follow(listOf(1, 2, 3), 3, true, fromPull = true)
+        assertTrue("the pull already moved the window", !strip.away)
+
+        val plan = FarPlan(rules.room.area, DockPosition.START)
+        strip.opening = Strip.Opening("mail", RectDp(910.0, 320.0, 56.0, 56.0))
+        strip.zoom.set(0.45)
+        strip.near()
+        val halfway = strip.windowSpot("mail", plan.content, plan)
+        strip.afar(plan)
+        assertEquals("reopening Apps doesn't teleport the window", halfway, strip.windowSpot("mail", plan.content, plan))
+        strip.zoom.set(1.0)
+        strip.sweep()
+        assertEquals(strip.spot(3, plan), strip.windowSpot("mail", plan.content, plan))
+    }
+
+    @Test
     fun theAppsStayInSightUntilThereIsAWindow() {
         val strip = Strip(Desk().glides)
         strip.follow(listOf(1), 1, animate = false)

@@ -156,16 +156,7 @@ internal fun DeskWindow(
                     translationX = (d.shiftX * density).toFloat()
                     translationY = (d.shiftY * density).toFloat()
                 } else {
-                    val from = far.strip.opening?.takeIf { it.first == kind?.packageName }?.second
-                    val spot = if (from == null) far.strip.spot(far.strip.current, far.plan) else {
-                        // The grid and this window share one spring, including when the transition reverses.
-                        val z = far.strip.zoom.value.coerceIn(0.0, 1.0)
-                        val s = mix(1.0, minOf(from.width / d.home.width, from.height / d.home.height), z)
-                        val x = mix(d.home.x + d.home.width / 2, from.x + from.width / 2, z)
-                        val y = mix(d.home.y + d.home.height / 2, from.y + from.height / 2, z)
-                        Spot(x - (d.home.x - far.plan.content.x + d.home.width / 2) * s,
-                            y - (d.home.y - far.plan.content.y + d.home.height / 2) * s, s)
-                    }
+                    val spot = far.strip.windowSpot(kind?.packageName, d.home, far.plan)
                     val c = far.plan.content
                     transformOrigin = TransformOrigin(0f, 0f)
                     scaleX = spot.scale.toFloat()

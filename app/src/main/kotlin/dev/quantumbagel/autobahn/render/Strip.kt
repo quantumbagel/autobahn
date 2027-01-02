@@ -126,12 +126,14 @@ internal class Strip(private val glides: Glides) {
     var placingIn by mutableStateOf<Int?>(null)
         private set
 
-    /** Where it is going, until the document says so too. */
-    private var going: Int? = null
+    /** One gesture, even if the next one asks for the same set before its picture was taken. */
+    class Visit(val key: Int)
+    private var going: Visit? = null
     private val stands = mutableStateMapOf<Int, Stand>()
 
-    /** Going to a set further along passes none of those between: the one you leave stands next to the one you go to. */
-    private var leap by mutableStateOf<Pair<Int, Int>?>(null)
+    /** The outgoing set borrows the slot beside the destination. Its neighbour takes the vacated slot. */
+    private data class Leap(val from: Int, val to: Int, val slot: Int)
+    private var leap by mutableStateOf<Leap?>(null)
 
     var lifted by mutableStateOf<Lifted?>(null)
 
@@ -163,12 +165,38 @@ internal class Strip(private val glides: Glides) {
     /** Back dismisses the grid, then cancels a placement still in progress. */
     val handlesBack: Boolean get() = setsOpen || placingIn != null
 
-    /** Position of the icon that launched this app, until the grid has gone. */
-    var opening: Pair<String, RectDp>? by mutableStateOf(null)
+    /** An interrupted launch turns toward the set preview from exactly where the window is. */
+    data class Opening(val app: String, val icon: RectDp, val reversedAt: Double? = null)
+    var opening: Opening? by mutableStateOf(null)
+
+    fun windowSpot(app: String?, home: RectDp, plan: FarPlan): Spot {
+        val launch = opening?.takeIf { it.app == app } ?: return spot(current, plan)
+        val z = zoom.value.coerceIn(0.0, 1.0)
+        val from = launch.icon
+        val s = mix(1.0, minOf(from.width / home.width, from.height / home.height), z)
+        val x = mix(home.x + home.width / 2, from.x + from.width / 2, z)
+        val y = mix(home.y + home.height / 2, from.y + from.height / 2, z)
+        val icon = Spot(x - (home.x - plan.content.x + home.width / 2) * s,
+            y - (home.y - plan.content.y + home.height / 2) * s, s)
+        val turn = launch.reversedAt ?: return icon
+        if (z <= turn) return icon
+        val preview = spot(current, plan)
+        val t = (z - turn) / (1 - turn)
+        return Spot(mix(icon.x, preview.x, t), mix(icon.y, preview.y, t), mix(icon.scale, preview.scale, t))
+    }
 
     fun index(key: Int): Int = order.indexOf(key)
 
-    fun stand(key: Int): Double = leap?.takeIf { it.first == key }?.second?.toDouble() ?: stands[key]?.at?.value ?: index(key).toDouble()
+    private fun position(key: Int) = stands[key]?.at?.value ?: index(key).toDouble()
+
+    fun stand(key: Int): Double {
+        val jump = leap ?: return position(key)
+        return when (key) {
+            jump.from -> jump.slot.toDouble()
+            order.getOrNull(jump.slot) -> position(jump.from)
+            else -> position(key)
+        }
+    }
 
     private val dropped: Int? get() = lifted?.takeIf { !it.held && it.removing }?.key
 
@@ -180,12 +208,14 @@ internal class Strip(private val glides: Glides) {
     private var known = false
 
     /** The document has these sets now, and [now] on screen. */
-    fun follow(ids: List<Int>, now: Int, animate: Boolean) {
+    fun follow(ids: List<Int>, now: Int, animate: Boolean, fromPull: Boolean = false) {
         val was = current
         val stood = index(was)
         val calm = zoom.value > 0.5 && zoom.target > 0.5
-        val said = going
+        val fromApps = now !in order && (seen || opening != null || listing)
+        val said = going?.key
         going = null
+        if (order != ids) leap = null
         order = ids
         current = now
         ids.forEachIndexed { i, id ->
@@ -208,25 +238,28 @@ internal class Strip(private val glides: Glides) {
         if (dropped != null) lifted = null
         val to = ids.indexOf(now)
         when {
-            !known || !animate || placingIn != null -> focus.set(to.toDouble())
-            // It was on its way there already.
-            now == said -> Unit
+            !known || !animate || placingIn != null || fromApps || fromPull -> focus.set(to.toDouble())
+            // The user could have turned around while the visit was being saved.
+            now == said && focus.target == to.toDouble() -> Unit
             now == was || was !in ids || calm -> {
                 // The same set, at another place in the row.
-                val by = to - (if (now == was) stood else to)
-                if (now == was && focus.moving) focus.shift(by.toDouble()) else focus.set(to.toDouble())
+                if (now == was && focus.moving && focus.target == stood.toDouble()) focus.shift((to - stood).toDouble())
+                else focus.set(to.toDouble())
             }
 
             else -> slide(was, now, 0.0)
         }
         known = true
         placingIn = null
+        if (!focus.moving && focus.value == to.toDouble()) leap = null
     }
 
     /** What has faded out is gone. */
     fun sweep() {
         for (id in stands.keys.filter { it !in order && stands[it]?.on?.moving == false }) stands.remove(id)
-        if (leap != null && !focus.moving) leap = null
+        // Grabbing a moving strip stops its spring, but both sets must stay under the finger.
+        if (leap != null && !focus.moving && focus.value == index(current).toDouble()) leap = null
+        if (zoom.value == 1.0 && zoom.target == 1.0) opening = null
         // It opens with all apps, which take longest to make: they are there before that.
         if (zoom.value == 0.0 && zoom.target == 0.0) {
             opening = null
@@ -239,26 +272,39 @@ internal class Strip(private val glides: Glides) {
     /** From set [from] to [key] at [speed], in sets a second. */
     private fun slide(from: Int, key: Int, speed: Double) {
         val to = index(key)
-        val here = stand(from) - focus.value
-        val there = stand(key) - focus.value
-        val side = sign(there - here).takeIf { it != 0.0 } ?: 1.0
-        val start = if (abs(there) < 1) there else here + side
-        leap = if (abs(to - index(from)) > 1 || leap != null) from to (to - side.roundToInt()) else null
-        focus.set(to - start)
+        val source = index(from)
+        val slot = to - (to - source).sign
+        // Keep the outgoing set exactly where it was, including when a jump reverses.
+        val offset = stand(from) - focus.value
+        leap = if (slot == source) null else Leap(from, key, slot)
+        focus.set(slot - offset)
         focus.to(to.toDouble(), speed, Glide.arrival(focus.value, to.toDouble(), speed))
     }
 
     /** On the way to set [key]. The document follows. */
-    fun visit(key: Int, speed: Double = 0.0) {
-        if (key == current) return near()
-        if (zoom.value > 0.02) focus.set(index(key).toDouble()) else slide(current, key, if (speed != 0.0) speed else focus.speed)
-        going = key
+    fun visit(key: Int, speed: Double = 0.0): Visit? {
+        if (key == current || key !in order) {
+            back(speed)
+            near()
+            return null
+        }
+        if (zoom.value > 0.02) {
+            leap = null
+            focus.set(index(key).toDouble())
+        } else slide(current, key, if (speed != 0.0) speed else focus.speed)
+        val visit = Visit(key)
+        going = visit
         near()
+        return visit
     }
 
+    /** A picture can finish after the finger has already chosen a different destination. */
+    fun pending(visit: Visit): Boolean = going === visit
+
     fun afar(plan: FarPlan, speed: Double = 0.0) {
+        if (going != null) back()
         placingIn = null
-        opening = null
+        if (!open) opening = opening?.takeIf { zoom.value > 0 && zoom.value < 1 }?.copy(reversedAt = zoom.value)
         picking = false
         leaving = false
         begin(plan)
@@ -310,6 +356,7 @@ internal class Strip(private val glides: Glides) {
     // A finger along the edge.
 
     fun drag(from: Double, by: Double, plan: FarPlan) {
+        going = null
         val raw = from - by / plan.far
         val last = (order.size - 1).toDouble()
         focus.set(if (raw < 0) Glide.rubber(raw, 0.35) else if (raw > last) last + Glide.rubber(raw - last, 0.35) else raw)
@@ -318,7 +365,7 @@ internal class Strip(private val glides: Glides) {
     /** The set a finger that let go at [speed] (dp a second) goes to. */
     fun drop(from: Double, speed: Double, plan: FarPlan): Int {
         val thrown = focus.value - Arranger.projected(speed) / plan.far
-        leap?.let { (key, at) -> if (index(key) >= 0) return if (abs(thrown - at) < abs(thrown - index(current))) key else current }
+        leap?.let { return if (abs(thrown - it.slot) < abs(thrown - index(it.to))) it.from else it.to }
         val start = from.roundToInt()
         val by = thrown - start
         val to = (start + if (by > TURN) 1 else if (by < -TURN) -1 else 0).coerceIn(0, order.size - 1)
@@ -326,6 +373,8 @@ internal class Strip(private val glides: Glides) {
     }
 
     fun back(speed: Double = 0.0) {
+        going = null
+        leap?.takeIf { it.from == current }?.let { return slide(it.to, current, speed) }
         val to = index(current).toDouble()
         focus.to(to, speed, Glide.arrival(focus.value, to, speed))
     }
@@ -370,7 +419,7 @@ internal class Strip(private val glides: Glides) {
         val l = plan.long * s
         val t = plan.cross * s
         val centre = placingIn?.let { index(it).toDouble() } ?: focus.value
-        val off = if (hand != null) slot(key, plan) + hand.along.value else FarPlan.LEAD + stand(key) * plan.pitch - roll.value
+        val off = if (hand != null) slot(key, plan) + hand.along.value else FarPlan.LEAD + position(key) * plan.pitch - roll.value
         val r = plan.at(
             u = mix(0.0, FarPlan.INSET, z) + (hand?.across?.value ?: 0.0) - l * more / 2,
             v = mix((stand(key) - centre) * plan.far, off, z) - t * more / 2,
