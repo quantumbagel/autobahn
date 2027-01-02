@@ -50,20 +50,23 @@ internal class AssistantCalls(
     override suspend fun place(number: String): CallStep = withContext(Dispatchers.Main.immediate) {
         // With a call on the line already, a second one could not be told from it.
         val before = going != null
-        if (!telecom.place(number)) CallStep.UNSUPPORTED
+        if (telecom.emergency(number) || !telecom.place(number)) CallStep.UNSUPPORTED
         else if (!before && seen(STARTS_MS) { going != null }) CallStep.DONE else CallStep.UNSEEN
     }
 
     override suspend fun answer(): CallStep = withContext(Dispatchers.Main.immediate) {
-        press(ringing != null, calls.ringing.value?.answer, telecom::answer) { ringing == null && going != null }
+        val call = calls.ringing.value
+        press(ringing != null, call?.answer, { call == null && telecom.answer() }) { ringing == null && going != null }
     }
 
     override suspend fun decline(): CallStep = withContext(Dispatchers.Main.immediate) {
-        press(ringing != null, calls.ringing.value?.decline, telecom::end) { ringing == null }
+        val call = calls.ringing.value
+        press(ringing != null, call?.decline, { call == null && telecom.end() }) { ringing == null }
     }
 
     override suspend fun hangUp(): CallStep = withContext(Dispatchers.Main.immediate) {
-        press(going != null, calls.going.value?.hangUp, telecom::end) { going == null }
+        val call = calls.going.value
+        press(going != null, call?.hangUp, { call == null && telecom.end() }) { going == null }
     }
 
     private suspend fun press(there: Boolean, button: (() -> Boolean)?, otherwise: () -> Boolean, done: () -> Boolean): CallStep = when {

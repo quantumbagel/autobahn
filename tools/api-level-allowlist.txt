@@ -5,6 +5,3 @@
 # `*` and `?` match in any part. The checker does not prove a guard: read the source before adding an entry, name the
 # guard here, and keep the entry exact (a lambda number may be a `*`). An entry that matches nothing is an error.
 # A call that is not guarded is a defect to fix in the source, never an entry here.
-
-# PhoneCalls.kt press: the call is inside `if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE)` (API 34).
-dev.quantumbagel.autobahn.banners.PhoneCallsKt#press -> android.app.ActivityOptions.setPendingIntentBackgroundActivityStartMode(I)Landroid/app/ActivityOptions;  # PhoneCalls.kt press: SDK_INT >= UPSIDE_DOWN_CAKE

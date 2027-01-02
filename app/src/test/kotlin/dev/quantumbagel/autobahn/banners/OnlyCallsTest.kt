@@ -76,6 +76,9 @@ class OnlyCallsTest {
     /** As Android 17's own phone app posts them: a call that lasts has no kind, and over the lock not even a ringing one asks for the screen. */
     @Test
     fun callsOfAndroidsOwnPhoneAppCountThoughItHardlySaysWhatTheyAre() {
+        assertFalse("an activity needs the phone", callButtonAllowed(activity = true, broadcast = false, service = false))
+        assertTrue(callButtonAllowed(activity = false, broadcast = true, service = false))
+        assertTrue(callButtonAllowed(activity = false, broadcast = false, service = true))
         val plain = NotificationCompat.CallStyle.CALL_TYPE_UNKNOWN
         fun lasting(mode: Int, dialer: Boolean = true) = callState(null, plain, fullScreen = false, lasting = true, dialer, mode)
         assertEquals("over the lock", CallState.RINGS, lasting(AudioManager.MODE_RINGTONE))

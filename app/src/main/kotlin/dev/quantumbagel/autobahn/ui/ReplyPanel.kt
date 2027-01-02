@@ -32,6 +32,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import dev.quantumbagel.autobahn.R
+import dev.quantumbagel.autobahn.assistant.android.ui.Reading
 import dev.quantumbagel.autobahn.banners.BannerSlot
 import dev.quantumbagel.autobahn.banners.HearingProblem
 import dev.quantumbagel.autobahn.banners.HomeBanner
@@ -49,11 +50,10 @@ import dev.quantumbagel.autobahn.theme.toColor
  * above it is now, must not send. [handed] runs once the posting app has it.
  */
 @Composable
-internal fun ReplyPanel(item: HomeBanner, messages: SpokenMessages, handed: () -> Unit) {
-    val reply = remember(item.key) { messages.reply(item) }
+internal fun ReplyPanel(item: HomeBanner, messages: SpokenMessages, reply: MessageReply, handed: () -> Unit) {
     // Not rememberSaveable: what was written stays in memory and leaves it with the panel.
-    val draft = remember(item.key) { TextFieldState() }
-    var tried by remember(item.key) { mutableStateOf<String?>(null) }
+    val draft = remember(reply) { TextFieldState() }
+    var tried by remember(reply) { mutableStateOf<String?>(null) }
     DisposableEffect(reply) {
         onDispose {
             reply.cancel()
@@ -61,13 +61,17 @@ internal fun ReplyPanel(item: HomeBanner, messages: SpokenMessages, handed: () -
         }
     }
     val onCar = LocalDashSurface.current == DashSurface.CAR
-    LaunchedEffect(reply) { if (onCar) reply.dictate() }
+    LaunchedEffect(reply) { if (onCar) reply.openOnCar() }
     val step by reply.step.collectAsState()
     val microphone by messages.ear.microphone.collectAsState()
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(Dash.space2)) {
         when (val now = step) {
             is Step.Choose -> {
-                val trouble = now.problem?.let(::hearingProblem) ?: R.string.message_nothing_heard.takeIf { now.silence }
+                val trouble = now.problem?.let(::hearingProblem) ?: when {
+                    now.silence -> R.string.message_nothing_heard
+                    now.interrupted -> R.string.reply_interrupted
+                    else -> null
+                }
                 if (trouble != null) Said(stringResource(trouble))
                 if (!onCar) TypedReply(draft) { reply.choose(it) }
                 val again = trouble != null && onCar
@@ -97,7 +101,7 @@ internal fun ReplyPanel(item: HomeBanner, messages: SpokenMessages, handed: () -
 
             is Step.Review -> {
                 Body(stringResource(R.string.message_check), muted = true)
-                Said(now.text)
+                Reading(now.text, MaterialTheme.typography.titleLarge, onCar, Modifier.semantics { liveRegion = LiveRegionMode.Polite })
                 now.unread?.let { Body(stringResource(spokenProblem(it)), muted = true) }
                 Row(horizontalArrangement = Arrangement.spacedBy(Dash.space2)) {
                     SecondaryButton(stringResource(if (onCar) R.string.message_again else R.string.home_banner_edit), {
@@ -117,7 +121,7 @@ internal fun ReplyPanel(item: HomeBanner, messages: SpokenMessages, handed: () -
             // The app may have it all the same, so it is not offered again; the words are there to use on the phone.
             Step.NotSent -> {
                 Said(stringResource(R.string.home_banner_send_failed))
-                tried?.let { Body(it, muted = true) }
+                tried?.let { Reading(it, MaterialTheme.typography.bodyLarge, onCar) }
             }
         }
     }

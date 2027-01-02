@@ -32,6 +32,8 @@ internal class HomeBanner(
     val sender: String? = null,
     /** The phone is locked: the car display says which app it is from, and nothing can be done with it but dismiss it. */
     val locked: Boolean = false,
+    /** Shared only by uninterrupted updates of the same app-supplied conversation. */
+    val thread: Any = Any(),
 )
 
 /** Newest conversation first. Never merge unrelated, unidentified posts from the same app. */
@@ -46,7 +48,7 @@ internal class BannerSlot(
     private val now: () -> Long = { System.nanoTime() / 1_000_000 },
 ) {
     private class Entry(
-        var banner: HomeBanner,
+        val banner: HomeBanner,
         val valid: () -> Boolean,
         val open: ((Int) -> Boolean)?,
         var reply: ((String) -> Boolean)?,
@@ -61,21 +63,23 @@ internal class BannerSlot(
     private class Burst(var last: Long, var shown: Long)
 
     private class Pending(
-        val key: String, val pkg: String, val valid: () -> Boolean, val send: (Int) -> Boolean,
+        val key: String, val pkg: String, val valid: () -> Boolean, val send: (Int) -> Boolean, val original: (Int) -> Boolean,
     )
 
     private val entries = linkedMapOf<String, Entry>()
     private val seen = lastUsed<Seen>()
+    /** Only the keys and unread flags of listed alerts survive a phone-only lock. */
+    private val hidden = linkedMapOf<String, Boolean>()
     private val bursts = lastUsed<Burst>()
     private val pending = ConcurrentHashMap<(Int) -> Boolean, Pending>()
     private val items = MutableStateFlow<List<HomeBanner>>(emptyList())
     val history = items.asStateFlow()
     private val count = MutableStateFlow(0)
     val unread: StateFlow<Int> = count.asStateFlow()
-    private val latest = MutableStateFlow<String?>(null)
+    private val latest = MutableStateFlow<List<String>>(emptyList())
 
-    /** The app of the newest notification that asks to be noticed and has not been seen: whose icon the edge shows. */
-    val fresh: StateFlow<String?> = latest.asStateFlow()
+    /** Each display picks the newest unread app it doesn't already show. */
+    val freshApps: StateFlow<List<String>> = latest.asStateFlow()
     private val current = MutableStateFlow<HomeBanner?>(null)
     val visible = current.asStateFlow()
     private var expiry: Job? = null
@@ -90,13 +94,20 @@ internal class BannerSlot(
     @Volatile
     var carSession = false
         set(value) {
+            if (field == value) return
             field = value
             if (!value) hushed.clear()
+            refreshLocked?.invoke()
         }
 
     /** The person allowed that car while the phone is locked: alerts can be answered there too. Opening one needs its apps to go on. */
     @Volatile
     var carGoesOn = false
+        set(value) {
+            if (field == value) return
+            field = value
+            refreshLocked?.invoke()
+        }
 
     /** Conversations and notifications that show no banner until the car is gone. */
     private val hushed = HashSet<String>()
@@ -122,7 +133,8 @@ internal class BannerSlot(
     }
 
     /** Some entries lost their content to the phone's lock and can have it back ([refresh] in [post]). */
-    val lockedKeys: List<String> get() = entries.filterValues { it.banner.locked }.keys.toList()
+    val lockedKeys: List<String> get() = hidden.keys.toList() + entries.filterValues { it.banner.locked }.keys
+    var refreshLocked: (() -> Unit)? = null
     val hasData: Boolean get() = entries.isNotEmpty() || pending.isNotEmpty()
     var activeKey: String? = null
         private set
@@ -131,7 +143,7 @@ internal class BannerSlot(
     fun attach(): () -> Unit {
         // Recheck the shared grant and keyguard before a returning host draws retained content.
         if (entries.values.lastOrNull()?.valid?.invoke() == false) {
-            if (carSession) lock() else clearHistory()
+            if (carSession) lock() else conceal()
         }
         homes++
         return {
@@ -164,7 +176,8 @@ internal class BannerSlot(
     ) {
         val silent = onlyCalls && category !in COMES_ANYWAY
         val before = entries[key]
-        if (refresh && before == null) return
+        val hiddenUnread = hidden.remove(key)
+        if (refresh && before == null && hiddenUnread == null) return
         invalidate(key)
         if (stamp.own) return answered(key, stamp)
         val preview = if (shows == BannerDetail.TEXT) BannerPolicy.line(readText()) else null
@@ -178,10 +191,10 @@ internal class BannerSlot(
         if (arrival == Arrival.OWN) return answered(key, stamp)
         seen[key] = Seen(stamp.at, fingerprint)
         // It was dismissed or opened, and nothing was added to it since.
-        if (arrival == Arrival.REPEAT && before == null) return
+        if (arrival == Arrival.REPEAT && before == null && hiddenUnread == null) return
         val again = arrival == Arrival.REPEAT && before != null
         val name = if (conversation != null) "$packageName/$conversation" else key
-        val quiet = since != null || stamp.silent || (stamp.once && arrival == Arrival.NEWS) || key in hushed || name in hushed
+        val quiet = refresh || since != null || stamp.silent || (stamp.once && arrival == Arrival.NEWS) || key in hushed || name in hushed
         val loud = !silent && !quiet
         val banner = HomeBanner(
             packageName, preview, category, open?.let { Deferred() }, conversation, reply != null,
@@ -189,6 +202,9 @@ internal class BannerSlot(
             choices = if (reply != null) readChoices() else emptyList(),
             receivedAt = if (again) before.banner.receivedAt else since ?: System.currentTimeMillis(),
             sender = sender, locked = locked,
+            thread = before?.banner?.takeIf {
+                !locked && !it.locked && it.packageName == packageName && conversation != null && conversation == it.conversation
+            }?.thread ?: Any(),
         )
         if (again) {
             entries[key] = Entry(banner, valid, open, reply, before.unread, oldest, before.loud && !silent)
@@ -197,7 +213,7 @@ internal class BannerSlot(
             return
         }
         entries.remove(key)
-        entries[key] = Entry(banner, valid, open, reply, since = oldest, loud = loud)
+        entries[key] = Entry(banner, valid, open, reply, unread = !refresh || hiddenUnread != false, since = oldest, loud = loud)
         if (entries.size > LIMIT) drop(entries.keys.first())
         publish()
         if (silent) {
@@ -282,20 +298,35 @@ internal class BannerSlot(
     /** Whether [key] may be read aloud now. */
     fun mayHear(key: String): Boolean = entries[key]?.takeIf { it.banner.spoken != null }?.valid?.invoke() == true
 
+    fun mayHear(item: HomeBanner): Boolean = latest(item)?.let { !it.locked && it.key != null && mayHear(it.key) } == true
+
+    /** Drop text and every pending action. A quiet lookup can restore only rows still in the list. */
+    fun reconcile() {
+        held = null
+        next = null
+        hide()
+        lock()
+        refreshLocked?.invoke() ?: clearHistory()
+    }
+
+    fun conceal() {
+        for ((key, entry) in entries) hidden[key] = entry.unread
+        while (hidden.size > LIMIT) hidden.remove(hidden.keys.first())
+        clearHistory(keepKeys = true)
+    }
+
     /**
      * The phone was locked in a car that isn't allowed then. All but the apps and the kinds of alerts leaves memory, and nothing can be
      * opened, heard or answered until it is unlocked.
      */
     fun lock() {
         pending.clear()
-        for (entry in entries.values) {
+        for ((key, entry) in entries) {
             val old = entry.banner
             if (old.locked) continue
-            entry.reply = null
-            entry.banner = HomeBanner(
-                old.packageName, null, old.category, entry.open?.let { Deferred() }, receivedAt = old.receivedAt, key = old.key, locked = true,
-            )
-            if (current.value === old) current.value = entry.banner
+            val redacted = HomeBanner(old.packageName, null, old.category, null, receivedAt = old.receivedAt, key = key, locked = true)
+            entries[key] = Entry(redacted, { false }, null, null, entry.unread, entry.since, entry.loud)
+            if (current.value === old) current.value = redacted
         }
         publish()
     }
@@ -303,7 +334,7 @@ internal class BannerSlot(
     private fun publish() {
         items.value = entries.values.map { it.banner }.asReversed()
         count.value = entries.values.count { it.unread }
-        latest.value = entries.values.lastOrNull { it.unread && it.loud }?.banner?.packageName
+        latest.value = entries.values.filter { it.unread && it.loud }.map { it.banner.packageName }.asReversed().distinct()
     }
 
     fun markRead(banner: HomeBanner) {
@@ -344,11 +375,11 @@ internal class BannerSlot(
      */
     fun latest(banner: HomeBanner): HomeBanner? {
         val now = entries[banner.key ?: return null]?.banner ?: return null
-        return now.takeIf { it === banner || (it.conversation != null && it.conversation == banner.conversation) }
+        return now.takeIf { it.thread === banner.thread && it.packageName == banner.packageName }
     }
 
     fun canAct(banner: HomeBanner): Boolean =
-        hasHome && find(banner)?.value?.valid?.invoke() == true
+        hasHome && !banner.locked && find(banner)?.value?.valid?.invoke() == true
 
     // The token is unique even across identical reposts. No original PendingIntent escapes the slot.
     private inner class Deferred : (Int) -> Boolean {
@@ -357,7 +388,7 @@ internal class BannerSlot(
             val valid = runCatching { claim.valid() }.getOrDefault(false)
             // Check identity *after* Binder calls: removal or revocation may have raced the check.
             val opened = pending.remove(this, claim) && valid && claim.send(display)
-            if (opened) scope.launch { if (entries[claim.key]?.banner?.open === this@Deferred) drop(claim.key) }
+            if (opened) scope.launch { if (entries[claim.key]?.banner?.open === claim.original) drop(claim.key) }
             return opened
         }
     }
@@ -370,21 +401,27 @@ internal class BannerSlot(
         if ((!fromHistory && current.value !== banner) || !canAct(banner)) return null
         val (key, entry) = find(banner) ?: return null
         val action = entry.open ?: return null
-        val token = banner.open ?: return null
-        if (pending.containsKey(token)) return null
+        val original = banner.open ?: return null
+        if (pending.values.any { it.original === original }) return null
+        val token = Deferred()
         if (key == activeKey) hide()
         release(key)
         entry.unread = false
         publish()
         if (pending.size >= LIMIT) pending.keys.firstOrNull()?.let { pending.remove(it) }
-        val claim = Pending(key, banner.packageName, entry.valid, action)
-        pending[token] = claim
+        pending[token] = Pending(key, banner.packageName, entry.valid, action, original)
         scope.launch {
             delay(30_000L)
-            pending.remove(token, claim)
+            // Each attempt has its own token. The timeout needn't retain the action after cancellation.
+            pending.remove(token)
         }
         // The launcher needs no notification content, just the package and one-use capability.
         return HomeBanner(banner.packageName, null, null, token)
+    }
+
+    /** Release just this attempt so the person can tap the notification again. */
+    fun abandon(claim: HomeBanner) {
+        claim.open?.let { pending.remove(it) }
     }
 
     fun reply(banner: HomeBanner, text: String): Boolean {
@@ -419,6 +456,7 @@ internal class BannerSlot(
 
     /** It left Android's shade, or may not be shown: should it come back, it is new. */
     fun remove(key: String) {
+        hidden.remove(key)
         seen.remove(key)
         drop(key)
     }
@@ -442,7 +480,8 @@ internal class BannerSlot(
         current.value = null
     }
 
-    fun clearHistory() {
+    fun clearHistory(keepKeys: Boolean = false) {
+        if (!keepKeys) hidden.clear()
         pending.clear()
         held = null
         next = null

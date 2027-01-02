@@ -125,5 +125,8 @@ class S22_NotificationsPageAndSettingsTest {
         Device.awaitNode(Device.string(R.string.app_alerts))
         Device.scrollTo(activity, Device.string(R.string.app_size))
         Device.scrollTo(activity, Device.string(R.string.app_size_larger))
+        // Choosing what to share is available even before turning the assistant on.
+        Device.scrollTo(activity, Device.string(R.string.app_assistant_use))
+        Device.scrollTo(activity, Device.string(R.string.app_assistant_share))
     }
 }

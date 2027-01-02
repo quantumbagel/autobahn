@@ -58,7 +58,7 @@ internal class MessageReply(
 ) {
     sealed interface Step {
         /** Nothing said yet. [problem]: why the last try gave nothing; [silence]: it was quiet. */
-        data class Choose(val problem: HearingProblem? = null, val silence: Boolean = false) : Step
+        data class Choose(val problem: HearingProblem? = null, val silence: Boolean = false, val interrupted: Boolean = false) : Step
 
         data class Listening(val speaking: Boolean = false) : Step
 
@@ -74,8 +74,29 @@ internal class MessageReply(
 
     /** The dictation or read-back whose end still counts. */
     private var running: Any? = null
+    private var opened = false
 
     private fun may() = slot.latest(item)?.let { it.canReply && slot.canAct(it) } == true
+
+    /** Only the original press of Reply on the car can start listening without a second press. */
+    fun openOnCar() {
+        if (opened) return
+        opened = true
+        dictate()
+    }
+
+    /** Video focus left, e.g. for a reversing camera. Keep only a reviewed answer, never the microphone. */
+    fun interrupt() {
+        opened = true
+        val previous = current.value
+        cancel()
+        if (previous is Step.Listening || previous is Step.Choose) current.value = Step.Choose(interrupted = true)
+    }
+
+    fun discard() {
+        cancel()
+        current.value = Step.Choose()
+    }
 
     fun dictate() {
         if (!may()) return
@@ -103,7 +124,7 @@ internal class MessageReply(
     fun readBack() {
         val text = (current.value as? Step.Review)?.text ?: return
         run(Step.Review(text, reading = true), interrupted = Step.Review(text)) {
-            val end = turn.take(Spoken.SOUND_BUSY) { voice.speak(text) }
+            val end = turn.take(Spoken.SOUND_BUSY) { voice.speak(text, still = ::may) }
             Step.Review(text, unread = end?.takeUnless { it == Spoken.DONE || it == Spoken.STOPPED })
         }
     }

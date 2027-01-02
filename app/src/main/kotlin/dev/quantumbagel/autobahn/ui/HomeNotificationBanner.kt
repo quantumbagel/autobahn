@@ -23,6 +23,8 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -63,6 +65,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.core.graphics.drawable.toBitmap
 import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import dev.quantumbagel.autobahn.R
 import dev.quantumbagel.autobahn.app.AppContainer
@@ -72,6 +75,7 @@ import dev.quantumbagel.autobahn.banners.HomeBanner
 import dev.quantumbagel.autobahn.banners.MessageReader
 import dev.quantumbagel.autobahn.banners.conversations
 import dev.quantumbagel.autobahn.banners.homeBanners
+import dev.quantumbagel.autobahn.panes.PhoneLock
 import dev.quantumbagel.autobahn.render.EdgePlace
 import dev.quantumbagel.autobahn.render.enter
 import dev.quantumbagel.autobahn.theme.Dash
@@ -92,23 +96,9 @@ internal fun BoxScope.HomeNotificationBanner(
     launch: (HomeBanner) -> Unit,
 ) {
     val lifecycle by LocalLifecycleOwner.current.lifecycle.currentStateFlow.collectAsState()
-    if (lifecycle != Lifecycle.State.RESUMED) return
     val centerOpen = workspace.center
     val closeCenter = { workspace.center = false }
-    // Leaving for Settings or Talk removes this panel. Never replay its exit on the way back.
-    val slide = remember(workspace) { PageSlide(initiallyShown = centerOpen) }
-    // Keep the same rows on screen through an interrupted close and while reading one of them.
-    val list = remember(centerOpen || slide.seen) { LazyListState() }
     DisposableEffect(workspace) { onDispose { workspace.bannerDetail = false } }
-    var attached by remember { mutableStateOf(false) }
-    DisposableEffect(Unit) {
-        val detach = homeBanners.attach()
-        attached = true
-        onDispose { detach() }
-    }
-    if (!attached) return
-    val still = surfaceStill()
-    val current by homeBanners.visible.collectAsState()
     val history by homeBanners.history.collectAsState()
     var selected by remember(centerOpen) { mutableStateOf<HomeBanner?>(null) }
     var replying by remember(centerOpen) { mutableStateOf(false) }
@@ -130,20 +120,59 @@ internal fun BoxScope.HomeNotificationBanner(
             fromOptions = false
         } else closeDetail()
     }
-    LaunchedEffect(detail) { if (detail == null) closeDetail() }
-
     /** In the panel that is open: a notice would lie under it, or not show at all. Otherwise as a notice, [elsewhere]. */
     fun say(text: String, elsewhere: String = text, undo: (() -> Unit)? = null) {
         if (centerOpen || selected != null) told = Told(text, undo)
         else container.controller.tell(elsewhere, workspace.car)
     }
+    // A camera or permission prompt can cover a reviewed answer briefly. Keep it in this
+    // composition only. A different thread, car, grant or lock ends that right immediately.
+    val messages = container.spokenMessages
+    val lock by container.phoneLock.state.collectAsState()
+    val car by container.carWhileLocked.state.collectAsState()
+    val started = remember(selected, replying) { lock to car.stay }
+    val lockedOut = lock != PhoneLock.OPEN && (started.first == PhoneLock.OPEN || !workspace.car || !car.trusted)
+    val invalid = replying && workspace.bannerDetail && (lockedOut || started.second != car.stay ||
+            detail?.canReply != true || workspace.car && car.open != true)
+    val reply = if (!invalid && replying && detail?.canReply == true) remember(detail.thread) { messages.reply(detail) } else null
+    if (reply != null) {
+        LifecycleResumeEffect(reply) { onPauseOrDispose { reply.interrupt() } }
+        DisposableEffect(reply) { onDispose { reply.discard() } }
+    }
+    val lost = stringResource(if (lockedOut) R.string.message_locked_reply else R.string.reply_changed)
+    LaunchedEffect(invalid, detail) {
+        if (invalid) {
+            if (centerOpen) say(lost) else container.controller.tell(lost, workspace.car)
+        }
+        if (invalid || detail == null) closeDetail()
+    }
+    if (lifecycle != Lifecycle.State.RESUMED) return
+    // Leaving for Settings or Talk removes this panel. Never replay its exit on the way back.
+    val slide = remember(workspace) { PageSlide(initiallyShown = centerOpen) }
+    // Keep the same rows on screen through an interrupted close and while reading one of them.
+    val list = remember(centerOpen || slide.seen) { LazyListState() }
+    var attached by remember { mutableStateOf(false) }
+    DisposableEffect(Unit) {
+        val detach = homeBanners.attach()
+        attached = true
+        onDispose { detach() }
+    }
+    if (!attached) return
+    if (reply != null && (detail == null || !homeBanners.canAct(detail))) {
+        LaunchedEffect(reply) {
+            closeDetail()
+            container.controller.tell(lost, workspace.car)
+        }
+        return
+    }
+    val still = surfaceStill()
+    val current by homeBanners.visible.collectAsState()
     LaunchedEffect(told) {
         val now = told ?: return@LaunchedEffect
         delay(if (now.undo == null) TOLD_MILLIS else TOLD_UNDO_MILLIS)
         told = null
     }
     val handed = stringResource(R.string.message_handed)
-    val messages = container.spokenMessages
     val reader = messages.reader
     val reading by reader.state.collectAsState()
     // Why something could not be read is news once; it does not wait in the list for the next time.
@@ -153,14 +182,6 @@ internal fun BoxScope.HomeNotificationBanner(
     val unlockFirst = stringResource(R.string.message_unlock_first)
     // The phone is locked: the alert is all there is until it is unlocked.
     fun waits(item: HomeBanner) = item.locked.also { if (it) say(unlockFirst) }
-    val lockedReply = stringResource(R.string.message_locked_reply)
-    val lockedOut = replying && selected?.let { was -> history.any { it.locked && it.key == was.key } } == true
-    LaunchedEffect(lockedOut) {
-        if (lockedOut) {
-            closeDetail()
-            say(lockedReply)
-        }
-    }
     val windows by container.windows.mode.collectAsState()
     fun open(item: HomeBanner) {
         if (waits(item)) return
@@ -184,12 +205,12 @@ internal fun BoxScope.HomeNotificationBanner(
         }
     }
 
-    val answering = replying && detail?.canReply == true
+    val answering = reply != null
     val muted = stringResource(R.string.home_banner_muted)
     val mutedWhere = stringResource(R.string.home_banner_muted_where)
     val actions: @Composable (HomeBanner, Boolean) -> Unit = { item, answers ->
         BannerActions(
-            item, messages, replying = answers,
+            item, messages, replying = reply.takeIf { answers },
             reply = {
                 replying = true
                 fromOptions = true
@@ -204,22 +225,24 @@ internal fun BoxScope.HomeNotificationBanner(
         workspace.bannerBack = if (answering && fromOptions) ({ stepBack() }) else null
         onDispose { workspace.bannerBack = null }
     }
-    BackHandler(enabled = answering && fromOptions) { stepBack() }
+    BackHandler(enabled = answering && fromOptions && !workspace.roadVisible) { stepBack() }
     // What one notification leads to is a step into the list, or comes out by itself for the one that is being read aloud.
     val out = centerOpen || detail != null
     // On its way back into the edge the card still shows what it showed.
     var last by remember { mutableStateOf<Pair<HomeBanner?, Boolean>>(null to false) }
     if (out) SideEffect { last = detail to answering }
+    else if (!slide.seen) SideEffect { last = null to false }
     val (inside, answers) = if (out) detail to answering else last
+    val clear = !out && (answers || inside != null && !homeBanners.canAct(inside))
     EdgePage(
         slide, out, if (inside == null) stringResource(R.string.home_banner_center) else detailTitle(inside, answers),
-        still, { if (centerOpen) closeCenter() else closeDetail() }, from = EdgePlace.NOW, back = if (inside == null) null else ::stepBack,
+        still || clear, { if (centerOpen) closeCenter() else closeDetail() }, from = EdgePlace.NOW, back = if (inside == null) null else ::stepBack,
         asks = answering.takeIf { it }, tag = "page_now", most = if (LocalDashSurface.current == DashSurface.CAR) CAR_WIDTH else PHONE_WIDTH,
     ) {
         told?.let { ToldLine(it) { told = null } }
         // BannerActions scrolls by itself.
         if (inside != null) Column(Modifier.weight(1f, fill = false).padding(start = Dash.space3, end = Dash.space3, bottom = Dash.space3)) {
-            key(inside.key) { actions(inside, answers) }
+            key(inside.thread) { actions(inside, answers) }
         } else {
             val context = LocalContext.current
             val access = remember(context, centerOpen) { BannerAccess(context).run { bannerAvailability(enabled, granted) } }
@@ -237,8 +260,10 @@ internal fun BoxScope.HomeNotificationBanner(
             val goOn = left?.takeIf { (gone, _) -> history.none { it.key == gone } }?.second
             // Only as wide as its one sentence.
             if (groups.isEmpty()) Column(Modifier.width(IntrinsicSize.Max)) {
-                ConnectionLine(container)
-                NoNotifications(access)
+                Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState())) {
+                    ConnectionLine(container)
+                    NoNotifications(access)
+                }
                 ExitButton(container)
             } else {
                 LazyColumn(Modifier.weight(1f, fill = false).fillMaxWidth(), list, contentPadding = PaddingValues(vertical = Dash.space1)) {
