@@ -107,6 +107,8 @@ About windows:
   the old one disappears immediately. Fading between two layouts showed the text twice.
 - A size nobody announced, like when the phone turns, is covered in the same frame by `ResizeCover`, with the app's last
   picture or its icon. Until that goes, `AppPaneView.paneState` says `Settling`, because a touch wouldn't reach the app.
+  During a set switch, `canShowResizePreview` lets the dashboard keep the picture already on screen.
+  Redaction and the end of the resize both withdraw it.
 - Showing the same pane and generation in a second place moves the app there, with its state.
 - Apps can forbid being shown (`FLAG_SECURE`), as many banking apps do. Android paints them black and we can only say
   so. A player that protects just its video isn't noticed.

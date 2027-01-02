@@ -9,6 +9,9 @@ import android.os.SystemClock
 import android.view.PixelCopy
 import android.view.SurfaceView
 import android.view.View
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import kotlin.coroutines.resume
 import kotlin.math.roundToInt
 import kotlinx.coroutines.CompletableDeferred
@@ -32,6 +35,10 @@ internal class ResizeCover(
 
     /** Nobody announced this size. The picture fills the window then: it has another shape, and there is no edit to follow. */
     private var unannounced = false
+
+    /** The set preview can keep drawing until the new surface is ready. Never use it after redaction. */
+    var allowPreview by mutableStateOf(false)
+        private set
 
     /** The app is covered and there is no picture of it to show, so the host shows its icon and name. */
     var faceless = false
@@ -171,6 +178,7 @@ internal class ResizeCover(
         val mine = Any()
         looking = mine
         if (protected()) return noPicture(mine)
+        allowPreview = true
         // Turned by a quarter, the picture would be much enlarged and cut off. Only how bright the app was is of use then.
         if (turned()) {
             noPicture(mine)
@@ -281,6 +289,7 @@ internal class ResizeCover(
     }
 
     fun redact() {
+        allowPreview = false
         picture = null
         looking = null
         if (showing && unannounced) faceless = true

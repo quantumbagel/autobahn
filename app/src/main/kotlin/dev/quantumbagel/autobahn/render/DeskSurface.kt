@@ -179,7 +179,7 @@ fun DeskSurface(
     val standsNow by rememberUpdatedState(places)
     // Before the first frame that has the new document, so nothing is ever drawn where it no longer belongs.
     var pull by remember(desk) { mutableStateOf<Pull?>(null) }
-    remember(desk, doc.revision, places) {
+    val switchedSets = remember(desk, doc.revision, places) {
         val visited = strip.current != current && desk.ready
         val placed = strip.placingIn != null
         val fewer = sets.size < strip.order.size
@@ -193,7 +193,7 @@ fun DeskSurface(
             pull?.takeIf { it.id == id }?.rect ?: if (strip.away) r else model.rail.entering(r)
         }
         pull?.takeIf { !it.held && it.id in places }?.let { pull = null }
-        doc.revision
+        visited
     }
     // A swap or a local edit can leave several windows exactly the same size. No resize event will come for those.
     LaunchedEffect(desk, doc.revision) {
@@ -644,7 +644,7 @@ fun DeskSurface(
                         (parked + if (bare) emptyList() else model.panes).forEach { pane ->
                             key(pane.id.value) {
                                 DeskWindow(
-                                    pane, model, state, environment, desk, send, parked = pane in parked, last = { pictures[pane.id] },
+                                    pane, model, state, environment, desk, send, parked = pane in parked, switchedSets = switchedSets, last = { pictures[pane.id] },
                                     far = if (away && !fromEdge) Far(strip, plan, covered = asPicture) else null,
                                 )
                             }

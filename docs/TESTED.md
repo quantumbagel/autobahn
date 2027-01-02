@@ -46,6 +46,23 @@ An empty cell means that nobody has tried it there.
 
 ## Dashboard and App windows
 
+On 2 January 2027 we compared RC3 (`4c430b43`) with a working build on an Android 17 emulator.
+On RC3, pressing Back while dragging over another set could show a label for a window in one set
+while showing a different set underneath. With the change we tried Back and a second finger on
+Close. We kept dragging in the enlarged preview, dropped the app and reopened the set. The
+placement survived an update. Cancelling left the original set in place. We also released during
+the zoom. One Undo restored the previous set and its layout.
+
+We also swiped between two sets where the same test app was 564 and 1,576 pixels wide. RC3 showed
+its icon between the preview and the new frame. The working build kept the preview in both directions.
+We reviewed normal and 5× slow recordings and reversed a swipe partway through. The test app's
+white placeholder appeared in 12 frames at normal speed and 17 in the slow recording on RC3.
+We saw none in either recording with the change. We haven't tried it with Amazon Music on the tablet.
+
+In a separate experiment we asked Android to show the keyboard on the main display. A test app in a
+small window received three keystrokes, but the keyboard covered the field at the bottom of the window.
+With the keyboard in the window, Android reported its height and the field moved above it.
+
 On 2 January 2027 we dragged Gallery between two previews on an Android 17 emulator. Before the
 change it joined a neighbouring set. With the RC3 changes it landed in a set of its own between them.
 Undo brought the original pair of sets back. We also used **New set**, the **+** between previews

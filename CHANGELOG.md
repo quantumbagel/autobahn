@@ -6,6 +6,11 @@ What's in each version, for the people who install it. The [README](README.md) t
 
 ## Unreleased
 
+- While holding an app over a set, close the set view to zoom in. Keep dragging to choose its
+  place. Let go to save, or press Back again to cancel.
+- When the same app has a different size in the next set, its preview stays in place while it redraws.
+  This avoids a flash of the app icon when a picture is available.
+
 ## 0.1.0-rc3 (2027-01-02)
 
 ### Windows and sets

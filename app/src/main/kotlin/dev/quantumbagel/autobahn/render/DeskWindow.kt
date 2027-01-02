@@ -104,6 +104,7 @@ internal fun DeskWindow(
     desk: Desk,
     send: (SurfaceIntent) -> Unit,
     parked: Boolean,
+    switchedSets: Boolean,
     far: Far? = null,
     /** How the app looked when it was last seen, to stand for it while it wakes. Asked while drawing. */
     last: () -> Pictures.Picture? = { null },
@@ -190,7 +191,10 @@ internal fun DeskWindow(
                 val d = drawn()
                 keepPicture(d)
                 window(d, density, paper, if (desk.run == null && !desk.arranging.loose) field else paper, field, desk.shade(pane.id), model.widthDp, model.heightDp, round = far != null, palette.onSurface.toColor().takeIf { held && far == null }) {
-                    val left = if (wakes()) 1f else asleep.value
+                    // A shared app can go from a narrow split to a whole set. Keep the same image
+                    // that was under the finger until Android has drawn the app at that size.
+                    val resizing = switchedSets && !parked && app?.show == AppPaneShow.LIVE && views?.get(pane.id)?.canShowResizePreview == true
+                    val left = if (resizing || wakes()) 1f else asleep.value
                     if (left > 0f) last()?.let { still(Rect(Offset.Zero, size), it, left) }
                 }
             },
