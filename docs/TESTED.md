@@ -29,7 +29,7 @@ An empty cell means that nobody has tried it there.
 | Using the car's knob | | Simulated car | |
 | A cable or wireless connection to a car | Only the setup messages | | Both, in a parked Honda Accord |
 | The apps' sound in a car | Yes | | By cable, in the Accord |
-| The song, turns and calls on the car's own display | Yes | | |
+| The song, turns and calls on the car's own display | Yes | | Covers, in the Accord |
 | A car that's allowed while the phone is locked | The rules | Yes, with a real PIN | |
 | Parking and automations | Yes, whole drives | A simulated drive | |
 | Arranging apps by voice | Yes | Yes | Yes |
@@ -106,6 +106,8 @@ On 1 January 2027, parked, with the Galaxy Tab S11 and a 2026 Honda Accord:
 - The picture came up over the cable and wirelessly, with the owner's certificate.
 - YouTube played through the car connection over the cable. Before that, the Accord paused every player it also heard of
   over Bluetooth.
+- Covers of what played showed behind the wheel, with a short flash of the Android Auto logo at each new one. That car has
+  a place for turns too, which nobody has seen working yet, and none for calls.
 - The tablet can only be on one Wi-Fi, so it had no internet while it was connected wirelessly.
 
 We haven't measured how long a touch takes, and haven't driven with it.

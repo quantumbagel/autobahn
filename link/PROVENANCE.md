@@ -190,9 +190,12 @@ Ids, fields and values are from the tables and notes of AARE that are linked [ab
 No code was copied. They say that a car on protocol 1.6 or later reads the newer messages for turns (0x8006, 0x8007), an
 older one only 0x8004 and 0x8005, and that it gets one kind and never both.
 
-**Uncertain:** no car has shown any of it yet. The tables number the player's state 1 stopped, 2 playing, 3 paused. The notes
-on Google's app say 1 playing, 2 paused, 3 stopped. We send the former. We don't know whether the Accord offers these
-services, and the log says so when it connects.
+Our 2026 Honda Accord offers services 8 and 9 and not 10. It asks for a second between two turns and for turns of type 2,
+which we read as arrows that the car draws itself. Covers showed behind its wheel on 1 January 2027. Its Android Auto logo
+flashes at each new cover, much less with 64 pixels than with 128 or 256.
+
+**Uncertain:** nobody has seen a turn on a car yet. The tables number the player's state 1 stopped, 2 playing, 3 paused. The
+notes on Google's app say 1 playing, 2 paused, 3 stopped. We send the former.
 
 ## Sound of the phone's apps, 2027-01-01
 
