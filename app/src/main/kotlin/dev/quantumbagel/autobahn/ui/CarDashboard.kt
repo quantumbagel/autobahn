@@ -127,9 +127,10 @@ fun CarDashboard(container: AppContainer) {
                 TalkOverlay(container, TalkSurfaceKind.CAR)
                 Box(Modifier.fillMaxSize().padding(LocalRailEdge.current.room())) {
                     if (ui.sheetFor(onCar = true) == null && !talking) WorkspaceAlerts(container, frame)
-                    val notice = ui.notice?.takeUnless { frame.workspace.center }
+                    val notice = ui.notice
                     CarNotice(
-                        notice?.let { noticeMessage(it) }, notice?.id, onEnd = { send(ShellIntent.DismissNotice(it)) },
+                        notice?.let { noticeMessage(it) }, notice?.id, covered = frame.workspace.center || frame.workspace.bannerDetail,
+                        onEnd = { send(ShellIntent.DismissNotice(it)) },
                         onUndo = if (notice?.offerUndo == true) ({ send(EditIntent.Undo) }) else null,
                     )
                 }
@@ -146,18 +147,21 @@ fun CarDashboard(container: AppContainer) {
  */
 @Composable
 private fun CarNotice(
-    message: String?, id: Long?, onEnd: (Long) -> Unit, onUndo: (() -> Unit)?,
+    message: String?, id: Long?, covered: Boolean, onEnd: (Long) -> Unit, onUndo: (() -> Unit)?,
 ) {
-    var shown by remember { mutableStateOf<String?>(null) }
+    if (message == null || id == null) return
+    // Wait until the notice can be seen once. Covering it again doesn't restart its timer.
+    var started by remember(id) { mutableStateOf(false) }
+    if (!started && covered) return
+    var dismissed by remember(id) { mutableStateOf(false) }
+    if (dismissed) return
     LaunchedEffect(id) {
-        shown = message
-        if (message != null) {
-            delay(if (onUndo != null) CAR_UNDO_MILLIS else CAR_NOTICE_MILLIS)
-            shown = null
-            if (id != null) onEnd(id)
-        }
+        started = true
+        delay(if (onUndo != null) CAR_UNDO_MILLIS else CAR_NOTICE_MILLIS)
+        dismissed = true
+        onEnd(id)
     }
-    val text = shown ?: return
+    if (covered) return
     val palette = LocalPalette.current
     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
         Row(
@@ -169,7 +173,7 @@ private fun CarNotice(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Text(
-                text,
+                message,
                 style = MaterialTheme.typography.titleLarge,
                 color = palette.surface.toColor(),
                 maxLines = 1 + labelLines(),
@@ -185,9 +189,9 @@ private fun CarNotice(
                         .heightIn(min = Dash.CAR_TARGET)
                         .widthIn(min = Dash.CAR_TARGET)
                         .clickable(role = Role.Button) {
-                            shown = null
+                            dismissed = true
                             onUndo()
-                            if (id != null) onEnd(id)
+                            onEnd(id)
                         }
                         .padding(horizontal = Dash.space6),
                     contentAlignment = Alignment.Center,

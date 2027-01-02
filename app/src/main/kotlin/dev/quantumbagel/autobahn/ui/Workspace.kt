@@ -44,7 +44,6 @@ internal class Workspace(private val container: AppContainer, val car: Boolean) 
 
     /** The notifications are out. */
     var center by mutableStateOf(false)
-    val page = PageSlide()
 
     /** Talk's page was pulled out, whether or not there is something to read. */
     var talkOut by mutableStateOf(false)
@@ -131,7 +130,14 @@ internal fun workspaceFrame(
     val prefs = remember(context) { DisplayPreferences.get(context) }
     val profiles by prefs.profiles.collectAsState()
     val talkEnabled by (if (car) container.assistant.enabled else container.assistant.offered).collectAsState()
-    DisposableEffect(ws) { onDispose { ws.reset() } }
+    DisposableEffect(ws) {
+        onDispose {
+            ws.reset()
+            // A new dashboard mustn't replay an old request to open Apps, or handle Back for the old one.
+            ws.ask = null
+            ws.far = false
+        }
+    }
     LaunchedEffect(talking, ui.sheetFor(car) != null) { if (talking || ui.sheetFor(car) != null) ws.center = false }
     LaunchedEffect(profiles) { homeBanners.mute { prefs.profile(it).muted } }
     if (!car) BackHandler(enabled = !talking && ui.sheetFor(car) == null && (ws.center || ws.bannerDetail)) { ws.back() }
