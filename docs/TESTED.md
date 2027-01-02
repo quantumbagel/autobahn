@@ -2,7 +2,7 @@
 
 # What's been tested
 
-Here's what we've seen work, and where. [Status](../STATUS.md) has the short version. Last updated 2027-01-01.
+Here's what we've seen work, and where. [Status](../STATUS.md) has the short version. Last updated 2027-01-02.
 
 Nearly everything below ran in one of three places:
 
@@ -21,7 +21,7 @@ An empty cell means that nobody has tried it there.
 
 | Feature | Automated tests | Emulator | Tablet |
 | --- | --- | --- | --- |
-| Install, first start, update, restart | Partly | Yes, the release build | |
+| Install, first start, update, restart | Partly | Yes, the release build | Signed updates with Shizuku |
 | Starting App windows | | From a computer | With Shizuku |
 | Apps side by side, resizing, sets | Partly | Yes, also Android 13 to 16 | Amazon Music, Google Maps, Moonfin, Clock, Calculator |
 | Typing in an app | | Files and our test app | Our test app |
@@ -44,6 +44,88 @@ An empty cell means that nobody has tried it there.
 | Weather, saving places, memory, car data, volume | Yes | | |
 | Copying your setup to a new phone | Only the list of files | | |
 
+## Dashboard and App windows
+
+On 2 January 2027 we dragged Gallery between two previews on an Android 17 emulator. Before the
+change it joined a neighbouring set. With the RC3 changes it landed in a set of its own between them.
+Undo brought the original pair of sets back. We also used **New set**, the **+** between previews
+and an app to get the same order. We checked the recordings at normal speed and 5× slower. At 5×,
+reading the screen took longer than Undo stayed available. Sending the drag and Undo together
+reversed the transition. The JVM tests cover all three button positions and a scrolled strip.
+
+In Settings → Apps we turned on **Other apps** under **Pause when hidden**, chose **Keep running**
+for Clock and switched it back to **Use default**. The JVM tests cover a change while a player is
+already hidden and an app that's still visible on another display.
+
+On 2 January 2027 we tried the unified window behavior on a disposable Android 17 emulator with
+a working build based on `a2abf0dd`. Three test apps counted taps. We opened a pair, started a
+new set with the third app and returned. All three took input. We pushed the second window out
+of the first set and reopened it from Open. The app continued counting where it left off.
+We reviewed normal and 5× slow recordings of that sequence.
+
+A test video player opened from the edge over an empty dashboard. We removed it from that set,
+opened it beside Clock and started playback there. Pushing it away left playback running. Closing
+it paused playback. The test app reports playback without sound. This hasn't been tried with live
+YouTube or Colorful Stage.
+
+We also pulled out the player beside Clock, opened the test map from the next turn and opened
+a message thread from a test notification. Files then got a separate set. Last set brought all four
+windows back, including the thread.
+
+We installed `0.1.0-rc2-dashboard4` (100018) over dashboard3 on the Galaxy Tab S11 with Android 17.
+The installed APK matched the signed build. Shizuku started App windows and the helper connected
+automatically. We left the tablet's data intact. The earlier recordings below used the previous window rules.
+
+On 1 January 2027 we tried the new launch rules on disposable Android 17 emulators, with a working build
+based on `a2abf0dd`. Clock stayed in its set when we opened Files. Dragging the top of Files toward the
+buttons brought Clock back on the left, right and bottom layouts. A short drag cancelled. We also tried
+Back, Keep, Undo, both phone shortcuts and tapping the divider again to finish arranging.
+
+On the portrait phone, a tap in the middle of a small preview closed Files. After shrinking the close
+target to its corner, the same tap opened the set with both apps. On the wide emulator, Headfake's
+floating Back button intercepted a tap on Undo. We repeated it on the exposed part of the button.
+At 5× speed a UI dump also delayed a tap until Undo was gone. Sending the drag and tap together
+on the emulator restored the divider to the same pixel. The layout journey now checks its position.
+We compared normal and 5× slow captures, including reversing the set animation. On the simulated car
+we checked the Apps view with Exit. These recordings don't measure timing on the tablet.
+
+The test player stayed on the edge while its window was visible. We opened the test map and used a
+notification to open the exact thread in the test mail app. The JVM tests also cover a restart during
+a temporary split, a Back event from a previous attempt, pin persistence, the old mute setting and
+a verified voice command that needs no spoken acknowledgment.
+
+We installed `0.1.0-rc2-dashboard3` (100017) over dashboard2 on the Galaxy Tab S11 running Android 17.
+The installed APK matched the signed build. After unlock, Shizuku started the new App windows helper
+and it connected without a tap. We didn't clear the tablet or run the device suites on it.
+
+On 1 January 2027 we tried a working build based on `a2abf0dd` on an Android 17 emulator. We moved the buttons to
+each edge, switched back to Automatic and dragged an app into the space after a set. We compared set changes
+and interrupted movements at normal speed and five times slower.
+
+In the set view we tapped × on a window and dragged a whole set into Apps. Removing the final two-app set
+left both apps open. We closed the last app by dragging its preview and by dragging its icon. Undo brought
+back both the group and the single window in their respective tests.
+
+On a simulated car we moved the buttons to the bottom without moving the phone's buttons. The icon beside
+Back followed our taps from Files to Clock and disappeared when we opened Apps.
+
+The divider script expected both windows to stay visible after a swipe to the far edge. That swipe put Clock away.
+We recorded it separately, brought Clock back and resized the windows again. With **Pause when hidden** on,
+Android reported Clock stopped in another set and resumed when we came back.
+
+We used test apps for music, directions and mail. A temporary player opened beside Clock. We tapped Done,
+opened a map from the next turn, then tapped a notification. The message thread replaced the map and Clock
+stayed in place. We kept the map on a second try and put it away. Its handle stayed on the edge. The player
+reported playback without making sound.
+
+In a four-window grid, we dragged the middle divider left and right, then repeated the test with the grid
+turned so the divider moved up and down. In the recordings at normal speed and five times slower, the two
+shorter grips followed the middle divider during the drag.
+
+A test notification supplied artwork only to its matching player. The automatic start tests used a stand-in for
+Shizuku. We checked that Android lists Colorful Stage as a game on the tablet. We haven't verified the game's
+sound, background YouTube covers or changing a live Google Maps route with this build.
+
 ## Phone companion
 
 On 1 January 2027 we tried the companion on disposable Android 17 emulators. After App windows connected, we
@@ -53,7 +135,7 @@ We recorded the two routes through Settings at normal speed and slowed down, and
 
 With a simulated car we checked that visiting the companion and coming back kept both apps on the car display.
 We used a test entry for a remembered car to check the layout preview. A name and a photo picked on the phone
-survived a restart. We haven't tried the connection or the switch back to the phone in a real car.
+survived a restart. We haven't tried switching back to the phone in a real car.
 
 ## The assistant by voice
 

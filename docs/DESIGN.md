@@ -8,8 +8,8 @@ obvious from the code. Exact values are in `AutobahnTheme.kt` and `ThemeResolver
 
 ## The idea
 
-Autobahn should feel like part of the car. The apps fill the display and stand still. What we add is one narrow edge
-with six places that never move, and a line between windows.
+Autobahn should feel like part of the car. The apps fill the display. The narrow edge has six fixed places
+with room between the two groups for Undo. A line separates the windows.
 
 Everything of ours stays quiet: white paper on a grey field, no shadows, title bars or gradients. Settings look like
 Home, with groups of rows where Home has windows. Amber is for warnings and red only for what deletes.
@@ -21,7 +21,7 @@ the knob's ring use a darker green by day, because the bright one can't be read 
 
 Show the saved car, its connection and the next action. The preview uses the apps' icons in their actual places.
 A photo can take its place. The connection text is enough on its own. Keep **Open on this phone** easy to reach,
-and keep Stop in view during a connection. The dashboard's app grid already has an Autobahn icon for getting back.
+and keep Stop in view during a connection. The car button above the apps takes you back.
 
 ## The road line
 
@@ -35,17 +35,16 @@ joined or follow each other:
 - the words Talk has heard so far
 - your phone and the person on a call: dashes while it rings, and whole once you've answered. We can't see when
   somebody picks up a call you placed, so that line stays dashed
-- the place for the next app, in the picture of a set that has only one
 
 It moves when something has really happened, and never to pass the time. Don't use it as decoration. A short solid piece
 marks the tab you're on and the apps that are open.
 
 | Where | What belongs there | What doesn't |
 | --- | --- | --- |
-| Windows | Apps | Hints or buttons of ours |
-| The edge | Time, next turn, what's playing, last set, Talk, Apps | A seventh place |
+| Windows | The apps in this set and the lines between them | Controls covering the app |
+| The edge | Time, next turn, what's playing, last set (Back in the car), Talk, Apps | A seventh place |
 | Behind the time | Notifications, trouble with the connection, Exit | Settings |
-| Behind Apps | Every set and every app | Notifications |
+| Behind Apps | Sets, pinned apps, all apps, phone shortcuts or car Exit | Notifications |
 | A panel at the top | A call, or a question that can't wait | Everything that can |
 | A line at the foot | What an automation just did, for eight seconds | What you did yourself |
 | Settings, on the phone | Defaults, permissions, the report | A page for one row, or a row that repeats another |
@@ -53,14 +52,14 @@ marks the tab you're on and the apps that are open.
 ## Rules that hold everywhere
 
 - Every drag or hold has a button, a press on a line or a key that does the same.
-- A cross takes something away from where you see it. Only under Apps → Open does it close the app.
+- In the set view, × closes the app. The bin beside a set removes the group and leaves the apps open.
 - Back goes one step at a time, and what's on top goes first.
 - A page or message belongs on the display where you asked for it.
 - In the car the phone is away. Nothing there opens something on the phone, waits for it or shows a settings page. If
   something is missing, say once where to allow it later.
 - Nothing is typed into Autobahn in the car, because Android's keyboard can't open there.
 - Driving doesn't restrict anything. Never show "parked" when we don't know.
-- Don't say what can already be seen. If the map is open, the turn isn't on the edge.
+- Keep playback and directions in their usual places. An open app might be showing a different page.
 
 ## Sizes, type and colors
 
@@ -105,21 +104,35 @@ edge. While you drag, the apps keep their size. They get the new one once the li
 One gesture is one step of Undo.
 
 A press on a line doesn't open a page. The windows stay where they are, a little dimmed, and each shows its app's icon
-with a cross beside it. Take a window anywhere and drop it on a side of another one, on its middle to swap, or on the
-edge to put it away. The others make room as you go, so you see what you'll get. Another press on a line moves it to its
-next size. A press beside the handles or Back ends it. With the knob, press a handle, turn through the places, and press
+with a put-away button beside it. Take a window anywhere and drop it on a side of another one, on its middle to swap, or on the
+edge to put it away. The others make room as you go, so you see what you'll get. Tap the line again to finish. Hold the knob on a line to step through sizes. A press beside the handles or Back ends it. With the knob, press a handle, turn through the places, and press
 again.
 
-Two things look alike and aren't:
+Whatever stands together is a set, however you opened the windows. Opening another app adds it
+beside them when there's room, or in its own set if there isn't. Selecting a window in the current
+set should leave the others where they are.
 
-- **Put away** means into the edge. The app stays in its set: its icon there is faint, a sliver looks out at the side,
-  and it comes back to the place and size it had. The last window can't go.
-- **Taken out** means out of the set, by the cross on its window in the set view or by dragging its icon away. The app
-  rests under Apps → Open, and a set goes with its last app.
+Pushing a window away removes it from the set. It stays open under **Apps → Open**. If the same
+apps meet again, use their previous sizes when they fit. **Close** removes an app from all sets on
+the display. Removing a whole set leaves its apps open.
+
+Pulling the player or a turn from the edge works even on an empty dashboard. How far you pull
+decides whether the app opens. It always gets the same place as a tap.
+
+Show each set as it is. While you drag an app, the picture shows where it would land. A **+** between
+previews marks a place for a new set. Highlight the gap when the app reaches it. Show the same places
+when someone chooses **New set**. The empty space after the last set also starts a new one. Keep
+scrolling while someone holds an app near the end.
+
+Drag a whole preview into Apps to remove the set. For the only window in the only set, dragging either
+the preview or the icon beside it closes the app. The target shows the app's name in that case. Pulling
+back before release cancels the drop. Hold and drag along the strip to reorder.
 
 A set holds up to four windows, more on a large display. Sets save themselves. Phone and car have their own, and an
 app runs on one display at a time. The apps of the last set keep running out of sight, as does whatever guides or
-plays. The others sleep and wake behind their last picture. When memory is short, and always on a phone with 3 GB, only
+plays. **Pause when hidden** sets the rule for each category. An app's **When hidden** row shows
+which category it belongs to and lets you change just that app. Paused apps wake behind their last picture.
+When memory is short, and always on a phone with 3 GB, only
 the apps in sight and what guides or plays keep running (`panes/KeptApps.kt`).
 
 The rules for all this are in `arrange/Arranger` in `:core`. Take limits from there.

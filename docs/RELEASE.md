@@ -52,6 +52,9 @@ be on in the repository's settings.
 (1.2.3-rc1 is 10200301, 1.2.3 is 10200399). The script won't build a version again that has a tag or is already in
 `build/release/`.
 
+For 0.1.0-rc3 we used `--version-code 100019` so it could update the tablet build numbered 100018.
+For any further 0.1.0 candidates, use a code above the last build and below 100099, the code for 0.1.0.
+
 ## Reading a crash report
 
 A release is shrunk by R8, which also moves code from one method into another. Names stay as they are, so a report

@@ -145,7 +145,7 @@ process from the same APK that runs as the **adb shell user**. That's the user a
 can start apps on displays it made, touch them, and move or close them. No normal app can do that, and Autobahn can't
 be used without it.
 
-You start it yourself, through Shizuku or from a computer. It runs until you turn it off or the phone restarts.
+You can allow Autobahn in Shizuku or start the helper from a computer. It runs until you turn it off or the phone restarts.
 
 What we do to keep it small:
 
@@ -168,8 +168,8 @@ What's left:
 - The ways to start it are open to others too. With USB debugging on, a computer that you've allowed can do anything
   that `adb` can. An app that you allow in Shizuku gets the same rights as the helper.
 
-Once you've turned it on, Autobahn can start it again through Shizuku when you open the setup page. It never does that
-in the background or after you've turned it off.
+If Shizuku is running and you've granted access, Autobahn starts the helper automatically when setup is on the
+phone or car display. It never does that in the background or after you've turned it off.
 
 **To turn it off,** go to Settings → Setup → App windows and tap **Turn off**. Restarting the phone or running
 `adb shell pkill autobahn-appwin` also ends it, but then Autobahn may start it again through Shizuku.
@@ -206,8 +206,13 @@ switch, and it's off at first. Android's permission for it is broad: it lets Aut
 **How much a message shows** is up to you, in Settings → Apps: **Only the app**, which is the default, **Who wrote**,
 or **All of it**. Passengers can see it. While the phone is locked, a car that you didn't allow shows only the app.
 
-Notifications stay in memory and are never written to a file. To hide one app, turn off **Show its alerts** on its
-page. The assistant won't read its messages then either. **Show notifications** turns off all of it.
+If a player leaves the cover out of the song details, Autobahn can use the picture in that player's media
+notification. It checks that the notification belongs to the same playback session.
+
+Notifications stay in memory and are never written to a file. Turn off **Show its alerts** on an app's
+page to hide its messages. The assistant won't read them then either. **Show calls and directions**
+controls that app's ongoing calls and turns separately. Apps muted before this choice was added keep
+both off. **Show notifications** turns off all of it.
 
 **Hear it** reads a message aloud with a voice on the phone, and no AI provider gets it. A reply you dictate there
 isn't sent until you've seen it and tapped **Send**.
