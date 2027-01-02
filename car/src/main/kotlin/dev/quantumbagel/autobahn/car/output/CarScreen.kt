@@ -363,10 +363,7 @@ class CarScreen(
     @MainThread
     fun dispatch(event: KeyEvent): Boolean {
         val decor = presentation?.takeIf { it.isShowing }?.window?.decorView ?: return false
-        val lit = inputMode.inputMode == InputMode.Keyboard && inputMode.hasFocus
-        inputMode.requestInputMode(InputMode.Keyboard)
-        if (!lit) inputMode.asked++
-        return lit && decor.dispatchKeyEvent(event)
+        return inputMode.forward(event.keyCode, event.action == KeyEvent.ACTION_DOWN) && decor.dispatchKeyEvent(event)
     }
 
     @MainThread

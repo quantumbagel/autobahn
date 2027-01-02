@@ -28,10 +28,38 @@ class CarInputMode : InputModeManager {
     /** The screen's content says whether any control of it has focus. */
     var hasFocus: Boolean = false
 
-    /** Counts the keys that came while nothing had focus. Each asks the content to give it to something. */
+    /** Counts presses that only ask the content to show the focus. A release never makes such a request. */
     var asked: Int by mutableIntStateOf(0)
+        private set
+
+    private val delivered = mutableSetOf<Int>()
+    private var questionAt: Int? = null
+
+    /** A question can appear while a key is down, or while a focus request for the old screen is pending. */
+    fun surfaceChanged(asks: Boolean) {
+        delivered.clear()
+        questionAt = if (asks) asked else null
+    }
+
+    val waitingForKey: Boolean get() = questionAt == asked
+    val waitingForFocus: Boolean get() = questionAt != null
+
+    /** The question has taken focus. */
+    fun endWait() {
+        questionAt = null
+    }
+
+    /** Only a key whose down reached this screen may release here, even if focus arrived between the two. */
+    internal fun forward(code: Int, down: Boolean): Boolean {
+        val lit = inputMode == InputMode.Keyboard && hasFocus && !waitingForFocus
+        if (!down) return delivered.remove(code) && lit
+        requestInputMode(InputMode.Keyboard)
+        if (lit) delivered += code else asked++
+        return lit
+    }
 
     override fun requestInputMode(inputMode: InputMode): Boolean {
+        if (inputMode == InputMode.Touch) delivered.clear()
         this.inputMode = inputMode
         return true
     }

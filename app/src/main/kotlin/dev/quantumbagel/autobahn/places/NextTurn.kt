@@ -113,6 +113,10 @@ internal class RouteAhead(private val scope: CoroutineScope, private val now: ()
     /** The map app with a route now, understood or not. */
     val running: StateFlow<String?> = active.asStateFlow()
     private var key: String? = null
+
+    @Volatile
+    var identity: Any? = null
+        private set
     private var expiry: Job? = null
 
     /** Presses the app's own button that ends its route. Null when its notification has none that is surely it. */
@@ -126,6 +130,7 @@ internal class RouteAhead(private val scope: CoroutineScope, private val now: ()
 
     /** Autobahn gave [app] the route to [to]. Null: Android's chooser may have picked another app. Any thread. */
     fun started(app: String?, to: NavDestination) {
+        identity = Any()
         started = Started(app, to, now())
     }
 
@@ -142,6 +147,7 @@ internal class RouteAhead(private val scope: CoroutineScope, private val now: ()
     }?.to
 
     fun update(key: String, packageName: String, turn: NextTurn?, exit: (() -> Boolean)? = null) {
+        if (this.key != key || active.value != packageName) identity = Any()
         this.key = key
         this.exit = exit
         active.value = packageName
@@ -167,6 +173,7 @@ internal class RouteAhead(private val scope: CoroutineScope, private val now: ()
 
     /** It can't be seen any more, which doesn't say that it is over. */
     fun clear() {
+        identity = null
         key = null
         exit = null
         expiry?.cancel()

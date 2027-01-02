@@ -55,6 +55,8 @@ data class CarNow(
     val barred: Boolean = false,
     /** Counts the cars that came and went. */
     val stay: Int = 0,
+    /** Which projection this decision applies to, including reconnects within one stay. */
+    val generation: Int = 0,
 ) {
     /** The person allowed it and it may be used now: its messages can be answered behind the lock too, whether or not its apps go on there. */
     val trusted: Boolean get() = open == true && (leave == Leave.YES || leave == Leave.EACH_TIME)
@@ -125,7 +127,7 @@ class CarWhileLocked(
         var open = 0
         combine(stays, combine(cars.state, apps) { _, apps -> apps }, combine(opened, waited, barred, ::Triple), helper) { stay, apps, (opened, waited, barred), helper ->
             val mark = stay.mark.takeIf { stay.on }
-            Look(stay.number, mark, mark?.let(cars::leaveFor), apps, opened == stay.number, waited == stay.number, barred, helper)
+            Look(stay.number, mark, mark?.let(cars::leaveFor), apps, opened == stay.number, waited == stay.number, barred, helper, stay.generation)
         }.collectKept { look ->
             val next = look.leave?.let { leave -> look.stay to if (look.apps) mayOf(leave) else CarMay.STOP_WITH_THE_LOCK }
             if (next != told) {
@@ -143,13 +145,13 @@ class CarWhileLocked(
                 else -> look.trusted()
             }
             open = if (opens == true) look.stay else if (bars) 0 else open
-            current.value = CarNow(look.mark, look.leave, opens, bars && look.leave != null, look.stay)
+            current.value = CarNow(look.mark, look.leave, opens, bars && look.leave != null, look.stay, look.generation)
         }
     }
 
     private class Look(
         val stay: Int, val mark: CarMark?, val leave: Leave?, val apps: Boolean, val opened: Boolean, val waited: Boolean, val barred: Boolean,
-        val helper: HelperSays,
+        val helper: HelperSays, val generation: Int,
     ) {
         /**
          * Whether a trusted car opens behind the lock. With the companion that waits for its word, and for its apps to go on: a window that

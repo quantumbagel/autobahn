@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package dev.quantumbagel.autobahn.media
 
+import dev.quantumbagel.autobahn.assistant.android.ports.chosenPlayer
+
 /** Whether Android lets Autobahn list media sessions (`:assistant-android`'s `MediaAccess`). */
 enum class MediaConsent { NEEDS_ANDROID_SWITCH, GRANTED }
 
@@ -12,7 +14,8 @@ data class MediaSession(
     val appLabel: String,
     val title: String?,
     val playback: Playback,
-    val canPlayPause: Boolean = true,
+    val canPlay: Boolean = true,
+    val canPause: Boolean = true,
     val canNext: Boolean = true,
     val canPrevious: Boolean = true,
     val artwork: MediaArtwork? = null,
@@ -20,7 +23,16 @@ data class MediaSession(
     val album: String? = null,
     val lengthMs: Long? = null,
     val played: PlayedTo? = null,
+    /** Opaque and only valid for this session. Never log or persist it. */
+    val token: Any = Any(),
 ) {
+    fun supports(transport: Transport): Boolean = when (transport) {
+        Transport.PLAY -> canPlay
+        Transport.PAUSE -> canPause
+        Transport.NEXT -> canNext
+        Transport.PREVIOUS -> canPrevious
+    }
+
     // Snapshots can be stringified too. Keep listening history out of diagnostics.
     override fun toString(): String = "MediaSession(playback=$playback)"
 }
@@ -34,22 +46,24 @@ data class PlayedTo(val positionMs: Long, val measuredAtMs: Long, val speed: Flo
 }
 
 /** One look at media: the consent and, only when granted, the active sessions (most recently active first). */
-data class MediaSnapshot(val consent: MediaConsent, val sessions: List<MediaSession> = emptyList()) {
-    /** The session the edge shows and the keys act on: the first one playing, else the most recently active one. */
-    val current: MediaSession? get() = sessions.getOrNull(currentIndex(sessions, MediaSession::playback))
+data class MediaSnapshot(val consent: MediaConsent, val sessions: List<MediaSession> = emptyList(), val selected: Any? = null) {
+    /** Keep an explicit choice for as long as its session lives. Otherwise prefer a playing session. */
+    val current: MediaSession? get() = sessions.chosenPlayer(selected, MediaSession::token) { it.playback == Playback.PLAYING }
+
+    fun find(session: MediaSession): MediaSession? =
+        sessions.firstOrNull { it.packageName == session.packageName && it.token == session.token }
 
     override fun toString(): String = "MediaSnapshot(consent=$consent, sessions=$sessions)"
 }
-
-internal fun <T> currentIndex(items: List<T>, playback: (T) -> Playback): Int =
-    items.indexOfFirst { playback(it) == Playback.PLAYING }.coerceAtLeast(0)
 
 enum class Transport { PLAY, PAUSE, NEXT, PREVIOUS }
 
 /** Android's side of media. */
 interface MediaSessionsPort {
-    fun read(): MediaSnapshot
+    fun read(withArtwork: Boolean = false): MediaSnapshot
 
-    /** True when the session's app was sent the command. */
-    fun send(packageName: String, transport: Transport): Boolean
+    fun select(session: MediaSession)
+
+    /** Recheck [current] after looking up the exact controller and before sending the command. */
+    fun send(session: MediaSession, transport: Transport, current: () -> Boolean): Boolean
 }

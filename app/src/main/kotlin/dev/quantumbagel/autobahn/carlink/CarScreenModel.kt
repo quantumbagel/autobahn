@@ -4,7 +4,6 @@ package dev.quantumbagel.autobahn.carlink
 import dev.quantumbagel.autobahn.car.input.TalkEvent
 import dev.quantumbagel.autobahn.core.geometry.DisplayProfile
 import dev.quantumbagel.autobahn.core.screen.RailItem
-import dev.quantumbagel.autobahn.home.HomeIntent
 import dev.quantumbagel.autobahn.home.OnDisplay
 import dev.quantumbagel.autobahn.home.ShellIntent
 import dev.quantumbagel.autobahn.home.SurfaceIntent
@@ -50,7 +49,7 @@ object CarProfiles {
 object CarKeyIntents {
     fun home(car: DisplayProfile): OnDisplay = OnDisplay(car, SurfaceIntent.RailTapped(RailItem.Home))
 
-    fun back(car: DisplayProfile): HomeIntent = OnDisplay(car, ShellIntent.Back)
+    fun back(car: DisplayProfile): OnDisplay = OnDisplay(car, ShellIntent.Back)
 
     fun talk(car: DisplayProfile, event: TalkEvent): OnDisplay? = when (event) {
         TalkEvent.Pressed -> OnDisplay(car, SurfaceIntent.RailTapped(RailItem.Talk))

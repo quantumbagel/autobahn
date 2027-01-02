@@ -16,7 +16,7 @@ import kotlin.math.roundToInt
 internal object Maneuvers {
     /** [clockwise]: traffic goes round a roundabout that way, as where people drive on the left. */
     fun step(turn: NextTurn, clockwise: Boolean = false): RouteStep {
-        val words = turn.turn
+        val words = turn.turn?.substringBeforeNextInstruction()
         val maneuver = words?.let { of(it, clockwise) } ?: Maneuver.UNKNOWN
         val round = maneuver == Maneuver.ROUNDABOUT || maneuver == Maneuver.ROUNDABOUT_CLOCKWISE
         val road = turn.road ?: words?.let { ROAD.find(it)?.groupValues?.get(1) }
@@ -31,14 +31,16 @@ internal object Maneuvers {
 
     fun of(words: String, clockwise: Boolean = false): Maneuver {
         // A road can be called "Left Bank": what to do comes before the road's name.
-        val said = words.lowercase().split(" onto ", " on to ", " toward ", " towards ", " at ").first().ifBlank { words.lowercase() }
-        val whole = words.lowercase()
-        fun has(vararg any: String) = any.any { it in said }
+        val first = words.substringBeforeNextInstruction().lowercase()
+        val said = first.split(BEFORE_ROAD, limit = 2).first()
+        val tokens = WORDS.findAll(said).map { it.value }.toSet()
+        fun has(vararg any: String) = any.any(tokens::contains)
+        if (has("left") && has("right")) return Maneuver.UNKNOWN
         fun side(left: Maneuver, right: Maneuver, neither: Maneuver) =
-            if (LEFT.containsMatchIn(said)) left else if (RIGHT.containsMatchIn(said)) right else neither
+            if (has("left")) left else if (has("right")) right else neither
         return when {
-            listOf("roundabout", "traffic circle", "rotary").any { it in whole } -> if (clockwise) Maneuver.ROUNDABOUT_CLOCKWISE else Maneuver.ROUNDABOUT
-            has("u-turn", "u turn") -> side(Maneuver.U_TURN_LEFT, Maneuver.U_TURN_RIGHT, if (clockwise) Maneuver.U_TURN_RIGHT else Maneuver.U_TURN_LEFT)
+            has("roundabout", "rotary") || "traffic circle" in said -> if (clockwise) Maneuver.ROUNDABOUT_CLOCKWISE else Maneuver.ROUNDABOUT
+            U_TURN.containsMatchIn(said) -> side(Maneuver.U_TURN_LEFT, Maneuver.U_TURN_RIGHT, if (clockwise) Maneuver.U_TURN_RIGHT else Maneuver.U_TURN_LEFT)
             has("destination", "arrive") -> side(Maneuver.ARRIVE_LEFT, Maneuver.ARRIVE_RIGHT, Maneuver.ARRIVE)
             has("ferry") -> Maneuver.FERRY
             has("merge") -> side(Maneuver.MERGE_LEFT, Maneuver.MERGE_RIGHT, Maneuver.MERGE)
@@ -82,8 +84,19 @@ internal object Maneuvers {
 
     private fun exit(words: String): Int? = EXIT.find(words.lowercase())?.groupValues?.get(1)?.toIntOrNull()?.takeIf { it in 1..20 }
 
-    private val LEFT = Regex("""\bleft\b""")
-    private val RIGHT = Regex("""\bright\b""")
+    private fun String.substringBeforeNextInstruction(): String {
+        val first = split(THEN, limit = 2).first().trim()
+        // “At the roundabout, take the 2nd exit” describes just one turn.
+        val command = first.split(NEXT, limit = 2).first().trim()
+        return if (ROUND.containsMatchIn(command)) first else command
+    }
+
+    private val BEFORE_ROAD = Regex("""\s+(?:onto|on to|towards?|at|to(?! (?:the )?(?:left|right)\b))\s+""")
+    private val THEN = Regex("""[,;]?\s*\b(?:and\s+)?then\b""", RegexOption.IGNORE_CASE)
+    private val ROUND = Regex("""\b(?:roundabout|rotary|traffic circle)\b""", RegexOption.IGNORE_CASE)
+    private val NEXT = Regex("""[;,]\s*(?=(?:turn|keep|take|bear|continue|merge|make|exit)\b)""", RegexOption.IGNORE_CASE)
+    private val WORDS = Regex("""\b[a-z]+\b""")
+    private val U_TURN = Regex("""\bu[-‑ ]turn\b""")
     private val HEAD = Regex("""\bhead\b""")
     private val ROAD = Regex("""\b(?:onto|towards?) (.+)$""", RegexOption.IGNORE_CASE)
     private val EXIT = Regex("""(\d{1,2})(?:st|nd|rd|th) exit""")

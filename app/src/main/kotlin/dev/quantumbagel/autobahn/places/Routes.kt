@@ -58,13 +58,20 @@ internal class AppRoutes(
 
     override fun choose(packageName: String?): Boolean = choice.write(packageName)
 
-    override suspend fun end(): RouteEnd {
+    override fun activeRoute(): Any? = ahead.identity.takeIf { ahead.running.value != null }
+
+    override suspend fun end(expected: Any?): RouteEnd {
         val running = ahead.running.value ?: return RouteEnd.NoRoute
         val name = label(running)
-        // Its own button first: that needs no screen.
-        val told = withContext(main) { ahead.exit?.invoke() } == true || MapLinks.end(running)?.let { hand(running, it) } == true
+        // Revalidate on the same thread that receives the notification and dispatches its action.
+        val told = withContext(main) {
+            if (expected == null || expected !== activeRoute() || ahead.running.value != running) return@withContext null
+            if (ahead.exit?.invoke() == true) return@withContext true
+            if (expected !== activeRoute()) return@withContext null
+            MapLinks.end(running)?.let { hand(running, it) } == true
+        } ?: return RouteEnd.Changed
         if (!told) return RouteEnd.NoWay(name)
-        return if (withTimeoutOrNull(ENDS_MS) { ahead.running.first { it != running } } != null || ahead.running.value == null) RouteEnd.Ended(name).also { ahead.over() }
+        return if (withTimeoutOrNull(ENDS_MS) { ahead.running.first { it != running } } != null || ahead.running.value == null) RouteEnd.Ended(name).also { if (ahead.identity == null) ahead.over() }
         else RouteEnd.Told(name)
     }
 

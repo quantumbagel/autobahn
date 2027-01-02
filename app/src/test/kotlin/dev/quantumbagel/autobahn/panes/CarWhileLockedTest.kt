@@ -344,10 +344,14 @@ class CarWhileLockedTest {
         var dashboard = false
         val other = MapApp("com.example.other", "Other", guides = true)
         var guiding: String? = null
+        var cancelled = false
         val routes = RouteWindows(
             shown = { shown }, mapApps = { listOf(maps, other) }, guiding = { guiding },
             open = { number, _, _ -> sent += number; 0 },
-            restore = { pkg, _ -> shown.value = ShownWindows(listOf(AppWindow(pkg, number = 7, generation = 1, ready = true))) },
+            restore = { pkg, _ ->
+                cancelled = true
+                shown.value = ShownWindows(listOf(AppWindow(pkg, number = 7, generation = 1, ready = true)))
+            },
             instead = { apps, car -> apps.first().takeIf { !hidden && (car || dashboard) } }, main = EmptyCoroutineContext,
         )
         val home = NavDestination(null, "Home", "1 Main Street", null, null)
@@ -363,6 +367,11 @@ class CarWhileLockedTest {
         dashboard = true
         assertEquals("Maps", routes.open(home, preview = false, onCar = false)!!.app)
         assertEquals(listOf(7, 7, 7), sent)
+        // The automation was paused while the map window was opening.
+        shown.value = ShownWindows()
+        cancelled = false
+        assertNull(routes.open(home, preview = false, onCar = true) { !cancelled })
+        assertEquals("no late route", listOf(7, 7, 7), sent)
         // Behind the lock no app may start in the car either.
         hidden = true
         shown.value = ShownWindows()

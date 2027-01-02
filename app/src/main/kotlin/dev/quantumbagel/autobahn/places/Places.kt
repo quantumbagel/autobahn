@@ -51,6 +51,13 @@ data class Place(
 
     val hasPosition: Boolean get() = latitude != null && longitude != null
 
+    /** Bind a rule to the destination. A rename keeps it, replacing the address requires a new choice. */
+    val automationId: String
+        get() {
+            val target = if (hasPosition) "point:$latitude,$longitude" else "search:${address ?: label}"
+            return java.util.UUID.nameUUIDFromBytes(target.toByteArray()).toString()
+        }
+
     /** What it is called besides its name, by someone who says "home" or an automation that was told so. */
     val alsoCalled: List<String> get() = listOfNotNull(pin?.name?.lowercase())
 
@@ -118,7 +125,7 @@ class PlacesService(
     private val scope: CoroutineScope,
     private val io: CoroutineDispatcher,
     /** A window with a map on the display that asked, tried first. */
-    private val window: suspend (NavDestination, onCar: Boolean) -> WindowRoute? = { _, _ -> null },
+    private val window: suspend (NavDestination, onCar: Boolean, current: () -> Boolean) -> WindowRoute? = { _, _, _ -> null },
     /** Whether a map app is running a route now, as far as Autobahn may know. */
     private val routing: () -> Boolean = { false },
     /** A route that somebody said yes to didn't start, and the question is gone: say so on the display that was pressed. */
@@ -171,6 +178,14 @@ class PlacesService(
         return start(place, onCar, avoid)
     }
 
+    /** A rule may never turn a missing saved destination into a search or take over a later route. */
+    suspend fun navigateSaved(id: String, onCar: Boolean, current: () -> Boolean): NavOutcome? {
+        val place = kept().firstOrNull { it.automationId == id } ?: return null
+        if (!current()) return null
+        if (routing()) return NavOutcome.Failed(place.label, "A route is already running.")
+        return start(place, onCar, current = { current() && !routing() && state.value?.places?.contains(place) == true })
+    }
+
     private fun ask(place: Place): NavOutcome {
         publish { it.copy(instead = place) }
         return NavOutcome.Waiting(place.label)
@@ -198,13 +213,17 @@ class PlacesService(
 
     fun keepRoute() = publish { it.copy(instead = null) }
 
-    private suspend fun start(place: Place, onCar: Boolean, avoid: Set<Avoid> = emptySet()): NavOutcome {
-        publish { it.copy(instead = null) }
+    private suspend fun start(
+        place: Place, onCar: Boolean, avoid: Set<Avoid> = emptySet(), current: (() -> Boolean)? = null,
+    ): NavOutcome {
+        if (current == null) publish { it.copy(instead = null) }
         return withContext(io) {
             val to = place.destination().copy(way = Way(avoid = avoid))
-            val here = window(to, onCar)
+            if (current?.invoke() == false) return@withContext NavOutcome.Failed(place.label, "The route request changed.")
+            val here = window(to, onCar, current ?: { true })
             if (here != null) NavOutcome.Opened(place.label, here.app, !here.route, inWindow = true)
             // The phone is in a pocket: on its own screen nobody would see the route.
+            else if (current?.invoke() == false) NavOutcome.Failed(place.label, "The route request changed.")
             else if (onCar) NavOutcome.Failed(place.label, "the map didn't open on your car display")
             else when (val r = navigation.navigate(to, preview = false)) {
                 is NavigationResponse.Requested ->

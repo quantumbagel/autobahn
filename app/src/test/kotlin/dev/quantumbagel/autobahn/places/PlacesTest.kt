@@ -69,10 +69,13 @@ class PlacesTest {
         assertEquals("a yes to the old one is no yes to this one", PlaceChange.GONE, kept.keep(new.copy(address = "3 Other Road"), losing))
         assertEquals("Home" to "9 New Road", kept.list().first().let { it.name to it.address })
 
+        assertNull("no search for a replaced place", service.navigateSaved(home.automationId, false) { true })
         val gym = kept.list()[1]
         assertEquals(PlaceChange.TAKEN, kept.rename(gym, "home"))
         assertEquals(PlaceChange.DONE, kept.rename(gym, "Climbing"))
         assertEquals("2 Main Street", kept.list()[1].address)
+        assertEquals(stored[1].automationId, service.kept()[1].automationId)
+        assertNull("paused before launch", service.navigateSaved(stored[1].automationId, false) { false })
         assertEquals("it has another name now", PlaceChange.GONE, kept.forget(gym))
         broken = true
         assertEquals(PlaceChange.NOT_STORED, kept.forget(kept.list()[1]))
@@ -145,15 +148,18 @@ class PlacesTest {
         assertEquals("Home", routes.trip()?.label)
         assertEquals(RouteEnd.NoWay("Maps"), routes.end())
 
+        val same = routes.activeRoute()
         ahead.update("k", "com.google.android.apps.maps", notice, exit = { true })
-        assertEquals("the button was pressed, the route stays", RouteEnd.Told("Maps"), routes.end())
+        assertEquals("the button was pressed, the route stays", RouteEnd.Told("Maps"), routes.end(same))
         ahead.update("k", "com.google.android.apps.maps", notice, exit = { ahead.end("k"); true })
         assertEquals(RouteEnd.Ended("Maps"), routes.end())
         assertNull("over", routes.trip())
 
         // A new route in the same app: the old one's notification goes first.
         ahead.update("k", "com.google.android.apps.maps", notice)
+        val old = routes.activeRoute()
         ahead.started("com.google.android.apps.maps", NavDestination(null, "Work", null, null, null))
+        assertEquals(RouteEnd.Changed, routes.end(old))
         time += 2_000
         ahead.end("k")
         ahead.update("k", "com.google.android.apps.maps", notice)
@@ -183,6 +189,10 @@ class PlacesTest {
             "At the roundabout, take the 2nd exit" to Maneuver.ROUNDABOUT, "Continue straight" to Maneuver.STRAIGHT,
             "Your destination is on the right" to Maneuver.ARRIVE_RIGHT,
             // Not English, and a road alone.
+            "Take the exit to the left" to Maneuver.OFF_RAMP_LEFT, "Keep to the left" to Maneuver.KEEP_LEFT,
+            "Turn right, then turn left" to Maneuver.RIGHT, "Keep right then turn left" to Maneuver.KEEP_RIGHT,
+            "Turn right onto Roundabout Road" to Maneuver.RIGHT, "Turn left or right" to Maneuver.UNKNOWN,
+            "Continue straight, then take the exit" to Maneuver.STRAIGHT, "Return to Right Street" to Maneuver.UNKNOWN,
             "Links abbiegen" to Maneuver.UNKNOWN, "Right Street" to Maneuver.UNKNOWN,
         )
         assertEquals(arrows, arrows.mapValues { (words, _) -> Maneuvers.of(words) })

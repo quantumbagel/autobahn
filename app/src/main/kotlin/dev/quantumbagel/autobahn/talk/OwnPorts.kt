@@ -1,12 +1,14 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package dev.quantumbagel.autobahn.talk
 
+import dev.quantumbagel.autobahn.assistant.android.ports.PlaybackRequests
 import dev.quantumbagel.autobahn.assistant.port.Avoid
 import dev.quantumbagel.autobahn.assistant.port.MediaAction
 import dev.quantumbagel.autobahn.assistant.port.NavigationResponse
 import dev.quantumbagel.autobahn.assistant.port.NavigationShown
 import dev.quantumbagel.autobahn.assistant.port.PlaceChange
 import dev.quantumbagel.autobahn.assistant.port.PlaceRole
+import dev.quantumbagel.autobahn.assistant.port.PlaybackRequest
 import dev.quantumbagel.autobahn.assistant.port.Player
 import dev.quantumbagel.autobahn.assistant.port.PlayerAnswer
 import dev.quantumbagel.autobahn.assistant.port.PlayerPort
@@ -75,7 +77,9 @@ internal class KeysPlayer(private val played: LastMusic, private val keys: () ->
     override suspend fun current(): Player? =
         keys().current()?.let { Player(it.packageName, it.appLabel, it.playback == Playback.PLAYING) }
 
-    override suspend fun perform(action: MediaAction): PlayerAnswer {
+    override fun begin() = PlaybackRequest(PlaybackRequests.begin())
+
+    override suspend fun perform(action: MediaAction, request: PlaybackRequest): PlayerAnswer {
         val key = when (action) {
             MediaAction.PLAY -> MediaKey.PLAY
             MediaAction.PAUSE -> MediaKey.PAUSE
@@ -83,7 +87,7 @@ internal class KeysPlayer(private val played: LastMusic, private val keys: () ->
             MediaAction.PREVIOUS -> MediaKey.PREVIOUS
             MediaAction.QUEUE -> return PlayerAnswer.NothingPlaying
         }
-        return when (val done = keys().perform(key)) {
+        return when (val done = keys().perform(key, request)) {
             MediaKeyResult.Sent -> PlayerAnswer.Sent
             MediaKeyResult.NeedsAccess -> PlayerAnswer.NeedsAccess
             MediaKeyResult.NothingPlaying -> PlayerAnswer.NothingPlaying

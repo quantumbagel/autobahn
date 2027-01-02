@@ -4,10 +4,9 @@ package dev.quantumbagel.autobahn.media
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.stateIn
@@ -24,13 +23,13 @@ class MediaFeed(
     io: CoroutineDispatcher,
     private val periodMs: Long = 1_000,
 ) {
-    private val nudges = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
+    private val nudges = Channel<Unit>(Channel.CONFLATED)
 
     val state: StateFlow<MediaSnapshot?> = flow {
         while (true) {
             // A failed read must not leave the last app's cover or controls on screen.
             val snapshot = try {
-                port.read()
+                port.read(withArtwork = true)
             } catch (e: CancellationException) {
                 throw e
             } catch (_: Exception) {
@@ -38,13 +37,20 @@ class MediaFeed(
             }
             emit(snapshot)
             val noAccess = snapshot != null && snapshot.consent != MediaConsent.GRANTED
-            withTimeoutOrNull(if (noAccess) periodMs * WITHOUT_ACCESS else periodMs) { nudges.first() }
+            withTimeoutOrNull(if (noAccess) periodMs * WITHOUT_ACCESS else periodMs) { nudges.receive() }
         }
     }.flowOn(io).stateIn(scope, SharingStarted.WhileSubscribed(replayExpirationMillis = 0), null)
 
     /** Reads again now (after a play/pause/next). */
     fun refresh() {
-        nudges.tryEmit(Unit)
+        nudges.trySend(Unit)
+    }
+
+    fun select(session: MediaSession) {
+        val now = state.value ?: return
+        if (now.consent != MediaConsent.GRANTED || now.find(session) == null) return
+        port.select(session)
+        refresh()
     }
 
     private companion object {

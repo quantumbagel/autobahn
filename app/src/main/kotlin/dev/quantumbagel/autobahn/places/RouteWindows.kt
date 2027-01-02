@@ -78,7 +78,7 @@ internal class RouteWindows(
         apps.associateBy { it.packageName }.let { all -> choose(shown, all, wanted())?.let { all[it.packageName] } }
 
     /** Null when no window took it. */
-    suspend fun open(destination: NavDestination, preview: Boolean, onCar: Boolean): WindowRoute? {
+    suspend fun open(destination: NavDestination, preview: Boolean, onCar: Boolean, current: () -> Boolean = { true }): WindowRoute? {
         val apps = mapApps().associateBy { it.packageName }
         // Asks Android too, so not on the main thread.
         val otherwise = instead(apps.values.toList(), onCar)?.packageName
@@ -87,12 +87,14 @@ internal class RouteWindows(
             val now = shown(onCar)
             val there = choose(now.first(), apps, wanted)
             val chosen = there?.packageName ?: otherwise ?: return@withContext null
+            if (!current()) return@withContext null
             if (there == null || there.away || there.failed) restore(chosen, onCar)
             // Just added, restored or settling after a resize: a moment later it can take the place.
             val window = withTimeoutOrNull(READY_MS) {
                 now.first { s -> s.windows.any { it.packageName == chosen && it.ready } }
             }?.windows?.first { it.packageName == chosen && it.ready } ?: return@withContext null
             val links = MapLinks.of(window.packageName, destination, preview)
+            if (!current()) return@withContext null
             val taken = open(window.number, window.generation, links.map { it.uri }) ?: return@withContext null
             if (links[taken].route) started(window.packageName, destination)
             WindowRoute(apps.getValue(window.packageName).label, links[taken].route)

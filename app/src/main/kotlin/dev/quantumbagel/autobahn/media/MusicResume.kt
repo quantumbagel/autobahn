@@ -2,6 +2,7 @@
 package dev.quantumbagel.autobahn.media
 
 import android.content.Context
+import android.media.AudioAttributes
 import android.media.AudioDeviceInfo
 import android.media.AudioManager
 import android.view.KeyEvent
@@ -10,12 +11,14 @@ import dev.quantumbagel.autobahn.assistant.android.ports.MediaBrowserGateway
 import dev.quantumbagel.autobahn.assistant.android.ports.MediaBrowserHandle
 import dev.quantumbagel.autobahn.assistant.port.MediaAction
 import dev.quantumbagel.autobahn.assistant.port.MediaControlResponse
+import dev.quantumbagel.autobahn.assistant.port.PlaybackRequest
 import dev.quantumbagel.autobahn.assistant.port.PlaybackStatus
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 
@@ -45,57 +48,67 @@ class MusicResume(
 ) {
     private val one = Mutex()
 
-    /** Null when a request is still running. */
-    suspend fun resume(): ResumeResult? {
-        if (!one.tryLock()) return null
-        try {
-            return withContext(io) { ask() }
-        } finally {
-            one.unlock()
-        }
+    /** Another key or a change of car can invalidate a start even while Android connects the library. */
+    suspend fun resume(current: () -> Boolean): ResumeResult? = one.withLock {
+        if (!current()) null else withContext(io) { ask(current) }
     }
 
-    private suspend fun ask(): ResumeResult {
+    private suspend fun ask(current: () -> Boolean): ResumeResult? {
         val now = sessions.read()
-        val canSee = now.consent == MediaConsent.GRANTED
+        if (!current() || now.consent != MediaConsent.GRANTED) return null
         now.sessions.firstOrNull { it.playback == Playback.PLAYING }?.let { return ResumeResult.Playing(it.appLabel) }
         val wanted = last.packageName()
-        val active = if (wanted == null) now.current else now.sessions.firstOrNull { it.packageName == wanted }
+        val active = now.current
         if (active != null) {
-            if (sessions.send(active.packageName, Transport.PLAY)) heard(active.packageName, null)?.let { return it }
-        } else if (wanted != null) {
-            throughLibrary(wanted, canSee)?.let { return it }
+            val matches = wanted == null || active.packageName == wanted
+            if (!matches || !active.canPlay || !sessions.send(active, Transport.PLAY, current)) {
+                return ResumeResult.Silent(active.appLabel, canSee = true)
+            }
+            return heard(active.packageName, current, target = active) ?: ResumeResult.Silent(active.appLabel, canSee = true)
         }
+        if (wanted != null) throughLibrary(wanted, current)?.let { return it }
+        // Only fall back when no player took the request. Never wake a replacement that appeared meanwhile.
+        val fresh = sessions.read()
+        if (!current() || fresh.consent != MediaConsent.GRANTED || fresh.sessions.isNotEmpty()) return null
         playKey()
-        if (!canSee) return ResumeResult.Silent(null, canSee = false)
-        return heard(null, null) ?: ResumeResult.Silent(wanted?.let(label), canSee = true)
+        return heard(null, current) ?: ResumeResult.Silent(wanted?.let(label), canSee = true)
     }
 
-    /** Null: it did not take the request, or was not heard; there is one more way to try. */
-    private suspend fun throughLibrary(packageName: String, canSee: Boolean): ResumeResult? {
+    private suspend fun throughLibrary(packageName: String, current: () -> Boolean): ResumeResult? {
+        if (!current()) return null
         val connected = withTimeoutOrNull(CONNECT_MS) { browsers.connect(packageName) } as? BrowserConnect.Connected ?: return null
         val handle = connected.handle
+        var sent = false
         try {
-            if (handle.control(MediaAction.PLAY, null, null) != MediaControlResponse.Sent) return null
-            return heard(packageName, handle)
-                // It took the request. A second one could start another player over it.
-                ?: ResumeResult.Silent(label(packageName), canSee = false).takeIf { !canSee }
+            val now = sessions.read()
+            if (!current() || now.consent != MediaConsent.GRANTED || now.sessions.any { it.packageName != packageName }) {
+                return ResumeResult.Silent(null, canSee = now.consent == MediaConsent.GRANTED)
+            }
+            now.sessions.firstOrNull { it.playback == Playback.PLAYING }?.let { return ResumeResult.Playing(it.appLabel) }
+            if (handle.control(MediaAction.PLAY, null, null, PlaybackRequest(current)) != MediaControlResponse.Sent) return null
+            sent = true
+            return heard(packageName, current, handle) ?: ResumeResult.Silent(label(packageName), canSee = true)
         } finally {
             // A player may stop with its last listener until it has set itself up.
-            scope.launch {
+            if (!sent) handle.disconnect() else scope.launch {
                 delay(HOLD_MS)
                 handle.disconnect()
             }
         }
     }
 
-    /** Watches for [packageName], or any player, to play. */
-    private suspend fun heard(packageName: String?, handle: MediaBrowserHandle?): ResumeResult.Playing? {
+    private suspend fun heard(
+        packageName: String?, current: () -> Boolean, handle: MediaBrowserHandle? = null, target: MediaSession? = null,
+    ): ResumeResult.Playing? {
         repeat((HEAR_MS / POLL_MS).toInt()) {
             delay(POLL_MS)
-            sessions.read().sessions
-                .firstOrNull { it.playback == Playback.PLAYING && (packageName == null || it.packageName == packageName) }
-                ?.let { return ResumeResult.Playing(it.appLabel) }
+            if (!current()) return null
+            val now = sessions.read()
+            if (now.consent != MediaConsent.GRANTED) return null
+            val playing = if (target == null) now.sessions.firstOrNull {
+                it.playback == Playback.PLAYING && (packageName == null || it.packageName == packageName)
+            } else now.find(target)?.takeIf { it.playback == Playback.PLAYING }
+            if (playing != null) return ResumeResult.Playing(playing.appLabel)
             if (packageName != null && handle?.playback()?.status == PlaybackStatus.PLAYING) {
                 return ResumeResult.Playing(label(packageName) ?: packageName)
             }
@@ -120,24 +133,23 @@ interface PhoneSound {
     fun awayFromPhone(): Boolean
 }
 
-/**
- * Waits for a car's sound. It comes over a connection of its own, usually Bluetooth, which can be up later than the
- * picture. False: not within a minute.
- */
-suspend fun PhoneSound.awaitAway(): Boolean = withTimeoutOrNull(ROUTE_MS) {
-    while (!awayFromPhone()) delay(ROUTE_POLL_MS)
-    true
-} == true
-
-private const val ROUTE_MS = 60_000L
-private const val ROUTE_POLL_MS = 1_000L
-
 class AndroidPhoneSound(context: Context) : PhoneSound {
     private val audio = context.getSystemService(AudioManager::class.java)
 
     override fun busy(): Boolean = audio.isMusicActive || audio.mode != AudioManager.MODE_NORMAL
 
     override fun awayFromPhone(): Boolean = audio.getDevices(AudioManager.GET_DEVICES_OUTPUTS).any { it.type in AWAY }
+
+    /** Check Android's current media route. A connected headset or an idle paired car isn't enough. */
+    fun routedToCar(address: String?): Boolean {
+        if (address.isNullOrBlank() || address == "02:00:00:00:00:00" || address == "00:00:00:00:00:00") return false
+        val music = AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_MEDIA).build()
+        return runCatching {
+            audio.getAudioDevicesForAttributes(music).any {
+                it.type in BLUETOOTH && it.address.equals(address, ignoreCase = true)
+            }
+        }.getOrDefault(false)
+    }
 
     /** A play key, as a headset's button sends it: Android picks the player. */
     fun playKey() {
@@ -147,6 +159,8 @@ class AndroidPhoneSound(context: Context) : PhoneSound {
     }
 
     private companion object {
+        val BLUETOOTH = setOf(AudioDeviceInfo.TYPE_BLUETOOTH_A2DP, AudioDeviceInfo.TYPE_BLE_HEADSET, AudioDeviceInfo.TYPE_BLE_SPEAKER)
+
         /** Types newer than this device's Android are never reported, so comparing with their numbers is safe. */
         @Suppress("InlinedApi")
         val AWAY = setOf(
