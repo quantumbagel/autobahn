@@ -76,7 +76,6 @@ import dev.quantumbagel.autobahn.carlink.SessionIds
 import dev.quantumbagel.autobahn.carlink.SharedPreferencesPictureStore
 import dev.quantumbagel.autobahn.carlink.SharedPreferencesSessionCounter
 import dev.quantumbagel.autobahn.carlink.MediaKeyResult
-import dev.quantumbagel.autobahn.carlink.awaitOpened
 import dev.quantumbagel.autobahn.carlink.carLoad
 import dev.quantumbagel.autobahn.clock.ClockFormat
 import dev.quantumbagel.autobahn.clock.ClockService
@@ -121,7 +120,7 @@ import dev.quantumbagel.autobahn.media.Playback
 import dev.quantumbagel.autobahn.media.MediaFeed
 import dev.quantumbagel.autobahn.media.MusicPreferences
 import dev.quantumbagel.autobahn.media.MusicResume
-import dev.quantumbagel.autobahn.media.awaitAway
+import dev.quantumbagel.autobahn.media.MediaSession
 import dev.quantumbagel.autobahn.media.Transport
 import dev.quantumbagel.autobahn.home.HomeApp
 import dev.quantumbagel.autobahn.panes.AppDisplay
@@ -202,7 +201,6 @@ import java.time.ZoneId
 import java.util.Locale
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -300,7 +298,7 @@ class AppContainer(
     }
 
     /** The windows Autobahn draws itself. All others are apps, and a stored one that is not among these is dropped. */
-    private val ownTiles: List<OwnTile> = testTiles + listOfNotNull(SafeStart.tile(::startNormally).takeIf { safeStart })
+    private val ownTiles: List<OwnTile> = testTiles + listOfNotNull(SafeStart.tile(::startNormally) { phonePages.open(SettingsPage.REPORT) }.takeIf { safeStart })
     val tileRegistry: TileRegistry = TileRegistry.of(ownTiles.map { it.definition })
     val compat: CompatProfiles = CompatProfiles.builtIn()
     val solver: LayoutSolver = LayoutSolver(compat)
@@ -348,14 +346,13 @@ class AppContainer(
     val vehicleFeed: VehicleFeed = VehicleFeed(deviceMonitor, vehicleSimulated)
 
     /** Read only while an edge is drawn. */
-    private val appSound by lazy { AppSound(context, windows) { carSources.value.state.value.carMarks?.let { it.paired ?: it.bluetooth } } }
+    private val appSound by lazy { AppSound(context, windows, carWhileLocked.state) { carSources.value.state.value.carMarks?.let { it.paired ?: it.bluetooth } } }
     val mediaFeed: MediaFeed by lazy { MediaFeed(mediaSessions, scope, Dispatchers.IO) }
 
     /** Play or pause, from the edge. */
-    fun mediaTransport(packageName: String, transport: Transport) {
-        scope.launch(Dispatchers.IO) {
-            mediaSessions.send(packageName, transport)
-            mediaFeed.refresh()
+    fun mediaTransport(session: MediaSession, transport: Transport, onCar: Boolean) {
+        mediaKeys.press(session, transport, onCar) { result ->
+            result.message(context.resources)?.let { controller.tell(it, onCar) }
         }
     }
 
@@ -372,9 +369,9 @@ class AppContainer(
             }),
             scope,
             Dispatchers.IO,
-            window = { to, onCar ->
+            window = { to, onCar, current ->
                 // A window nobody looks at takes no route: with Autobahn behind another app the map opens as its own.
-                if (onCar || micPermission != null) routeWindows.open(to, preview = false, onCar) else null
+                if (onCar || micPermission != null) routeWindows.open(to, preview = false, onCar, current) else null
             },
             routing = { routeAhead.running.value != null },
             // Without a car by then, the phone is where the person can still be told.
@@ -669,6 +666,11 @@ class AppContainer(
         appControl = appPaneControls,
         appPanes = AppPaneTracker(clock, appsHidden = phoneLock::hidesApps),
         failed = problems::record,
+        undoMillis = {
+            context.getSystemService(AccessibilityManager::class.java).getRecommendedTimeoutMillis(
+                HomeController.UNDO_MILLIS.toInt(), AccessibilityManager.FLAG_CONTENT_TEXT or AccessibilityManager.FLAG_CONTENT_CONTROLS,
+            ).toLong()
+        },
     )
 
     init {
@@ -736,7 +738,11 @@ class AppContainer(
             windows.distinctUntilChanged().combine(sleepingApps) { shown, paused -> shown to paused }
                 .collectKept { current ->
                     before?.let { (old, policy) ->
-                        current.first.pausedSince(old, current.second, policy).forEach { mediaTransport(it, Transport.PAUSE) }
+                        val pause = current.first.pausedSince(old, current.second, policy)
+                        if (pause.isNotEmpty()) withContext(Dispatchers.IO) {
+                            pause.forEach { mediaSessions.pauseAll(it) }
+                            mediaFeed.refresh()
+                        }
                     }
                     before = current
                 }
@@ -773,8 +779,21 @@ class AppContainer(
         // Taken back in the middle of a session, such as by Lockdown: what was being said there ends too.
         scope.launchKept {
             carWhileLocked.state.map { it.open == true }.distinctUntilChanged().drop(1).collectKept { open ->
-                if (!open) withAssistant { if (openOn.value == TalkSurfaceKind.CAR) closeTalk() }
+                if (!open) {
+                    mediaKeys.interrupt()
+                    withAssistant { endPrivateTalk(TalkSurfaceKind.CAR) }
+                }
             }
+        }
+        // A car can stay open after the phone locks even though it may no longer read messages.
+        scope.launchKept {
+            combine(phoneLock.state, carWhileLocked.state) { lock, now -> (lock != PhoneLock.OPEN) to now.trusted }
+                .distinctUntilChanged().collectKept { (locked, trusted) ->
+                    if (locked) withAssistant {
+                        endPrivateTalk(TalkSurfaceKind.PHONE)
+                        if (!trusted) endPrivateTalk(TalkSurfaceKind.CAR)
+                    }
+                }
         }
         // The question is on the phone, for whoever has it in their hand.
         scope.launchKept {
@@ -783,7 +802,10 @@ class AppContainer(
         }
         // How apps looked last goes with them and with the lock, also while no desk is drawn.
         for (display in AppDisplay.entries) controller.deskMemory(display).pictures.let { pictures ->
-            scope.launchKept { phoneLock.on(display == AppDisplay.CAR).collectKept { pictures.locked = it != PhoneLock.OPEN } }
+            scope.launchKept {
+                val onCar = display == AppDisplay.CAR
+                phoneLock.on(onCar).collectKept { pictures.locked = it != PhoneLock.OPEN }
+            }
             scope.launchKept {
                 controller.stateOn(display == AppDisplay.CAR).map { ui ->
                     ui.document?.openPanes.orEmpty().filter { ui.appPanes[it.id]?.protected != true }.associate { it.id to it.content.key }
@@ -865,10 +887,11 @@ class AppContainer(
             }
 
             override fun onDisconnected() {
+                mediaKeys.interrupt()
                 withAssistant { onCarDisconnected() }
                 scope.launch {
                     carWorkspace.reset()
-                    homeBanners.clearHistory()
+                    homeBanners.reconcile()
                 }
             }
 
@@ -879,7 +902,7 @@ class AppContainer(
                 scope.launch {
                     homeBanners.onlyCalls = false
                     carWorkspace.reset()
-                    homeBanners.clearHistory()
+                    homeBanners.reconcile()
                 }
                 withAssistant {
                     // The car's Talk surface is gone with its picture.
@@ -1022,35 +1045,55 @@ class AppContainer(
     }
 
     /** The messages in the phone's notifications, looked at when the person asks the assistant. */
-    private val shadeMessages by lazy { ShadeMessages(context, homeBanners) }
+    private val shadeMessages by lazy {
+        ShadeMessages(context, homeBanners, trustedCar = {
+            assistant.display == TalkSurfaceKind.CAR && projecting() && carWhileLocked.state.value.trusted && carAccess() != null
+        })
+    }
 
     private val assistantCalls by lazy {
-        AssistantCalls(context, phoneCalls, shadeMessages) { inSight.value && phoneLock.now(onCar = false) == PhoneLock.OPEN }
+        AssistantCalls(context, phoneCalls, shadeMessages) {
+            inSight.value && !projecting() && assistant.openOn.value == TalkSurfaceKind.PHONE && phoneLock.now(onCar = false) == PhoneLock.OPEN
+        }
     }
 
     /** Music and routes for automations, through the owners a person's own tap goes to. */
     private val automationPorts = object : AutomationPorts {
-        /** Music that waits for the car's sound; whatever comes after it takes its place. */
-        private var waits: Job? = null
-
-        override suspend fun music(key: MediaKey, late: (ConnectMusic?) -> Unit): MediaKeyResult? {
-            waits?.cancel()
-            if (key != MediaKey.PLAY || car.state.value.phase == CarLinkPhase.NONE || phoneSound.awayFromPhone()) return mediaKeys.perform(key)
-            waits = scope.launchKept {
-                if (!phoneSound.awaitAway()) late(ConnectMusic.NO_SPEAKER)
-                else if (!phoneSound.busy()) late(ConnectMusic.SILENT.takeIf { mediaKeys.perform(key) != MediaKeyResult.Sent })
-            }
-            return null
+        override suspend fun music(key: MediaKey, current: () -> Boolean, late: (ConnectMusic?) -> Unit): MediaKeyResult? {
+            val source = carSources.value
+            val generation = source.state.value.generation.takeIf { car.state.value.phase != CarLinkPhase.NONE }
+            fun valid() = current() && if (generation == null) car.state.value.phase == CarLinkPhase.NONE else
+                carSources.value === source && source.state.value.generation == generation && car.state.value.phase == CarLinkPhase.CONNECTED
+            val ready: (() -> Boolean)? = if (generation == null) null else ({
+                appSound.flowing || phoneSound.routedToCar(source.state.value.carMarks?.let { it.paired ?: it.bluetooth })
+            })
+            return mediaKeys.automate(key, ::valid, phoneSound, ready, late)
         }
+
+        override fun playingSession() = mediaKeys.playingSession()
+
+        override suspend fun pauseSession(token: Any) = mediaKeys.pauseSession(token)
 
         override fun playing() = mediaSessions.read().sessions.any { it.playback == Playback.PLAYING }
 
         override fun musicAllowed() = mediaSessions.read().consent == MediaConsent.GRANTED
 
-        override suspend fun navigate(place: String): NavOutcome? {
-            // One that runs as the car connects waits for its layout, whose map window may take the route.
-            car.state.awaitOpened()
-            return places.navigate(place, onCar = car.state.value.projecting)
+        override fun savedPlaceId(label: String): String? {
+            val saved = places.state.value?.places ?: return null
+            return saved.singleOrNull { place ->
+                PlacesService.same(place.label, label) || place.alsoCalled.any { PlacesService.same(it, label) }
+            }?.automationId
+        }
+
+        override fun savedPlaceName(id: String) = places.state.value?.places?.firstOrNull { it.automationId == id }?.label
+
+        override suspend fun navigate(placeId: String, onCar: Boolean, current: () -> Boolean): NavOutcome? {
+            val generation = carAccess()
+            val editor = controller.carEditor
+            return places.navigateSaved(placeId, onCar) {
+                current() && if (onCar) generation != null && carAccess() == generation && editor != null && controller.carEditor === editor && projecting()
+                else car.state.value.phase == CarLinkPhase.NONE
+            }
         }
 
         override fun canNavigate(): Boolean = mapApps().isNotEmpty()
@@ -1095,6 +1138,7 @@ class AppContainer(
             }
             return
         }
+        places.load()
         val a = assistant
         MapHost.current = MapHost(
             guiding = ::routeApp,
@@ -1122,13 +1166,20 @@ class AppContainer(
         a.start()
     }
 
+    /** Never use the previous car's permission during a handoff. */
+    private fun carAccess(): Int? {
+        if (car.state.value.phase != CarLinkPhase.CONNECTED) return null
+        val now = carWhileLocked.state.value
+        return now.generation.takeIf { now.open == true && it == carSources.value.state.value.generation }
+    }
+
     /** The steering wheel's playback keys, on the session the edge shows. */
     private val mediaKeys by lazy {
         CarMediaKeys(
             mediaSessions, { mediaFeed.state.value }, mediaFeed::refresh, scope, Dispatchers.IO.limitedParallelism(1),
-            resume = musicResume::resume,
+            resume = musicResume::resume, carAccess = ::carAccess,
         ) {
-            it.message(context.resources)?.let(controller::explain)
+            it.message(context.resources)?.let { words -> controller.tell(words, onCar = true) }
         }
     }
 
@@ -1137,26 +1188,32 @@ class AppContainer(
         content = { CarPictureHost(this) { CarDashboard(this) } },
         keys = object : CarKeyListener {
             override fun onHome() {
+                val generation = carAccess() ?: return
                 carPictures.endCheck()
                 scope.launch {
+                    if (carAccess() != generation) return@launch
                     val key = car.state.value.profile?.let(CarKeyIntents::home) ?: return@launch
                     carWorkspace.route(key.intent) { controller.onIntent(key.copy(intent = it)) }
                 }
             }
 
             override fun onBackUnhandled() {
+                val generation = carAccess() ?: return
                 scope.launch {
-                    if (!carWorkspace.back()) car.state.value.profile?.let { controller.onIntent(CarKeyIntents.back(it)) }
+                    if (carAccess() != generation) return@launch
+                    val key = car.state.value.profile?.let(CarKeyIntents::back) ?: return@launch
+                    carWorkspace.route(key.intent) { controller.onIntent(key.copy(intent = it)) }
                 }
             }
 
             override fun onMedia(key: MediaKey) = mediaKeys.press(key)
 
             override fun onTalk(event: TalkEvent) {
+                val generation = carAccess() ?: return
                 val profile = car.state.value.profile ?: return
                 val key = CarKeyIntents.talk(profile, event) ?: return
                 scope.launch {
-                    if (car.state.value.profile == profile) {
+                    if (carAccess() == generation && car.state.value.profile == profile) {
                         carWorkspace.route(key.intent) { controller.onIntent(key.copy(intent = it)) }
                     }
                 }
@@ -1168,6 +1225,7 @@ class AppContainer(
      * Hands the car screen to `:car`. Called from `Application.onCreate`, so it is in place again after process death
      * before the next cable attach. Does no I/O: the vault is opened only when a session asks for the identity.
      */
+    @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
     fun installCar() {
         val open = PendingIntent.getActivity(
             context, 0,
@@ -1187,7 +1245,9 @@ class AppContainer(
                 phoneSound = appSound,
                 status = CarStatusFeed(
                     mediaFeed.state, routeAhead.turn, routeAhead.running, phoneCalls.ringing, phoneCalls.going,
-                    open = carWhileLocked.state.map { it.open == true },
+                    open = combine(carWhileLocked.state, carSources.flatMapLatest { it.state }.map { it.generation }.distinctUntilChanged()) { now, generation ->
+                        now.open == true && now.generation == generation
+                    },
                     clockwise = carSources.flatMapLatest { it.state }.map { it.driverOnRight },
                     elapsed = SystemClock::elapsedRealtime,
                 ).status(),
