@@ -51,7 +51,7 @@ just worked.
   you turn the screen off yourself. We have a way around it, but on an emulator it sometimes left the phone [stuck
   behind its lock screen](DECISIONS.md#4-locked-phones), so it's switched off.
 - Inside other apps, the assistant asks before it presses a button that says it sends, calls, buys or deletes, or
-  changes an account. It doesn't ask about buttons it doesn't know.
+  changes an account. Labels can be misleading. If there's only a picture, you make the tap.
 - Now and then the assistant says it saved something and didn't. With Claude Sonnet that happened 4 times in about 600
   tries. Ask "What places have I saved?" if it matters.
 - The assistant can't call emergency numbers, because Android doesn't let it. Dial them yourself.

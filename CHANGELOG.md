@@ -6,6 +6,23 @@ What's in each version, for the people who install it. The [README](README.md) t
 
 ## Unreleased
 
+- **Apps → Open** returns to an app’s set. Tap **+** beside it to add it to this one. You can reopen an
+  app left in the background after the last window closes. Closing a shared app shows which sets
+  will change. Undo works after a resize and stays available if you look at another set after a close.
+- Apps and Open have more room on narrow screens. The picker stops accepting taps as it slides away.
+  Use Enter to navigate a window from a phone keyboard and Esc to return to the dashboard.
+- Hold the player to choose between active players. Pause cancels a delayed Play. Hold a turn for
+  larger directions. The arrow follows the first instruction when the map gives two at once.
+- A new car only inherits visible windows that fit. You can exit from the lock screen. Playback
+  controls and app audio wait for the car to be allowed. Setup distinguishes a saved certificate
+  from a successful connection.
+- An interrupted reply stops listening. Talk checks the conversation and the full message, and
+  waits for approval if it can’t finish a spoken warning. Switching displays clears the conversation.
+- **After updating**, choose app control and screen sharing again. An older version could enable
+  both when you asked for music. You can review privacy choices and delete recordings without a key.
+- Editing a paused automation leaves it paused. If an old route action only saved a name, pick its
+  destination again. A missing place can no longer turn into a map search.
+
 - Apps open from the icon you pressed. Autobahn asks Android to skip the second slide inside the window.
 - A paused app can finish its opening animation behind its preview when you return. Switching between
   a narrow and a wide window reuses a preview of the right size when one is available.

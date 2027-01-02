@@ -46,6 +46,24 @@ An empty cell means that nobody has tried it there.
 
 ## Dashboard and App windows
 
+On 2 January 2027 we compared `62b3928e` with working builds leading to `3d73c6a3` on the
+Android 17 headfake emulator. We recorded opening and interrupting Apps, visiting sets, notifications, Settings,
+resizing, arranging and Undo at normal speed and 5× slower. The old build missed the Undo step
+twice in the slow layout run. The changed build finished both speeds. In the first comparison
+Undo briefly exposed blank windows. After taking a picture before the resize, both windows kept
+their contents during the return. We also tapped where a close button had been during an exit.
+Clock closed on the old build and stayed open with the change.
+
+On a 400 dp wide phone layout we opened the grid with both left and right buttons. We also
+checked bottom buttons in landscape. We removed Files from a set, closed the last window and
+reopened Files from **Open**. We also recorded opening and closing Apps on the simulated car
+at both speeds with the final app code at `3d73c6a3`. These checks don’t measure frame timing
+on a tablet.
+
+The reply, player, route, knob and automation regressions use synthetic inputs. They include
+a replacement conversation, cancelled playback, a different route during confirmation and a
+late Undo. We didn’t make a call, send a real message or try a new drive for these checks.
+
 On 2 January 2027 we compared `fd0e2177` with a working build on an Android 17 emulator. We recorded
 launches and set switches at normal speed and 5× slower. A test pattern shifted six pixels sideways
 after its first frame on one launch. With the change, Android reported that it skipped the task
