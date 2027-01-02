@@ -13,6 +13,7 @@ import dev.quantumbagel.autobahn.core.geometry.RectDp
 import dev.quantumbagel.autobahn.core.screen.DockPosition
 import kotlin.math.abs
 import kotlin.math.ceil
+import kotlin.math.floor
 import kotlin.math.roundToInt
 import kotlin.math.sign
 
@@ -21,22 +22,46 @@ import kotlin.math.sign
 internal data class Spot(val x: Double, val y: Double, val scale: Double)
 
 /**
- * All sets lie on one strip along the edge. Close by, one fills the display; from afar all are in sight, a third of the display from one
- * to the next. So both are the same picture, and one can turn into the other at any moment.
- *
- * Lengths are measured from the edge ([long]) and along it ([cross]), so the edge can be on any side of [content].
+ * The picker puts previews along the short side so the apps have room to open beside them.
+ * [rail] keeps the physical edge for pulls and for switching sets with the picker closed.
  */
 @Immutable
-internal data class FarPlan(val content: RectDp, val dock: DockPosition) {
-    /** The edge is at the display's side, and the strip goes up and down. */
-    val upright: Boolean get() = dock == DockPosition.START || dock == DockPosition.END
+internal data class FarPlan(
+    val content: RectDp, private val requested: DockPosition, val members: Int = 1, private val adapt: Boolean = true,
+) {
+    val dock = when {
+        !adapt -> requested
+        content.height > content.width -> DockPosition.BOTTOM
+        requested == DockPosition.BOTTOM && content.height < 600 -> DockPosition.START
+        else -> requested
+    }
+    val rail: FarPlan = if (dock == requested) this else FarPlan(content, requested, members, adapt = false)
+    val upright: Boolean get() = dock != DockPosition.BOTTOM
     val long: Double get() = if (upright) content.width else content.height
     val cross: Double get() = if (upright) content.height else content.width
-    val pitch: Double get() = cross / 3
-    val small: Double get() = (pitch - INSET) / cross
 
-    /** From one set to the next where one fills the display. */
-    val far: Double get() = pitch / small
+    // A short display has room for just one header line. Leave the tabs and shortcuts their full width.
+    private val forApps = when {
+        !upright -> 360.0
+        cross < 360 -> 420.0
+        else -> 224.0
+    }
+    // Reserve the list and a selectable preview first. Wrap the buttons into the space between them.
+    private val minimum = COMPACT * long / cross
+    private val space = long - INSET - minimum - 24 - forApps
+    private val rows = floor(space / COMPACT).coerceAtLeast(1.0)
+    private val needed = ceil((members + 1) / rows).coerceAtLeast(2.0)
+    val pitch = maxOf(cross / 3, minOf(needed * COMPACT, cross))
+    private val across = floor(pitch / COMPACT).toInt().coerceAtLeast(1)
+    private val buttonRows = ceil((members + 1).toDouble() / across)
+    private val button = minOf(TARGET, pitch / across, (space / buttonRows).coerceAtLeast(COMPACT))
+    val buttons = 8 + button * buttonRows
+    private val depth = (long - INSET - buttons - 16 - forApps).coerceAtLeast(minimum)
+    val small = minOf((pitch - INSET) / cross, depth / long, 1.0)
+    val lead = (pitch - small * cross) / 2
+
+    /** From one set to the next at full scale, always along the physical edge. */
+    val far: Double get() = rail.cross + 3 * INSET
 
     /** How far a hand pulls away from the edge to see everything. */
     val reach: Double get() = long * 0.32
@@ -57,29 +82,40 @@ internal data class FarPlan(val content: RectDp, val dock: DockPosition) {
 
     fun along(dx: Double, dy: Double): Double = if (upright) dy else dx
 
-    /** Where the icons of a set with [count] apps are, from the corner of its picture, as large as they can be. [shut]: the cross for the set is beside them. */
-    fun iconCells(count: Int, shut: Boolean): List<RectDp> {
-        if (count == 0) return emptyList()
-        val (w, h) = content.width * small to content.height * small
-        val room = when (dock) {
-            DockPosition.START -> RectDp(w + 8, 0.0, AppRun.ICONS, h)
-            DockPosition.END -> RectDp(-8 - AppRun.ICONS, 0.0, AppRun.ICONS, h)
-            DockPosition.BOTTOM -> RectDp(0.0, -62.0, w - if (shut) AppRun.SHUT else 0.0, 56.0)
+    /** The whole strip beside a preview accepts a drop, including buttons wider than the picture. */
+    fun buttonArea(spot: Spot): RectDp = when (dock) {
+        DockPosition.START -> RectDp(spot.x + long * spot.scale, spot.y - lead, buttons, pitch)
+        DockPosition.END -> RectDp(spot.x - buttons, spot.y - lead, buttons, pitch)
+        DockPosition.BOTTOM -> RectDp(spot.x - lead, spot.y - buttons, pitch, buttons)
+    }
+
+    /** Member actions and the bin share the same grid. Only member cells can start an app drag. */
+    fun iconCells(count: Int, shut: Boolean): List<RectDp> = buttonCells(count, shut).take(count)
+
+    fun buttonCells(count: Int, shut: Boolean): List<RectDp> {
+        val total = count + if (shut) 1 else 0
+        if (total == 0) return emptyList()
+        // A held app can join the preview before it joins the document.
+        val side = minOf(button, (buttons - 8) / ceil(total.toDouble() / across))
+        return List(total) { index ->
+            val row = index / across
+            val inRow = minOf(across, total - row * across)
+            val along = (cross * small - side * inRow) / 2 + index % across * side
+            val away = 8 + row * side
+            when (dock) {
+                DockPosition.START -> RectDp(long * small + away, along, side, side)
+                DockPosition.END -> RectDp(-away - side, along, side, side)
+                DockPosition.BOTTOM -> RectDp(along, -away - side, side, side)
+            }
         }
-        fun side(columns: Int) = minOf(room.width / columns, room.height / ceil(count / columns.toDouble()), if (upright) 60.0 else 56.0)
-        // Along the foot they begin where the picture does, and beside the sets two stand next to each other rather than in a long column.
-        val columns = (1..count).maxBy { side(it) + if (upright && it == 2) 4.0 else 0.0 }
-        val rows = ceil(count / columns.toDouble()).toInt()
-        val size = side(columns)
-        val x = if (upright) room.x + (room.width - size * columns) / 2 else room.x
-        val y = room.y + (room.height - size * rows) / 2
-        return List(count) { RectDp(x + it % columns * size, y + it / columns * size, size, size) }
     }
 
     internal companion object {
         /** Between the edge and a set's picture, and between two of them. */
         const val INSET = 16.0
         const val LEAD = 8.0
+        const val TARGET = 76.0
+        const val COMPACT = 56.0
     }
 }
 
@@ -314,7 +350,7 @@ internal class Strip(private val glides: Glides) {
     /** Before the first look from afar: the set you are in is among those in sight. */
     fun begin(plan: FarPlan) {
         if (zoom.value >= 0.02) return
-        roll.set(((index(current) - 1) * plan.pitch).coerceIn(0.0, most(plan)))
+        roll.set((index(current) * plan.pitch - (plan.cross - plan.pitch) / 2).coerceIn(0.0, most(plan)))
         if (listing) {
             rows.set(0.0)
             run.set(0.0)
@@ -395,7 +431,7 @@ internal class Strip(private val glides: Glides) {
         if (!open || i <= 0) return null
         val middle = i * plan.pitch - roll.value
         if (middle !in 0.0..plan.cross) return null
-        val size = minOf(48.0, plan.pitch * 0.32)
+        val size = (plan.pitch - FarPlan.COMPACT).coerceIn(FarPlan.COMPACT, FarPlan.TARGET)
         val rect = plan.at(FarPlan.INSET, middle - size / 2, plan.long * plan.small, size)
         return rect.copy(x = rect.x + aside(plan))
     }
@@ -404,7 +440,7 @@ internal class Strip(private val glides: Glides) {
     fun emptyTail(plan: FarPlan): RectDp? {
         val start = order.size * plan.pitch - roll.value
         if (start >= plan.cross || !open) return null
-        val depth = FarPlan.INSET + plan.small * plan.long + if (plan.upright) AppRun.ICONS + AppRun.SHUT + 24 else 64.0
+        val depth = FarPlan.INSET + plan.small * plan.long + plan.buttons
         val tail = plan.at(0.0, start, depth, plan.cross - start)
         return tail.copy(x = tail.x + aside(plan))
     }
@@ -420,12 +456,13 @@ internal class Strip(private val glides: Glides) {
         val t = plan.cross * s
         val centre = placingIn?.let { index(it).toDouble() } ?: focus.value
         val off = if (hand != null) slot(key, plan) + hand.along.value else FarPlan.LEAD + position(key) * plan.pitch - roll.value
-        val r = plan.at(
-            u = mix(0.0, FarPlan.INSET, z) + (hand?.across?.value ?: 0.0) - l * more / 2,
-            v = mix((stand(key) - centre) * plan.far, off, z) - t * more / 2,
-            l = l * (1 + more), t = t * (1 + more),
+        val near = plan.rail.at(0.0, (stand(key) - centre) * plan.far, plan.rail.long, plan.rail.cross)
+        val preview = plan.at(
+            u = FarPlan.INSET + (hand?.across?.value ?: 0.0) - l * more / 2,
+            v = off + plan.lead - FarPlan.LEAD - t * more / 2,
+            l = plan.long * plan.small * (1 + more), t = plan.cross * plan.small * (1 + more),
         )
-        return Spot(r.x + aside(plan) * z, r.y, s * (1 + more))
+        return Spot(mix(near.x, preview.x + aside(plan), z), mix(near.y, preview.y, z), s * (1 + more))
     }
 
     /** How far the sets have gone out of the way of the apps, to their own side. */

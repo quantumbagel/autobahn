@@ -389,10 +389,12 @@ class AppPanesTest {
                 AppPanePresenter.render(clock, music.packageName, "Music", ctx, boundHere = bound)
 
             assertEquals(AppPaneShow.LIVE, render(true).show)
+            assertFalse("the retained phone view can't take the keyboard", render(true).interactiveHere)
             assertEquals(AppPaneShow.ELSEWHERE, render(false).show)
             assertEquals(destination, render(true).elsewhereLabel)
             assertEquals(destination, render(false).elsewhereLabel)
             assertEquals(null, render(true, phone.copy(liveHere = true)).elsewhereLabel)
+            assertTrue("the keyboard comes back with the app", render(true, phone.copy(liveHere = true)).interactiveHere)
         }
     }
 

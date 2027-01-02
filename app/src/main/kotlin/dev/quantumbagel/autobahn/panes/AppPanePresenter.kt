@@ -59,6 +59,8 @@ data class AppPaneRender(
     val protected: Boolean = false,
     /** Keep the live cover policy, but never forward events in transient drawing coordinates. */
     val transforming: Boolean = false,
+    /** A retained view can still be bound here after the other display took the app. */
+    val interactiveHere: Boolean = false,
 )
 
 /** Turns a pane, its runtime slot and the host's situation into how it is drawn. Pure. */
@@ -97,6 +99,7 @@ object AppPanePresenter {
             failure = slot?.failure,
             reason = slot?.reason,
             protected = slot?.protected == true,
+            interactiveHere = show == AppPaneShow.LIVE && liveHere && slot?.state == PaneState.INTERACTIVE,
         )
     }
 

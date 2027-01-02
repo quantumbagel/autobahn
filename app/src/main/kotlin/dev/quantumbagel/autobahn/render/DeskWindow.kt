@@ -102,17 +102,24 @@ internal fun DeskWindow(
     send: (SurfaceIntent) -> Unit,
     parked: Boolean,
     switchedSets: Boolean,
+    covered: Boolean = false,
     far: Far? = null,
     /** How the app looked when it was last seen, to stand for it while it wakes. Asked while drawing. */
     last: () -> Pictures.Picture? = { null },
 ) {
     val bound = remember(pane.id) { mutableStateOf<Int?>(null) }
     val kind = pane.kind as? PaneKind.App
+    val hidden = parked || covered || far != null || desk.arranging.on
     val app = kind?.let { k ->
         val generation = state.apps.slots[pane.id]?.generation
-        AppPanePresenter.render(
+        val render = AppPanePresenter.render(
             pane.id, k.packageName, k.label, state.apps, boundHere = generation != null && bound.value == generation,
-        ).let { if (parked) it.withoutInput() else it }
+        )
+        when {
+            parked -> render.withoutInput()
+            hidden || desk.moving(pane.id) || pane.id in state.apps.elsewhere -> render.copy(transforming = true)
+            else -> render
+        }
     }
     val live = app != null && (app.show == AppPaneShow.LIVE || app.show == AppPaneShow.OFF)
     SideEffect { bound.value = if (live) app.generation else null }
@@ -167,7 +174,7 @@ internal fun DeskWindow(
                 }
             }
             .then(
-                if (parked || far != null || desk.arranging.on) Modifier.clearAndSetSemantics { }.outOfReach()
+                if (hidden) Modifier.clearAndSetSemantics { }.outOfReach()
                 else Modifier.semantics {
                     contentDescription = title
                     isTraversalGroup = true
@@ -187,7 +194,7 @@ internal fun DeskWindow(
         Box(Modifier.fillMaxSize().padding(pane.surface.insetIn(pane.bounds))) {
             when {
                 live -> environment.appPanes.Content(app, pane, model.profile, send)
-                pane.kind is PaneKind.Tile -> TileWindow(pane, title, !parked && far == null, send) {
+                pane.kind is PaneKind.Tile -> TileWindow(pane, title, !hidden, send) {
                     environment.tile(pane.kind.tileId)?.content?.invoke(pane.id)
                 }
 

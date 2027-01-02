@@ -51,6 +51,12 @@ class AppList(
         return fresh
     }
 
+    /** A manual retry can refresh an empty PackageManager result too. Off the main thread. */
+    fun retry(): List<LaunchableApp> {
+        stale = true
+        return list()
+    }
+
     /**
      * An app came, went or changed. Several such reports belong to one update, so the list is read once they stop;
      * who asks before that gets a fresh one all the same. [then] runs when it is up to date. Main thread.

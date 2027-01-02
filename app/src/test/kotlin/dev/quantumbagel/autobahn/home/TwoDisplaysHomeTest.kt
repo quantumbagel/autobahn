@@ -142,6 +142,29 @@ class TwoDisplaysHomeTest {
     }
 
     @Test
+    fun undoFromAnOldNoticeCannotUndoANewerChange() = runTest {
+        val f = home()
+        f.send(EditIntent.SetDock(DockPosition.END))
+        runCurrent()
+        val notice = f.state.notice!!
+        assertTrue(notice.offerUndo)
+        f.send(EditIntent.NewSet(music))
+        runCurrent()
+        val after = f.state.document!!
+        assertNull(f.state.notice)
+        f.send(EditIntent.UndoNotice(notice.id, notice.revision))
+        runCurrent()
+        assertEquals(after, f.state.document)
+        f.send(EditIntent.SetDock(DockPosition.START))
+        runCurrent()
+        val fresh = f.state.notice!!
+        f.send(EditIntent.UndoNotice(fresh.id, fresh.revision))
+        runCurrent()
+        assertEquals(after.layout, f.state.document!!.layout)
+        assertEquals(DockPosition.END, f.state.document!!.rail.dock)
+    }
+
+    @Test
     fun aTabletsManyWindowsStayOnTheTablet() = runTest {
         val f = home()
         while (f.state.document!!.layout.panes.size < 7) {
@@ -403,6 +426,15 @@ class TwoDisplaysHomeTest {
         f.sendOnCar(EditIntent.TakeOut(byTap.layout.panes.single { (it.content as PaneContent.App).label == "c" }.id, byTap.sets.current))
         runCurrent()
         assertEquals("putting it away restores both windows", listOf("a", "b"), shown().sorted())
+        val removal = f.onCar.offer!!
+        f.sendOnCar(EditIntent.VisitSet(f.onCar.document!!.lastSet!!.id))
+        runCurrent()
+        val carried = f.onCar.offer!!
+        assertEquals("looking at another set keeps Undo", removal.before, carried.before)
+        assertEquals(f.onCar.document!!.revision, carried.at)
+        f.sendOnCar(EditIntent.TakeBack(carried))
+        runCurrent()
+        assertEquals(byTap.layout, f.onCar.document!!.layout)
         assertEquals("the phone has no part in it", phone, f.state.document)
     }
 

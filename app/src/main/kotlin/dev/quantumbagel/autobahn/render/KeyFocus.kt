@@ -40,6 +40,7 @@ import androidx.compose.ui.node.DelegatingNode
 import androidx.compose.ui.node.DrawModifierNode
 import androidx.compose.ui.node.currentValueOf
 import androidx.compose.ui.node.invalidateDraw
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalInputModeManager
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -149,6 +150,7 @@ internal class FocusLanding(
     private val leave: () -> Unit,
     private val comeBack: () -> Boolean,
     private val home: () -> Boolean,
+    private val changed: (Surface?) -> Unit,
 ) {
     /**
      * [enter] focuses its first useful control. One that [asks] may put a question on the screen at any moment: the focus
@@ -166,10 +168,13 @@ internal class FocusLanding(
             left = true
         }
         surfaces += surface
+        changed(top)
     }
 
     fun close(surface: Surface) {
+        val wasTop = surface === top
         surfaces -= surface
+        if (wasTop) changed(top)
     }
 
     /** False when there is nothing to focus yet; ask again a frame later. */
@@ -196,14 +201,20 @@ internal val LocalKeyFocus = staticCompositionLocalOf<KeyFocus?> { null }
 internal fun KeyFocusHost(modifier: Modifier, content: @Composable BoxScope.() -> Unit) {
     val input = LocalInputModeManager.current
     val car = input as? CarInputMode
+    val manager = LocalFocusManager.current
     val windows = remember { FocusRequester() }
     val home = remember { FocusRequester() }
-    val focus = remember(windows, home) {
+    val focus = remember(windows, home, manager, car) {
         // An app in front of everything may hide the rail, and Home with it.
         val landing = FocusLanding(
             leave = { windows.saveFocusedChild() },
             comeBack = { windows.restoreFocusedChild() },
             home = { home.enter() || windows.enter() },
+            changed = { top ->
+                // Close the gate as the question joins the composition, before another input or frame.
+                car?.surfaceChanged(top?.asks == true)
+                if (top?.asks == true) manager.clearFocus(force = true)
+            },
         )
         KeyFocus(landing, windows, home)
     }
@@ -212,21 +223,27 @@ internal fun KeyFocusHost(modifier: Modifier, content: @Composable BoxScope.() -
         val landing = focus.landing
         val top = landing.top
         val keys = car.inputMode == InputMode.Keyboard
-        val seen = remember(car) { Seen(car.asked) }
+        val seen = remember(car) { Seen() }
         LaunchedEffect(keys, has, top, car.asked) {
             val opened = top != null && top !== seen.top
-            val asked = car.asked != seen.asked
             seen.top = top
-            seen.asked = car.asked
-            if (!keys || (has && !opened)) return@LaunchedEffect
-            if (top?.asks == true && !opened && !asked) return@LaunchedEffect
+            if (!keys || car.waitingForKey || (has && !opened && !car.waitingForFocus)) return@LaunchedEffect
             repeat(LANDING_FRAMES) { frame ->
                 withFrameNanos {}
+                if (top !== landing.top || car.waitingForKey) return@LaunchedEffect
                 // A window that was just chosen moves the focus to its actions by itself: that goes first.
-                if (frame > 0 && landing.land()) return@LaunchedEffect
+                if (frame > 0 && landing.land()) {
+                    car.endWait()
+                    return@LaunchedEffect
+                }
             }
         }
-        DisposableEffect(car) { onDispose { car.hasFocus = false } }
+        DisposableEffect(car) {
+            onDispose {
+                car.hasFocus = false
+                car.surfaceChanged(asks = false)
+            }
+        }
     }
     CompositionLocalProvider(LocalKeyFocus provides focus.takeIf { car != null }) {
         Box(
@@ -245,13 +262,13 @@ internal fun Modifier.dashboardFocus(): Modifier =
     LocalKeyFocus.current?.let { focusRequester(it.windows).focusGroup() } ?: this
 
 /** What the landing has already answered. Not snapshot state: only its effect reads it. */
-private class Seen(var asked: Int, var top: FocusLanding.Surface? = null)
+private class Seen(var top: FocusLanding.Surface? = null)
 
 /** Takes the focus while this is on the car display, and gives it back when it goes. [enter]: see [FocusLanding.Surface]. */
 @Composable
 internal fun FocusSurface(vararg enter: FocusRequester, asks: Boolean = false) {
     val landing = LocalKeyFocus.current?.landing ?: return
-    DisposableEffect(landing) {
+    DisposableEffect(landing, asks) {
         val surface = FocusLanding.Surface(asks) { enter.any { it.enter() } }
         landing.open(surface)
         onDispose { landing.close(surface) }

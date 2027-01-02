@@ -13,6 +13,7 @@ import dev.quantumbagel.autobahn.core.arrange.Rest
 import dev.quantumbagel.autobahn.core.arrange.SetMemory
 import dev.quantumbagel.autobahn.core.arrange.Standing
 import dev.quantumbagel.autobahn.core.geometry.RectDp
+import dev.quantumbagel.autobahn.core.screen.LayoutNode
 import dev.quantumbagel.autobahn.core.screen.PaneId
 import dev.quantumbagel.autobahn.core.screen.leaves
 
@@ -56,6 +57,7 @@ internal class LineRun(all: Glides, val rules: Arranger, val from: Standing, val
     var aim by mutableStateOf(rules.choose(rests, line.at, 0.0))
         internal set
     internal var grabbedAt = line.at
+    internal var committedAt = line.at
 
     /** The windows this line brings back that aren't on screen yet. */
     val coming: List<PaneId> = from.tree.leaves().let { here -> rests.flatMap { it.next.tree.leaves() }.distinct().filter { it !in here } }
@@ -93,8 +95,20 @@ internal class Desk(val glides: Glides = Glides(), private val memory: DeskMemor
     var run by mutableStateOf<LineRun?>(null)
         private set
 
-    /** What a line was let go for, until the document says so too. */
-    var pending by mutableStateOf<Rest?>(null)
+    /** A down that hasn't crossed the drag threshold yet also belongs to the old layout. */
+    var dividerGeneration = 0L
+        private set
+
+    /** Even two releases at the same stop are separate gestures. */
+    class Release(val run: LineRun, val rest: Rest) {
+        internal var revision: Long? = null
+    }
+
+    var pending by mutableStateOf<Release?>(null)
+        private set
+
+    /** An edit already handed to the editor. A second release waits for its result. */
+    var submitted by mutableStateOf<Release?>(null)
         private set
 
     val arranging = Arranging(glides)
@@ -123,7 +137,22 @@ internal class Desk(val glides: Glides = Glides(), private val memory: DeskMemor
     fun forget(sets: Collection<Int>) = memory.forget(sets)
 
     /** The windows of the document are at [places]. Those that were there move, and new ones come in from [start]. */
-    fun settle(places: Map<PaneId, RectDp>, animate: Boolean, start: (PaneId, RectDp) -> RectDp = { _, r -> r }) {
+    fun settle(
+        places: Map<PaneId, RectDp>, animate: Boolean, committed: LayoutNode? = null, revision: Long? = null,
+        start: (PaneId, RectDp) -> RectDp = { _, r -> r },
+    ) {
+        // A catch may outlive the release it overtook. An unrelated edit invalidates even a
+        // held line: it would otherwise replace the new document with its original tree.
+        val sent = submitted
+        if (sent != null && sent.run === run && sent.rest.next.tree == committed && sent.revision?.plus(1) == revision) {
+            sent.run.committedAt = sent.rest.at
+            if (pending === sent) pending = null
+        } else {
+            dividerGeneration++
+            arrive()
+            pending = null
+        }
+        submitted = null
         for (id in poses.keys.filter { it !in places }) poses.remove(id)?.let { if (id == gone && animate && it.moving) leaving[id] = it }
         gone = null
         val live = run
@@ -136,7 +165,6 @@ internal class Desk(val glides: Glides = Glides(), private val memory: DeskMemor
                 !pose.target.approximately(r, 0.01) || pose.moving -> pose.to(r)
             }
         }
-        if (pending != null) pending = null
         arranging.sent = null
         ready = true
     }
@@ -183,21 +211,30 @@ internal class Desk(val glides: Glides = Glides(), private val memory: DeskMemor
         r.aim = aim
         r.held = false
         r.at.to(aim.at.coerceIn(r.range), speed, Glide.arrival(r.at.value, aim.at, speed))
-        pending = aim.takeIf { it.next.tree != r.from.tree }
+        pending = Release(r, aim)
         return aim
     }
 
-    /** The document did not take it: the windows go back to where it has them. */
-    fun refused() {
-        pending = null
+    /** Check again after copying the windows, even if the finger has chosen the same stop twice. */
+    fun submit(release: Release, revision: Long): Boolean {
+        if (pending !== release || run !== release.run || release.run.held || submitted != null) return false
+        release.revision = revision
+        submitted = release
+        return true
+    }
+
+    /** The editor refused the edit, or the line is already at the chosen position. */
+    fun finish(release: Release) {
+        if (pending === release) pending = null
+        if (submitted === release) submitted = null
     }
 
     /** A cancelled gesture changes nothing. */
     fun cancel() {
         val r = run?.takeIf { it.held } ?: return
         r.held = false
-        r.at.to(r.line.at, 0.0)
-        r.aim = r.rests.minBy { kotlin.math.abs(it.at - r.line.at) }
+        r.at.to(r.committedAt, 0.0)
+        r.aim = r.rests.minBy { kotlin.math.abs(it.at - r.committedAt) }
         pending = null
     }
 
@@ -206,6 +243,7 @@ internal class Desk(val glides: Glides = Glides(), private val memory: DeskMemor
         val r = run ?: return
         val now = r.poses()
         run = null
+        pending = null
         for ((id, rect) in now) poses[id]?.let { pose ->
             pose.set(rect)
             places[id]?.takeIf { !it.approximately(rect, 0.01) }?.let(pose::to)

@@ -8,6 +8,7 @@ import dev.quantumbagel.autobahn.core.arrange.Outcome
 import dev.quantumbagel.autobahn.core.geometry.DisplayProfiles
 import dev.quantumbagel.autobahn.core.geometry.LayoutSolver
 import dev.quantumbagel.autobahn.core.geometry.RectDp
+import dev.quantumbagel.autobahn.core.screen.AppSet
 import dev.quantumbagel.autobahn.core.screen.Axis
 import dev.quantumbagel.autobahn.core.screen.DockPosition
 import dev.quantumbagel.autobahn.core.screen.LayoutNode
@@ -16,6 +17,7 @@ import dev.quantumbagel.autobahn.core.screen.PaneContent
 import dev.quantumbagel.autobahn.core.screen.PaneId
 import dev.quantumbagel.autobahn.core.screen.ScreenDocument
 import dev.quantumbagel.autobahn.core.screen.ScreenLayout
+import dev.quantumbagel.autobahn.core.screen.SetShelf
 import dev.quantumbagel.autobahn.core.screen.Side
 import dev.quantumbagel.autobahn.core.screen.allSets
 import dev.quantumbagel.autobahn.core.screen.leaves
@@ -119,12 +121,14 @@ class DeskTest {
         }
         last = edge()
         val thrown = desk.release(900.0)!!
+        val first = desk.pending!!
         assertTrue("thrown on", thrown.at > 500.0)
         frames(4)
         val caught = edge()
         assertTrue("on its way", caught > last - 60 && !desk.still)
 
         desk.grab(rules, start, line)
+        assertTrue("a late window capture cannot commit the first release", !desk.submit(first, 1L))
         assertEquals("it stops where it was caught", caught, edge(), 0.001)
         desk.drag(-40.0)
         assertEquals(caught - 40, edge(), 0.001)
@@ -138,6 +142,64 @@ class DeskTest {
         frames(4)
         assertTrue(desk.still)
         assertEquals(112 + 376.0, edge(), 0.5)
+
+        // Opening Apps interrupts a saved flick. The windows still have to reach the saved split.
+        desk.grab(rules, start, line)
+        desk.drag(120.0)
+        last = edge()
+        val next = desk.release(900.0)!!.next
+        assertTrue(desk.submit(desk.pending!!, 1L))
+        val places = rules.places(next)
+        desk.settle(places, animate = true, committed = next.tree, revision = 2L)
+        desk.arrive(places)
+        frames(60)
+        assertEquals(places.getValue(music).right, edge(), 0.001)
+    }
+
+    @Test
+    fun releasingAnOldDividerCannotRemoveANewWindow() {
+        val desk = Desk()
+        desk.settle(rules.places(start), animate = false)
+        val before = desk.dividerGeneration
+        desk.grab(rules, start, rules.lines(start).single())
+        desk.drag(120.0)
+        val clock = PaneId("clock")
+        val three = rules.evened(rules.standing(LayoutNode.Split(Axis.ROW, listOf(music, maps, clock).map { LayoutNode.Leaf(it) })))
+        val places = rules.places(three)
+        desk.settle(places, animate = false, committed = three.tree, revision = 2L)
+        assertTrue("also cancel a down still below touch slop", desk.dividerGeneration != before)
+        assertEquals(null, desk.release(0.0))
+        assertEquals(places.getValue(clock), desk.pose(clock))
+    }
+
+    @Test
+    fun aSecondReleaseCanUndoAResizeAlreadySentToTheEditor() {
+        val line = rules.lines(start).single()
+        for (arrived in listOf(true, false)) {
+            val desk = Desk()
+            desk.settle(rules.places(start), animate = false)
+            desk.grab(rules, start, line)
+            desk.drag(270.0)
+            val wide = desk.release(0.0)!!.next
+            val first = desk.pending!!
+            assertTrue(desk.submit(first, 1L))
+            val before = desk.dividerGeneration
+            fun accepted() = desk.settle(rules.places(wide), animate = true, committed = wide.tree, revision = 2L)
+            if (arrived) accepted()
+            val seen = if (arrived) wide else start
+            desk.grab(rules, seen, rules.lines(seen).single())
+            desk.drag(-270.0)
+            assertEquals(start.tree, desk.release(0.0)!!.next.tree)
+            val back = desk.pending!!
+            if (!arrived) {
+                assertTrue("wait for the new revision", !desk.submit(back, 1L))
+                accepted()
+            }
+            assertEquals("a caught line stays under the finger", before, desk.dividerGeneration)
+            assertTrue("the original split is a real edit after the flick was saved", desk.submit(back, 2L))
+            desk.settle(rules.places(start), animate = true, committed = start.tree, revision = 3L)
+            assertTrue(desk.pending == null && desk.submitted == null)
+        }
     }
 
     /** 120 Hz, with Android's animations at half their length: what composes on the way takes a frame as long as a third of the movement. */
@@ -312,7 +374,7 @@ class DeskTest {
         val hands = Hands(
             strip, plan, run, edge, apps to 1, { _, _ -> }, { key, at -> edits += "move $key to $at" },
             { _, _, _, _ -> null }, {}, { _, _ -> }, { null }, { _, _, _ -> }, { false }, places, emptyMap(), glides, {},
-            remove = { edits += "remove $it" },
+            remove = { edits += "remove $it" }, undo = true,
         )
         for (at in listOf(0.0, run.sets / 2)) {
             strip.run.set(at)
@@ -326,6 +388,11 @@ class DeskTest {
         // Crossing the next set en route to Apps must never save a second edit, even on cancellation.
         strip.run.set(0.0)
         strip.follow(listOf(1, 2), 1, false)
+        val undo = undoBounds(places, vertical = true)
+        val x = undo.x + undo.width / 2
+        val y = undo.y + undo.height / 2
+        assertEquals("a preview lies under the floating button", 2, hands.setAt(x, y))
+        assertTrue("it can't start a drag there", hands.onUndo(x, y))
         for (cancelled in listOf(true, false)) {
             val lifted = Lifted(glides, 1, strip.order)
             strip.lifted = lifted
@@ -372,6 +439,21 @@ class DeskTest {
             hand.move(last.x, last.y)
             assertEquals("scroll past a full strip", Aim(null), hand.over(strip, plan, emptyList()))
         }
+    }
+
+    @Test
+    fun aMemberOnlyLeavesItsSetOverTheAppsDropTarget() {
+        val glides = Glides().apply { scale = 0f }
+        val plan = FarPlan(rules.room.area, DockPosition.START, members = 2)
+        val strip = Strip(glides).apply { follow(listOf(1), 1, false); afar(plan) }
+        val run = AppRun(plan, emptyList(), emptyList(), sets = true, HEAD_DP)
+        val hand = Carry(glides, PaneContent.App("com.example.music"), music, rules, mapOf(1 to start), 430.0, 100.0, false, from = 1)
+        hand.move(45.0, 220.0)
+        assertEquals("a miss on the rail cancels", null, hand.over(strip, plan, emptyList(), run.view))
+        hand.move(run.view.x + 30, run.view.y - 15)
+        assertEquals("the header isn't part of the target", null, hand.over(strip, plan, emptyList(), run.view))
+        hand.move(run.view.x + 30, run.view.y + 30)
+        assertTrue(hand.over(strip, plan, emptyList(), run.view)?.out == true)
     }
 
     @Test
@@ -426,7 +508,9 @@ class DeskTest {
     @Test
     fun startingASetFromTheGridDoesNotAlsoSlideItAlongTheStrip() {
         val strip = Strip(Glides()).apply { follow(listOf(1), 1, false); zoom.set(1.0) }
+        assertTrue(strip.acceptsPickerInput)
         strip.near()
+        assertTrue("the fading close targets are inactive from the first frame", strip.seen && !strip.acceptsPickerInput)
         strip.follow(listOf(1, 2), 2, true)
         assertEquals(1.0, strip.focus.value, 0.001)
         assertTrue(strip.zoom.moving && !strip.focus.moving)
@@ -440,10 +524,24 @@ class DeskTest {
         strip.near()
         val halfway = strip.windowSpot("mail", plan.content, plan)
         strip.afar(plan)
+        assertTrue("the opening can still be reversed", strip.acceptsPickerInput)
         assertEquals("reopening Apps doesn't teleport the window", halfway, strip.windowSpot("mail", plan.content, plan))
         strip.zoom.set(1.0)
         strip.sweep()
         assertEquals(strip.spot(3, plan), strip.windowSpot("mail", plan.content, plan))
+    }
+
+    @Test
+    fun goingToAnOpenAppChoosesAnExistingSetWithoutAddingAWindow() {
+        val plans = DeskPlans(LayoutSolver(), null)
+        val player = Pane(music, PaneContent.App("com.example.music"))
+        val a = AppSet(1, ScreenLayout.single(player))
+        val b = AppSet(2, ScreenLayout.single(player))
+        val doc = ScreenDocument(layout = ScreenLayout.single(Pane(maps, PaneContent.App("com.example.maps"))),
+            sets = SetShelf(current = 3, others = listOf(a, b), previous = 2))
+        assertEquals(2, plans.existingSet(doc, music))
+        assertEquals(3, plans.existingSet(doc, maps))
+        assertEquals(null, plans.existingSet(doc, PaneId("resting")))
     }
 
     @Test

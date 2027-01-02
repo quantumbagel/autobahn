@@ -32,6 +32,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
@@ -205,6 +206,19 @@ private fun Handle(
     val mine = arranging.taken?.takeIf { it.id == id }
     val move = stringResource(R.string.desk_move, name)
     val away = stringResource(R.string.desk_put_away, name)
+    var focused by remember { mutableStateOf<String?>(null) }
+    if (arranging.on && mine == null && focused != null) {
+        Box(
+            Modifier.layoutId(r).clearAndSetSemantics { }.padding(bottom = (high + 56).dp),
+            contentAlignment = Alignment.Center,
+        ) {
+            Text(
+                focused.orEmpty(), Modifier.clip(RoundedCornerShape(12.dp)).background(palette.surface.toColor()).padding(horizontal = 12.dp, vertical = 6.dp),
+                style = MaterialTheme.typography.titleMedium, color = palette.onSurface.toColor(), maxLines = 1,
+                overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+            )
+        }
+    }
     val grip = RoundedCornerShape(20.dp)
     Row(
         Modifier.layoutId(at).graphicsLayer {
@@ -230,6 +244,7 @@ private fun Handle(
                         customActions = ways.map { way -> CustomAccessibilityAction(words(way)) { actions.put(id, way); true } }
                     }
                     .testTag("handle_${app.key}")
+                    .onFocusChanged { if (it.isFocused) focused = move else if (focused == move) focused = null }
                     .onPreviewKeyEvent { event -> if (mine != null && mine.held && !mine.byHand) turnOf(event)?.also { if (it != 0) actions.turn(it) } != null else false }
                     .keyboardPress(grip) { actions.press(id) },
             ),
@@ -239,7 +254,9 @@ private fun Handle(
         val pressed by source.collectIsPressedAsState()
         Box(
             Modifier.size(target.dp, high.dp).then(
-                if (!arranging.on) Modifier else Modifier.keyboardPress(grip) { ways.lastOrNull { it.drop == null }?.let { actions.put(id, it) } }
+                if (!arranging.on) Modifier else Modifier
+                    .onFocusChanged { if (it.isFocused) focused = away else if (focused == away) focused = null }
+                    .keyboardPress(grip) { ways.lastOrNull { it.drop == null }?.let { actions.put(id, it) } }
                     .touchPress(source) { ways.lastOrNull { it.drop == null }?.let { actions.put(id, it) } }
                     .semantics { contentDescription = away }.testTag("away_${app.key}"),
             ),

@@ -13,7 +13,6 @@ import dev.quantumbagel.autobahn.core.arrange.Lack
 import dev.quantumbagel.autobahn.core.arrange.Outcome
 import dev.quantumbagel.autobahn.core.arrange.Standing
 import dev.quantumbagel.autobahn.core.geometry.RectDp
-import dev.quantumbagel.autobahn.core.screen.DockPosition
 import dev.quantumbagel.autobahn.core.screen.PaneContent
 import dev.quantumbagel.autobahn.core.screen.PaneId
 import dev.quantumbagel.autobahn.core.screen.Side
@@ -72,7 +71,7 @@ internal class Carry(
     }
 
     /** What letting go here would do. [fresh] includes the New set button. */
-    fun over(strip: Strip, plan: FarPlan, fresh: List<RectDp>): Aim? {
+    fun over(strip: Strip, plan: FarPlan, fresh: List<RectDp>, removeAt: RectDp? = null): Aim? {
         // Once the picker closes only the expanded set can receive the drop. The grid and
         // neighbouring previews may still be passing under the finger on their way out.
         strip.placingIn?.let { key ->
@@ -88,12 +87,11 @@ internal class Carry(
         for (key in strip.order) {
             if (strip.gapBefore(key, plan)?.holds(fingerX, fingerY) == true) return Aim(null, before = key)
         }
-        val beside = if (plan.upright) AppRun.ICONS + AppRun.SHUT + 24 else 64.0
         for (key in strip.order) {
             val spot = strip.spot(key, plan)
             val picture = RectDp(spot.x, spot.y, plan.content.width * spot.scale, plan.content.height * spot.scale)
             if (picture.out(8.0).holds(fingerX, fingerY)) return inPicture(key, spot, plan)
-            if (!picture.inwards(plan, beside).holds(fingerX, fingerY)) continue
+            if (!plan.buttonArea(spot).holds(fingerX, fingerY)) continue
             // On the icons beside it: wherever there is room. Back among those it came from, it stays.
             if (key == from) return null
             val base = within(key)?.base ?: return Aim(key)
@@ -102,8 +100,10 @@ internal class Carry(
             return Aim(key, seat.next, seat.outcome)
         }
         if (strip.emptyTail(plan)?.holds(fingerX, fingerY) == true) return Aim(null)
-        // Out of its set, and into none.
-        return if (from == null) null else Aim(from, standings[from]?.let { if (id in it.tree.leaves()) rules.without(it, id) else it }, out = true)
+        // A miss, the rail, or the space beside the buttons must never remove an app.
+        if (from == null || removeAt?.holds(fingerX, fingerY) != true) return null
+        val source = standings[from]?.takeIf { id in it.tree.leaves() } ?: return null
+        return Aim(from, rules.without(source, id), out = true)
     }
 
     private fun within(key: Int): Within? = pictures.getOrPut(key) { standings[key]?.let(::Within) }
@@ -124,13 +124,6 @@ internal class Carry(
 
     private fun RectDp.holds(px: Double, py: Double) = px in x..right && py in y..bottom
     private fun RectDp.out(by: Double) = RectDp(x - by, y - by, width + 2 * by, height + 2 * by)
-
-    /** The strip beside a picture, on the side away from the edge, where its icons are. */
-    private fun RectDp.inwards(plan: FarPlan, by: Double): RectDp = when (plan.dock) {
-        DockPosition.START -> copy(x = right, width = by)
-        DockPosition.END -> copy(x = x - by, width = by)
-        DockPosition.BOTTOM -> copy(y = y - by, height = by)
-    }
 
     internal companion object {
         const val ASIDE = 0.0

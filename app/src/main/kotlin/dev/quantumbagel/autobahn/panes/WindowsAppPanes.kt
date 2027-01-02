@@ -41,6 +41,7 @@ import androidx.compose.ui.unit.dp
 import dev.quantumbagel.autobahn.R
 import dev.quantumbagel.autobahn.car.output.Load
 import dev.quantumbagel.autobahn.carlink.paneFps
+import dev.quantumbagel.autobahn.core.screen.PaneId
 import dev.quantumbagel.autobahn.core.geometry.DisplayProfile
 import dev.quantumbagel.autobahn.display.AppSize
 import dev.quantumbagel.autobahn.home.AppPaneAction
@@ -53,6 +54,7 @@ import dev.quantumbagel.autobahn.theme.LocalPalette
 import dev.quantumbagel.autobahn.theme.toColor
 import dev.quantumbagel.autobahn.ui.LocalWorkspace
 import dev.quantumbagel.autobahn.ui.SecondaryButton
+import dev.quantumbagel.autobahn.windows.ModeState
 import dev.quantumbagel.autobahn.windows.PaneTarget
 import dev.quantumbagel.autobahn.windows.pane.AppLeftReason
 import dev.quantumbagel.autobahn.windows.pane.AppPane
@@ -72,22 +74,28 @@ import kotlinx.coroutines.flow.StateFlow
  */
 class AppPaneControllers(private val main: Handler = Handler(Looper.getMainLooper())) : AppPaneControl {
     // Several per pane while the phone and the car picture both compose it; one of them shows it.
-    private val controllers = HashMap<Int, MutableList<AppPaneController>>()
+    private class Binding(val generation: Int, val pane: PaneId, val car: Boolean, val controller: AppPaneController)
+    private val controllers = HashMap<Int, MutableList<Binding>>()
 
-    fun register(number: Int, controller: AppPaneController) {
-        controllers.getOrPut(number) { mutableListOf() }.add(controller)
+    fun register(number: Int, generation: Int, pane: PaneId, car: Boolean, controller: AppPaneController) {
+        controllers.getOrPut(number) { mutableListOf() }.add(Binding(generation, pane, car, controller))
     }
 
     fun unregister(number: Int, controller: AppPaneController) {
         controllers[number]?.let { list ->
-            list.removeAll { it === controller }
+            list.removeAll { it.controller === controller }
             if (list.isEmpty()) controllers.remove(number)
         }
     }
 
     /** The view that shows the pane now (not "Shown on another screen"). */
     internal fun showing(number: Int): AppPaneController? =
-        controllers[number]?.lastOrNull { !it.isShownElsewhere }
+        controllers[number]?.lastOrNull { !it.controller.isShownElsewhere }?.controller
+
+    /** A notification must never follow a task handed to another display or reopened in a new attempt. */
+    internal fun owner(slot: AppPaneSlot, car: Boolean): AppPaneController? =
+        controllers[slot.number]?.singleOrNull { !it.controller.isShownElsewhere }
+            ?.takeIf { it.car == car && it.pane == slot.pane && it.generation == slot.generation }?.controller
 
     /** For a notification tap, only target an unambiguous, confirmed app display. Called on Main. */
     fun displayFor(packageName: String): Int? = controllers.keys.mapNotNull { displayFor(it, packageName) }.singleOrNull()
@@ -136,12 +144,13 @@ class WindowsAppPanes(
         val load = frame?.workspace?.load?.collectAsState()?.value ?: Load()
         val size = frame?.prefs?.profiles?.collectAsState()?.value?.get(render.packageName)?.size ?: AppSize.AUTOMATIC
         val dpi = AppPanePresenter.densityDpi(pane.densityDpi, profile.densityDpi, LocalDensity.current.density * size.factor)
+        val car = frame?.workspace?.car == true
         key(render.number) {
             val controller = rememberAppPaneController()
             val views = LocalResizeViews.current
-            DisposableEffect(render.number, controller, views, pane.id) {
+            DisposableEffect(render.number, render.generation, controller, views, pane.id, car) {
                 views?.put(pane.id, controller)
-                controllers.register(render.number, controller)
+                controllers.register(render.number, render.generation, pane.id, car, controller)
                 onDispose {
                     views?.remove(pane.id, controller)
                     controllers.unregister(render.number, controller)
@@ -150,7 +159,6 @@ class WindowsAppPanes(
             val turnOn = helper()
             val mode by turnOn.mode.collectAsState()
             val starting by turnOn.starting.collectAsState()
-            val car = frame?.workspace?.car == true
             val phone by lock(false).collectAsState()
             val here by lock(car).collectAsState()
             val cover = WindowCovers.of(render, WindowSituation(mode, starting, here, !car, phone))
@@ -171,21 +179,36 @@ class WindowsAppPanes(
                 }
             }
             val words = cover?.words()
-            // On the phone a keyboard types into the app itself once a finger chose it. The knob goes into it with a press.
-            val byKnob = car
-            val keys = remember { HostedKeys() }
-            val driven = if (!byKnob) Modifier else Modifier.hostedKeys(
+            val visible = render.show == AppPaneShow.LIVE && !render.transforming
+            val allowed = { visible && lock(car).value == PhoneLock.OPEN && turnOn.mode.value is ModeState.On }
+            val live = visible && render.interactiveHere && here == PhoneLock.OPEN && mode is ModeState.On &&
+                render.covered == null && cover == null
+            val keys = remember(render.generation, live) { HostedKeys() }
+            // A display can have moved, locked or started resizing since the last frame.
+            fun available() = live && allowed() && controller.state is PaneState.Interactive && !controller.isShownElsewhere
+            fun openFullScreen(): Boolean {
+                if (car || !available()) return false
+                keys.leave()
+                send(SurfaceIntent.AppPaneButton(pane.id, AppPaneAction.OPEN_ON_PHONE))
+                return true
+            }
+            val canPress = live || (car && visible && cover?.action != null)
+            val driven = if (!canPress) Modifier else Modifier.hostedKeys(
                 keys,
-                live = cover == null && render.show == AppPaneShow.LIVE,
+                live = live,
+                phoneLabel = render.label.takeUnless { car },
+                openFullScreen = { openFullScreen() },
                 onEnter = {
+                    if (!available()) return@hostedKeys false
                     send(SurfaceIntent.AppPaneTouched(pane.id))
-                    controller.focusApp()
-                    hint = R.string.hosted_keys_inside
+                    // Giving Android's physical keyboard to the virtual display would take Escape away from us.
+                    if (car) controller.focusApp()
+                    hint = if (car) R.string.hosted_keys_inside else R.string.hosted_keys_phone
                     hintSeq++
+                    true
                 },
                 press = { cover?.action?.let(press) },
-                hold = {},
-                forward = controller::key,
+                forward = { available() && controller.key(it) },
             )
             Box(Modifier.fillMaxSize().then(driven), contentAlignment = Alignment.Center) {
                 AppPane(
@@ -196,13 +219,13 @@ class WindowsAppPanes(
                     onOpenGuide = { if (!car) turnOn.details() },
                     modifier = Modifier.fillMaxSize()
                         // Watches, never consumes: the app still gets the touch.
-                        .pointerInput(pane.id) {
+                        .pointerInput(pane.id, visible) {
                             awaitEachGesture {
                                 awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
-                                send(SurfaceIntent.AppPaneTouched(pane.id))
+                                if (allowed()) send(SurfaceIntent.AppPaneTouched(pane.id))
                             }
                         },
-                    interactionAllowedProvider = { render.show == AppPaneShow.LIVE && !render.transforming },
+                    interactionAllowedProvider = allowed,
                     elsewhereLabel = render.elsewhereLabel,
                     displayParams = PaneDisplayParams(densityDpi = dpi, preferredFps = paneFps(load)),
                     controller = controller,
@@ -223,7 +246,7 @@ class WindowsAppPanes(
                         }
                     },
                 )
-                if (words != null && byKnob) KeyCover(
+                if (words != null && car) KeyCover(
                     // Drawn over the words that name the app, so it says the name itself.
                     words.naming(render.label),
                     onAction = { cover.action?.let(press) }, onSecondAction = { cover.secondAction?.let(press) },
@@ -244,7 +267,12 @@ class WindowsAppPanes(
                                 .takeIf { !car && reason == AppLeftReason.DENIED_SURFACE },
                         ) { send(SurfaceIntent.AppPaneButton(pane.id, AppPaneAction.BACK)) }
                     }
-                    hint?.takeUnless { repeats(it, render.covered) }?.let { HintLine(it) }
+                    if (!car && live && keys.focused && !keys.inside) {
+                        HintLine(stringResource(R.string.hosted_keys_enter, render.label))
+                        SecondaryButton(stringResource(R.string.app_pane_open_full_screen), { openFullScreen() })
+                    } else hint?.takeUnless { repeats(it, render.covered) }?.let {
+                        if (keys.inside || (it != R.string.hosted_keys_inside && it != R.string.hosted_keys_phone)) HintLine(stringResource(it))
+                    }
                 }
             }
         }
@@ -298,10 +326,10 @@ private fun CoveredBanner(reason: AppLeftReason, onPhone: (() -> Unit)?, onBack:
 
 /** Read out, and no obstacle: a touch on it goes to the app underneath. */
 @Composable
-private fun HintLine(@StringRes hint: Int) {
+private fun HintLine(hint: String) {
     val palette = LocalPalette.current
     Text(
-        stringResource(hint),
+        hint,
         style = MaterialTheme.typography.bodyLarge,
         color = palette.onSurface.toColor(),
         maxLines = 3,

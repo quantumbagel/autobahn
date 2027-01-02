@@ -20,7 +20,6 @@ import dev.quantumbagel.autobahn.core.headless.TapResult
 import dev.quantumbagel.autobahn.core.pane.PaneObservation
 import dev.quantumbagel.autobahn.core.pane.PaneState
 import dev.quantumbagel.autobahn.core.screen.DefaultScreens
-import dev.quantumbagel.autobahn.core.screen.LayoutNode
 import dev.quantumbagel.autobahn.core.screen.Pane
 import dev.quantumbagel.autobahn.core.screen.PaneContent
 import dev.quantumbagel.autobahn.core.screen.PaneId
@@ -99,6 +98,7 @@ class HomeController(
     private val appControl: AppPaneControl = AppPaneControl.NONE,
     /** Something Home does for as long as it runs failed; it goes on. Null: only the person is told. */
     private val failed: ((Throwable) -> Unit)? = null,
+    private val undoMillis: () -> Long = { UNDO_MILLIS },
 ) {
     /**
      * The assistant's side of the rail: Talk opens it (with [onCar] when the press came from the car's display), and
@@ -300,10 +300,10 @@ class HomeController(
         val phone = checkNotNull(editor)
         val first = {
             val live = phone.live
-            // A set that has no room there could not be gone to.
+            // Never substitute a different phone set if these windows don't fit.
             live.forDisplay { layout ->
                 fit.validate(live.copy(layout = layout, fullscreen = null, sets = SetShelf()), listOf(to.display)).none { it.code != ProblemCode.RAIL_CROWDED }
-            } ?: live.copy(layout = defaults().layout, sets = SetShelf())
+            } ?: live.copy(layout = defaults().layout, fullscreen = null, sets = SetShelf())
         }
         opening = to.display
         var failed: String? = null
@@ -315,7 +315,7 @@ class HomeController(
             if (e is IOException) screens.open(to.key, kept = false, first = first) else {
                 failed(e)
                 screens.open(to.key, kept = false) {
-                    phone.live.copy(layout = defaults().layout, sets = SetShelf())
+                    phone.live.copy(layout = defaults().layout, fullscreen = null, sets = SetShelf())
                 }
             }
         } finally {
@@ -495,6 +495,12 @@ class HomeController(
             is SurfaceIntent.RailTapped -> railTapped(editor, intent.item)
             is SurfaceIntent.PaneTapped -> paneTapped(editor, intent)
 
+            is EditIntent.UndoNotice -> {
+                val shown = here.value.notice
+                if (shown?.id == intent.id && shown.offerUndo && shown.revision == intent.revision && intent.revision == editor.live.revision) {
+                    edit(editor, intent, successKind(intent))
+                }
+            }
             is EditIntent -> edit(editor, intent, successKind(intent))
         }
     }
@@ -526,7 +532,7 @@ class HomeController(
 
         is EditIntent.UseLayout -> NoticeKind.CHANGED.takeIf { intent.announce }
 
-        EditIntent.Undo -> NoticeKind.UNDONE
+        EditIntent.Undo, is EditIntent.UndoNotice -> NoticeKind.UNDONE
         EditIntent.Reset -> NoticeKind.RESET
         is EditIntent.Fullscreen, EditIntent.ExitFullscreen, is EditIntent.SetTheme -> null
     }
@@ -667,7 +673,7 @@ class HomeController(
     }
 
     /** What was closed on a display and goes on out of sight, and the wait for the end of its Undo. */
-    private class Closing(val panes: List<Pane>, val wait: Job)
+    private class Closing(val panes: List<Pane>, val recover: Boolean, val wait: Job)
 
     private val closing = HashMap<AppDisplay, Closing>()
 
@@ -686,8 +692,15 @@ class HomeController(
         val on = displayOf(editor)
         val now = editor.live
         val shape = (if (on == AppDisplay.CAR) carProfile() else profile).shape
+        val ui = if (on == AppDisplay.CAR) carUi else phoneUi
+        val switched = before.sets.current != now.sets.current
+        if (switched && closing[on]?.recover == true && before.allSets == now.allSets && before.sets.resting == now.sets.resting) {
+            // Looking at another set doesn't change what Undo means or restart its deadline.
+            ui.update { it.copy(offer = it.offer?.takeIf { o -> o.at == before.revision }?.copy(at = now.revision), returnSet = before.sets.current) }
+            return
+        }
         closing.remove(on)?.wait?.cancel()
-        fun ScreenDocument.places() = allSets.map { set -> set.id to set.layout.arrangementFor(shape).places() }
+        fun ScreenDocument.places() = allSets.map { set -> set.id to set.layout.arrangementFor(shape) }
         val open = now.openPanes.map { it.id }.toSet()
         val changed = undoable && (before.places() != now.places() || before.openPanes.any { it.id !in open })
         val removed = before.openPanes.filter { it.id !in open }
@@ -695,26 +708,22 @@ class HomeController(
             before.allSets.count { set -> set.members.any { it.id == app.id } }.takeIf { it > 1 }
         } ?: 0
         val offer = if (changed) UndoOffer(before.revision, now.revision, closedSets) else null
-        val ui = if (on == AppDisplay.CAR) carUi else phoneUi
-        val switched = before.sets.current != now.sets.current
         ui.update {
             val back = if (switched) before.sets.current
                 else it.returnSet
             it.copy(offer = offer, returnSet = back?.takeIf { k -> now.sets.others.any { set -> set.id == k } })
         }
         if (offer == null) return
-        closing[on] = Closing(removed, scope.launch(worker) {
-            delay(UNDO_MILLIS)
+        val recover = removed.isNotEmpty() || before.allSets.any { set ->
+            val left = now.allSets.firstOrNull { it.id == set.id }
+            left == null || !left.layout.ids.containsAll(set.layout.ids)
+        }
+        closing[on] = Closing(removed, recover, scope.launch(worker) {
+            delay(undoMillis())
             closing.remove(on)
             (if (on == AppDisplay.CAR) carUi else phoneUi).update { it.copy(offer = null) }
             sync()
         })
-    }
-
-    /** Which window is where, whatever its size. */
-    private fun LayoutNode.places(): Any = when (this) {
-        is LayoutNode.Leaf -> pane
-        is LayoutNode.Split -> axis to children.map { it.places() }
     }
 
     private fun carKeyOf(editor: ScreenEditor): String? = car?.takeIf { it.editor === editor }?.key
@@ -838,6 +847,8 @@ class HomeController(
             s.copy(
                 document = live,
                 undoAvailable = screens.undoAvailable(carKeyOf(editor)),
+                notice = s.notice?.takeUnless { it.offerUndo && it.revision != live.revision },
+                offer = s.offer?.takeIf { it.at == live.revision },
             )
         }
     }
@@ -882,8 +893,9 @@ class HomeController(
     private fun fitProfiles(): List<DisplayProfile> = listOf(deviceProfile)
 
     companion object {
-        /** How long Undo can be had. The edge offers it for as long to the knob, and for less to a finger, which is quicker. */
         private const val BACK_EXIT_MS = 2_000L
+
+        /** Minimum time for Undo. Android may recommend more. */
         const val UNDO_MILLIS: Long = 8_000
 
         // A whole sentence, as `:core` and `:vehicle` word theirs.

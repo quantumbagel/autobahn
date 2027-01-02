@@ -10,7 +10,7 @@ import kotlinx.coroutines.CoroutineScope
 
 /**
  * Undo on the edge, for a few seconds after something opened, closed or changed place: from revision [at], which is on screen, back to
- * [before]. Sizes and going to another set are not offered, and any other change ends it.
+ * [before]. A resize is one edit. A close or removal can still be undone after inspecting another set.
  */
 data class UndoOffer(val before: Long, val at: Long, val closedSets: Int = 0)
 

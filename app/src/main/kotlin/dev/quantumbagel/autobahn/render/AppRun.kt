@@ -15,7 +15,7 @@ import kotlin.math.floor
 /** Something that can have a window, as the set view shows it: an app, or one of Autobahn's own. [where] says where it is, when it is open. */
 @Immutable
 data class DeskApp(
-    val content: PaneContent, val label: String, val open: Boolean = false, val where: String? = null,
+    val content: PaneContent, val label: String, val open: Boolean = false, val where: String? = null, val canAddHere: Boolean = false,
 ) {
     val key: String get() = content.key
 }
@@ -28,110 +28,113 @@ val PaneContent.key: String
         else -> ""
     }
 
+/** Natural widths in display dp, measured once using the dashboard's font and language. */
+@Immutable
+internal data class PickerText(val tab: Double, val newSet: Double, val names: Map<String, Double>)
+
 /**
- * All apps lie in one run that begins beside the sets and goes on away from them: first the picked ones, then the rest from A to Z, down
- * and then across. The last column in sight is cut in half, so it is plain that there is more. Moving along it takes the sets out of the
- * way; with the edge along the foot they lie below it and stay. [foot] is left free under it.
- *
- * On an upright display it is an ordinary [grid] instead: from left to right and then down, from the top, and what doesn't fit is scrolled to. In large
- * letters ([font]) there are fewer columns, so that names have room, and the icons are larger too.
- *
- * Over it is a line [line] high with the two tabs and New set, or two of them where those don't fit beside each other. [hint]: and how
- * much room the words under it need.
- *
- * [apps] are in the order of their names, [first] the ones to pick from, most wanted first. All of it is in dp of the display.
+ * One layout for Apps, Open and their touch targets. On a tall display app rows scroll vertically.
+ * On a wide one they fill columns and scroll horizontally, taking side previews along with them.
  */
 @Immutable
-internal class AppRun(plan: FarPlan, apps: List<DeskApp>, first: List<String>, sets: Boolean, line: Double, foot: Double = 0.0, font: Float = 1f, val hint: Double = 0.0, val controls: Double = 0.0) {
-    /** New set has a line of its own, over the tabs. */
+internal class AppRun(
+    plan: FarPlan, apps: List<DeskApp>, first: List<String>, sets: Boolean, line: Double, foot: Double = 0.0,
+    font: Float = 1f, hint: Double = 0.0, val controls: Double = 0.0, text: PickerText? = null,
+) {
     val twoLines: Boolean
     val compactHeader: Boolean
-
-    /** How high what stands over the apps is, and how wide each tab. */
     val head: Double
+    val lineHeight: Double
+    val hint: Double
     val tab: Double
+    val newWidth: Double
 
-    /** The whole Apps area, including its tabs. This is also the drop target for a set. */
+    /** The whole drop target and the scrolling part below its header. */
     val area: RectDp
-
-    /** Where the run and the list of open apps go. */
     val view: RectDp
-
-    /** From the start of [view] a whole display further along: the sets are out of sight then. */
-    val sets: Double
+    val grid = !plan.upright && plan.content.height > plan.content.width
     val cellWidth: Double
     val cells: List<Cell>
-
-    /** How large each app's icon is. */
     val icon: Double
+    val listed: Double
+    val actionWidth: Double
+    fun openActions(app: DeskApp): Double = actionWidth * if (app.canAddHere) 2 else 1
 
-    /** How high a row is in the list of open apps: two lines of words. */
-    val listed: Double = maxOf(72.0, 46.0 * font + 6)
-
-    val grid: Boolean = !plan.upright && plan.content.height > plan.content.width
-
-    /** How far the [grid] can be scrolled. */
+    /** Vertical range, horizontal stops and the stop where side previews leave the screen. */
     val tall: Double
-
-    /** Where it can come to rest: a column stands at the edge there. */
     val rests: List<Double>
     val end: Double get() = rests.last()
-
-    /** How much of the run is in sight beside the sets. */
+    val sets: Double
     val seen: Double
 
     @Immutable
-    data class Cell(val app: DeskApp, val x: Double, val y: Double, val height: Double)
+    data class Cell(val app: DeskApp, val x: Double, val y: Double, val height: Double, val lines: Int)
 
     init {
         val upright = plan.upright
-        val beside = if (!sets) FarPlan.INSET else FarPlan.INSET + plan.small * plan.long + if (upright) ICONS + SHUT + 32 else SHUT + 8
-        val box = plan.at(beside, if (upright) 0.0 else 4.0, plan.long - beside - 8, if (upright) plan.cross else plan.cross - 8)
-        area = box
-        val wanted = TAB * font.coerceIn(1f, 1.4f)
-        twoLines = sets && box.width < 2 * wanted + NEW_SET + controls
-        compactHeader = box.width < 400 + controls || font > 1.3f
-        head = (if (twoLines) 2 * line else line) + hint
-        tab = if (twoLines || !sets) wanted.coerceAtMost(maxOf(box.width / 2, LEAST_TAB * font.coerceIn(1f, 1.4f))) else wanted
-        view = RectDp(box.x, box.y + head, box.width, (box.height - head - UNDER - foot).coerceAtLeast(1.0))
+        val beside = if (sets) FarPlan.INSET + plan.small * plan.long + plan.buttons + 8 else FarPlan.INSET
+        val room = (plan.long - beside - 8).coerceAtLeast(1.0)
+        area = plan.at(beside, if (upright) 0.0 else 4.0, room, if (upright) plan.cross else plan.cross - 8)
+        val wanted = maxOf(FarPlan.TARGET, text?.tab ?: (60.0 * font + 12))
+        // A split-screen phone may have only 280 dp for five controls and one row of apps.
+        val compact = area.height < 2 * line + 100
+        val add = if (compact) FarPlan.COMPACT else NEW_SET
+        val actions = controls + if (sets) add else 0.0
+        // On a short display keep one line for controls so the name under the first icon fits.
+        val narrow = area.width < 2 * FarPlan.COMPACT + actions
+        twoLines = (narrow || area.width < 2 * wanted + actions && area.height >= 2 * line + 198) && (sets || apps.any { it.open })
+        lineHeight = if (compact || twoLines && area.height < 2 * line + 198) FarPlan.COMPACT else line
+        tab = minOf(wanted, (area.width - if (twoLines) 0.0 else actions).coerceAtLeast(0.0) / 2)
+        val expanded = text?.newSet ?: (96.0 * font + 52)
+        compactHeader = area.width < 2 * tab + expanded + controls || twoLines
+        newWidth = if (compactHeader) add else expanded
+        val header = if (twoLines) 2 * lineHeight else lineHeight
+        this.hint = hint.takeIf { area.height - header - it - foot - UNDER >= 100 * font } ?: 0.0
+        head = header + this.hint
+        view = RectDp(area.x, area.y + head, area.width, (area.height - head - UNDER - foot).coerceAtLeast(1.0))
         val start = view.x - plan.content.x
         seen = if (plan.dock == DockPosition.END) view.width + 8 else plan.content.width - start
-        val wider = maxOf(1.0, font * 0.7)
-        fun usual(width: Double) = if (width < 96) 48.0 else 56.0
-        fun iconIn(width: Double) = maxOf(usual(width), minOf(usual(width) * iconScale(font), width - 20))
-        // Opening or touching an app must never move the next target.
+        actionWidth = if (view.width >= 320) CLOSE else FarPlan.COMPACT
+        listed = minOf(view.height, maxOf(FarPlan.TARGET, 92.0 * font + 8))
+        // Let longer names wrap before taking a column away. One unusually long name cannot consume the whole screen.
+        val measured = text?.names?.values?.maxOrNull() ?: 0.0
+        val width = maxOf((if (upright) 108 else 84) * maxOf(1.0, font * 0.7), minOf(measured / 2 + 12, 104.0 * font))
+        val columns = if (grid) maxOf(1, floor(view.width / width).toInt())
+        else maxOf(1, floor((seen - PART) / width - 0.5).toInt())
+        cellWidth = if (grid) view.width / columns else maxOf(width, (seen - PART) / (columns + 0.5))
+        fun lines(app: DeskApp) = when {
+            view.height < 24 + GAPS + 2 * NAME * font -> 1
+            (text?.names?.get(app.key) ?: 0.0) > cellWidth - 8 -> 2
+            else -> labelLines(font)
+        }
+        val lineCount = apps.maxOfOrNull(::lines) ?: 1
+        val preferred = (if (cellWidth < 96) 48.0 else 56.0) * iconScale(font)
+        val label = NAME * font * lineCount
+        // Keep both the name and the open mark, even with a home shortcut below the grid.
+        icon = minOf(preferred, cellWidth - 8, (view.height - label - GAPS).coerceAtLeast(24.0))
         val byKey = apps.associateBy { it.key }
         val picked = first.mapNotNull(byKey::get)
         val rest = apps.filterNot { it.key in first }
         if (grid) {
-            val columns = maxOf(2, floor(view.width / (84 * wider)).toInt())
-            cellWidth = view.width / columns
-            icon = iconIn(cellWidth)
             var y = 0.0
             fun lay(apps: List<DeskApp>) = apps.chunked(columns).flatMap { row ->
-                val height = NAMELESS + icon - usual(cellWidth) + NAME * font * if (labelLines(font) > 1 && row.any { ' ' in it.label.trim() }) 2 else 1
-                row.mapIndexed { i, app -> Cell(app, i * cellWidth, y, height) }.also { y += height }
+                val height = minOf(view.height, icon + 33 + NAME * font * row.maxOf(::lines))
+                row.mapIndexed { i, app -> Cell(app, i * cellWidth, y, height, lines(app)) }.also { y += height }
             }
-            // A step in the order of the names, unless there is none.
             cells = lay(picked) + if (picked.isEmpty()) lay(rest) else { y += PART; lay(rest) }
             tall = (y - view.height).coerceAtLeast(0.0)
             this.sets = 0.0
             rests = listOf(0.0)
         } else {
             tall = 0.0
-            val columns = maxOf(2, floor((seen - PART) / ((if (upright) 108 else 84) * wider) - 0.5).toInt())
-            // Where little is left beside the sets less of it is in sight, and moving along it shows the rest.
-            cellWidth = maxOf(NARROWEST, (seen - PART) / (columns + 0.5))
-            icon = iconIn(cellWidth)
-            // Large letters take a row less rather than being made small again.
-            val whole = if (font > 1) icon + AROUND + NAME * font * labelLines(font) else 0.0
+            val whole = icon + GAPS + label
             val rows = floor(view.height / maxOf(if (upright) 118.0 else 88.0, whole)).toInt().coerceIn(1, 5)
             val cellHeight = minOf(maxOf(150.0, whole), view.height / rows)
             val cut = ceil(picked.size / rows.toDouble()).toInt()
             val all = cut + ceil(rest.size / rows.toDouble()).toInt()
             fun column(c: Int) = c * cellWidth + if (c >= cut && cut > 0 && rest.isNotEmpty()) PART else 0.0
             fun lay(apps: List<DeskApp>, from: Int) =
-                apps.mapIndexed { i, app -> Cell(app, column(from + i / rows), (i % rows) * cellHeight, cellHeight) }
+                apps.mapIndexed { i, app -> Cell(app, column(from + i / rows), (i % rows) * cellHeight, cellHeight, lines(app)) }
             cells = lay(picked, 0) + lay(rest, cut)
             val long = column(all)
             val more = long > seen - 8
@@ -153,25 +156,13 @@ internal class AppRun(plan: FarPlan, apps: List<DeskApp>, first: List<String>, s
     }
 
     companion object {
-        /** Beside a set's picture its apps' icons, and the button that closes it. */
-        const val ICONS = 84.0
-        const val SHUT = 60.0
-        const val CLOSE = 76.0
+        const val SHUT = FarPlan.TARGET
+        const val CLOSE = FarPlan.TARGET
         const val FLICK = 250.0
-
-        /** New set as an icon alone. */
-        const val NEW_SET = 72.0
-        private const val TAB = 84.0
-        private const val LEAST_TAB = 60.0
-        private const val NARROWEST = 84.0
+        const val NEW_SET = FarPlan.TARGET
         private const val UNDER = 10.0
         private const val PART = 24.0
-
-        /** Of a row in the grid what isn't its names: the icon, the mark of an open app and the room around them. One line of a name in normal letters. */
-        private const val NAMELESS = 89.0
-        private const val NAME = 20.0
-
-        /** The same without the icon, where rows are no higher than they have to be. */
-        private const val AROUND = 24.0
+        private const val NAME = 22.0
+        private const val GAPS = 17.0
     }
 }
