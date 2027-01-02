@@ -41,6 +41,7 @@ import dev.quantumbagel.autobahn.panes.PaneReport
 import dev.quantumbagel.autobahn.render.DeskMemory
 import dev.quantumbagel.autobahn.render.DeskPlans
 import dev.quantumbagel.autobahn.talk.OutcomeReports
+import dev.quantumbagel.autobahn.windows.pane.AppLeftReason
 import dev.quantumbagel.autobahn.windows.pane.PaneEvent
 import dev.quantumbagel.autobahn.windows.pane.PaneFailure
 import dev.quantumbagel.autobahn.windows.pane.PaneNotice
@@ -348,6 +349,7 @@ class HomeController(
         car = null
         carEditor = null
         closing.remove(AppDisplay.CAR)?.wait?.cancel()
+        backRequests.remove(AppDisplay.CAR)
         touched.remove(AppDisplay.CAR)
         appPanes.clearFocus(AppDisplay.CAR)
         carUi.update(::shared)
@@ -391,6 +393,7 @@ class HomeController(
             ShellIntent.ReturnHome -> home(editor, allowLauncher = false)
 
             is SurfaceIntent.AppPaneTouched -> {
+                backRequests.remove(on)
                 // Keyboard focus follows the touch; `:windows`' pane view sends the one focus request of the gesture
                 // itself (a second one from here doubled every focus move and every declined-input report).
                 if (appPanes.touched(intent.pane, on)) touched[on] = touched[on].orEmpty() - intent.pane + intent.pane
@@ -418,6 +421,8 @@ class HomeController(
             }
 
             is AppPaneIntent.Event -> {
+                val left = intent.event as? PaneEvent.AppLeft
+                if (left?.reason == AppLeftReason.CLOSED) finishBack(left)
                 report(appPanes.onEvent(intent.event))
                 // Its window says that it didn't open, so nothing goes on saying that it is being opened.
                 if ((intent.event as? PaneEvent.StateChanged)?.state is HostState.Failed) {
@@ -476,7 +481,7 @@ class HomeController(
 
             is ShellIntent.OpenSheet -> openSheet(intent.sheet)
             is ShellIntent.OpenApp -> {
-                openApp(editor, intent.packageName, intent.label, intent.asked)
+                openApp(editor, intent)
             }
 
             ShellIntent.CloseSheet -> closeSheets()
@@ -499,12 +504,15 @@ class HomeController(
         // Talk is the topmost thing on its surface: Back closes it first.
         if (talkHook?.close(fromCar) == true) return
         val s = here.value
-        val focusedApp = s.focusedApp?.let { s.appPanes[it] }
+        val focusedApp = s.backApp
         when {
             s.sheet != null -> closeSheets()
             // The app decides what Back means inside itself.
-            focusedApp != null -> appControl.back(focusedApp.number)
+            focusedApp != null -> goBack(editor, focusedApp.pane)
             editor.live.fullscreen != null -> edit(editor, EditIntent.ExitFullscreen, null)
+            s.returnSet != null -> {
+                if (edit(editor, EditIntent.VisitSet(s.returnSet), null) is EditResult.Committed) here.update { it.copy(returnSet = null) }
+            }
         }
     }
 
@@ -554,22 +562,20 @@ class HomeController(
     }
 
     /**
-     * To an app wherever it is: here, in the set that has it, or, if none has, beside what is on screen. While apps can't run in windows it
+     * Show an app on this display without displacing a window. While apps can't run in windows it
      * opens as an ordinary app on the phone, and not at all from the car display.
      */
-    private fun openApp(editor: ScreenEditor, pkg: String, label: String, asked: Boolean = false) {
+    private fun openApp(editor: ScreenEditor, request: ShellIntent.OpenApp) {
+        val (pkg, label) = request
         when {
             here.value.appWindowsOn -> {
                 closeSheets()
                 val app = PaneContent.App(pkg, label)
-                val open = editor.live.layout.panes.firstOrNull { (it.content as? PaneContent.App)?.packageName == pkg }?.id
-                if (open != null && appPanes.hasFailed(open, displayOf(editor))) return retryApp(editor, open)
+                val open = editor.live.openPanes.firstOrNull { (it.content as? PaneContent.App)?.packageName == pkg }?.id
+                if (open != null && appPanes.hasFailed(open, displayOf(editor))) retryApp(editor, open)
                 val memory = deskMemory(displayOf(editor))
-                fun next() = if (asked) plans.asked(editor.live, app, profile, memory) else plans.going(editor.live, app, profile, memory)
-                val first = next() ?: return
-                edit(editor, first, null)
-                // In the set that has it, it may have too little room for what was asked.
-                if (asked && first is EditIntent.VisitSet) next()?.let { edit(editor, it, null) }
+                val next = plans.going(editor.live, app, profile, memory)
+                if (next != null) edit(editor, next, null)
             }
 
             fromCar -> declined(APP_WINDOWS_OFF)
@@ -681,13 +687,23 @@ class HomeController(
         val now = editor.live
         val shape = (if (on == AppDisplay.CAR) carProfile() else profile).shape
         closing.remove(on)?.wait?.cancel()
-        fun ScreenDocument.places() = allSets.map { set -> Triple(set.id, set.layout.arrangementFor(shape).places(), set.tucked.map { it.ids }) }
-        val changed = undoable && before.places() != now.places()
-        val offer = if (changed) UndoOffer(before.revision, now.revision) else null
-        (if (on == AppDisplay.CAR) carUi else phoneUi).update { it.copy(offer = offer) }
-        if (offer == null) return
+        fun ScreenDocument.places() = allSets.map { set -> set.id to set.layout.arrangementFor(shape).places() }
         val open = now.openPanes.map { it.id }.toSet()
-        closing[on] = Closing(before.openPanes.filter { it.id !in open }, scope.launch(worker) {
+        val changed = undoable && (before.places() != now.places() || before.openPanes.any { it.id !in open })
+        val removed = before.openPanes.filter { it.id !in open }
+        val closedSets = removed.singleOrNull()?.let { app ->
+            before.allSets.count { set -> set.members.any { it.id == app.id } }.takeIf { it > 1 }
+        } ?: 0
+        val offer = if (changed) UndoOffer(before.revision, now.revision, closedSets) else null
+        val ui = if (on == AppDisplay.CAR) carUi else phoneUi
+        val switched = before.sets.current != now.sets.current
+        ui.update {
+            val back = if (switched) before.sets.current
+                else it.returnSet
+            it.copy(offer = offer, returnSet = back?.takeIf { k -> now.sets.others.any { set -> set.id == k } })
+        }
+        if (offer == null) return
+        closing[on] = Closing(removed, scope.launch(worker) {
             delay(UNDO_MILLIS)
             closing.remove(on)
             (if (on == AppDisplay.CAR) carUi else phoneUi).update { it.copy(offer = null) }
@@ -732,9 +748,29 @@ class HomeController(
         publishApps()
     }
 
+    private data class BackRequest(val number: Int, val generation: Int, val revision: Long, val time: Long)
+    private val backRequests = mutableMapOf<AppDisplay, BackRequest>()
+
+    /** Only an actual exit after Back ends the presentation. A covered activity or a late exit never does. */
+    private fun finishBack(left: PaneEvent.AppLeft) {
+        val on = backRequests.entries.firstOrNull { (_, sent) -> sent.number == left.paneId && sent.generation == left.generation }?.key ?: return
+        val sent = backRequests.remove(on) ?: return
+        val doc = editorOf(on)?.live ?: return
+        if (doc.revision != sent.revision || clock.nowMillis() - sent.time !in 0..BACK_EXIT_MS) return
+        val slot = appPanes.slots(on).values.firstOrNull { it.number == sent.number && it.generation == sent.generation } ?: return
+        if (slot.pane !in doc.layout.ids) return
+        val change = if (slot.pane == doc.fullscreen) EditIntent.ExitFullscreen
+            else EditIntent.TakeOut(slot.pane, doc.sets.current, doc.revision)
+        val target = editorOf(on) ?: return
+        if (on == AppDisplay.CAR) withDisplay(carProfile()) { edit(target, change, null) } else edit(target, change, null)
+    }
+
     /** Back in the app of [pane], as the window's own button does it. False when none runs there. Call on the editor's worker. */
     fun goBack(editor: ScreenEditor, pane: PaneId): Boolean {
         val slot = appPanes.slots(displayOf(editor))[pane]?.takeIf { it.state != PaneState.FAILED } ?: return false
+        if (pane in editor.live.layout.ids) {
+            backRequests[displayOf(editor)] = BackRequest(slot.number, slot.generation, editor.live.revision, clock.nowMillis())
+        }
         appControl.back(slot.number)
         return true
     }
@@ -778,11 +814,22 @@ class HomeController(
         val live = editor?.live
         appPanes.follow(live, on, closing[on]?.panes.orEmpty())
         val shown = live?.layout?.panes.orEmpty().map { it.id }.filter { live?.fullscreen == null || it == live.fullscreen }
+        // A launch in this set must not send the next Back into its old neighbour.
+        val previous = stateOn(on == AppDisplay.CAR).value.document
+        if (previous != null && live != null && previous.sets.current == live.sets.current) {
+            val added = shown.singleOrNull { it !in previous.layout.ids && live.layout.content(it) is PaneContent.App }
+            if (added != null) {
+                appPanes.clearFocus(on)
+                touched[on] = touched[on].orEmpty() - added + added
+            }
+        }
         // Back and the keyboard must not go to an app nobody can see.
         if (appPanes.focused(on).let { it != null && it !in shown }) appPanes.clearFocus(on)
         // Where it is seen again, they go to the one touched last there. The other display's app keeps them.
         touched[on] = touched[on].orEmpty().filter { id -> live?.openPanes.orEmpty().any { it.id == id } }
-        if (AppDisplay.entries.all { appPanes.focused(it) == null }) touched[on]?.lastOrNull { it in shown }?.let { appPanes.touched(it, on) }
+        if (AppDisplay.entries.all { appPanes.focused(it) == null }) {
+            touched[on]?.lastOrNull { it in shown }?.let { appPanes.touched(it, on) }
+        }
     }
 
     private fun publish(ui: MutableStateFlow<HomeUiState>, editor: ScreenEditor) {
@@ -836,6 +883,7 @@ class HomeController(
 
     companion object {
         /** How long Undo can be had. The edge offers it for as long to the knob, and for less to a finger, which is quicker. */
+        private const val BACK_EXIT_MS = 2_000L
         const val UNDO_MILLIS: Long = 8_000
 
         // A whole sentence, as `:core` and `:vehicle` word theirs.

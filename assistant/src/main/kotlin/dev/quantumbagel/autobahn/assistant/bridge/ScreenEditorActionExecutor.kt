@@ -5,7 +5,6 @@ import dev.quantumbagel.autobahn.assistant.dashboard.DashboardHost
 import dev.quantumbagel.autobahn.assistant.tool.sentenceOf
 import dev.quantumbagel.autobahn.core.edit.CapabilityCheck
 import dev.quantumbagel.autobahn.core.edit.CapabilityVerdict
-import dev.quantumbagel.autobahn.core.edit.EditOp
 import dev.quantumbagel.autobahn.core.edit.EditOutcome
 import dev.quantumbagel.autobahn.core.edit.EditRequest
 import dev.quantumbagel.autobahn.core.edit.EditResult
@@ -29,9 +28,8 @@ import kotlinx.coroutines.launch
 /**
  * Runs automation actions by editing the screen through the one [dev.quantumbagel.autobahn.core.edit.ScreenEditor].
  *
- * - `open_app` (`package`, optional `label`): goes to the app as a tap on it does ([DashboardHost.going]) unless it is already on
- *   screen: to the set that has it, or into a window beside the others, also when the set is full. When [capability], the edit
- *   pipeline's own check, says that the app can't be shown (App windows is off), nothing is changed and its reason is the result.
+ * - `open_app` (`package`, optional `label`) uses the same placement as a tap. An app already
+ *   visible stays where it is. When [capability] refuses a window, nothing changes.
  *
  * **Never blocks the automation ticker on an outcome wait.** The host's [DashboardHost.outcomes] watcher is started on
  * the caller's dispatcher but detached from the call: what it decides at once (Autobahn's own tiles, failures reported
@@ -51,14 +49,14 @@ class ScreenEditorActionExecutor(private val capability: CapabilityCheck, privat
     override suspend fun execute(action: ActionSpec, context: ActionContext, position: ActionPosition): ActionResult {
         val h = host()
         val editor = h.editor
-        // The app the edit puts on screen: in a new window, or in its own in another set.
+        // The app the edit puts on screen.
         var app: PaneContent.App? = null
         val op = when (action.command) {
             OPEN_APP -> {
                 val pkg = action.parameters["package"] ?: return ActionResult.Failed("No app was named.")
                 val added = PaneContent.App(pkg, action.parameters["label"])
                 (capability.check(added) as? CapabilityVerdict.Unsupported)?.let { return ActionResult.Failed(it.reason) }
-                if (editor.live.layout.panes.any { (it.content as? PaneContent.App)?.packageName == pkg }) {
+                if (editor.live.layout.panes.any { (it.content as? PaneContent.App)?.packageName == pkg && (editor.live.fullscreen == null || editor.live.fullscreen == it.id) }) {
                     return ActionResult.Done("${shown(added)} is already on screen.")
                 }
                 val going = checkNotNull(h.going(added)) { "it is not on screen" }
@@ -76,9 +74,7 @@ class ScreenEditorActionExecutor(private val capability: CapabilityCheck, privat
 
                 is EditOutcome.Pending -> ActionResult.Partial("${shown(app)} was requested but hasn't appeared yet.")
 
-                else -> ActionResult.Done(
-                    if (op is EditOp.VisitSet) "${shown(app)} was open in another set, which is on screen now." else "Layout changed.",
-                )
+                else -> ActionResult.Done("Layout changed.")
             }
 
             is EditResult.Rejected -> ActionResult.Failed(sentenceOf(r.reason))

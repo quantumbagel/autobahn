@@ -2,6 +2,9 @@
 package dev.quantumbagel.autobahn.core.edit
 
 import dev.quantumbagel.autobahn.core.FakeClock
+import dev.quantumbagel.autobahn.core.arrange.SetMemory
+import dev.quantumbagel.autobahn.core.arrange.SetPlans
+import dev.quantumbagel.autobahn.core.geometry.LayoutSolver
 import dev.quantumbagel.autobahn.core.app
 import dev.quantumbagel.autobahn.core.geometry.DisplayProfile
 import dev.quantumbagel.autobahn.core.geometry.DisplayProfiles
@@ -118,13 +121,203 @@ class SetsTest {
         e.run(EditOp.CloseApp(e.live.paneIdFor(maps)))
         assertTrue(e.live.layout.isBare)
         assertEquals("music still rests", setOf("music"), e.open())
+
+        // Dropping the final group into Apps keeps both apps open.
+        e.run(EditOp.NewSet(maps))
+        e.add(music)
+        val both = e.live.allSets
+        e.run(EditOp.CloseSet(e.live.sets.current))
+        assertTrue(e.live.layout.isBare)
+        assertEquals(setOf("music", "maps"), e.open())
+        e.run(EditOp.Undo)
+        assertEquals(both, e.live.allSets)
     }
 
-    /** Pushed into the edge an app is still of its set. Taken out of one it only rests. Each is one step of Undo, and all of it is there after a restart. */
     @Test
-    fun whatIsTuckedStaysInItsSetAndWhatIsTakenOutLeavesIt() {
+    fun insertingBetweenSetsKeepsTheCurrentSetAndMovesTheAppInOneEdit() {
         val e = editor()
-        fun tuck(app: PaneContent) = e.live.paneIdFor(app).let { id -> e.run(EditOp.Arrange(e.live.layout.wide.without(id)!!, tuck = listOf(id))) }
+        e.run(EditOp.NewSet(maps))
+        e.add(music)
+        val source = e.live.sets.current
+        e.run(EditOp.NewSet(mail))
+        val before = e.live
+        e.run(EditOp.NewSet(music, shown = false, from = source, before = before.sets.current))
+        assertEquals(listOf(maps, music, mail), e.live.allSets.map { it.members.single().content })
+        assertEquals(before.sets.current, e.live.sets.current)
+        assertEquals(2, e.live.sets.at)
+        assertEquals(before.sets.previous, e.live.sets.previous)
+        assertEquals(e.live, editor().live)
+        e.run(EditOp.Undo)
+        assertTrue(before.sameContentAs(e.live))
+        e.run(EditOp.NewSet(notes, before = before.sets.current))
+        assertEquals(listOf(source, e.live.sets.current, before.sets.current), e.live.allSets.map { it.id })
+        assertEquals(before.sets.current, e.live.lastSet?.id)
+    }
+
+    @Test
+    fun closingTheLastWindowChoosesTheSameNeighbourAsClosingItsSet() {
+        val e = editor()
+        for (app in listOf(maps, music, mail, notes)) e.run(EditOp.NewSet(app))
+        // The previous set has gone, so both ways out should take us to the adjacent set.
+        e.run(EditOp.CloseSet(e.live.lastSet!!.id))
+        e.run(EditOp.CloseSet(e.live.sets.current))
+        val neighbour = e.shown()
+        assertEquals(listOf("music"), neighbour)
+        e.run(EditOp.Undo)
+        e.run(EditOp.CloseApp(e.live.paneIdFor(notes)))
+        assertEquals(neighbour, e.shown())
+    }
+
+    @Test
+    fun aThirdLaunchLeavesBothWindowsInPlaceAndAFullSetStaysIntact() {
+        val e = editor()
+        val plans = SetPlans(LayoutSolver(), null)
+        val memory = SetMemory()
+        fun open(app: PaneContent) = e.run(plans.going(e.live, app, profile, memory)!!.op)
+        open(maps)
+        open(music)
+        val pair = e.live.layout
+        open(notes)
+        assertTrue("no launch evicts another window", pair.ids.all { it in e.live.layout.ids })
+        val id = e.live.paneIdFor(notes)
+        e.run(EditOp.TakeOut(id, e.live.sets.current))
+        assertEquals(pair, e.live.layout)
+        assertEquals(listOf(notes), e.live.sets.resting.map { it.content })
+        open(notes)
+        open(mail)
+        val full = e.live.layout
+        assertEquals(profile.maxWindows, full.panes.size)
+        open(app("com.example.player"))
+        assertEquals(full, e.live.lastSet!!.layout)
+        assertEquals(listOf("player"), e.shown())
+        e.run(EditOp.Undo)
+        assertEquals(full, e.live.layout)
+    }
+
+    @Test
+    fun openingAnAppHereKeepsTheSplitAcrossSetChanges() {
+        // This display fits all four windows.
+        profile = DisplayProfile("Large tablet", 1920, 1200, 160)
+        var e = editor()
+        val plans = SetPlans(LayoutSolver(), null)
+        val memory = SetMemory()
+        fun open(app: PaneContent) = e.run(plans.going(e.live, app, profile, memory)!!.op)
+        open(mail)
+        assertEquals(listOf("mail"), e.shown())
+        e.run(EditOp.NewSet(maps))
+        e.add(music)
+        val saved = e.live.allSets
+        open(mail)
+        assertEquals("stay here", saved.last().id, e.live.sets.current)
+        assertEquals(2, e.live.allSets.count { set -> set.members.any { it.content == mail } })
+        assertEquals(3, e.live.layout.ids.size)
+        assertNull("a visible app needs no layout edit", plans.going(e.live, maps, profile, memory))
+        val visitor = e.live.paneIdFor(mail)
+        val split = e.live.layout
+        e.run(EditOp.NewSet(notes))
+        assertEquals("the new set opens alone", listOf("notes"), e.shown())
+        assertEquals("a visit belongs to the set we left", split, e.live.lastSet!!.layout)
+        e = editor()
+        e.run(EditOp.VisitSet(saved.last().id))
+        assertEquals(split, e.live.layout)
+        e.run(EditOp.TakeOut(visitor, e.live.sets.current))
+        assertEquals("the return split survived the set change", saved.last(), e.live.allSets.first { it.id == saved.last().id })
+        e.run(EditOp.CloseSet(e.live.lastSet!!.id))
+        open(mail)
+        open(notes)
+        assertEquals(setOf("maps", "music", "mail", "notes"), e.shown().toSet())
+        e = editor()
+        e.run(EditOp.TakeOut(e.live.paneIdFor(notes), e.live.sets.current))
+        assertEquals(split, e.live.layout)
+        e.run(EditOp.Arrange(e.live.layout.wide.without(visitor)!!))
+        assertEquals("restore every weight and orientation", saved, e.live.allSets)
+        open(mail)
+        assertEquals("restore the local window first", saved.last().id, e.live.sets.current)
+        assertEquals(split, e.live.layout)
+        assertTrue(visitor in e.live.layout.ids)
+    }
+
+    @Test
+    fun pushingAWindowAwayLeavesItsPlayerOpenAndTheOtherSetAlone() {
+        var e = editor()
+        e.run(EditOp.NewSet(maps))
+        val id = e.live.paneIdFor(music)
+        fun pull() = e.run(EditOp.Arrange(row(leaf(id.value), e.live.layout.wide), mapOf(id to music), e.live.sets.ground))
+        fun away() = e.run(EditOp.Arrange(e.live.layout.wide.without(id)!!))
+
+        pull()
+        e.run(EditOp.Arrange(row(leaf(id.value, 376.0), leaf(e.live.paneIdFor(maps).value, 667.0))))
+        e = editor()
+        away()
+        assertEquals(listOf("maps"), e.shown())
+        assertTrue("no handle left behind", e.live.sets.tucked.isEmpty())
+        assertEquals("the player is still open", listOf(music), e.live.sets.resting.map { it.content })
+        e.run(EditOp.Undo)
+        assertEquals(setOf("music", "maps"), e.shown().toSet())
+        away()
+
+        // Borrow the same player from another set, then put it away in the set it actually belongs to.
+        e.run(EditOp.NewSet(music))
+        e.add(mail)
+        val other = e.live.layout
+        e.run(EditOp.VisitSet(e.live.lastSet!!.id))
+        pull()
+        away()
+        assertEquals(other, e.live.lastSet!!.layout)
+        assertTrue(e.live.sets.tucked.isEmpty() && e.live.sets.resting.isEmpty())
+        e.run(EditOp.VisitSet(e.live.lastSet!!.id))
+        away()
+        pull()
+        away()
+        assertEquals("no membership remains", listOf(mail), e.live.layout.panes.map { it.content })
+        assertEquals(listOf(id), e.live.sets.resting.map { it.id })
+    }
+
+    @Test
+    fun anEmptyDashboardAndExplicitFullScreenUseTheSameWindows() {
+        val e = editor()
+        val plans = SetPlans(LayoutSolver(), null)
+        val memory = SetMemory()
+        fun show(app: PaneContent) {
+            e.run(plans.going(e.live, app, profile, memory)!!.op)
+            assertTrue(app in e.live.layout.panes.map { it.content })
+        }
+        fun away(app: PaneContent) = e.run(EditOp.TakeOut(e.live.paneIdFor(app), e.live.sets.current))
+        show(music)
+        show(mail)
+        away(mail)
+        assertEquals(listOf("music"), e.shown())
+        away(music)
+        assertTrue(e.live.layout.isBare)
+        assertEquals(setOf("mail", "music"), e.open())
+        e.run(EditOp.NewSet(maps))
+        e.add(notes)
+        val before = e.live.allSets
+        e.run(EditOp.Fullscreen(e.live.paneIdFor(maps)))
+        show(mail)
+        assertEquals(setOf("maps", "notes", "mail"), e.shown().toSet())
+        e.run(EditOp.Undo)
+        assertEquals(before, e.live.allSets)
+        assertEquals(e.live.paneIdFor(maps), e.live.fullscreen)
+        show(notes)
+        assertNull("the requested app was behind Maps", e.live.fullscreen)
+        assertEquals(before, e.live.allSets)
+        e.run(EditOp.NewSet(music))
+        assertEquals(before.single(), e.live.lastSet)
+        assertEquals(listOf("music"), e.shown())
+        show(notes)
+        e.run(EditOp.VisitSet(before.single().id))
+        assertEquals(setOf(music, notes), e.live.lastSet!!.members.map { it.content }.toSet())
+        e.run(EditOp.VisitSet(e.live.lastSet!!.id))
+        assertEquals(setOf("music", "notes"), e.shown().toSet())
+        away(notes)
+        assertEquals(listOf(music), e.live.layout.panes.map { it.content })
+    }
+
+    @Test
+    fun movingOutOfASetAndPushingAwayBothRemoveMembership() {
+        val e = editor()
+        fun tuck(app: PaneContent) = e.live.paneIdFor(app).let { id -> e.run(EditOp.Arrange(e.live.layout.wide.without(id)!!)) }
         fun names(panes: List<Pane>) = panes.map { (it.content as PaneContent.App).packageName.substringAfterLast('.') }
         fun members(set: Int) = names(e.live.allSets.first { it.id == set }.members)
         fun resting() = names(e.live.sets.resting)
@@ -134,19 +327,19 @@ class SetsTest {
         val both = e.live.layout
         tuck(music)
         assertEquals(listOf("maps"), e.shown())
-        assertEquals(listOf("maps", "music"), members(first))
-        assertEquals("it doesn't rest", emptyList<String>(), resting())
-        assertEquals(both, e.live.sets.tucked.single().was)
+        assertEquals(listOf("maps"), members(first))
+        assertEquals(listOf("music"), resting())
+        assertEquals(both, e.live.sets.splits.single().layout)
 
         e.run(EditOp.NewSet(mail))
         e.add(notes)
         val second = e.live.sets.current
-        assertEquals("another set has nothing tucked", emptyList<Any>(), e.live.sets.tucked)
+        assertEquals(listOf("music"), resting())
         val again = editor()
         assertEquals(e.live, again.live)
         e.run(EditOp.VisitSet(first))
-        assertEquals("remembered with its set", both, e.live.sets.tucked.single().was)
-        e.run(EditOp.Arrange(both.wide))
+        assertEquals("remembered with its set", both, e.live.sets.splits.single { it.id == first }.layout)
+        e.run(SetPlans(LayoutSolver(), null).going(e.live, music, profile, SetMemory())!!.op)
         assertEquals(both.wide, e.live.layout.wide)
         assertEquals(emptyList<Any>(), e.live.sets.tucked)
 
@@ -158,14 +351,13 @@ class SetsTest {
         assertEquals("the set on screen is as it was", before.layout, e.live.layout)
         e.run(EditOp.RestoreRevision(before.revision))
         assertTrue(e.live.sameContentAs(before))
-        // The last window goes by itself, so what was tucked is there instead. With the last app goes the set.
+        // Neither closing nor removing the last member silently brings an earlier window back.
         tuck(maps)
         e.run(EditOp.TakeOut(e.live.paneIdFor(music), first))
-        assertEquals(listOf("maps"), e.shown())
-        tuck(maps.also { e.add(music) })
+        assertEquals(listOf(second), e.live.allSets.map { it.id })
+        assertEquals(listOf("maps", "music"), resting())
+        e.run(EditOp.Undo)
         e.run(EditOp.CloseApp(e.live.paneIdFor(music)))
-        assertEquals("closing does the same", listOf("maps"), e.shown())
-        e.run(EditOp.TakeOut(e.live.paneIdFor(maps), first))
         assertEquals(listOf(second), e.live.allSets.map { it.id })
         assertEquals(listOf("maps"), resting())
 
@@ -191,11 +383,11 @@ class SetsTest {
         e.run(EditOp.AddPane(notes))
         assertEquals("a new app takes nobody's id", setOf("maps", "music", "mail", "notes"), e.open())
         e.run(EditOp.AddPane(music))
-        assertEquals("it is in another set, so that is where it goes", first, e.live.sets.current)
+        assertTrue("open it here too", first != e.live.sets.current && "music" in e.shown())
         assertEquals(setOf("maps", "music", "mail", "notes"), e.open())
         assertEquals(4, e.live.openPanes.size)
 
-        e.run(EditOp.VisitSet(e.live.lastSet!!.id))
+        e.run(EditOp.TakeOut(e.live.paneIdFor(music), e.live.sets.current))
         e.run(EditOp.AddPane(music, beside = e.live.paneIdFor(mail)))
         assertEquals("beside something here, it comes here", setOf("mail", "notes", "music"), e.shown().toSet())
         assertEquals("and is the same app", 2, e.live.allSets.count { it.layout.panes.any { pane -> pane.id == e.live.paneIdFor(music) } })

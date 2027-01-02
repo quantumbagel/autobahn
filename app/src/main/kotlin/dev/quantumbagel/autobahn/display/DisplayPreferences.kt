@@ -3,6 +3,7 @@ package dev.quantumbagel.autobahn.display
 
 import android.content.Context
 import android.content.SharedPreferences
+import dev.quantumbagel.autobahn.home.AppCategory
 import dev.quantumbagel.autobahn.vehicle.signals.UnitSystem
 import dev.quantumbagel.autobahn.vehicle.signals.Units
 import java.util.Locale
@@ -38,12 +39,22 @@ internal enum class AppSize(val factor: Float) { SMALLER(0.8f), AUTOMATIC(1f), L
 /** What the person chose for one app. What the assistant may do with it is with the assistant's settings. */
 @Serializable
 internal data class AppProfile(
-    /** Nothing of it shows: no alert, call or next turn. The assistant doesn't read its messages either. */
+    /** Mute messages and alerts, including the assistant's access to this app's messages. */
     val muted: Boolean = false,
     /** Also its alerts that don't say what kind they are. */
     val everyAlert: Boolean = false,
+    /** A separate choice for ongoing calls and directions. Null preserves the previous combined setting. */
+    val ongoing: Boolean? = null,
+    /** Stable relative order, independent of which apps were used recently. */
+    val pin: Int? = null,
     val size: AppSize = AppSize.AUTOMATIC,
-)
+    /** Null follows the current category default, even when it changes later. */
+    val pauseWhenHidden: Boolean? = null,
+) {
+    val showsOngoing: Boolean get() = ongoing ?: !muted
+
+    fun pauses(byDefault: Boolean) = pauseWhenHidden ?: byDefault
+}
 
 /** One record per package, so an unreadable record or a reset never affects another app. */
 internal class DisplayPreferences(
@@ -66,6 +77,27 @@ internal class DisplayPreferences(
 
     /** On, unless it was turned off: [KeepsScreenOn]. */
     val keepScreenOn: StateFlow<Boolean> = mutableKeepScreenOn.asStateFlow()
+
+    private val mutablePausedCategories = MutableStateFlow(AppCategory.entries.filter { category ->
+        when (initial[PAUSE_CATEGORY + category.name]) {
+            ON -> true
+            OFF -> false
+            else -> category.pauseByDefault
+        }
+    }.toSet())
+    val pausedCategories: StateFlow<Set<AppCategory>> = mutablePausedCategories.asStateFlow()
+
+    @Synchronized
+    fun pauseCategory(category: AppCategory, pause: Boolean) {
+        val current = pausedCategories.value
+        if ((category in current) == pause) return
+        write(PAUSE_CATEGORY + category.name, when {
+            pause == category.pauseByDefault -> null
+            pause -> ON
+            else -> OFF
+        })
+        mutablePausedCategories.value = if (pause) current + category else current - category
+    }
 
     private val mutableProfiles = MutableStateFlow(buildMap<String, AppProfile> {
         for ((key, value) in initial) {
@@ -111,12 +143,22 @@ internal class DisplayPreferences(
         }
     }
 
-    fun mute(packageName: String, muted: Boolean = true) = updateProfile(packageName) { it.copy(muted = muted) }
+    fun mute(packageName: String, muted: Boolean = true) = updateProfile(packageName) {
+        it.copy(muted = muted, ongoing = it.showsOngoing.takeUnless { show -> show == !muted })
+    }
+
+    @Synchronized
+    fun pin(packageName: String, pin: Boolean) = updateProfile(packageName) { profile ->
+        val last = profiles.value.values.mapNotNull { it.pin }.maxOrNull() ?: 0
+        profile.copy(pin = if (pin) profile.pin ?: (last + 1) else null)
+    }
 
     internal companion object {
         const val FILE = "display"
         private const val KEEP_SCREEN_ON = "keep_screen_on"
+        private const val ON = "on"
         private const val OFF = "off"
+        private const val PAUSE_CATEGORY = "pause_category:"
         private const val UNITS = "units"
         private const val PROFILE = "profile:"
         private val json = Json {

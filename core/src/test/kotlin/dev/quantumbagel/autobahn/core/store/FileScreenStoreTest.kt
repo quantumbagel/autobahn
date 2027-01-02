@@ -2,6 +2,7 @@
 package dev.quantumbagel.autobahn.core.store
 
 import dev.quantumbagel.autobahn.core.FakeClock
+import dev.quantumbagel.autobahn.core.Parsed
 import dev.quantumbagel.autobahn.core.app
 import dev.quantumbagel.autobahn.core.edit.ANY
 import dev.quantumbagel.autobahn.core.edit.CapabilityCheck
@@ -19,6 +20,9 @@ import dev.quantumbagel.autobahn.core.screen.LayoutNode
 import dev.quantumbagel.autobahn.core.screen.ScreenCodec
 import dev.quantumbagel.autobahn.core.screen.ScreenLayout
 import dev.quantumbagel.autobahn.core.screen.ThemeRef
+import dev.quantumbagel.autobahn.core.screen.Pane
+import dev.quantumbagel.autobahn.core.screen.SetShelf
+import dev.quantumbagel.autobahn.core.screen.Tucked
 import dev.quantumbagel.autobahn.core.screen.allSets
 import dev.quantumbagel.autobahn.core.tile
 import dev.quantumbagel.autobahn.core.tile.TestTiles
@@ -124,6 +128,27 @@ class FileScreenStoreTest {
         assertEquals(2, again.live.allSets.size)
         assertTrue("and its Undo", again.run(EditOp.Undo) is EditResult.Committed)
         assertEquals(2, again.live.layout.panes.size)
+    }
+
+    @Test
+    fun aLegacyWindowNoLongerHidesItsSetOrLeavesAnInvisibleMember() {
+        val pair = rowDoc(app("com.example.maps"), app("com.example.music"))
+        val screen = pair.layout
+        val player = screen.panes.last()
+        val hidden = pair.copy(layout = ScreenLayout.single(screen.panes.first()),
+            sets = SetShelf(tucked = listOf(Tucked(listOf(player.id), screen))))
+        val upgraded = (ScreenCodec.decode(ScreenCodec.encode(hidden)) as Parsed.Ok).value
+        assertEquals(listOf(screen.panes.first()), upgraded.allSets.single().members)
+        assertEquals(listOf(player), upgraded.sets.resting)
+        val other = Pane(dev.quantumbagel.autobahn.core.screen.PaneId("other"), app("com.example.mail"))
+        val covered = pair.copy(layout = ScreenLayout.single(other),
+            sets = SetShelf(tucked = listOf(Tucked(screen.ids, screen, screen.ids.first(), player.id))))
+        val legacy = ScreenCodec.encode(covered).replace("\"id\":\"other\"", "\"id\":\"other\",\"untilPutAway\":true")
+        assertTrue("untilPutAway" in legacy)
+        val recovered = (ScreenCodec.decode(legacy) as Parsed.Ok).value
+        assertEquals(screen, recovered.layout)
+        assertEquals(player.id, recovered.fullscreen)
+        assertEquals(listOf(other), recovered.sets.resting)
     }
 
     @Test

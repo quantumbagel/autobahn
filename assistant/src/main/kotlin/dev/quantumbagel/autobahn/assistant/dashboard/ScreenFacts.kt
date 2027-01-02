@@ -28,7 +28,7 @@ fun ScreenView.setFacts(): Map<String, JsonElement> = buildMap {
         buildMap<String, Any> {
             put("set", set.number)
             put("apps", set.apps.map { it.label })
-            if (set.current) put("on_screen", true) else if (set.tucked.isNotEmpty()) put("put_away", set.tucked.map { it.label })
+            if (set.current) put("on_screen", true)
             if (set.last) put("last", true)
         }
     }))

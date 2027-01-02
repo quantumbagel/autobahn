@@ -18,6 +18,7 @@ import dev.quantumbagel.autobahn.assistant.tool.Card
 import dev.quantumbagel.autobahn.assistant.tool.ConsequenceKind
 import dev.quantumbagel.autobahn.assistant.tool.ResultStatus
 import dev.quantumbagel.autobahn.assistant.tool.WhatToSay
+import dev.quantumbagel.autobahn.core.screen.DockPosition
 import dev.quantumbagel.autobahn.core.screen.ThemeMode
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
@@ -71,6 +72,9 @@ class PhoneAndSettingsTest {
         r.use("autobahn", "action" to "set", "setting" to "buttons_side", "value" to "right")
         assertEquals(ThemeMode.NIGHT, r.editor.live.theme.mode)
         assertTrue(r.use("autobahn", "action" to "settings").second.startsWith("The theme is night, the side Autobahn's edge is on is right,"))
+
+        r.use("autobahn", "action" to "set", "setting" to "buttons_side", "value" to "bottom")
+        assertEquals(DockPosition.BOTTOM, r.editor.live.rail.dock)
 
         val chat = "com.example.chatterbox"
         r.use("autobahn", "action" to "alerts", "app" to "ChatterBox", "value" to "mute")

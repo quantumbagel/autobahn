@@ -15,15 +15,18 @@ import kotlin.math.roundToInt
  */
 internal object Maneuvers {
     /** [clockwise]: traffic goes round a roundabout that way, as where people drive on the left. */
-    fun route(turn: NextTurn, clockwise: Boolean = false): RouteNow {
+    fun step(turn: NextTurn, clockwise: Boolean = false): RouteStep {
         val words = turn.turn
         val maneuver = words?.let { of(it, clockwise) } ?: Maneuver.UNKNOWN
         val round = maneuver == Maneuver.ROUNDABOUT || maneuver == Maneuver.ROUNDABOUT_CLOCKWISE
         val road = turn.road ?: words?.let { ROAD.find(it)?.groupValues?.get(1) }
-        val step = RouteStep(maneuver, words ?: road, road, distance(turn.distance), exit = if (round) words?.let(::exit) else null)
+        return RouteStep(maneuver, words ?: road, road, distance(turn.distance), exit = if (round) words?.let(::exit) else null)
+    }
+
+    fun route(turn: NextTurn, clockwise: Boolean = false): RouteNow {
         val left = turn.distanceLeft?.let(::distance)
         val arrival = Arrival(left, turn.eta, turn.left?.let(::seconds)).takeUnless { left == null && turn.eta == null && it.seconds == null }
-        return RouteNow(step, arrival)
+        return RouteNow(step(turn, clockwise), arrival)
     }
 
     fun of(words: String, clockwise: Boolean = false): Maneuver {

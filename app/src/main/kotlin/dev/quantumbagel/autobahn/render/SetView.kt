@@ -102,12 +102,13 @@ data class DeskApps(val all: List<DeskApp> = emptyList(), val first: List<String
 internal class SetActions(
     val visit: (Int) -> Unit,
     val closeSet: (Int) -> Unit,
-    /** An app out of one set, and one that is tucked there back among the others. */
+    val closeWindow: (PaneId) -> Unit,
     val takeOut: (Int, PaneId) -> Unit,
-    val bringBack: (Int, PaneId) -> Unit,
+    val options: (Int, PaneId) -> Unit,
     val app: (DeskApp) -> Unit,
     val closeApp: (DeskApp) -> Unit,
     val newSet: () -> Unit,
+    val insert: (before: Int) -> Unit,
     val list: (open: Boolean) -> Unit,
     val sets: () -> Unit,
     /** What the knob does by being held on an app or a set. */
@@ -120,24 +121,24 @@ internal class SetActions(
         /** Does what [latest] does by then, and stays the same meanwhile: nothing in the set view is composed again for it. */
         fun of(taken: DeskApp?, latest: () -> SetActions) = SetActions(
             visit = { latest().visit(it) }, closeSet = { latest().closeSet(it) }, takeOut = { set, id -> latest().takeOut(set, id) },
-            bringBack = { set, id -> latest().bringBack(set, id) }, app = { latest().app(it) }, closeApp = { latest().closeApp(it) },
-            newSet = { latest().newSet() }, list = { latest().list(it) }, sets = { latest().sets() }, holdApp = { latest().holdApp(it) },
+            closeWindow = { latest().closeWindow(it) },
+            options = { set, id -> latest().options(set, id) },
+            app = { latest().app(it) }, closeApp = { latest().closeApp(it) },
+            newSet = { latest().newSet() }, insert = { latest().insert(it) }, list = { latest().list(it) }, sets = { latest().sets() }, holdApp = { latest().holdApp(it) },
             holdSet = { latest().holdSet(it) }, taken = taken,
         )
     }
 }
 
-/** An app of a set. [tucked]: out of sight behind the edge there. */
+/** An app in the preview, including during a drag. */
 @Immutable
-internal class Member(val id: PaneId, val content: PaneContent, val tucked: Boolean = false)
+internal class Member(val id: PaneId, val content: PaneContent)
 
 /** What the set view shows. [stands] is where the windows of each set are. [current] is the set on screen: closed, the view must not follow that while the sets move. */
 @Immutable
 internal class SetsSeen(
     val plan: FarPlan, val run: AppRun, val apps: DeskApps, val sets: List<AppSet>, val current: Int, val plates: Map<Int, List<Member>>, val carry: Carry?,
     val way: HomeWay? = null, val stands: Map<Int, Map<PaneId, RectDp>> = emptyMap(),
-    /** Where the next app goes in the set on screen, while that has only one. */
-    val place: RectDp? = null,
 )
 
 /** One line under the apps while nothing is open: something that isn't set up yet, and the way there. [close]: what the person doesn't want can go. */
@@ -200,29 +201,6 @@ internal fun SetPicture(
     }
 }
 
-/** The room the next app gets, at [at] in the set's picture: dashes, as for all that is still ahead. The app there now makes that much room. */
-@Composable
-private fun androidx.compose.foundation.layout.BoxScope.Place(at: RectDp, plan: FarPlan) {
-    val palette = LocalPalette.current
-    val ground = palette.background.toColor()
-    val ink = palette.onSurfaceMuted.toColor()
-    val c = plan.content
-    Box(
-        Modifier.align(Alignment.TopStart).offset(((at.x - c.x) * plan.small).dp, ((at.y - c.y) * plan.small).dp).size((at.width * plan.small).dp, (at.height * plan.small).dp)
-            .clearAndSetSemantics { }.drawBehind {
-                // To the rim of the set and a little into the gap, so nothing of the app shows around it.
-                drawRect(ground, Offset(-2.dp.toPx(), -2.dp.toPx()), Size(size.width + 4.dp.toPx(), size.height + 4.dp.toPx()))
-                val inset = 5.dp.toPx()
-                val dash = androidx.compose.ui.graphics.PathEffect.dashPathEffect(floatArrayOf(6.dp.toPx(), 5.dp.toPx()))
-                drawRoundRect(
-                    ink, Offset(inset, inset), Size(size.width - 2 * inset, size.height - 2 * inset), androidx.compose.ui.geometry.CornerRadius(6.dp.toPx()),
-                    style = Stroke(2.dp.toPx(), cap = androidx.compose.ui.graphics.StrokeCap.Round, pathEffect = dash),
-                )
-            },
-        contentAlignment = Alignment.Center,
-    ) { Icon(painterResource(R.drawable.ic_add), null, Modifier.size(22.dp), ink) }
-}
-
 /** An app's last picture in a window that may have another shape by now: as large as fills it, from the corner the eye starts at. */
 internal fun DrawScope.picture(at: Rect, picture: Pictures.Picture?, paper: Color) {
     val radius = androidx.compose.ui.geometry.CornerRadius(WINDOW_CORNER.toPx())
@@ -257,7 +235,7 @@ internal fun androidx.compose.ui.graphics.GraphicsLayerScope.stripped(strip: Str
 
 /** Everything from afar, except for the windows themselves: which set is where, their icons, and the apps beside them. */
 @Composable
-internal fun SetView(strip: Strip, shown: SetsSeen, images: DashboardImages, actions: SetActions, target: Double, modifier: Modifier = Modifier) {
+internal fun SetView(strip: Strip, shown: SetsSeen, images: DashboardImages, actions: SetActions, target: Double, systemControls: (@Composable () -> Unit)?, modifier: Modifier = Modifier) {
     val plan = shown.plan
     val run = shown.run
     val sets = shown.sets
@@ -268,10 +246,39 @@ internal fun SetView(strip: Strip, shown: SetsSeen, images: DashboardImages, act
     val inside = remember { FocusRequester() }
     if (strip.open && strip.seen) FocusSurface(here, inside)
     Desktop(modifier.semantics { paneTitle = title; isTraversalGroup = true }.focusRequester(inside).focusGroup()) {
-        for (set in sets) key(set.id) { SetMarks(set, set.id == shown.current, shown.plates[set.id].orEmpty(), shown.stands[set.id].orEmpty(), strip, plan, images, sets.size > 1, actions, target, here, calm = carry == null && actions.taken == null, place = shown.place.takeIf { set.id == shown.current && !strip.picking }) }
-        Head(strip, plan, run, actions, carry?.held == true && carry.aim == Aim(null), several = !(strip.bare || strip.leaving) || strip.bare && shown.apps.all.any { it.open })
+        for (set in sets) key(set.id) { SetMarks(set, set.id == shown.current, shown.plates[set.id].orEmpty(), shown.stands[set.id].orEmpty(), strip, plan, images, sets.size > 1, actions, target, here, calm = carry == null && actions.taken == null && strip.lifted == null) }
+        if (carry?.held == true || strip.picking || actions.taken != null) {
+            for (set in sets.drop(1)) {
+                val gap = strip.gapBefore(set.id, plan) ?: continue
+                key("gap", set.id) {
+                    val selected = if (strip.picking) strip.insertBefore == set.id else carry?.aim?.before == set.id
+                    val label = stringResource(R.string.sets_insert_before, setTitle(set, set.members.map { it.content }))
+                    InsertionMark(gap, plan.upright, selected, label, set.id) { actions.insert(set.id) }
+                }
+            }
+        }
+        val fresh = carry?.held == true && carry.aim == Aim(null)
+        if (fresh && strip.emptyTail(plan) != null) {
+            val next = plan.at(FarPlan.INSET, sets.size * plan.pitch - strip.roll.value + FarPlan.LEAD, plan.long * plan.small, plan.cross * plan.small)
+            Box(
+                Modifier.layoutId(next.copy(x = next.x + strip.aside(plan))).border(2.dp, LocalPalette.current.onSurface.toColor(), RoundedCornerShape(8.dp)),
+                contentAlignment = Alignment.Center,
+            ) { Icon(painterResource(R.drawable.ic_add), null, Modifier.size(26.dp), LocalPalette.current.onSurface.toColor()) }
+        }
+        if (systemControls != null && !strip.picking && actions.taken == null) {
+            val end = if (strip.bare || strip.leaving) run.view.right else newSetAt(plan, run).x
+            Box(
+                Modifier.layoutId(RectDp(end - run.controls, run.area.y, run.controls, HEAD_DP)).beside(strip, plan, run),
+                contentAlignment = Alignment.CenterEnd,
+            ) { systemControls() }
+        }
+        Head(strip, plan, run, actions, fresh, several = !(strip.bare || strip.leaving) || strip.bare && shown.apps.all.any { it.open })
         if (strip.listing) OpenApps(strip, plan, run, shown.apps.all.filter { it.open }, images, carry, actions)
         else Run(strip, plan, run, images, carry, actions)
+        strip.lifted?.takeIf { it.held }?.let { lifted ->
+            val last = sets.singleOrNull()?.let { shown.plates[it.id]?.singleOrNull() }
+            SetDropArea(run.area, last?.content, lifted.removing)
+        }
         shown.way?.let { way ->
             val ink = LocalPalette.current.onSurface.toColor()
             val room = RectDp(run.view.x, run.view.bottom + 6, run.view.width, WAY_DP - 6)
@@ -295,14 +302,56 @@ internal fun SetView(strip: Strip, shown: SetsSeen, images: DashboardImages, act
     }
 }
 
-/**
- * The outline of the set you are in, what a press on a picture does, the crosses that take an app out of the set, and beside it the icons and the
- * button that closes it. [calm]: nothing is in the hand.
- */
+/** While a preview is held, Apps shows what dropping it there will do. */
+@Composable
+private fun SetDropArea(area: RectDp, last: PaneContent?, active: Boolean) {
+    val palette = LocalPalette.current
+    val ink = palette.onSurface.toColor()
+    val paper = palette.surface.toColor()
+    val shape = RoundedCornerShape(16.dp)
+    val label = if (last == null) stringResource(R.string.sets_remove_group)
+    else stringResource(R.string.sets_app_close, nameOf(last))
+    Box(
+        Modifier.layoutId(area).padding(6.dp).clip(shape).background(palette.background.toColor().copy(alpha = if (active) 0.8f else 0.66f))
+            .border(if (active) 3.dp else 1.dp, if (active) ink else palette.control.toColor(), shape).padding(8.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        val color = if (active) paper else ink
+        Column(
+            Modifier.clip(shape).background(if (active) ink else paper).padding(horizontal = 20.dp, vertical = 16.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp), horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            Icon(painterResource(if (last == null) R.drawable.ic_trash else R.drawable.ic_close), null, Modifier.size(28.dp), color)
+            Words(label, 22f, FontWeight.Bold, color, lines = 2)
+            if (last == null) Words(stringResource(R.string.sets_apps_stay_open), 17f, FontWeight.Medium, color, lines = 2)
+        }
+    }
+}
+
+/** Show insertion points only while the user is choosing a place for an app. */
+@Composable
+private fun InsertionMark(bounds: RectDp, upright: Boolean, selected: Boolean, label: String, key: Int, choose: () -> Unit) {
+    val palette = LocalPalette.current
+    val fill = if (selected) palette.accent.toColor() else palette.surface.toColor()
+    val ink = if (selected) palette.onAccent.toColor() else palette.onSurface.toColor()
+    val amount by animateFloatAsState(if (selected) 1f else 0f, tween(100), label = "insert")
+    Pressed(bounds, Modifier.semantics { this.selected = selected }, label, choose, tag = "insert_before_$key", quiet = true) {
+        val length = if (upright) Modifier.fillMaxWidth() else Modifier.fillMaxHeight()
+        Box(length.then(if (upright) Modifier.height(3.dp) else Modifier.width(3.dp)).graphicsLayer { alpha = amount }
+            .background(palette.signal.toColor(), CircleShape))
+        Box(
+            Modifier.size(32.dp).graphicsLayer { scaleX = 0.82f + 0.18f * amount; scaleY = scaleX }
+                .background(fill, CircleShape).border(1.dp, if (selected) palette.signal.toColor() else palette.control.toColor(), CircleShape),
+            contentAlignment = Alignment.Center,
+        ) { Icon(painterResource(R.drawable.ic_add), null, Modifier.size(20.dp), ink) }
+    }
+}
+
+/** A preview opens its set. The cross on a window closes that app. Its icon has the other actions. */
 @Composable
 private fun SetMarks(
     set: AppSet, here: Boolean, members: List<Member>, stands: Map<PaneId, RectDp>, strip: Strip, plan: FarPlan, images: DashboardImages, several: Boolean, actions: SetActions, target: Double,
-    focus: FocusRequester, calm: Boolean, place: RectDp?,
+    focus: FocusRequester, calm: Boolean,
 ) {
     val palette = LocalPalette.current
     val title = setTitle(set, members.map { it.content })
@@ -331,70 +380,48 @@ private fun SetMarks(
         RectDp(0.0, 0.0, w, h), Modifier.follow(false).then(if (here) Modifier.focusRequester(focus) else Modifier).whenFocused { strip.run.to(0.0); strip.show(set.id, plan) }, stringResource(R.string.sets_here, title).takeIf { here } ?: title, { actions.visit(set.id) },
         onHold = { actions.holdSet(set.id) }, tag = "set_${set.id}", quiet = true,
     ) {
-        if (calm && place != null) Place(place, plan)
         if (here) Box(Modifier.matchParentSize().padding(0.dp).border(3.dp, outline, RoundedCornerShape((WINDOW_CORNER.value * plan.small).dp + 3.dp)))
     }
-    val tucked = members.count { it.tucked }
-    val sliver = palette.control.toColor()
-    // What is tucked looks out from behind the edge.
-    if (tucked > 0) Box(
-        Modifier.layoutId(plan.at(-11.0, 0.0, 5.0, h.takeIf { plan.upright } ?: w).let { it.copy(x = it.x - plan.content.x + if (plan.dock == DockPosition.END) w - plan.content.width else 0.0, y = it.y - plan.content.y + if (plan.dock == DockPosition.BOTTOM) h - plan.content.height else 0.0) })
-            .then(Modifier.follow(true)).drawBehind {
-                val long = maxOf(size.width, size.height)
-                val gap = 4.dp.toPx()
-                val each = minOf(long * 0.3f, (long * 0.8f - gap * (tucked - 1)) / tucked)
-                val from = (long - each * tucked - gap * (tucked - 1)) / 2
-                repeat(tucked) { i ->
-                    val at = from + i * (each + gap)
-                    val round = androidx.compose.ui.geometry.CornerRadius(minOf(size.width, size.height) / 2)
-                    if (plan.upright) drawRoundRect(sliver, Offset(0f, at), Size(size.width, each), round) else drawRoundRect(sliver, Offset(at, 0f), Size(each, size.height), round)
-                }
-            },
-    )
-    // With one app the cross for the set does the same.
-    if (calm && members.size > 1) Box(Modifier.layoutId(RectDp(0.0, 0.0, w, h)).then(Modifier.follow(false))) {
-        for (member in members) stands[member.id]?.takeIf { !member.tucked }?.let { r ->
-            val side = minOf(target, r.width * plan.small, r.height * plan.small)
+    // Closing the app is useful even in the very first window.
+    if (calm) Box(Modifier.layoutId(RectDp(0.0, 0.0, w, h)).then(Modifier.follow(false))) {
+        for (member in members) stands[member.id]?.let { r ->
+            // The centre of even a small preview must select it, never close a neighbour.
+            val side = minOf(target, r.width * plan.small * 0.45, r.height * plan.small)
             val x = (r.right - plan.content.x) * plan.small - side
             val y = (r.y - plan.content.y) * plan.small
             key(member.id.value) {
                 PressBox(
-                    Modifier.offset(x.dp, y.dp).size(side.dp), stringResource(R.string.sets_take_out, nameOf(member.content)), { actions.takeOut(set.id, member.id) }, null,
-                    "out_${set.id}_${member.content.key}", quiet = true, keys = false,
+                    Modifier.offset(x.dp, y.dp).size(side.dp), stringResource(R.string.sets_app_close, nameOf(member.content)), { actions.closeWindow(member.id) }, null,
+                    "close_window_${set.id}_${member.content.key}", quiet = true,
                 ) {
                     Box(Modifier.align(Alignment.TopEnd).padding(5.dp).size(26.dp).clip(CircleShape).background(palette.background.toColor()), contentAlignment = Alignment.Center) {
-                        Icon(painterResource(R.drawable.ic_close), null, Modifier.size(16.dp), outline)
+                        Icon(painterResource(R.drawable.ic_close), null, Modifier.size(19.dp), outline)
                     }
                 }
             }
         }
     }
-    // With more sets there is no room for it, and whoever has more knows.
-    if (calm && place != null && !plan.upright && !several) Box(
-        Modifier.layoutId(RectDp(w + 20, h / 2 - 48, plan.content.width - w - 44, 96.0)).then(Modifier.follow(true)), contentAlignment = Alignment.CenterStart,
-    ) { Text(stringResource(R.string.sets_next), style = MaterialTheme.typography.titleMedium, color = outline, maxLines = 3, overflow = TextOverflow.Ellipsis) }
-    val cells = plan.iconCells(members.size, several)
+    val canRemoveSet = several || members.size > 1
+    val cells = plan.iconCells(members.size, canRemoveSet)
     members.zip(cells).forEach { (member, cell) ->
         key(member.id.value, "icon") {
             val size = (cell.width - 6).coerceIn(12.0, if (plan.upright) 36.0 else 30.0).dp
-            if (!member.tucked) Box(Modifier.layoutId(cell).then(Modifier.follow(true)).clearAndSetSemantics { }, contentAlignment = Alignment.Center) { ContentIcon(member.content, images, size) }
-            else {
-                val leave = stringResource(R.string.sets_take_out, nameOf(member.content))
-                Pressed(
-                    cell, Modifier.follow(true).semantics { customActions = listOf(CustomAccessibilityAction(leave) { actions.takeOut(set.id, member.id); true }) },
-                    stringResource(R.string.desk_back, nameOf(member.content)), { actions.bringBack(set.id, member.id) }, tag = "back_${set.id}_${member.content.key}",
-                ) { Box(Modifier.graphicsLayer { alpha = 0.4f }) { ContentIcon(member.content, images, size) } }
-            }
+            val leave = stringResource(R.string.sets_take_out, nameOf(member.content))
+            Pressed(
+                cell, Modifier.follow(true).semantics { customActions = listOf(CustomAccessibilityAction(leave) { actions.takeOut(set.id, member.id); true }) },
+                stringResource(R.string.sets_options, nameOf(member.content)),
+                { actions.options(set.id, member.id) }, tag = "options_${set.id}_${member.content.key}",
+            ) { ContentIcon(member.content, images, size) }
         }
     }
-    if (several) {
+    if (canRemoveSet) {
         val shut = when (plan.dock) {
             DockPosition.START -> RectDp(w + AppRun.ICONS + 16, (h - target) / 2, target, target)
             DockPosition.END -> RectDp(-AppRun.ICONS - 16 - target, (h - target) / 2, target, target)
             DockPosition.BOTTOM -> RectDp(w - AppRun.SHUT, -64.0, AppRun.SHUT, AppRun.SHUT)
         }
         Pressed(shut, Modifier.follow(true), stringResource(R.string.sets_close, title), { actions.closeSet(set.id) }, tag = "close_set_${set.id}") {
-            Icon(painterResource(R.drawable.ic_close), null, Modifier.size(22.dp), palette.onSurfaceMuted.toColor())
+            Icon(painterResource(R.drawable.ic_trash), null, Modifier.size(22.dp), palette.onSurfaceMuted.toColor())
         }
     }
 }
@@ -444,7 +471,7 @@ private fun Head(strip: Strip, plan: FarPlan, run: AppRun, actions: SetActions, 
             Text(stringResource(R.string.sets_back), style = large, color = ink, maxLines = 1)
         }
     }
-    val tight = run.view.width < 400 || LocalDensity.current.fontScale > 1.3f
+    val tight = run.compactHeader
     val tab = run.tab
     val start = run.view.x
     // They keep clear of Sets, wherever the run is.
@@ -453,8 +480,8 @@ private fun Head(strip: Strip, plan: FarPlan, run: AppRun, actions: SetActions, 
         translationX = ((to - start) * density).toFloat()
     }
     val taken = actions.taken
-    val wide = if (tight) AppRun.NEW_SET else 148.0
-    val ground = if (plan.dock == DockPosition.END) run.view.right - wide else c.right - wide - 4
+    val button = newSetAt(plan, run)
+    val ground = button.x
     if (strip.picking || taken != null) Box(
         Modifier.layoutId(RectDp(start, y, maxOf(tab, (if (run.twoLines) c.right else ground) - maxOf(start, c.x + 124)), HEAD_DP)).then(Modifier.beside(strip, plan, run)).tabs().padding(start = 12.dp),
         contentAlignment = Alignment.CenterStart,
@@ -490,7 +517,7 @@ private fun Head(strip: Strip, plan: FarPlan, run: AppRun, actions: SetActions, 
     if (strip.bare || strip.leaving) return
     val word = stringResource(if (strip.picking) R.string.action_cancel else R.string.sets_new)
     val fill by animateFloatAsState(if (aimed) 1f else 0f, tween(120), label = "new")
-    Pressed(RectDp(ground, top, wide, HEAD_DP), Modifier.beside(strip, plan, run), word, actions.newSet, tag = "new_set") {
+    Pressed(button, Modifier.beside(strip, plan, run), word, actions.newSet, tag = "new_set") {
         Box(Modifier.matchParentSize().padding(vertical = 4.dp).clip(RoundedCornerShape(14.dp)).background(ink.copy(alpha = fill)))
         val on = if (aimed) palette.background.toColor() else ink
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -501,9 +528,11 @@ private fun Head(strip: Strip, plan: FarPlan, run: AppRun, actions: SetActions, 
 }
 
 /** Where a new set starts, on the display: on New set. */
-internal fun newSetAt(plan: FarPlan, run: AppRun): RectDp = RectDp(
-    (if (plan.dock == DockPosition.END) run.view.right else plan.content.right - 4) - 148, run.view.y - run.head, 148.0, HEAD_DP,
-)
+internal fun newSetAt(plan: FarPlan, run: AppRun): RectDp {
+    val width = if (run.compactHeader) AppRun.NEW_SET else 148.0
+    val end = if (plan.dock == DockPosition.END) run.view.right else plan.content.right - 4
+    return RectDp(end - width, run.view.y - run.head, width, HEAD_DP)
+}
 
 /**
  * What stands beside the pictures comes along with them. When an app further along was opened its set comes in from the side and pushes
@@ -619,8 +648,8 @@ private fun OpenApps(strip: Strip, plan: FarPlan, run: AppRun, apps: List<DeskAp
                                 }
                             }
                         }
-                        PressBox(Modifier.width(AppRun.SHUT.dp).fillMaxHeight(), stringResource(R.string.sets_app_close, app.label), { actions.closeApp(app) }, null, "close_${app.key}") {
-                            Icon(painterResource(R.drawable.ic_close), null, Modifier.size(20.dp), palette.onSurfaceMuted.toColor())
+                        PressBox(Modifier.width(AppRun.CLOSE.dp).fillMaxHeight(), stringResource(R.string.sets_app_close, app.label), { actions.closeApp(app) }, null, "close_${app.key}") {
+                            Words(stringResource(R.string.action_close), 17f, FontWeight.Bold, palette.onSurface.toColor())
                         }
                     }
                 }

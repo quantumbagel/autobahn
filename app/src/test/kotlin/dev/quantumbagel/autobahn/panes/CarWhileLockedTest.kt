@@ -341,16 +341,28 @@ class CarWhileLockedTest {
         val shown = MutableStateFlow(ShownWindows())
         val sent = ArrayList<Int>()
         var hidden = false
+        var dashboard = false
+        val other = MapApp("com.example.other", "Other", guides = true)
+        var guiding: String? = null
         val routes = RouteWindows(
-            shown = { shown }, mapApps = { listOf(maps) }, guiding = { null },
+            shown = { shown }, mapApps = { listOf(maps, other) }, guiding = { guiding },
             open = { number, _, _ -> sent += number; 0 },
             restore = { pkg, _ -> shown.value = ShownWindows(listOf(AppWindow(pkg, number = 7, generation = 1, ready = true))) },
-            instead = { apps -> apps.first().takeIf { !hidden } }, main = EmptyCoroutineContext,
+            instead = { apps, car -> apps.first().takeIf { !hidden && (car || dashboard) } }, main = EmptyCoroutineContext,
         )
         val home = NavDestination(null, "Home", "1 Main Street", null, null)
         assertNull("not in the phone's window", routes.open(home, preview = false, onCar = false))
         assertEquals("Maps", routes.open(home, preview = false, onCar = true)!!.app)
         assertEquals(listOf(7), sent)
+        // The route being replaced belongs to Maps, even if another map is open in front of it.
+        guiding = maps.packageName
+        shown.value = ShownWindows(listOf(AppWindow(other.packageName, 8, 1, ready = true)))
+        assertEquals("Maps", routes.open(home, preview = false, onCar = true)!!.app)
+        assertEquals(listOf(7, 7), sent)
+        shown.value = ShownWindows()
+        dashboard = true
+        assertEquals("Maps", routes.open(home, preview = false, onCar = false)!!.app)
+        assertEquals(listOf(7, 7, 7), sent)
         // Behind the lock no app may start in the car either.
         hidden = true
         shown.value = ShownWindows()

@@ -31,20 +31,8 @@ import dev.quantumbagel.autobahn.talk.TalkSurfaceKind
 import dev.quantumbagel.autobahn.windows.ModeState
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
-
-/** The apps used last, the latest first, so that they are the ones beside the sets. In memory only. Main thread. */
-internal class AppHistory {
-    private val recent = MutableStateFlow<List<String>>(emptyList())
-    val packages: StateFlow<List<String>> = recent.asStateFlow()
-
-    fun used(pkg: String) {
-        recent.value = (listOf(pkg) + (recent.value - pkg)).take(12)
-    }
-}
 
 /** What is out over the windows of one display besides the windows: its pages. */
 internal class Workspace(private val container: AppContainer, val car: Boolean) {
@@ -52,6 +40,7 @@ internal class Workspace(private val container: AppContainer, val car: Boolean) 
     private val home get() = ui.value
     private val talking get() = container.assistant.openOn.value == if (car) TalkSurfaceKind.CAR else TalkSurfaceKind.PHONE
     val load get() = container.carLoad
+    val dashboardShown = MutableStateFlow(false)
 
     /** The notifications are out. */
     var center by mutableStateOf(false)
@@ -100,17 +89,18 @@ internal class Workspace(private val container: AppContainer, val car: Boolean) 
     }
 
     /** The app's window on this display's screen. */
-    fun window(pkg: String): PaneId? = home.document?.layout?.panes?.firstOrNull { (it.content as? PaneContent.App)?.packageName == pkg }?.id
+    fun window(pkg: String): PaneId? {
+        val doc = home.document ?: return null
+        return doc.layout.panes.firstOrNull {
+            (doc.fullscreen == null || doc.fullscreen == it.id) && (it.content as? PaneContent.App)?.packageName == pkg
+        }?.id
+    }
 
     /** Hardware keys and touch unwind the same layers of this display before they reach Home. */
     fun route(intent: HomeIntent, send: (HomeIntent) -> Unit) {
         val rail = (intent as? SurfaceIntent.RailTapped)?.item
         when {
-            intent is SurfaceIntent.AppPaneTouched -> home.appPanes[intent.pane]?.let { container.history.used(it.content.packageName) }
-            intent is ShellIntent.OpenApp -> {
-                container.history.used(intent.packageName)
-                reset()
-            }
+            intent is ShellIntent.OpenApp -> reset()
 
             // Talk and a question lie over the rest. Home closes those.
             rail == RailItem.Back || intent == ShellIntent.Back -> if (!talking && home.sheetFor(car) == null && back()) return
@@ -170,7 +160,8 @@ internal fun BoxScope.WorkspaceAlerts(container: AppContainer, frame: WorkspaceF
             container.scope.launch {
                 val display = withTimeoutOrNull(OPENS_MILLIS) {
                     while (true) {
-                        container.appPaneControls.displayFor(pkg)?.let { return@withTimeoutOrNull it }
+                        val slot = ws.window(pkg)?.let { ws.ui.value.appPanes[it] }
+                        if (slot != null) container.appPaneControls.displayFor(slot.number, pkg)?.let { return@withTimeoutOrNull it }
                         delay(100)
                     }
                     @Suppress("UNREACHABLE_CODE") null

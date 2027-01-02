@@ -316,8 +316,7 @@ class AutobahnTool(host: DashboardHost, log: EditLog, private val own: AutobahnP
         private const val ALL = "all"
         private const val AUTOMATIC = "automatic"
 
-        /** Along the bottom it goes only by itself, on an upright display. */
-        private val DOCKS = mapOf("left" to DockPosition.START, "right" to DockPosition.END)
+        private val DOCKS = mapOf("left" to DockPosition.START, "right" to DockPosition.END, "bottom" to DockPosition.BOTTOM)
         private val UNITS = mapOf("us" to "miles and Fahrenheit", "uk" to "miles and Celsius", "kilometers" to "kilometers and Celsius", "freedom" to "eagles per cheeseburger")
     }
 }

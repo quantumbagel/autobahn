@@ -8,6 +8,14 @@
     <string name="action_close">Close</string>
     <string name="action_back">Back</string>
     <string name="action_ok">OK</string>
+    <plurals name="undo_closed_sets">
+        <item quantity="one">Undo closing in %1$d set</item>
+        <item quantity="other">Undo closing in %1$d sets</item>
+    </plurals>
+    <plurals name="closed_sets">
+        <item quantity="one">%1$d set</item>
+        <item quantity="other">%1$d sets</item>
+    </plurals>
     <string name="action_undo">Undo</string>
     <string name="action_retry">Try again</string>
     <string name="action_cancel">Cancel</string>
@@ -67,6 +75,7 @@
     <string name="edge_pause">Pause</string>
     <string name="edge_play">Play</string>
     <string name="edge_call">Call</string>
+    <string name="edge_back_in">Back in %1$s</string>
     <string name="edge_last">Last set</string>
     <string name="edge_talk">Talk</string>
     <string name="edge_talk_asks">Talk has a question for you</string>
@@ -74,28 +83,38 @@
     <string name="edge_close">Close</string>
     <string name="page_exit">Exit</string>
     <!-- Sets of windows, seen from afar -->
+    <string name="dashboard_companion">Car connection</string>
+    <string name="dashboard_settings">Dashboard settings</string>
+    <string name="where_sleeping">Asleep</string>
     <string name="sets_view">Sets and apps</string>
     <string name="sets_apps">Apps</string>
     <string name="sets_open">Open</string>
+    <string name="sets_insert_before">New set before %1$s</string>
     <string name="sets_new">New set</string>
     <string name="sets_pick">Pick an app</string>
     <string name="sets_put">Choose a set for %1$s</string>
     <string name="sets_back">Sets</string>
-    <string name="sets_first">Open an app, then a second one beside it.</string>
-    <string name="sets_next">Tap an app. It goes here.</string>
+    <string name="sets_first">Tap an app to open it. Drag it to choose where it goes.</string>
     <string name="sets_here">%1$s, here now</string>
+    <string name="sets_remove_group">Remove set</string>
+    <string name="sets_apps_stay_open">Apps stay open</string>
     <string name="sets_close">Close the set %1$s</string>
     <string name="sets_more">%1$s +%2$d</string>
     <string name="sets_app_open">%1$s, open</string>
+    <string name="sets_options">Options for %1$s</string>
+    <string name="sets_close_detail">Close it in every set on this display.</string>
+    <string name="sets_remove">Remove from this set</string>
+    <string name="sets_remove_detail">The app stays open.</string>
     <string name="sets_app_close">Close %1$s</string>
     <string name="sets_take_out">Take %1$s out of this set</string>
     <string name="sets_out">Out of this set</string>
+    <string name="sets_full">Set full. Choose another or start a new one.</string>
     <string name="sets_already">Already here</string>
     <string name="where_on_screen">On screen</string>
     <string name="where_playing">Playing</string>
     <string name="where_guiding">Guiding</string>
-    <string name="where_resting">Resting</string>
-    <string name="where_tucked">Put away</string>
+    <string name="where_resting">In background</string>
+    <string name="where_behind_fullscreen">Behind full screen</string>
     <string name="where_alone">Full size</string>
     <string name="where_with">With %1$s</string>
     <plurals name="where_with_more">

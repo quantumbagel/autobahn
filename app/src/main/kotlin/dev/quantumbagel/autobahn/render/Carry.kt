@@ -23,8 +23,9 @@ import kotlin.math.hypot
 /** Where an app in the hand would go. [set] null is a new set, and [next] null means nothing would change, unless it goes [out] of that set. */
 internal data class Aim(
     val set: Int?, val next: Standing? = null, val outcome: Outcome? = null, val lack: Lack? = null, val drop: Drop? = null, val out: Boolean = false,
+    val before: Int? = null,
 ) {
-    fun sameAs(other: Aim?): Boolean = other != null && set == other.set && out == other.out && (next == null) == (other.next == null) &&
+    fun sameAs(other: Aim?): Boolean = other != null && before == other.before && set == other.set && out == other.out && lack == other.lack && (next == null) == (other.next == null) &&
             (next == null || (next.tree == other.next?.tree && outcome == other.outcome))
 }
 
@@ -36,8 +37,8 @@ internal data class Aim(
 internal class Carry(
     glides: Glides, val content: PaneContent, val id: PaneId, private val rules: Arranger, private val standings: Map<Int, Standing?>,
     x: Double, y: Double, /** It was taken from further along, so the sets came to it, not it to them. */ private val far: Boolean,
-    /** The set it is taken out of, and whether it is all there is anywhere, so that it can't leave. */
-    val from: Int? = null, private val alone: Boolean = false,
+    /** The set it is taken out of. The only remaining icon is dragged with its set. */
+    val from: Int? = null,
 ) {
     private val fromX = x
     private val fromY = y
@@ -70,12 +71,16 @@ internal class Carry(
         if (this.y.moving) this.y.to(y - ABOVE) else this.y.set(y - ABOVE)
     }
 
-    /** What letting go here would do. [spots] are the sets in sight, [fresh] where a new one starts. */
+    /** What letting go here would do. [fresh] includes the New set button. */
     fun over(strip: Strip, plan: FarPlan, fresh: List<RectDp>): Aim? {
         val moved = hypot(fingerX - fromX, fingerY - fromY)
         if ((far || from != null) && !armed && moved < if (far) 40 else 24) return null
         armed = true
-        if (!alone && fresh.any { fingerX in it.x..it.right && fingerY in it.y..it.bottom }) return Aim(null)
+        if (fresh.any { fingerX in it.x..it.right && fingerY in it.y..it.bottom }) return Aim(null)
+        // Gaps take precedence over the padded edges of both neighbouring pictures.
+        for (key in strip.order) {
+            if (strip.gapBefore(key, plan)?.holds(fingerX, fingerY) == true) return Aim(null, before = key)
+        }
         val beside = if (plan.upright) AppRun.ICONS + AppRun.SHUT + 24 else 64.0
         for (key in strip.order) {
             val spot = strip.spot(key, plan)
@@ -87,6 +92,7 @@ internal class Carry(
                 // On the icons beside it: wherever there is room. Back among those it came from, it stays.
                 if (key == from) return null
                 val seat = rules.seat(base, id)
+                if (seat.outcome is Outcome.Instead) return Aim(key, lack = Lack.Full(base.tree.leaves().size))
                 return Aim(key, seat.next, seat.outcome)
             }
             val hand = here.hand ?: return Aim(key)
@@ -95,10 +101,13 @@ internal class Carry(
                 plan.content.y + ((fingerY - spot.y) / spot.scale).coerceIn(1.0, plan.content.height - 1),
                 aim?.takeIf { it.set == key }?.drop,
             )
+            // A deliberate drop on the centre can replace a window. A failed attempt to split it cannot.
+            if (drop.outcome is Outcome.Instead && drop.lack != null) return Aim(key, lack = drop.lack)
             return Aim(key, drop.next, drop.outcome, drop.lack, drop)
         }
+        if (strip.emptyTail(plan)?.holds(fingerX, fingerY) == true) return Aim(null)
         // Out of its set, and into none.
-        return if (from == null || alone) null else Aim(from, standings[from]?.let { if (id in it.tree.leaves()) rules.without(it, id) else it }, out = true)
+        return if (from == null) null else Aim(from, standings[from]?.let { if (id in it.tree.leaves()) rules.without(it, id) else it }, out = true)
     }
 
     private fun RectDp.holds(px: Double, py: Double) = px in x..right && py in y..bottom

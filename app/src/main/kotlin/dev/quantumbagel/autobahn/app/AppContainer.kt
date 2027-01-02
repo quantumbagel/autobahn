@@ -130,6 +130,8 @@ import dev.quantumbagel.autobahn.panes.AppPaneTracker
 import dev.quantumbagel.autobahn.panes.CarWhileLocked
 import dev.quantumbagel.autobahn.panes.HelperSays
 import dev.quantumbagel.autobahn.panes.KeptApps
+import dev.quantumbagel.autobahn.panes.PlaybackWindows
+import dev.quantumbagel.autobahn.panes.pauseWhenHidden
 import dev.quantumbagel.autobahn.panes.MissingAppWindow
 import dev.quantumbagel.autobahn.panes.PhoneLock
 import dev.quantumbagel.autobahn.panes.PhoneLockWatch
@@ -177,7 +179,6 @@ import dev.quantumbagel.autobahn.talk.WindowHand
 import dev.quantumbagel.autobahn.talk.WindowPictures
 import dev.quantumbagel.autobahn.theme.AndroidImages
 import dev.quantumbagel.autobahn.ui.AndroidPhone
-import dev.quantumbagel.autobahn.ui.AppHistory
 import dev.quantumbagel.autobahn.ui.CarDashboard
 import dev.quantumbagel.autobahn.ui.CarPictureHost
 import dev.quantumbagel.autobahn.ui.PhonePages
@@ -402,7 +403,7 @@ class AppContainer(
     }
 
     private fun showApp(pkg: String, onCar: Boolean) {
-        sender(onCar)?.invoke(ShellIntent.OpenApp(pkg, apps.apps.value?.firstOrNull { it.packageName == pkg }?.label ?: pkg, asked = true))
+        sender(onCar)?.invoke(ShellIntent.OpenApp(pkg, apps.apps.value?.firstOrNull { it.packageName == pkg }?.label ?: pkg))
     }
 
     /** Web pages the assistant is asked to show, in a browser window on the phone. */
@@ -421,8 +422,9 @@ class AppContainer(
             guiding = ::guidingApp,
             open = windows::openLink,
             restore = ::showApp,
-            instead = { maps ->
-                if (phoneLock.hidesApps(onCar = true)) null
+            instead = { maps, onCar ->
+                val here = onCar || (phoneWorkspace.dashboardShown.value && !projecting())
+                if (!here || phoneLock.hidesApps(onCar)) null
                 else maps.firstOrNull { it.packageName == guidingApp() } ?: mapChoice.among(maps) ?: usualMap(maps)
             },
             main = Dispatchers.Main.immediate,
@@ -442,8 +444,8 @@ class AppContainer(
     private val routes: AppRoutes by lazy {
         AppRoutes(
             routeAhead, ::mapApps, mapChoice, usual = { maps -> routeWindows.taker(windowsForRoutes(), maps) ?: usualMap(maps) },
-            // A map app that is muted shows no route either.
-            sees = { bannerAccess.reach() != BannerReach.NONE && displayPreferences.profiles.value.none { (app, chosen) -> chosen.muted && RouteNotices.known(app) } },
+            // A hidden next turn cannot confirm a route. Muted messages do not hide directions.
+            sees = { bannerAccess.reach() != BannerReach.NONE && displayPreferences.profiles.value.none { (app, chosen) -> !chosen.showsOngoing && RouteNotices.known(app) } },
             hand = { packageName, link ->
                 val window = windowsForRoutes().windows.firstOrNull { it.packageName == packageName && it.ready }
                 when {
@@ -582,7 +584,11 @@ class AppContainer(
     /** The composed app panes' controllers, for Back and keyboard focus. */
     val appPaneControls: AppPaneControllers = AppPaneControllers()
     private var limitBackground = KeptApps.smallPhone(context)
-    internal val history = AppHistory()
+    internal val sleepingApps by lazy {
+        combine(apps.apps, displayPreferences.profiles, displayPreferences.pausedCategories) { installed, profiles, categories ->
+            pauseWhenHidden(installed.orEmpty(), profiles, categories)
+        }.stateIn(scope, SharingStarted.Eagerly, emptySet())
+    }
     internal val phoneWorkspace = Workspace(this, car = false)
     internal val carWorkspace = Workspace(this, car = true)
     private fun workspace(onCar: Boolean) = if (onCar) carWorkspace else phoneWorkspace
@@ -722,6 +728,18 @@ class AppContainer(
             // The apps of sets that aren't near sleep like any app in the background. Low memory ends that sooner.
             windows.paneDeadlines = windows.paneDeadlines.copy(keepMillis = ASLEEP_MS)
             controller.apps.collectKept { windows.keepOnly(it) }
+        }
+        // Suspending the display pauses a game. A background player can have a separate service, so address its own sessions too.
+        scope.launchKept {
+            val windows = combine(controller.state, controller.carState, phoneWorkspace.dashboardShown, carWorkspace.dashboardShown, PlaybackWindows.Companion::of)
+            var before: Pair<PlaybackWindows, Set<String>>? = null
+            windows.distinctUntilChanged().combine(sleepingApps) { shown, paused -> shown to paused }
+                .collectKept { current ->
+                    before?.let { (old, policy) ->
+                        current.first.pausedSince(old, current.second, policy).forEach { mediaTransport(it, Transport.PAUSE) }
+                    }
+                    before = current
+                }
         }
         val keptApps = KeptApps(
             combine(controller.apps, windows.keptOutOfSight) { apps, kept -> apps.isNotEmpty() || kept > 0 },

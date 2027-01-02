@@ -12,8 +12,8 @@ import kotlinx.coroutines.flow.asStateFlow
  * through the editor. None of this moves to a new phone, where App windows is set up anew.
  */
 data class AppPrefs(
-    /** App windows was turned on, and not turned off since: its helper may be started again when Autobahn is opened. */
-    val keepAppWindowsOn: Boolean = false,
+    /** Start with an existing Shizuku grant when a dashboard needs the helper. Turn off opts out. */
+    val keepAppWindowsOn: Boolean = true,
     /** Its helper has run here. Being turned on doesn't say that: the first press on Get Shizuku counts as well. */
     val appWindowsRan: Boolean = false,
     /** The line on Home that leads to the car's certificate was put away. */
@@ -34,7 +34,8 @@ class AppPreferences(open: () -> SharedPreferences) {
     /** Reads what is stored, once. Call off the main thread. */
     @Synchronized
     fun preload(): AppPrefs = known.value ?: AppPrefs(
-        keepAppWindowsOn = file.getBoolean(KEEP_WINDOWS, false),
+        // Older builds also wrote false before the first setup. Only a helper that ran could have been turned off.
+        keepAppWindowsOn = !file.getBoolean(WINDOWS_RAN, false) || file.getBoolean(KEEP_WINDOWS, true),
         appWindowsRan = file.getBoolean(WINDOWS_RAN, false),
         carLineClosed = file.getBoolean(CAR_LINE_CLOSED, false),
         startInDashboard = file.getBoolean(START_IN_DASHBOARD, false),

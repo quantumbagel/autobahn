@@ -75,8 +75,8 @@ class BannerListenerService : NotificationListenerService() {
         scope.launchKept {
             preferences.profiles.collectKept {
                 homeBanners.mute(::muted)
-                if (routeAhead.running.value?.let(::muted) == true) routeAhead.clear()
-                if (listOfNotNull(phoneCalls.ringing.value?.packageName, phoneCalls.going.value?.packageName).any(::muted)) phoneCalls.clear()
+                if (routeAhead.running.value?.let(::hideOngoing) == true) routeAhead.clear()
+                if (listOfNotNull(phoneCalls.ringing.value?.packageName, phoneCalls.going.value?.packageName).any(::hideOngoing)) phoneCalls.clear()
             }
         }
     }
@@ -179,7 +179,7 @@ class BannerListenerService : NotificationListenerService() {
         val notification = sbn.notification
         val rank = Ranking()
         val told = access.reach() != BannerReach.NONE &&
-                sbn.packageName != packageName && sbn.user == Process.myUserHandle() && personalProfile() && !muted(sbn.packageName)
+                sbn.packageName != packageName && sbn.user == Process.myUserHandle() && personalProfile() && !hideOngoing(sbn.packageName)
         val fromDialer = sbn.packageName == dialer()
         val state = if (told) notification.callState(fromDialer, sound?.mode ?: AudioManager.MODE_NORMAL) else null
         val phone = telecom.takeIf { fromDialer && it.controls }
@@ -207,7 +207,7 @@ class BannerListenerService : NotificationListenerService() {
         val pkg = sbn.packageName
         if (!RouteNotices.known(pkg)) return
         val notification = sbn.notification
-        val shown = access.reach() != BannerReach.NONE && sbn.user == Process.myUserHandle() && !muted(pkg) &&
+        val shown = access.reach() != BannerReach.NONE && sbn.user == Process.myUserHandle() && !hideOngoing(pkg) &&
                 personalProfile() && notification.flags and Notification.FLAG_ONGOING_EVENT != 0
         if (!shown) return routeAhead.end(sbn.key)
         fun words(name: String) = notification.extras.getCharSequence(name)?.toString()?.replace('\n', '|')
@@ -294,7 +294,9 @@ class BannerListenerService : NotificationListenerService() {
         }
     }
 
-    /** The person wants nothing of this app: no alert, no call, no next turn. */
+    /** Muting messages alone leaves the ongoing call or directions available. */
+    private fun hideOngoing(pkg: String) = !preferences.profile(pkg).showsOngoing
+
     private fun muted(pkg: String) = preferences.profile(pkg).muted
 
     private fun dialer(): String? = getSystemService(TelecomManager::class.java)?.defaultDialerPackage

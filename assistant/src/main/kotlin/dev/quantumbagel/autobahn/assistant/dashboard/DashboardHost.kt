@@ -30,6 +30,7 @@ import dev.quantumbagel.autobahn.core.screen.lastSet
 import dev.quantumbagel.autobahn.core.screen.nodeAt
 import dev.quantumbagel.autobahn.core.screen.openPanes
 import dev.quantumbagel.autobahn.core.screen.paneIdFor
+import dev.quantumbagel.autobahn.core.screen.isBare
 import dev.quantumbagel.autobahn.core.screen.pathOf
 import dev.quantumbagel.autobahn.core.tile.TileRegistry
 
@@ -63,11 +64,11 @@ data class PaneView(
 /** An app that is open, wherever it is. */
 data class OpenApp(val id: PaneId, val content: PaneContent, val descriptor: String, val label: String)
 
-/** One set, by its place among them, from 1. [last]: the one that "last set" goes to. [tucked] is of this set too, out of sight behind the edge. */
+/** One set, by its place among them, from 1. [last]: the one that "last set" goes to. */
 data class SetView(
-    val id: Int, val number: Int, val apps: List<OpenApp>, val current: Boolean, val last: Boolean, val tucked: List<OpenApp> = emptyList(),
+    val id: Int, val number: Int, val apps: List<OpenApp>, val current: Boolean, val last: Boolean,
 ) {
-    val members: List<OpenApp> get() = apps + tucked
+    val members: List<OpenApp> get() = apps
 }
 
 /** The live screen: what is where, which pane has focus, and the revision the view was taken at. */
@@ -165,16 +166,12 @@ class DashboardHost(
         editor.live.openPanes.firstOrNull { (it.content as? PaneContent.App)?.packageName == app.packageName }?.content
     } ?: content
 
-    /** What asking for [content] by name comes to: a window it can be used in. Null: it has one on screen. */
-    fun asked(content: PaneContent): Going? = plans.asked(editor.live, asOpen(content), profile(), memory())
-
-    /** What a tap on [content] comes to, wherever it is open. Null: it is on screen. With [here]: into the set on screen, also from another. */
+    /** A named destination must fit. A plain launch can start a separate set when this one is full. */
     fun going(content: PaneContent, here: Boolean = false): Going? {
         val doc = editor.live
         val same = asOpen(content)
-        return if (!here) plans.going(doc, same, profile(), memory())
-        else if (doc.paneIdFor(same) in doc.layout.ids) null
-        else plans.seated(doc, same, profile(), memory()) ?: Going(EditOp.NewSet(same))
+        if (!here || doc.layout.isBare || doc.paneIdFor(same) in doc.layout.ids) return plans.going(doc, same, profile(), memory())
+        return plans.seated(doc, same, profile(), memory()) ?: Going(EditOp.AddPane(same))
     }
 
     /**
@@ -241,9 +238,9 @@ class DashboardHost(
             doc.fullscreen, p.shape,
             sets = doc.allSets.mapIndexed { i, set ->
                 val apps = set.layout.panes.filter { it.content != PaneContent.Empty }.map(::open)
-                SetView(set.id, i + 1, apps, current = set.id == doc.sets.current, last = set.id == doc.lastSet?.id, set.tucked.flatMap { it.panes }.map(::open))
+                SetView(set.id, i + 1, apps, current = set.id == doc.sets.current, last = set.id == doc.lastSet?.id)
             },
-            putAway = (doc.sets.resting + doc.sets.tucked.flatMap { it.panes }).map(::open),
+            putAway = doc.sets.resting.map(::open),
         )
     }
 

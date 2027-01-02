@@ -40,12 +40,55 @@ class DeskTest {
     )
 
     @Test
+    fun undoNeverDisplacesMediaOrNavigation() {
+        for (rail in listOf(RectDp(0.0, 0.0, 112.0, 480.0), RectDp(936.0, 0.0, 112.0, 800.0), RectDp(0.0, 708.0, 360.0, 72.0))) {
+            val side = rail.height > rail.width
+            val places = edgePlaces(rail, side)
+            val undo = undoBounds(places, side)
+            assertTrue(places.values.all { it.bottom <= undo.y + 0.01 || it.y >= undo.bottom - 0.01 ||
+                    it.right <= undo.x + 0.01 || it.x >= undo.right - 0.01 })
+        }
+        assertTrue("the clock always opens notifications", !EdgeState(message = "chat").pulls(EdgePlace.NOW))
+    }
+
+    @Test
     fun theEmptyPlaceIsWhereTheNextAppReallyGoes() {
         val one = rules.standing(LayoutNode.Leaf(maps), maps)
         assertEquals(rules.places(rules.seat(one, music).next)[music], rules.placeForSecond(one))
         assertEquals("there is a second one already", null, rules.placeForSecond(start))
         val narrow = Arranger(ArrangeRoom(RectDp(0.0, 0.0, 200.0, 200.0), Side.BOTTOM, listOf(100.0), 100.0, 1))
         assertEquals("no room", null, narrow.placeForSecond(narrow.standing(LayoutNode.Leaf(maps), maps)))
+    }
+
+    @Test
+    fun perpendicularDividersFollowBothEndsDuringADrag() {
+        val rules = Arranger(this.rules.room.copy(area = RectDp(112.0, 0.0, 1051.0, 800.0)))
+        for (axis in Axis.entries) {
+            val desk = Desk()
+            val row = axis == Axis.ROW
+            fun pair(a: PaneId, b: PaneId) = LayoutNode.Split(if (row) Axis.COLUMN else Axis.ROW, listOf(LayoutNode.Leaf(a), LayoutNode.Leaf(b)))
+            val four = rules.standing(LayoutNode.Split(axis, listOf(pair(music, PaneId("mail")), pair(maps, PaneId("notes")))))
+            desk.settle(rules.places(four), animate = false)
+            val lines = rules.lines(four)
+            val main = lines.single { it.axis == axis }
+            desk.grab(rules, four, main)
+            for (by in listOf(-120.0, 90.0)) {
+                desk.drag(by)
+                for (line in lines - main) {
+                    val pane = desk.pose(line.before.single())!!
+                    val gap = desk.gapOf(line)!!
+                    if (row) {
+                        assertEquals(pane.x, gap.x, 0.001)
+                        assertEquals(pane.right, gap.right, 0.001)
+                        assertEquals(pane.bottom, gap.y, 0.001)
+                    } else {
+                        assertEquals(pane.y, gap.y, 0.001)
+                        assertEquals(pane.bottom, gap.bottom, 0.001)
+                        assertEquals(pane.right, gap.x, 0.001)
+                    }
+                }
+            }
+        }
     }
 
     @Test
@@ -263,9 +306,13 @@ class DeskTest {
             follow(listOf(1), 1, animate = false)
             zoom.set(1.0)
         }
+        val edits = mutableListOf<String>()
+        val edge = RectDp(1051.0, 0.0, 112.0, 480.0)
+        val places = edgePlaces(edge, vertical = true)
         val hands = Hands(
-            strip, plan, run, RectDp(1051.0, 0.0, 112.0, 480.0), apps to 1, { _, _ -> }, { _, _ -> }, { _, _, _, _ -> null }, {}, { _, _ -> },
-            { null }, { _, _, _ -> }, { false }, emptyMap(), emptyMap(), glides, {},
+            strip, plan, run, edge, apps to 1, { _, _ -> }, { key, at -> edits += "move $key to $at" },
+            { _, _, _, _ -> null }, {}, { _, _ -> }, { null }, { _, _, _ -> }, { false }, places, emptyMap(), glides, {},
+            remove = { edits += "remove $it" },
         )
         for (at in listOf(0.0, run.sets / 2)) {
             strip.run.set(at)
@@ -274,6 +321,56 @@ class DeskTest {
             assertEquals("the set is there", 1, hands.setAt(x, y))
             assertEquals("and no app over it", null, hands.appAt(x, y))
             assertTrue("beside it there is one", hands.appAt(run.view.x + 20, y) != null)
+        }
+
+        // Crossing the next set en route to Apps must never save a second edit, even on cancellation.
+        strip.run.set(0.0)
+        strip.follow(listOf(1, 2), 1, false)
+        for (cancelled in listOf(true, false)) {
+            val lifted = Lifted(glides, 1, strip.order)
+            strip.lifted = lifted
+            carrySet(hands, lifted, plan.pitch, 0.0, 900.0, 240.0)
+            assertEquals(listOf(2, 1), strip.order)
+            carrySet(hands, lifted, plan.pitch, 700.0, 200.0, 240.0)
+            assertTrue(lifted.removing)
+            assertTrue(edits.isEmpty())
+            dropSet(hands, lifted, 200.0, cancelled)
+            assertEquals(listOf(1, 2), strip.order)
+        }
+        assertEquals(listOf("remove 1"), edits)
+        strip.follow(listOf(2), 2, animate = true)
+        assertEquals("no fading copy at the old position", listOf(2), strip.keys)
+
+        val player = places.getValue(EdgePlace.PLAY)
+        fun pull() = hands.pullAt(player.x + player.width / 2, player.y + player.height / 2)
+        assertEquals("the set picker handles the swipe", null, pull())
+        strip.empty(true, animate = false)
+        assertEquals("the empty dashboard still has its media drawer", EdgePlace.PLAY, pull())
+    }
+
+    @Test
+    fun droppingAfterTheLastSetStartsAnotherOneOnEveryEdge() {
+        for (dock in DockPosition.entries) {
+            val plan = FarPlan(RectDp(0.0, 0.0, 1051.0, 480.0), dock)
+            val glides = Glides().apply { scale = 0f }
+            val strip = Strip(glides).apply { follow(listOf(1), 1, false); zoom.set(1.0) }
+            val hand = Carry(glides, PaneContent.App("com.example.music"), music, rules, mapOf(1 to start), 500.0, 100.0, false)
+            val empty = plan.at(50.0, plan.cross / 2, 0.0, 0.0)
+            hand.move(empty.x, empty.y)
+            assertEquals(dock.name, Aim(null), hand.over(strip, plan, emptyList()))
+            hand.move(500.0, 30.0)
+            assertEquals("no drop in the app list", null, hand.over(strip, plan, emptyList()))
+            strip.follow(listOf(1, 2, 3), 1, false)
+            val middle = plan.at(50.0, plan.pitch, 0.0, 0.0)
+            hand.move(middle.x, middle.y)
+            val gap = hand.over(strip, plan, emptyList())!!
+            assertEquals("the gap creates a set instead of editing a neighbour", null, gap.set)
+            assertEquals("insert before the second set", 2, gap.before)
+            strip.roll.set(strip.most(plan, carrying = true))
+            assertEquals("the same point after scrolling", 3, hand.over(strip, plan, emptyList())?.before)
+            val last = plan.at(50.0, plan.cross - 30, 0.0, 0.0)
+            hand.move(last.x, last.y)
+            assertEquals("scroll past a full strip", Aim(null), hand.over(strip, plan, emptyList()))
         }
     }
 
@@ -299,5 +396,13 @@ class DeskTest {
         assertEquals(listOf(music), alone.tree.leaves())
         val back = desk.rests(alone, desk.lines(alone).single()).map { it.next.tree.leaves().toSet() }
         assertTrue("$back", setOf(music, maps) in back)
+
+        val mapper = RenderModelMapper(LayoutSolver())
+        val last = mapper.build(doc.copy(fullscreen = maps), profile).pane(maps)!!
+        val hidden = mapper.outOfSight(doc, profile, mapOf(maps to last)).single()
+        assertEquals("a hidden app keeps the surface it just had", last.surface, hidden.surface)
+        val replacement = doc.copy(layout = doc.layout.withContent(maps, PaneContent.App("com.example.mail")))
+        val other = mapper.outOfSight(replacement, profile, mapOf(maps to last)).single()
+        assertEquals("never reuse another app's surface", "com.example.mail", (other.kind as PaneKind.App).packageName)
     }
 }

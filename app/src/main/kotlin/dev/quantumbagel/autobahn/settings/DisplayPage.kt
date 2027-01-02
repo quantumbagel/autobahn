@@ -22,6 +22,7 @@ import dev.quantumbagel.autobahn.display.UnitChoice
 import dev.quantumbagel.autobahn.home.EditIntent
 import dev.quantumbagel.autobahn.home.HomeIntent
 import dev.quantumbagel.autobahn.home.HomeUiState
+import dev.quantumbagel.autobahn.home.OnDisplay
 import dev.quantumbagel.autobahn.theme.LocalPalette
 import dev.quantumbagel.autobahn.theme.ThemeResolver
 import dev.quantumbagel.autobahn.ui.Body
@@ -54,12 +55,13 @@ internal fun DisplayPage(ui: HomeUiState, container: AppContainer, onIntent: (Ho
     ) { LettersPicture(TEXT_SCALES[it].first) }
     Note(stringResource(R.string.display_text_size_detail))
 
-    SectionTitle(stringResource(R.string.display_dock))
-    val look = LocalPalette.current.appearance
-    PictureChoices(
-        DOCKS.map { stringResource(it.second) }, DOCKS.indexOfFirst { it.first == doc.rail.dock.takeUnless { doc.rail.autoDock } },
-        { onIntent(DOCKS[it].first?.let(EditIntent::SetDock) ?: EditIntent.UseDefaultDock) },
-    ) { HomePicture(look, DOCKS[it].first ?: DockPosition.BOTTOM) }
+    val car by container.controller.carState.collectAsState()
+    if (car.document != null) {
+        SectionTitle(stringResource(R.string.display_dock_car))
+        DockChoices(car) { onIntent(OnDisplay(car.profile, it)) }
+    }
+    SectionTitle(stringResource(if (car.document == null) R.string.display_dock else R.string.display_dock_phone))
+    DockChoices(ui, onIntent)
     Note(stringResource(R.string.display_dock_detail))
 
     val screenOn by display.keepScreenOn.collectAsState()
@@ -122,11 +124,22 @@ internal val TEXT_SCALES = listOf(
     1.5 to R.string.size_largest,
 )
 
-/** Null is Automatic: each display's shape decides, and in a car the driver's side. Only that puts the edge along the bottom. */
+@Composable
+private fun DockChoices(ui: HomeUiState, choose: (EditIntent) -> Unit) {
+    val rail = ui.document?.rail ?: return
+    val look = LocalPalette.current.appearance
+    val automatic = DockPosition.defaultFor(ui.profile.shape, ui.profile.driverOnRight)
+    PictureChoices(
+        DOCKS.map { stringResource(it.second) }, DOCKS.indexOfFirst { it.first == rail.dock.takeUnless { rail.autoDock } },
+        { choose(DOCKS[it].first?.let(EditIntent::SetDock) ?: EditIntent.UseDefaultDock) },
+    ) { HomePicture(look, DOCKS[it].first ?: automatic) }
+}
+
 private val DOCKS: List<Pair<DockPosition?, Int>> = listOf(
     null to R.string.dock_auto,
     DockPosition.START to R.string.dock_start,
     DockPosition.END to R.string.dock_end,
+    DockPosition.BOTTOM to R.string.dock_bottom,
 )
 
 @StringRes

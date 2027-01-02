@@ -110,6 +110,8 @@ object ScreenRules {
 
     private fun MutableList<ScreenProblem>.setProblems(doc: ScreenDocument) {
         val sets = doc.sets
+        if (sets.splits.size > ScreenLimits.MAX_SETS) add(ScreenProblem(ProblemCode.VALUE, "Too many saved splits."))
+        sets.splits.forEach { addAll(check(doc.copy(layout = it.layout, fullscreen = null, sets = SetShelf()))) }
         if (sets.others.isEmpty() && sets.resting.isEmpty() && sets.tucked.isEmpty()) return
         val ids = doc.allSets.map { it.id }
         if (ids.size > ScreenLimits.MAX_SETS) {

@@ -207,7 +207,7 @@ fun AutobahnApp(container: AppContainer, asHome: Boolean = false) {
         else route = route.back(settingsTwoPane) ?: Route.Home
     }
     // Only what the phone opened: a question on the car display is the car's to leave.
-    val phoneHasStep = ui.sheetFor(onCar = false) != null || ui.document?.fullscreen != null
+    val phoneHasStep = ui.sheetFor(onCar = false) != null
     BackHandler(enabled = route == Route.Home && !onCompanion && phoneHasStep) {
         controller.onIntent(ShellIntent.Back)
     }

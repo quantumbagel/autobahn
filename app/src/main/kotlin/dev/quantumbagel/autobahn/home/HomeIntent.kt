@@ -69,6 +69,9 @@ sealed interface Sheet {
     data object HomeMenu : Sheet
 
     data object AssistantOff : Sheet
+
+    /** Actions for the window in a set's picture. A later layout may reuse the pane number. */
+    data class Window(val set: Int, val pane: PaneId, val label: String, val revision: Long) : Sheet
 }
 
 sealed interface ShellIntent : HomeIntent {
@@ -77,8 +80,8 @@ sealed interface ShellIntent : HomeIntent {
 
     data class OpenSheet(val sheet: Sheet) : ShellIntent
 
-    /** To an app wherever it is, or beside what is on screen if it isn't open yet. [asked]: by name, for something to be done or shown in it, so it needs the room. */
-    data class OpenApp(val packageName: String, val label: String, val asked: Boolean = false) : ShellIntent
+    /** All launches use the same placement, whether requested by hand, by voice or by a link. */
+    data class OpenApp(val packageName: String, val label: String) : ShellIntent
 
     data object CloseSheet : ShellIntent
 
@@ -118,36 +121,34 @@ sealed interface EditIntent : HomeIntent {
     /** Any two windows that are shown trade places; each place keeps its size. */
     data class SwapPanes(val first: PaneId, val second: PaneId) : ArrangeIntent
 
-    /**
-     * The windows of [root], and only those, in [set], or in the one on screen: what a line, a hand or a tap came to. [new] is what is not
-     * open yet, [tuck] what stays of the set out of sight. [moved] comes out of set [from], and with [visit] the set is on screen then. Refused when the layout is not the one of [shownRevision] any more.
-     */
+    /** Replace this arrangement. An app moved from another set leaves [from] in the same edit. */
     data class Arrange(
         val root: dev.quantumbagel.autobahn.core.screen.LayoutNode,
         val new: Map<PaneId, PaneContent> = emptyMap(),
         val ground: PaneId? = null,
         val set: Int? = null,
         val shownRevision: Long,
-        val tuck: List<PaneId> = emptyList(),
         val moved: PaneId? = null,
         val from: Int? = null,
-        val visit: Boolean = false,
     ) : ArrangeIntent
 
     /** An app out of one set, which goes with the last of them. It stays open. */
-    data class TakeOut(val pane: PaneId, val set: Int) : ArrangeIntent
+    data class TakeOut(val pane: PaneId, val set: Int, val shownRevision: Long? = null) : ArrangeIntent
 
     data class VisitSet(val set: Int) : ArrangeIntent
 
-    data class NewSet(val content: PaneContent, val shown: Boolean = true, val from: Int? = null) : ArrangeIntent
+    data class NewSet(
+        val content: PaneContent, val shown: Boolean = true, val from: Int? = null, val before: Int? = null,
+        val shownRevision: Long? = null,
+    ) : ArrangeIntent
 
     /** Its apps stay open. */
-    data class CloseSet(val set: Int) : ArrangeIntent
+    data class CloseSet(val set: Int, val shownRevision: Long? = null) : ArrangeIntent
 
     data class MoveSet(val set: Int, val to: Int) : ArrangeIntent
 
     /** Closes an app in every set. It goes on out of sight until Undo has gone. */
-    data class CloseApp(val pane: PaneId) : ArrangeIntent
+    data class CloseApp(val pane: PaneId, val shownRevision: Long? = null) : ArrangeIntent
 
     /** Undo as the edge offers it for a few seconds ([UndoOffer]): the display as it was before that one change. */
     data class TakeBack(val offer: UndoOffer) : ArrangeIntent

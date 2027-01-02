@@ -2,6 +2,7 @@
 package dev.quantumbagel.autobahn.render
 
 import androidx.compose.runtime.Stable
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
@@ -61,7 +62,9 @@ internal class LineRun(all: Glides, val rules: Arranger, val from: Standing, val
 
     val range: ClosedFloatingPointRange<Double> get() = rests.first().at..rests.last().at
 
-    fun poses(): Map<PaneId, RectDp> = rules.pulled(from, line, at.value)
+    // Every divider and window reads the same frame of this drag.
+    private val positions by derivedStateOf { rules.pulled(from, line, at.value) }
+    fun poses(): Map<PaneId, RectDp> = positions
 
     /** Who goes when it is let go here, and how near to that it is, 0 to 1. */
     fun leaving(): Map<PaneId, Float> = buildMap {

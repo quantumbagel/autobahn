@@ -33,8 +33,13 @@ class AppPaneController {
      * Prepare a transient in-memory cover for the next change of size: a picture of the app as it is, at the size it has. It starts in the
      * view's corner; [placePicture] says where else it is.
      */
-    suspend fun prepareResize(animate: Boolean) {
-        view?.resizeCover?.prepare(animate)
+    suspend fun prepareResize() {
+        view?.resizeCover?.prepare()
+    }
+
+    /** The host committed or cancelled its layout. A window that kept its size can show its app again. */
+    fun finishPlacement() {
+        view?.resizeCover?.finishPlacement()
     }
 
     /** Where the picture that covers the app has its corner, in the view's own pixels. Seen in the same frame when called while drawing. */

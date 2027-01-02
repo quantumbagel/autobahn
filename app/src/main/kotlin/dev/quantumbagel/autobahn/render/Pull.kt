@@ -11,7 +11,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Stable
-import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -30,39 +29,32 @@ import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import dev.quantumbagel.autobahn.core.arrange.Arranger
-import dev.quantumbagel.autobahn.core.arrange.Seat
 import dev.quantumbagel.autobahn.core.geometry.RectDp
 import dev.quantumbagel.autobahn.core.screen.PaneContent
 import dev.quantumbagel.autobahn.core.screen.PaneId
+import dev.quantumbagel.autobahn.home.EditIntent
 import dev.quantumbagel.autobahn.theme.LocalPalette
 import dev.quantumbagel.autobahn.theme.toColor
 
-/**
- * An app pulled out of what the edge says of it. Its window comes along behind the finger: as far as it will be long it takes its place
- * beside what is there, and much further it has the display to itself. [long] is how long it will be, away from the edge.
- */
+/** An inward pull previews the same placement as opening the app by name. */
 @Stable
-internal class Pull(glides: Glides, val plan: FarPlan, val content: PaneContent.App, val id: PaneId, val seat: Seat, val long: Double) {
+internal class Pull(
+    glides: Glides, val plan: FarPlan, val content: PaneContent.App, val id: PaneId, val edit: EditIntent, val long: Double,
+) {
     val by = Glide(glides, 0.0)
     var held by mutableStateOf(true)
-    val whole: Double get() = (long + plan.long) / 2
-    val alone by derivedStateOf { by.value > whole }
-
     /** Where its window is now. */
     val rect: RectDp get() = plan.at(minOf(0.0, by.value - long), 0.0, maxOf(long, by.value), plan.cross)
 
     fun drag(to: Double) = by.set(to.coerceIn(0.0, plan.long - 8))
 
-    /** What letting go at [speed] comes to: null for nothing, true for the whole display. The hand decides between the two, a flick only whether it comes. */
-    fun drop(speed: Double): Boolean? {
-        val end = by.value + Arranger.projected(speed) * 0.5
-        return if (end < long / 2) null else by.value > whole || (by.value > long && end > whole + 120)
-    }
+    /** Speed can help a short flick open the window. It never changes the destination. */
+    fun drop(speed: Double): Boolean = by.value + Arranger.projected(speed) * 0.5 >= long / 2
 }
 
 /** The window that comes, until it is one, and what letting go would do. */
 @Composable
-internal fun PulledWindow(pull: Pull, images: DashboardImages, words: String, full: String) {
+internal fun PulledWindow(pull: Pull, images: DashboardImages, hint: String?) {
     val palette = LocalPalette.current
     val c = pull.plan.content
     val paper = palette.surface.toColor()
@@ -91,8 +83,8 @@ internal fun PulledWindow(pull: Pull, images: DashboardImages, words: String, fu
             ContentIcon(pull.content, images, 72.dp)
             Text(nameOf(pull.content), style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.SemiBold), color = palette.onSurface.toColor())
         }
-        if (pull.held) Text(
-            if (pull.alone) full else words,
+        if (pull.held && hint != null) Text(
+            hint,
             Modifier.graphicsLayer {
                 val r = pull.rect
                 translationX = ((maxOf(0.0, r.x - c.x) + 12) * density).toFloat()

@@ -27,7 +27,7 @@ import kotlinx.coroutines.launch
  * Otherwise it opens the App windows page ([openPage]), which says what is left to do. A window on the car display has no such
  * button: the phone is put away there.
  *
- * **Starting by itself.** Once somebody turned App windows on, the setup page starts the helper again without a press,
+ * **Starting by itself.** With the grant already in place, either display can start the helper without a press
  * while it is in front ([inFront]) and Shizuku is ready. Never in the background, never after [turnOff], and only once:
  * another automatic start needs a press or a helper that stayed for [STEADY_MS], so a failing one is not started over and
  * over. Main thread.
@@ -50,7 +50,8 @@ class WindowTurnOn(
     }
 
     private var press: Job? = null
-    private val front = MutableStateFlow(false)
+    private val front = MutableStateFlow(emptySet<AppDisplay>())
+    private val carPage = Any()
     private var automatic = true
     private val _startingItself = MutableStateFlow(false)
 
@@ -83,7 +84,7 @@ class WindowTurnOn(
         }
         scope.launchKept {
             combine(front, shizuku.state, mode) { inFront, state, mode ->
-                inFront && state == ShizukuState.Ready && (mode == ModeState.Off || mode is ModeState.Lost)
+                inFront.isNotEmpty() && state == ShizukuState.Ready && (mode == ModeState.Off || mode is ModeState.Lost)
             }.distinctUntilChanged().collectLatest { ready -> if (ready) startItself() }
         }
     }
@@ -93,6 +94,7 @@ class WindowTurnOn(
         _startingItself.value = true
         try {
             reconnecting.join()
+            if (!choice.keepOn() || !automatic || front.value.isEmpty() || mode.value is ModeState.On || mode.value == ModeState.Connecting) return
             automatic = false
             shizuku.turnOnAndSettle()
         } finally {
@@ -101,8 +103,13 @@ class WindowTurnOn(
     }
 
     /** The setup page is what the person looks at now, or no longer is. */
-    fun inFront(now: Boolean) {
-        front.value = now
+    fun inFront(now: Boolean, onCar: Boolean = false) {
+        // The phone has the interactive setup page. The car just observes an existing grant.
+        if (onCar) {
+            if (now) shizuku.attach(carPage) else shizuku.detach(carPage)
+        }
+        val display = AppDisplay.of(onCar)
+        front.value = if (now) front.value + display else front.value - display
     }
 
     /**
@@ -116,6 +123,7 @@ class WindowTurnOn(
 
     /** Off until somebody turns it on again. */
     fun turnOff() {
+        automatic = false
         choice.setKeepOn(false)
         stopHelper()
     }

@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package dev.quantumbagel.autobahn.windows.pane
 
-import android.animation.ValueAnimator
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Paint
@@ -41,9 +40,7 @@ internal class ResizeCover(
             field = value
             onFace()
         }
-    private var animator: ValueAnimator? = null
     private var armed = false
-    private var fade = false
     private var epoch = 0
 
     /** The app as it was before, small. */
@@ -53,7 +50,7 @@ internal class ResizeCover(
 
     /** A resize nobody announced waits for the app's picture as it was. Late ones belong to no cover. */
     private var looking: Any? = null
-    private val expire = Runnable { if (showing) reveal(++epoch) else clear() }
+    private val expire = Runnable { clear() }
     var showing = false
         private set
 
@@ -64,52 +61,52 @@ internal class ResizeCover(
      * before the resize would give the app the focus, and the next one, on the cover, would take it back while Android changes the size.
      * Android 17 then waits 2 s before it finishes the change (seen on a tablet).
      */
-    val holdsTouches get() = preparing > 0 || showing && animator == null
+    val holdsTouches get() = preparing > 0 || showing
 
     /** Finish the copy before the editor can cause a measure. Reuse a still covering an earlier resize,
      * never copy the intermediate buffers underneath it. Late callbacks own only their private bitmap. */
-    suspend fun prepare(animate: Boolean) {
+    suspend fun prepare() {
         if (!isAttachedToWindow || !source.isShown || host.cover != null) return
         preparing++
         try {
-            cover(animate)
+            cover()
         } finally {
             preparing--
         }
     }
 
-    private suspend fun cover(animate: Boolean) {
-        val mine = if (showing) epoch else ++epoch
-        fade = animate
-        if (!showing) {
-            looking = null
-            unannounced = false
-            picture = null
-            left = 0f
-            top = 0f
-            before = null
-            if (!protected() && host.settledState is PaneState.Interactive) {
-                val factor = minOf(1.0, LONGEST / maxOf(source.width, source.height, 1))
-                val copy = withTimeoutOrNull(160) {
-                    suspendCancellableCoroutine { continuation ->
-                        copy((source.width * factor).roundToInt(), (source.height * factor).roundToInt()) {
-                            if (continuation.isActive) continuation.resume(it) else it?.recycle()
-                        }
+    private suspend fun cover() {
+        // Keep the current probe alive until a real size change replaces it. Repeated previews don't resize the app.
+        if (showing) return
+        val mine = ++epoch
+        looking = null
+        unannounced = false
+        picture = null
+        left = 0f
+        top = 0f
+        before = null
+        if (!protected() && host.settledState is PaneState.Interactive) {
+            val factor = minOf(1.0, LONGEST / maxOf(source.width, source.height, 1))
+            val copy = withTimeoutOrNull(160) {
+                suspendCancellableCoroutine { continuation ->
+                    copy((source.width * factor).roundToInt(), (source.height * factor).roundToInt()) {
+                        if (continuation.isActive) continuation.resume(it) else it?.recycle()
                     }
                 }
-                if (epoch != mine || protected()) copy?.recycle() else {
-                    picture = copy
-                    before = copy?.let(::small)
-                }
-                scale = (1 / factor).toFloat()
             }
+            if (epoch != mine || protected()) copy?.recycle() else {
+                picture = copy
+                before = copy?.let(::small)
+            }
+            scale = (1 / factor).toFloat()
         }
         if (epoch != mine) return
-        armed = !showing
+        armed = true
         // On a Presentation, the new surface transaction can beat the AndroidView's size callback.
         // Publish the opaque cover in the OLD geometry first, through the same live crop and scale.
         epoch++
         opaque()
+        if (picture == null) noPicture(Any())
         val committed = CompletableDeferred<Unit>()
         val observer = viewTreeObserver
         val callback = Runnable { committed.complete(Unit) }
@@ -120,6 +117,16 @@ internal class ResizeCover(
         } finally {
             if (observer.isAlive) observer.unregisterFrameCommitCallback(callback)
             removeCallbacks(callback)
+        }
+    }
+
+    /** The layout was applied or cancelled. Only release a preparation that never became a resize. */
+    fun finishPlacement() {
+        if (!armed) return
+        val mine = epoch
+        // AndroidView can lay out during draw. Its size callback invalidates this request before the next frame.
+        postOnAnimation {
+            if (mine == epoch && armed) reveal(mine)
         }
     }
 
@@ -152,8 +159,6 @@ internal class ResizeCover(
         // The app's surface has its new size already. What lies around it is as wide as it was.
         oldWidth = oldw - (w - source.width)
         oldHeight = oldh - (h - source.height)
-        // The app comes back at another scale, so a fade would show everything in it twice.
-        fade = false
         unannounced = true
         return true
     }
@@ -207,9 +212,6 @@ internal class ResizeCover(
 
     private fun opaque() {
         showing = true
-        animator?.cancel()
-        animator = null
-        alpha = 1f
         deadline()
         invalidate()
     }
@@ -237,6 +239,7 @@ internal class ResizeCover(
 
     fun resized(event: PaneEvent.Resized) {
         if (!showing || source.width != event.width || source.height != event.height) return
+        armed = false
         val mine = ++epoch
         val rules = CoverRules(before)
         fun probe() {
@@ -272,20 +275,9 @@ internal class ResizeCover(
         return brightness(scaled).also { if (scaled !== image) scaled.recycle() }
     }
 
+    // The two layouts put text in different places. Blending them makes both illegible.
     private fun reveal(mine: Int) {
-        removeCallbacks(expire)
-        // An icon goes at once when its app is there, as it does everywhere else.
-        if (!fade || faceless) return clear()
-        looking = null
-        animator = ValueAnimator.ofFloat(0f, 1f).apply {
-            duration = 120
-            addUpdateListener {
-                if (mine != epoch) return@addUpdateListener
-                alpha = 1 - it.animatedFraction
-                if (it.animatedFraction >= 1f) clear()
-            }
-            start()
-        }
+        if (mine == epoch) clear()
     }
 
     fun redact() {
@@ -298,8 +290,6 @@ internal class ResizeCover(
     fun clear() {
         epoch++
         removeCallbacks(expire)
-        animator?.cancel()
-        animator = null
         armed = false
         showing = false
         unannounced = false
@@ -307,6 +297,7 @@ internal class ResizeCover(
         // The render thread may still reference a drawn bitmap. Drop ownership rather than recycling it under HWUI.
         redact()
         faceless = false
+        invalidate()
     }
 
     /** What the app shows now, no wider or higher than [longest], or null when it may not or cannot be copied, or shows nothing. */

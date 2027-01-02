@@ -20,6 +20,7 @@ import dev.quantumbagel.autobahn.core.store.InMemoryCarScreenStores
 import dev.quantumbagel.autobahn.core.store.InMemoryScreenStore
 import dev.quantumbagel.autobahn.core.store.ScreenStore
 import dev.quantumbagel.autobahn.core.store.StoreTransaction
+import dev.quantumbagel.autobahn.places.shownWindows
 import dev.quantumbagel.autobahn.panes.AppPanePresenter
 import dev.quantumbagel.autobahn.panes.AppPaneShow
 import dev.quantumbagel.autobahn.windows.pane.PaneEvent
@@ -317,7 +318,51 @@ class TwoDisplaysHomeTest {
         assertEquals(PaneContent.Empty, f.onCar.document!!.layout.content(p1))
     }
 
-    /** What a card or a route opens is to be used. A tap puts an app beside the others, however little is left. */
+    @Test
+    fun anActionOpensARegularWindowWithoutReplacingTheLastAction() = runTest {
+        val f = HomeFixture(this, installed = setOf(music.packageName, maps.packageName, "com.example.mail"), appWindowsOn = true)
+        f.controller.start()
+        f.send(AppPaneIntent.Mode(true), EditIntent.NewSet(music))
+        runCurrent()
+        val before = f.state.document!!
+        fun action(app: PaneContent.App) = f.send(ShellIntent.OpenApp(app.packageName, app.label!!))
+        val mail = PaneContent.App("com.example.mail", "Mail")
+        action(mail)
+        runCurrent()
+        val opened = f.state.document!!
+        assertEquals("an alert doesn't create a set", before.sets.current, opened.sets.current)
+        assertEquals(setOf(music, mail), opened.layout.panes.map { it.content }.toSet())
+        val first = opened.layout.panes.single { it.content == mail }
+        assertTrue(first.id in opened.layout.ids)
+        action(maps)
+        runCurrent()
+        val next = f.state.document!!
+        assertEquals("a route leaves the other windows in place", setOf(music, mail, maps), next.layout.panes.map { it.content }.toSet())
+        val map = next.layout.panes.single { it.content == maps }
+        f.send(EditIntent.TakeOut(first.id, opened.sets.current, opened.revision))
+        runCurrent()
+        assertEquals("old controls cannot remove a different window", next, f.state.document)
+        f.send(EditIntent.TakeOut(map.id, next.sets.current, next.revision))
+        runCurrent()
+        assertEquals(opened.layout, f.state.document!!.layout)
+        f.send(EditIntent.TakeOut(first.id, opened.sets.current))
+        runCurrent()
+        assertEquals(before.layout.panes, f.state.document!!.layout.panes)
+        assertEquals(before.sets.others, f.state.document!!.sets.others)
+        assertTrue(f.state.document!!.sets.tucked.isEmpty())
+        action(maps)
+        runCurrent()
+        val kept = f.state.document!!
+        assertEquals(setOf(music, maps), kept.layout.panes.map { it.content }.toSet())
+        action(maps)
+        runCurrent()
+        assertEquals("an existing window keeps its place", kept, f.state.document)
+        f.send(EditIntent.CloseApp(map.id))
+        runCurrent()
+        assertEquals(before.layout.panes, f.state.document!!.layout.panes)
+    }
+
+    /** Links, taps and spoken requests have the same placement on the selected display. */
     @Test
     fun anAppThatIsOpenedToShowSomethingGetsTheRoomForItOnThatDisplayOnly() = runTest {
         val apps = listOf("a", "b", "c").map { "com.example.$it" }
@@ -328,23 +373,35 @@ class TwoDisplaysHomeTest {
         runCurrent()
         val phone = f.state.document!!
         fun shown() = f.onCar.document!!.layout.panes.mapNotNull { (it.content as? PaneContent.App)?.label }
-        apps.take(2).forEach { f.sendOnCar(ShellIntent.OpenApp(it, it.last().toString())) }
+        // Make a permanent split beside the fixture's original set of tiles.
+        f.sendOnCar(EditIntent.NewSet(PaneContent.App(apps[0], "a")), ShellIntent.OpenApp(apps[1], "b"))
         runCurrent()
         assertEquals(listOf("a", "b"), shown().sorted())
-        f.sendOnCar(ShellIntent.OpenApp(apps[2], "c", asked = true))
+        f.sendOnCar(EditIntent.Fullscreen(f.onCar.document!!.layout.panes.first { it.content == PaneContent.App(apps[0], "a") }.id))
         runCurrent()
-        assertEquals(listOf("c"), shown())
-        assertEquals("the others stay in theirs", 2, f.onCar.document!!.allSets.size)
+        assertTrue("a hidden map needs restoring", shownWindows(f.onCar, true).windows.single { it.packageName == apps[1] }.away)
+        f.sendOnCar(ShellIntent.OpenApp(apps[1], "b"))
+        runCurrent()
+        assertNull("show the map before handing it the route", f.onCar.document!!.fullscreen)
+        f.sendOnCar(ShellIntent.OpenApp(apps[2], "c"))
+        runCurrent()
+        assertEquals(listOf("a", "b", "c"), shown().sorted())
+        val byName = f.onCar.document!!
+        assertEquals("the original tiles and the saved split", 2, byName.allSets.size)
+        assertEquals(3, byName.layout.ids.size)
         f.sendOnCar(EditIntent.Undo)
         runCurrent()
         assertEquals(listOf("a", "b"), shown().sorted())
         f.sendOnCar(ShellIntent.OpenApp(apps[2], "c"))
         runCurrent()
-        assertEquals("by a tap", listOf("a", "b", "c"), shown().sorted())
-        f.sendOnCar(ShellIntent.OpenApp(apps[2], "c", asked = true))
+        assertEquals("by a tap", byName.layout, f.onCar.document!!.layout)
+        val byTap = f.onCar.document!!
+        f.sendOnCar(ShellIntent.OpenApp(apps[2], "c"))
         runCurrent()
-        val at = LayoutSolver().solve(f.onCar.document!!, f.car!!).panes.maxBy { it.boundsDp.width * it.boundsDp.height }
-        assertEquals("asked for, the small one is the large one", "c", (at.content as PaneContent.App).label)
+        assertEquals("asking again leaves it alone", byTap, f.onCar.document)
+        f.sendOnCar(EditIntent.TakeOut(byTap.layout.panes.single { (it.content as PaneContent.App).label == "c" }.id, byTap.sets.current))
+        runCurrent()
+        assertEquals("putting it away restores both windows", listOf("a", "b"), shown().sorted())
         assertEquals("the phone has no part in it", phone, f.state.document)
     }
 
