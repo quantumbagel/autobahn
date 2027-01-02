@@ -2,6 +2,7 @@
 package dev.quantumbagel.autobahn.windows.wire;
 
 import android.os.Bundle;
+import android.os.ParcelFileDescriptor;
 import android.view.Surface;
 
 /**
@@ -91,4 +92,11 @@ interface IWindowsCompanion {
      * update. Only one that the person turned on and Android waits for (ServiceRepair). True: it is connected. Takes seconds (protocol 8).
      */
     boolean reconnectAccessibility(String service);
+
+    /**
+     * What the phone's apps play, as 16-bit PCM for the car, and no longer on the phone's own speaker until the reader
+     * closes the pipe. A new call ends the last one. Null: not on this Android. Meanwhile music stays off Bluetooth for the
+     * paired car at carBluetooth, if there is one.
+     */
+    @nullable ParcelFileDescriptor carSound(int sampleRate, int channels, @nullable String carBluetooth);
 }

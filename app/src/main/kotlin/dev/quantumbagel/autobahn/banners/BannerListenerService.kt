@@ -34,6 +34,10 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
 
+/** `Notification.EXTRA_SHORT_CRITICAL_TEXT`, which older versions don't have. */
+private const val SHORT_TEXT = "android.shortCriticalText"
+private const val SAMSUNG_SHORT_TEXT = "android.ongoingActivityNoti.primaryInfo"
+
 /**
  * Never keeps a Notification, RemoteViews or extras. As Android connects it, it goes once through what is there already, as if each
  * had just come but without a banner: a ringing phone, a running route and a message don't wait for Autobahn to start. After that only
@@ -198,7 +202,7 @@ class BannerListenerService : NotificationListenerService() {
         }
     }
 
-    /** Only a map app's ongoing notification is looked at, and only its three lines of text and its button that ends the route. */
+    /** Only a map app's ongoing notification is looked at, and only its lines of text and its button that ends the route. */
     private fun offerTurn(sbn: StatusBarNotification) {
         val pkg = sbn.packageName
         if (!RouteNotices.known(pkg)) return
@@ -211,6 +215,8 @@ class BannerListenerService : NotificationListenerService() {
         val turn = RouteNotices.parse(
             RouteNotice(
                 pkg, words(Notification.EXTRA_TITLE), words(Notification.EXTRA_TEXT), words(Notification.EXTRA_SUB_TEXT),
+                // Android's own place for it, and Samsung's, which map apps fill instead on its devices.
+                short = words(SHORT_TEXT) ?: words(SAMSUNG_SHORT_TEXT),
             ),
         )
         // Map apps have other ongoing notifications too, such as a download: those are no route.

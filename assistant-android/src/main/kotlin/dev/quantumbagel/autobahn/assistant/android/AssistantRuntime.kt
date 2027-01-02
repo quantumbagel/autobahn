@@ -178,6 +178,7 @@ class AssistantDeps(
     val ringing: () -> Boolean = { false },
     /** It rings, or a call goes on: the sound is the call's, and Talk only listens then. Read as [ringing] is. */
     val calling: () -> Boolean = ringing,
+    val carSoundMixed: () -> Boolean = { false },
     val clock: Clock = Clock.SYSTEM,
     /**
      * Whether apps can run inside panes now (Autobahn's App windows mode), read at every tool call. The default is a
@@ -346,6 +347,9 @@ interface AssistantPlatform {
     /** As [bindPoster], for the sound during a call. */
     fun bindCalls(calling: () -> Boolean) = Unit
 
+    /** Whether the sound of the phone's apps goes to the car with the assistant's. */
+    fun bindCarSound(mixed: () -> Boolean) = Unit
+
     /** The languages the phone's recognizers offer, as language tags. Empty: they don't say. */
     suspend fun speechLanguages(): List<String> = emptyList()
 
@@ -459,6 +463,7 @@ class AssistantRuntime(private val platform: AssistantPlatform, scope: Coroutine
         platform.bindSounds(this.scope) { store.state.value.sounds && !deps.ringing() }
         platform.bindSpeech(::speechPreferences)
         platform.bindCalls(deps.calling)
+        platform.bindCarSound(deps.carSoundMixed)
         confined { apply(store.state.value) }
         recordings?.let { files ->
             // It ends by itself, and the page says why.

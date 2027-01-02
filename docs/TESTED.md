@@ -11,7 +11,8 @@ Nearly everything below ran in one of three places:
 - Emulator: Android 17, and where it says so, Android 13 to 16.
 - Tablet: a Samsung Galaxy Tab S11 with Android 17 and real apps.
 
-Every car was simulated, and we have no result from a real one. One phone had a short try, without a car. It's under
+On 1 January 2027 the tablet also had its first hour with a real car, [a 2026 Honda Accord](#in-a-real-car). Everything else
+about cars is from a simulated one. One phone had a short try, without a car. It's under
 [Problems we've seen](#problems-weve-seen).
 
 ## Features
@@ -26,7 +27,9 @@ An empty cell means that nobody has tried it there.
 | Typing in an app | | Files and our test app | Our test app |
 | Picture, touch and sound in a car | Yes | Simulated car | Simulated car, 1080p at 30 and 60 fps |
 | Using the car's knob | | Simulated car | |
-| A cable or wireless connection to a car | Only the setup messages | | |
+| A cable or wireless connection to a car | Only the setup messages | | Both, in a parked Honda Accord |
+| The apps' sound in a car | Yes | | By cable, in the Accord |
+| The song, turns and calls on the car's own display | Yes | | |
 | A car that's allowed while the phone is locked | The rules | Yes, with a real PIN | |
 | Parking and automations | Yes, whole drives | A simulated drive | |
 | Arranging apps by voice | Yes | Yes | Yes |
@@ -95,6 +98,17 @@ tried `gemini-helium`, OpenRouter or a server of your own.
 We also asked 14 questions with each of two ways to search the web: with Claude's key, and with SearXNG. Both answered
 all of them, half of them within 9.5 and 4.3 seconds. One of Claude's answers was out of date and said that it
 couldn't confirm the date.
+
+## In a real car
+
+On 1 January 2027, parked, with the Galaxy Tab S11 and a 2026 Honda Accord:
+
+- The picture came up over the cable and wirelessly, with the owner's certificate.
+- YouTube played through the car connection over the cable. Before that, the Accord paused every player it also heard of
+  over Bluetooth.
+- The tablet can only be on one Wi-Fi, so it had no internet while it was connected wirelessly.
+
+We haven't measured how long a touch takes, and haven't driven with it.
 
 ## Problems we've seen
 

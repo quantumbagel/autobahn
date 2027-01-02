@@ -15,10 +15,23 @@ import dev.quantumbagel.autobahn.assistant.port.RouteEnd
 import dev.quantumbagel.autobahn.assistant.port.RouteLook
 import dev.quantumbagel.autobahn.assistant.port.SavedPlace
 import dev.quantumbagel.autobahn.assistant.port.Way
+import dev.quantumbagel.autobahn.carlink.CarStatusFeed
+import dev.quantumbagel.autobahn.link.message.CarStatus
+import dev.quantumbagel.autobahn.link.message.Maneuver
+import dev.quantumbagel.autobahn.link.message.RouteNow
+import dev.quantumbagel.autobahn.media.MediaConsent
+import dev.quantumbagel.autobahn.media.MediaSession
+import dev.quantumbagel.autobahn.media.MediaSnapshot
+import dev.quantumbagel.autobahn.media.Playback
+import dev.quantumbagel.autobahn.media.PlayedTo
 import dev.quantumbagel.autobahn.talk.KeptPlaces
 import java.io.IOException
 import kotlin.coroutines.EmptyCoroutineContext
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
@@ -157,5 +170,56 @@ class PlacesTest {
         time += 4 * 60_000
         assertNull("it never began", routes.trip())
         assertTrue(RouteExit.ends("Exit navigation") && !RouteExit.ends("Exit and report") && !RouteExit.ends("Mute"))
+    }
+
+    /** The arrow on the car's own display. None is fine, a wrong one isn't. */
+    @Test
+    fun aTurnBecomesTheRightArrowOrNone() {
+        val arrows = mapOf(
+            "Turn left" to Maneuver.LEFT, "Turn right onto Left Bank Road" to Maneuver.RIGHT, "Slight right" to Maneuver.SLIGHT_RIGHT,
+            "Make a U-turn" to Maneuver.U_TURN_LEFT, "Keep left at the fork" to Maneuver.KEEP_LEFT, "Take exit 12B" to Maneuver.OFF_RAMP_RIGHT,
+            "Take the ramp on the left" to Maneuver.ON_RAMP_LEFT, "Merge onto I-40 W" to Maneuver.MERGE, "Head toward Left Lane" to Maneuver.DEPART,
+            "At the roundabout, take the 2nd exit" to Maneuver.ROUNDABOUT, "Continue straight" to Maneuver.STRAIGHT,
+            "Your destination is on the right" to Maneuver.ARRIVE_RIGHT,
+            // Not English, and a road alone.
+            "Links abbiegen" to Maneuver.UNKNOWN, "Right Street" to Maneuver.UNKNOWN,
+        )
+        assertEquals(arrows, arrows.mapValues { (words, _) -> Maneuvers.of(words) })
+        assertEquals(Maneuver.ROUNDABOUT_CLOCKWISE, Maneuvers.of("At the roundabout, take the 2nd exit", clockwise = true))
+
+        val lengths = mapOf("300 m" to 300, "1,000 ft" to 305, "0.5 mi" to 805, "1,5 km" to 1_500, "soon" to null)
+        assertEquals(lengths, lengths.mapValues { (words, _) -> Maneuvers.distance(words)?.meters })
+
+        val notice = RouteNotice("com.google.android.apps.maps", "200 m \u2013 At the roundabout, take the 2nd exit", "First Street", "1 h 12 min \u00b7 5.6 km \u00b7 10:45 ETA")
+        // As Google Maps said it on a tablet in January 2027.
+        val seen = RouteNotice("com.google.android.apps.maps", "Turn left onto First Street", null, "Arrive 3:00 AM", short = "300 ft")
+        val now = Maneuvers.route(RouteNotices.parse(seen)!!)
+        assertEquals(listOf(Maneuver.LEFT, 91, "First Street", "3:00 AM"), listOf(now.step?.maneuver, now.step?.distance?.meters, now.step?.road, now.arrival?.at))
+        assertNull("nothing says how far", RouteNotices.parse(seen.copy(short = null)))
+
+        val route = Maneuvers.route(RouteNotices.parse(notice)!!)
+        assertEquals(listOf(200, 2, "First Street"), route.step!!.let { listOf(it.distance?.meters, it.exit, it.road) })
+        assertEquals(listOf(5_600, "10:45", 4_320L), route.arrival!!.let { listOf(it.distance?.meters, it.at, it.seconds) })
+    }
+
+    @Test
+    fun aCarThatMayNotBeUsedYetIsToldNothing() = runTest {
+        val open = MutableStateFlow(false)
+        val playing = MediaSession("player", "Player", "Song", Playback.PLAYING, lengthMs = 60_000, played = PlayedTo(10_000, 0, 1f))
+        val feed = CarStatusFeed(
+            flowOf(MediaSnapshot(MediaConsent.GRANTED, listOf(playing))), flowOf(null), flowOf("maps"), flowOf(null), flowOf(null), open,
+            elapsed = { testScheduler.currentTime },
+        )
+        val told = mutableListOf<CarStatus>()
+        backgroundScope.launch { feed.status().collect { told += it } }
+        delay(3_500)
+        assertEquals(listOf(CarStatus()), told)
+        open.value = true
+        delay(1_000)
+        assertEquals("the time goes on", listOf(13, 14), told.drop(1).map { it.playing?.atSeconds })
+        assertEquals(RouteNow(null), told.last().route)
+        open.value = false
+        delay(100)
+        assertEquals(CarStatus(), told.last())
     }
 }

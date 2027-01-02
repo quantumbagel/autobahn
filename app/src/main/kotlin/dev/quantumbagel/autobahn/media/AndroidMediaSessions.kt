@@ -62,6 +62,11 @@ class AndroidMediaSessions(
                 ?: m?.getString(MediaMetadata.METADATA_KEY_DISPLAY_TITLE)?.takeIf { it.isNotBlank() },
             playback = playback(state),
             artwork = if (shown && m != null) MediaArtwork.read(m) else null,
+            artist = m?.words(MediaMetadata.METADATA_KEY_ARTIST) ?: m?.words(MediaMetadata.METADATA_KEY_ALBUM_ARTIST),
+            album = m?.words(MediaMetadata.METADATA_KEY_ALBUM),
+            lengthMs = m?.getLong(MediaMetadata.METADATA_KEY_DURATION)?.takeIf { it > 0 },
+            played = state?.takeIf { it.position >= 0 && it.lastPositionUpdateTime > 0 }
+                ?.let { PlayedTo(it.position, it.lastPositionUpdateTime, it.playbackSpeed) },
             // An app that publishes no actions at all is given the benefit of the doubt for play/pause.
             canPlayPause = state == null || actions == 0L ||
                     has(PlaybackState.ACTION_PLAY_PAUSE) || has(PlaybackState.ACTION_PLAY) || has(PlaybackState.ACTION_PAUSE),
@@ -69,6 +74,8 @@ class AndroidMediaSessions(
             canPrevious = has(PlaybackState.ACTION_SKIP_TO_PREVIOUS),
         )
     }
+
+    private fun MediaMetadata.words(key: String): String? = getString(key)?.takeIf { it.isNotBlank() }?.take(200)
 
     private fun label(packageName: String): String = installedLabel(packageName) ?: packageName
 

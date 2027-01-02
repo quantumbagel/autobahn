@@ -2,14 +2,18 @@
 package dev.quantumbagel.autobahn.car.service
 
 import android.content.Context
+import android.util.Log
 import androidx.compose.runtime.CompositionLocalProvider
 import dev.quantumbagel.autobahn.car.CarProjection
 import dev.quantumbagel.autobahn.car.CarProjectionConfig
 import dev.quantumbagel.autobahn.car.CarScrollTiming
 import dev.quantumbagel.autobahn.car.CarUi
+import dev.quantumbagel.autobahn.car.audio.CarAppSound
 import dev.quantumbagel.autobahn.car.audio.CarMicrophone
 import dev.quantumbagel.autobahn.car.audio.CarMicrophoneException
 import dev.quantumbagel.autobahn.car.audio.CarReplyAudio
+import dev.quantumbagel.autobahn.car.audio.CarSpeakers
+import dev.quantumbagel.autobahn.car.audio.PhoneSound
 import dev.quantumbagel.autobahn.car.audio.MicFrame
 import dev.quantumbagel.autobahn.car.audio.PcmConverter
 import dev.quantumbagel.autobahn.car.audio.ReplyOutcome
@@ -43,6 +47,7 @@ import dev.quantumbagel.autobahn.car.usb.UsbExplainer
 import dev.quantumbagel.autobahn.car.usb.UsbObservation
 import dev.quantumbagel.autobahn.link.MonotonicClock
 import dev.quantumbagel.autobahn.link.message.AudioConfig
+import dev.quantumbagel.autobahn.link.message.CarStatus
 import dev.quantumbagel.autobahn.link.message.HeadUnitIdentity
 import dev.quantumbagel.autobahn.link.message.SensorBatch
 import dev.quantumbagel.autobahn.link.message.ServiceDiscoveryResponse
@@ -87,6 +92,7 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import java.util.concurrent.CopyOnWriteArrayList
+import kotlinx.coroutines.flow.emptyFlow
 
 /**
  * Coarse phase for the phone UI. [WAITING_FOR_CAR_SCREEN]: the session is up and healthy, but the car is showing its own
@@ -151,6 +157,8 @@ data class ProjectionState(
     val pictureOffer: CarPictureOffer? = null,
     /** The head unit said that the driver sits on the right, set and cleared with [carIdentity]. */
     val driverOnRight: Boolean = false,
+    /** The kinds of services the head unit has beyond picture, sound, touch and sensors, by their number. For the log. */
+    val otherServices: List<Int> = emptyList(),
     /**
      * True while the session waits for the car to show Autobahn (the car shows its own screen; see
      * [Phase.WAITING_FOR_CAR_SCREEN]). No picture is encoded or sent meanwhile and car touches are ignored.
@@ -161,6 +169,8 @@ data class ProjectionState(
     /** Every step of that since the latest attempt began, oldest first. */
     val loadChanges: List<LoadChange> = emptyList(),
 )
+
+private const val TIMING = "AutobahnTiming"
 
 /**
  * Owns one phone's car link and, for each session, its output, input and audio, with structured concurrency: all of it
@@ -195,6 +205,9 @@ class CarProjectionHost(
     setup: () -> SetupFacts? = { null },
     /** The address of the paired device a wireless session was set up with. */
     private val paired: () -> String? = { null },
+    /** The sound of the phone's apps, if it can be played in the car. */
+    private val phoneSound: PhoneSound? = null,
+    private val status: Flow<CarStatus> = emptyFlow(),
 ) {
     private val hostJob = SupervisorJob(parent.coroutineContext[Job])
     private val scope =
@@ -291,7 +304,9 @@ class CarProjectionHost(
         )
         val input = CarInput(session.timeline) { output.screen }
         val focus = CarFocusInput { output.screen }
-        val reply = CarReplyAudio(session, scope, audioFormat())
+        private val speakers = CarSpeakers()
+        val reply = CarReplyAudio(session, scope, audioFormat(), speakers)
+        val sound = CarAppSound(session, scope, audioFormat(), phoneSound, speakers, reply.playing)
         val mic = CarMicrophone(session)
         val surface = SessionSurface(session.generation, lifecycle)
         val teardown get() = surface.teardown
@@ -529,7 +544,10 @@ class CarProjectionHost(
                 withContext(Dispatchers.Main) { p.focus.onTurn(e.steps) }
             }
             is CarEvent.MicrophoneAudio, is CarEvent.MicrophoneClosed -> parts?.mic?.deliver(e)
-            is CarEvent.AudioFocus -> parts?.reply?.onFocusChange(e.gained)
+            is CarEvent.AudioFocus -> parts?.let { p ->
+                p.reply.onFocusChange(e.gained)
+                p.sound.onFocusChange(e.gained)
+            }
             is CarEvent.Sensors, is CarEvent.SensorChannel -> signals.onEvent(e)
             // The car closed its input: whatever is held down now is never let go of.
             is CarEvent.Hint -> if (e.hint.cause?.what == Cause.What.INPUT_NOT_BOUND) parts?.let { p ->
@@ -660,7 +678,22 @@ class CarProjectionHost(
                 }
             }
             p.teardown.add(TeardownStep.MICROPHONE) { p.mic.close() }
-            p.teardown.add(TeardownStep.REPLY_AUDIO) { p.reply.close() }
+            p.teardown.add(TeardownStep.REPLY_AUDIO) {
+                p.sound.close()
+                p.reply.close()
+            }
+            p.sound.start()
+            p.scope.launch { status.collect(session::showStatus) }
+            // adb shell setprop log.tag.AutobahnTiming DEBUG, before the car connects. Numbers only.
+            if (Log.isLoggable(TIMING, Log.DEBUG)) p.scope.launch {
+                while (true) {
+                    CarScrollTiming.start()
+                    delay(15_000)
+                    val sound = "sound: ${session.soundSoFar}, left out ${p.sound.leftOut}"
+                    val made = p.output.marks.let { "picture: ${it.encoderFps} fps, ${it.bitrate} bit/s, ${session.videoOnTheWay} of ${session.videoWindow} on the way" }
+                    "${CarScrollTiming.snapshotText()}\n$made\n$sound".lines().filter { it.isNotBlank() }.forEach { Log.d(TIMING, it) }
+                }
+            }
             wake?.let { w ->
                 w.acquire(p)
                 p.teardown.add(TeardownStep.WAKE_LOCK) { w.release(p) }
@@ -673,7 +706,11 @@ class CarProjectionHost(
             p.scope.launch {
                 while (isActive) {
                     delay(BITRATE_LOOK_MILLIS)
-                    guard.run("following how fast the car draws") { p.output.onAckDelay(p.session.takeVideoAckDelay()) }
+                    guard.run("following how fast the car draws") {
+                        val worst = p.session.takeVideoAckDelay()
+                        CarScrollTiming.active?.confirmed(worst)
+                        p.output.onAckDelay(worst)
+                    }
                 }
             }
             loadSignals?.let { signals ->

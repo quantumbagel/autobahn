@@ -7,6 +7,7 @@ import android.graphics.Paint
 import android.graphics.Rect
 import android.media.MediaMetadata
 import androidx.compose.ui.graphics.asImageBitmap
+import java.io.ByteArrayOutputStream
 
 /** An owned, software-backed cover for both the phone and car canvases. Never retain a publisher's bitmap. */
 class MediaArtwork private constructor(private val cover: Bitmap) {
@@ -17,6 +18,9 @@ class MediaArtwork private constructor(private val cover: Bitmap) {
         this === other || (other is MediaArtwork && cover.sameAs(other.cover))
 
     override fun hashCode(): Int = cover.width
+
+    /** For the car's own displays. */
+    fun jpeg(): ByteArray? = ByteArrayOutputStream().use { out -> out.takeIf { cover.compress(Bitmap.CompressFormat.JPEG, 85, it) }?.toByteArray() }
 
     internal companion object {
         const val MAX_EDGE = 256

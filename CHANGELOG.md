@@ -12,6 +12,13 @@ What's in each version, for the people who install it. The [README](README.md) t
   during a car session, Autobahn asks before it disconnects.
 - On some Samsung tablets, games could stay at 60 Hz after you left Autobahn. The helper now asks Android to
   lift that limit when it turns off a display.
+- Wireless got stuck on cars that want to know which phone is calling, such as our 2026 Honda Accord. Autobahn now tells
+  them, and asks them to start. If your car asks about your phone, say yes.
+- Your apps now play through the car connection, by cable and wirelessly. You don't need Bluetooth for music any more.
+  Autobahn turns it off for your car while you're connected, and on again afterwards.
+- Music goes on quietly while you talk to the assistant.
+- If your car has its own display for it, you see the song, your next turn and who's calling there.
+- The assistant stops at once when you interrupt it, and sound catches up with the picture after a hiccup.
 
 ## 0.1.0-rc2 (2027-01-01)
 

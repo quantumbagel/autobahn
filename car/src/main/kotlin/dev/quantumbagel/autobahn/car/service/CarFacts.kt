@@ -7,6 +7,7 @@ import dev.quantumbagel.autobahn.link.message.AudioConfig
 import dev.quantumbagel.autobahn.link.message.AudioStreamType
 import dev.quantumbagel.autobahn.link.message.CodecType
 import dev.quantumbagel.autobahn.link.message.ServiceDiscoveryResponse
+import dev.quantumbagel.autobahn.link.message.otherFieldNumbers
 import dev.quantumbagel.autobahn.link.session.VideoFormat
 
 /** What tells this car from another, besides its names. Every part may be missing, and all of it says whose car this is: never log it. */
@@ -29,13 +30,14 @@ internal fun ProjectionState.discovered(services: ServiceDiscoveryResponse, cert
     copy(
         carIdentity = services.identity, carMarks = CarMarks(certificate, services.bluetoothAddress, paired), audioFormats = CarAudioFormats.of(services), pictureOffer = CarPictureOffer.of(services),
         driverOnRight = services.driverOnRight,
+        otherServices = services.services.flatMap { s -> runCatching { s.otherFieldNumbers }.getOrDefault(emptyList()) }.distinct().sorted(),
     )
 
 /** A new attempt begins: what the previous car said is no longer about this one. */
 internal fun ProjectionState.forgettingTheLastCar(): ProjectionState =
     copy(
         carIdentity = null, carMarks = null, audioFormats = null, pictureOffer = null, video = VideoStats(), output = null,
-        loadChanges = emptyList(), driverOnRight = false,
+        loadChanges = emptyList(), driverOnRight = false, otherServices = emptyList(),
     )
 
 /** One picture the car offers: the encoded [frame] and how much of it the car's screen leaves out. */

@@ -25,8 +25,9 @@ Only on an emulator so far:
 
 ## What nobody has tried
 
-- A real car, over a cable or wirelessly. We don't know which cars accept which certificate, whether their signals
-  tell us when you park, or how well their microphones and speakers work with the assistant.
+- More than one real car. A parked 2026 Honda Accord [showed the picture and played music](docs/TESTED.md#in-a-real-car). We
+  don't know which other cars accept which certificate, whether their signals tell us when you park, or how well their
+  microphones and speakers work with the assistant.
 - Phones by any maker, and what an hour's drive does to their battery and temperature.
 - Talking to it over road noise or music, or while the phone rings.
 - The weather, saving places, what the assistant remembers and its questions about your car, outside of automated

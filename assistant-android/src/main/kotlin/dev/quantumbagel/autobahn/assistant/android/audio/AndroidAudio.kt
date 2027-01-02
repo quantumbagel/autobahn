@@ -372,14 +372,16 @@ class AndroidSpeechOutput(
  * Audio focus. `AudioManager` focus calls are binder calls the platform allows from any thread, and [request] must answer
  * synchronously, so they run on the caller's (the session's) thread; the change listener is pinned to the main looper.
  */
-class AndroidAudioFocus(context: Context) : AudioFocus {
+/** [mixed]: the apps' sound goes to the car with ours. Then it goes on quietly while somebody talks, instead of stopping. */
+class AndroidAudioFocus(context: Context, private val mixed: () -> Boolean = { false }) : AudioFocus {
     private val manager = context.getSystemService(AudioManager::class.java)
     private var request: AudioFocusRequest? = null
 
     override fun request(purpose: FocusPurpose, onLoss: () -> Unit): Boolean {
         abandon()
         val gain = when (purpose) {
-            FocusPurpose.CAPTURE -> AudioManager.AUDIOFOCUS_GAIN_TRANSIENT_EXCLUSIVE
+            FocusPurpose.CAPTURE ->
+                if (mixed()) AudioManager.AUDIOFOCUS_GAIN_TRANSIENT_MAY_DUCK else AudioManager.AUDIOFOCUS_GAIN_TRANSIENT_EXCLUSIVE
             FocusPurpose.SPEECH -> AudioManager.AUDIOFOCUS_GAIN_TRANSIENT_MAY_DUCK
         }
         val r = AudioFocusRequest.Builder(gain)

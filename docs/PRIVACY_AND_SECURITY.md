@@ -36,8 +36,10 @@ Autobahn itself never sends sound to the internet.
 
 ### Your car
 
-While it's connected, by cable or its own Wi-Fi, your car gets the picture of the dashboard and what the assistant
-says. It sends back touches, its microphone, and readings such as speed, gear, fuel and temperature. Autobahn can't
+While it's connected, by cable or its own Wi-Fi, your car gets the picture of the dashboard, the sound of your apps and
+what the assistant says. If the car has its own place for it, such as the display behind the wheel, it also gets the
+song with its cover, your next turn and arrival, and who's calling. A car that may not be used yet, because the phone is
+locked, gets none of those three. Your car sends back touches, its microphone, and readings such as speed, gear, fuel and temperature. Autobahn can't
 check [who the car really is](#the-car-isnt-verified).
 
 The phone companion shows the last car's layout with app icons. If you choose a photo, Autobahn keeps a smaller
@@ -149,10 +151,13 @@ What we do to keep it small:
 
 - It only answers Autobahn. It checks the caller every time, and it ends itself when Autobahn is updated or removed.
 - It only acts on windows that Autobahn made, and has no way to run other commands.
-- It grants no permissions and records nothing.
+- It grants no permissions. While a car is connected it passes the sound of your apps on to Autobahn, for the car. Calls
+  and alarms aren't part of that, and none of it is saved.
 - It decides by itself what it opens. Settings, permission questions, installers and other system screens are refused,
   even if Autobahn asks for them.
-- It changes one setting. If Android loses the connection to Autobahn's accessibility service after an update, the
+- It changes two settings. While your apps' sound goes to the car, it turns off **Audio** for that car in Android's
+  Bluetooth settings, because cars pause music that arrives twice. It turns it on again afterwards. If the phone restarts
+  in between, that happens the next time the helper starts. And if Android loses the connection to Autobahn's accessibility service after an update, the
   helper turns the service off and on again. It never does that if you've turned it off.
 
 What's left:
@@ -374,7 +379,8 @@ can't see that. Don't allow a receiver that runs published software, because its
 isn't running, Autobahn doesn't notice Lockdown, and an allowed car keeps the assistant and messages.
 
 For wireless, the car sends its Wi-Fi password over Bluetooth. Autobahn uses it for that connection and doesn't save
-it. **Pair a new car** makes your phone visible as `Autobahn Wireless` to nearby Bluetooth devices for up to two
+it. Newer cars want to know which phone is calling, so Autobahn sends a random number that it made up once. Every car
+you connect to wirelessly gets the same one. Your phone's own serial number stays private. **Pair a new car** makes your phone visible as `Autobahn Wireless` to nearby Bluetooth devices for up to two
 minutes.
 
 ## What's in a problem report

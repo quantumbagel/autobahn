@@ -11,6 +11,7 @@ import dev.quantumbagel.autobahn.link.message.AudioFocusRequest
 import dev.quantumbagel.autobahn.link.message.AuthComplete
 import dev.quantumbagel.autobahn.link.message.ByeByeRequest
 import dev.quantumbagel.autobahn.link.message.CONTROL_CHANNEL
+import dev.quantumbagel.autobahn.link.message.CarStatus
 import dev.quantumbagel.autobahn.link.message.ChannelOpenRequest
 import dev.quantumbagel.autobahn.link.message.ChannelOpenResponse
 import dev.quantumbagel.autobahn.link.message.CodecConfig
@@ -251,6 +252,10 @@ class CarSession(
      */
     fun takeVideoAckDelay(): Long? = ackDelays.take()
 
+    /** How many pictures the car lets be on their way, and how many are. For the log. */
+    val videoWindow: Int get() = videoGate.value.window
+    val videoOnTheWay: Int get() = videoGate.value.unacked
+
     /** How often acknowledgements stopped for [SessionTimeouts.videoAck] and a fresh keyframe was asked for. */
     @Volatile
     var acknowledgementGaps: Int = 0
@@ -376,11 +381,12 @@ class CarSession(
 
     /**
      * Requests audio focus for a short reply and starts the media audio stream. True when the car granted it. The car is
-     * asked to lower its own audio meanwhile; one that does not allow media then is asked once to pause it instead.
+     * asked to lower its own audio meanwhile; one that does not allow media then is asked once to pause it instead. [lasting]:
+     * for music, which takes the place of the car's own.
      */
-    suspend fun startAudio(): Boolean {
+    suspend fun startAudio(lasting: Boolean = false): Boolean {
         val reply = CompletableDeferred<Boolean>()
-        if (ended.isCompleted || !inbox.trySend(Input.StartAudio(reply)).isSuccess) return false
+        if (ended.isCompleted || !inbox.trySend(Input.StartAudio(reply, lasting)).isSuccess) return false
         return awaitOrEnded(reply) ?: false
     }
 
@@ -392,11 +398,17 @@ class CarSession(
             if (g.ended) return AudioResult.SessionEnded
             if (!g.ready || !g.focused) return AudioResult.NotStarted
             if (g.unacked >= g.window) {
-                audioGate.first { it != g }
+                // Whoever plays sound keeps to its speed anyway. Waiting on would silence it for good over one lost answer.
+                if (withTimeoutOrNull(AUDIO_ACK_MILLIS) { audioGate.first { it != g } } == null &&
+                    audioGate.compareAndSet(g, g.copy(unacked = 0))
+                ) {
+                    audioFlow.update { it.copy(unanswered = it.unanswered + 1) }
+                }
                 continue
             }
             if (audioGate.compareAndSet(g, g.copy(unacked = g.unacked + 1))) {
                 claimed = g
+                audioFlow.update { it.copy(sent = it.sent + 1, window = g.window) }
                 break
             }
         }
@@ -409,6 +421,11 @@ class CarSession(
             inbox.trySend(Input.WriteFailed(e))
             AudioResult.SessionEnded
         }
+    }
+
+    /** What the car's own displays are to show. What has no place in this car is left out. */
+    fun showStatus(status: CarStatus) {
+        inbox.trySend(Input.Status(status))
     }
 
     fun stopAudio() {
@@ -441,11 +458,12 @@ class CarSession(
         data object Stop : Input
         class OpenMic(val reply: CompletableDeferred<MicrophoneResult>) : Input
         class CloseMic(val reason: String) : Input
-        class StartAudio(val reply: CompletableDeferred<Boolean>) : Input
+        class StartAudio(val reply: CompletableDeferred<Boolean>, val lasting: Boolean) : Input
         data object StopAudio : Input
+        class Status(val status: CarStatus) : Input
     }
 
-    private enum class Kind { DISPLAY, INPUT, AUDIO, MICROPHONE, SENSORS }
+    private enum class Kind { DISPLAY, INPUT, AUDIO, MICROPHONE, SENSORS, PLAYBACK, NAVIGATION, PHONE }
 
     /** Shared between the engine and callers of offerVideo/offerAudio; updated only by compare-and-set. */
     private data class VideoGate(
@@ -497,6 +515,14 @@ class CarSession(
     private var configSent = false
     private val audioGate = MutableStateFlow(VideoGate())
 
+    /** Pieces of sound sent, what the car confirmed of them and in how many answers, and how often none came in time. */
+    data class AudioFlow(val sent: Long = 0, val confirmed: Long = 0, val answers: Long = 0, val unanswered: Long = 0, val window: Int = 0)
+
+    private val audioFlow = MutableStateFlow(AudioFlow())
+
+    /** For the log and diagnostics. */
+    val soundSoFar: AudioFlow get() = audioFlow.value
+
     @Volatile
     private var running = false
 
@@ -531,8 +557,13 @@ class CarSession(
     private var audioFocusReply: CompletableDeferred<Boolean>? = null
     private var audioFocusAskedAt = 0L
 
+    /** A stream that starts again needs a new number, or a car can take it for the one that stopped and stay silent. */
+    private var audioSession = 0
+
     /** The car was asked to lower its own audio, and not yet to pause it. */
     private var audioFocusDucking = false
+
+    private val status = StatusOut { message, channel -> send(message, channel) }
 
     private var micChannel = -1
 
@@ -679,8 +710,12 @@ class CarSession(
             Input.Stop -> onStop()
             is Input.OpenMic -> onOpenMic(input.reply)
             is Input.CloseMic -> closeMic(input.reason, sendClose = true, tell = false)
-            is Input.StartAudio -> onStartAudio(input.reply)
+            is Input.StartAudio -> onStartAudio(input.reply, input.lasting)
             Input.StopAudio -> onStopAudio()
+            is Input.Status -> {
+                status.wanted = input.status
+                status.tell(clock.nowMillis())
+            }
         }
     }
 
@@ -712,6 +747,7 @@ class CarSession(
                     )
                 }
                 facts = facts.copy(versionMajor = req.major, versionMinor = req.minor)
+                status.modern = req.major > 1 || req.minor >= 6
                 val answer = when (req.major) {
                     in config.acceptedMajorVersions -> ProtocolVersion(req.major, req.minor)
                     in config.laterMajorVersions -> config.newestVersion
@@ -844,14 +880,11 @@ class CarSession(
 
             ControlId.AUDIO_FOCUS_NOTIFICATION -> onAudioFocus(AudioFocusNotification.decode(m.body))
 
-            ControlId.NAV_FOCUS_NOTIFICATION -> emit(
-                CarEvent.NavigationFocus(
-                    NavFocus.decode(
-                        m.id,
-                        m.body
-                    ).type == NavFocus.PROJECTED
-                )
-            )
+            ControlId.NAV_FOCUS_NOTIFICATION -> {
+                val ours = NavFocus.decode(m.id, m.body).type == NavFocus.PROJECTED
+                status.onNavigationFocus(ours)
+                emit(CarEvent.NavigationFocus(ours))
+            }
 
             else -> ignore { copy(unhandled = unhandled + 1) }
         }
@@ -864,7 +897,10 @@ class CarSession(
             if (config.wantAudio) list.mediaAudio?.let { add(it.id to Kind.AUDIO) }
             if (config.wantMicrophone) list.microphone?.let { add(it.id to Kind.MICROPHONE) }
             if (config.wantSensors) list.sensors?.let { add(it.id to Kind.SENSORS) }
-        }
+            list.playbackStatus?.let { add(it.id to Kind.PLAYBACK) }
+            list.navigationStatus?.let { add(it.id to Kind.NAVIGATION) }
+            list.phoneStatus?.let { add(it.id to Kind.PHONE) }
+        }.distinctBy { it.first }
         if (config.wantSensors) {
             val offered = list.sensors?.sensorSource?.sensorTypes.orEmpty().toSet()
             sensorsWanted = SensorType.REQUEST_ORDER.filter { it in offered }
@@ -918,6 +954,7 @@ class CarSession(
         val kind = open[ch] ?: return ignore { copy(closedChannel = closedChannel + 1) }
         if (m.id == ControlId.CHANNEL_CLOSE_NOTIFICATION) {
             open.remove(ch)
+            status.closed(ch)
             onChannelClosed(kind)
             return
         }
@@ -927,7 +964,11 @@ class CarSession(
             Kind.AUDIO -> onAudio(m)
             Kind.MICROPHONE -> onMicrophone(m)
             Kind.SENSORS -> onSensors(m)
+            Kind.NAVIGATION -> status.onNavigation(m.id)
+            // The car's buttons for these come as keys.
+            Kind.PLAYBACK, Kind.PHONE -> ignore { copy(unhandled = unhandled + 1) }
         }
+        if (kind == Kind.NAVIGATION) status.tell(clock.nowMillis())
     }
 
     private suspend fun onChannelOpened(ch: Int, kind: Kind) {
@@ -956,7 +997,12 @@ class CarSession(
                 sensorQueue.addAll(sensorsWanted)
                 requestNextSensor()
             }
+
+            Kind.PLAYBACK -> status.playbackOpened(ch)
+            Kind.NAVIGATION -> status.navigationOpened(ch, services?.turnMillis ?: 0)
+            Kind.PHONE -> status.phoneOpened(ch)
         }
+        status.tell(clock.nowMillis())
     }
 
     private fun onChannelClosed(kind: Kind) {
@@ -979,6 +1025,7 @@ class CarSession(
                 sensorChannel = -1
                 sensorsGone(SensorUnavailableReason.CHANNEL_CLOSED)
             }
+            Kind.PLAYBACK, Kind.NAVIGATION, Kind.PHONE -> Unit
 
             // Nothing more will come, not even the end of what is held down now: said as for a car that never had any.
             Kind.INPUT -> {
@@ -1230,6 +1277,7 @@ class CarSession(
 
             MediaId.ACK -> {
                 val ack = MediaAck.decode(m.body)
+                audioFlow.update { it.copy(answers = it.answers + 1, confirmed = it.confirmed + ack.ack) }
                 var counted = 0
                 audioGate.update { g ->
                     counted = minOf(ack.ack, g.unacked)
@@ -1243,7 +1291,7 @@ class CarSession(
         }
     }
 
-    private suspend fun onStartAudio(reply: CompletableDeferred<Boolean>) {
+    private suspend fun onStartAudio(reply: CompletableDeferred<Boolean>, lasting: Boolean) {
         if (!audioConfigured || secure?.isEstablished != true) {
             reply.complete(false)
             return
@@ -1255,8 +1303,8 @@ class CarSession(
         audioFocusReply?.complete(false)
         audioFocusReply = reply
         audioFocusAskedAt = clock.nowMillis()
-        audioFocusDucking = true
-        send(AudioFocusRequest(AudioFocusRequest.GAIN_TRANSIENT_MAY_DUCK), CONTROL_CHANNEL)
+        audioFocusDucking = !lasting
+        send(AudioFocusRequest(if (lasting) AudioFocusRequest.GAIN else AudioFocusRequest.GAIN_TRANSIENT_MAY_DUCK), CONTROL_CHANNEL)
     }
 
     private suspend fun onAudioFocus(n: AudioFocusNotification) {
@@ -1264,7 +1312,7 @@ class CarSession(
         val reply = audioFocusReply
         if (n.isGain && reply != null) {
             audioFocusReply = null
-            send(MediaStart(1, 0), audioGate.value.channel)
+            send(MediaStart(++audioSession, 0), audioGate.value.channel)
             audioGate.update { it.copy(ready = true, focused = true, unacked = 0) }
             reply.complete(true)
         } else if (!n.isGain && reply != null && audioFocusDucking) {
@@ -1461,6 +1509,7 @@ class CarSession(
         val t = config.timeouts
         val candidates = ArrayList<Long>()
         if (stopping) candidates += stopDeadline
+        status.dueAt()?.let { candidates += it }
         stageTimeout()?.let { candidates += stageSince + it }
         val g = videoGate.value
         if (g.unacked > 0) candidates += g.oldestUnackedAt + t.videoAck
@@ -1490,6 +1539,7 @@ class CarSession(
                 Cause(Cause.What.GOODBYE_UNANSWERED),
             )
         )
+        status.tell(now)
         val limit = stageTimeout()
         if (limit != null && now - stageSince >= limit) {
             val d = when (stage) {
@@ -1638,6 +1688,9 @@ class CarSession(
     }
 
     private companion object {
+        /** Less than any car buffers, more than it takes to answer. */
+        private const val AUDIO_ACK_MILLIS = 200L
+
         /** How long a write failure waits for the reader to say how the stream ended. */
         const val WRITE_FAILURE_GRACE: Long = 250
     }

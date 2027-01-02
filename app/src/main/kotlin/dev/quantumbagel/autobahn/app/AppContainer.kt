@@ -113,6 +113,7 @@ import dev.quantumbagel.autobahn.home.Storage
 import dev.quantumbagel.autobahn.link.message.AudioConfig
 import dev.quantumbagel.autobahn.media.AndroidMediaSessions
 import dev.quantumbagel.autobahn.media.AndroidPhoneSound
+import dev.quantumbagel.autobahn.media.AppSound
 import dev.quantumbagel.autobahn.media.ConnectMusic
 import dev.quantumbagel.autobahn.media.LastMusic
 import dev.quantumbagel.autobahn.media.MediaConsent
@@ -171,6 +172,7 @@ import dev.quantumbagel.autobahn.talk.PhoneControls
 import dev.quantumbagel.autobahn.talk.TalkSurfaceKind
 import dev.quantumbagel.autobahn.assistant.android.ports.PermissionRequester
 import dev.quantumbagel.autobahn.assistant.port.PhoneSurroundings
+import dev.quantumbagel.autobahn.carlink.CarStatusFeed
 import dev.quantumbagel.autobahn.talk.WindowHand
 import dev.quantumbagel.autobahn.talk.WindowPictures
 import dev.quantumbagel.autobahn.theme.AndroidImages
@@ -345,6 +347,7 @@ class AppContainer(
     val vehicleFeed: VehicleFeed = VehicleFeed(deviceMonitor, vehicleSimulated)
 
     /** Read only while an edge is drawn. */
+    private val appSound by lazy { AppSound(context, windows) { carSources.value.state.value.carMarks?.let { it.paired ?: it.bluetooth } } }
     val mediaFeed: MediaFeed by lazy { MediaFeed(mediaSessions, scope, Dispatchers.IO) }
 
     /** Play or pause, from the edge. */
@@ -744,6 +747,11 @@ class AppContainer(
                 "car ${now.stay}: ${now.leave}, open ${now.open}${if (now.barred) ", barred" else ""}, link $link, picture $picture"
             }.distinctUntilChanged().collectKept { Log.i("Autobahn", it) }
         }
+        scope.launchKept {
+            carSources.flatMapLatest { it.state }.map { it.otherServices }.distinctUntilChanged().collectKept {
+                if (it.isNotEmpty()) Log.i("Autobahn", "car offers services $it (8 turns, 9 what plays, 10 calls)")
+            }
+        }
         // Taken back in the middle of a session, such as by Lockdown: what was being said there ends too.
         scope.launchKept {
             carWhileLocked.state.map { it.open == true }.distinctUntilChanged().drop(1).collectKept { open ->
@@ -978,6 +986,7 @@ class AppContainer(
             // Also where the display shows no calls, or the calling app doesn't say what its notification is.
             ringing = { assistantCalls.ringing != null },
             calling = { assistantCalls.ringing != null || assistantCalls.going != null },
+            carSoundMixed = { appSound.flowing },
             messages = shadeMessages,
             calls = assistantCalls,
             freeMicrophone = { withContext(Dispatchers.Main.immediate) { spokenMessages.giveWay() } },
@@ -1157,6 +1166,13 @@ class AppContainer(
                 onFailure = problems::record,
                 locate = locationAccess.allowed,
                 onPictureFailure = recovery::carriedOn,
+                phoneSound = appSound,
+                status = CarStatusFeed(
+                    mediaFeed.state, routeAhead.turn, routeAhead.running, phoneCalls.ringing, phoneCalls.going,
+                    open = carWhileLocked.state.map { it.open == true },
+                    clockwise = carSources.flatMapLatest { it.state }.map { it.driverOnRight },
+                    elapsed = SystemClock::elapsedRealtime,
+                ).status(),
             ),
         )
         car.start()

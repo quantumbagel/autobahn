@@ -132,6 +132,16 @@ before it could.
 A connection that showed no picture counts as failed, even if you stopped it or the car just hung up. A first try in a
 car is hard to repeat, so the report has the details of each one.
 
+Your apps' sound goes to the car with the picture, and App windows' helper catches it. An app of our own would have to ask
+before every drive, and music apps can refuse it. Our Honda Accord pauses a player that it also hears of over Bluetooth,
+so music leaves the car's Bluetooth meanwhile. Calls stay there.
+
+Music goes on quietly while you talk to the assistant, and the answer is laid over it. That's what people know from other
+cars, though the assistant may understand a little less.
+
+A car with its own place for the song, the next turn or a call gets them. We only tell it what Autobahn's own picture
+would show. Turns come from your map app's notification, so a turn we can't read has no arrow.
+
 The picture starts when the car asks for it, and pauses while the car shows something else. There's no time limit for
 that, because a car may show its camera or radio for as long as it likes.
 

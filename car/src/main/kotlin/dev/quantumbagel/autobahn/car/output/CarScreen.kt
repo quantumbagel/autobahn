@@ -193,6 +193,25 @@ class CarScreen(
     }
 
     private val tail = Runnable { pulse() }
+    private var touchedAt = 0L
+
+    // An app in a window draws without us, and an encoder that gets too many pictures leaves some out. If that is the last
+    // one, the car shows an old picture until something else moves.
+    private val settle = object : Runnable {
+        override fun run() {
+            pulse()
+            if (SystemClock.uptimeMillis() - touchedAt < SETTLES_MILLIS) handler.postDelayed(this, SETTLE_EVERY_MILLIS)
+        }
+    }
+
+    /** The person touched the picture, which an app in a window may answer. */
+    @MainThread
+    fun touched() {
+        if (tailRedrawMillis <= 0 || !focused) return
+        touchedAt = SystemClock.uptimeMillis()
+        handler.removeCallbacks(settle)
+        handler.postDelayed(settle, tailRedrawMillis)
+    }
 
     // Checked four times per period, so the gap between frames on a still screen stays within 1.25 periods.
     private val idle = object : Runnable {
@@ -372,6 +391,7 @@ class CarScreen(
     fun setFocused(focused: Boolean) {
         this.focused = focused
         owner.moveTo(if (focused) Lifecycle.State.RESUMED else Lifecycle.State.STARTED)
+        handler.removeCallbacks(settle)
         handler.removeCallbacks(tail)
         handler.removeCallbacks(idle)
         if (focused && presentation != null && idleRedrawMillis > 0) handler.postDelayed(idle, idleRedrawMillis)
@@ -385,6 +405,7 @@ class CarScreen(
 
     @MainThread
     fun dismiss() {
+        handler.removeCallbacks(settle)
         handler.removeCallbacks(tail)
         handler.removeCallbacks(idle)
         root?.viewTreeObserver?.takeIf { it.isAlive }?.removeOnDrawListener(drawListener)
@@ -410,6 +431,10 @@ class CarScreen(
     }
 
     companion object {
+        /** As long as most flings last. */
+        private const val SETTLES_MILLIS = 1_200L
+        private const val SETTLE_EVERY_MILLIS = 240L
+
         const val DISPLAY_NAME: String = "autobahn-car"
 
         /** How long the UI must run after it was composed afresh before a failure counts as a new one. */
