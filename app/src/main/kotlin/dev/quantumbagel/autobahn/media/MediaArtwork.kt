@@ -1,11 +1,17 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package dev.quantumbagel.autobahn.media
 
+import android.app.Notification
+import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Paint
 import android.graphics.Rect
+import android.graphics.drawable.AdaptiveIconDrawable
+import android.graphics.drawable.BitmapDrawable
+import android.graphics.drawable.Icon
 import android.media.MediaMetadata
+import android.media.session.MediaSession.Token
 import androidx.compose.ui.graphics.asImageBitmap
 import java.io.ByteArrayOutputStream
 
@@ -42,6 +48,17 @@ class MediaArtwork private constructor(private val cover: Bitmap) {
             } catch (_: RuntimeException) {
                 null
             }
+        }
+
+        /** Some background players put the cover only on their media notification. Never follow a URI or load another app's resources. */
+        fun read(context: Context, notification: Notification, token: Token): MediaArtwork? {
+            if (notification.extras.getParcelable(Notification.EXTRA_MEDIA_SESSION, Token::class.java) != token) return null
+            val icon = notification.getLargeIcon() ?: return null
+            if (icon.type != Icon.TYPE_BITMAP && icon.type != Icon.TYPE_ADAPTIVE_BITMAP) return null
+            val drawable = icon.loadDrawable(context)
+            val cover = if (drawable is AdaptiveIconDrawable) drawable.foreground else drawable
+            val bitmap = (cover as? BitmapDrawable)?.bitmap ?: return null
+            return if (bitmap.isRecycled) null else thumbnail(bitmap)
         }
 
         private fun thumbnail(source: Bitmap): MediaArtwork? {

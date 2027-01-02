@@ -9,11 +9,15 @@ import android.media.session.PlaybackState
 import dev.quantumbagel.autobahn.assistant.android.ports.MediaAccess
 import dev.quantumbagel.autobahn.assistant.port.MediaAction
 import dev.quantumbagel.autobahn.assistant.port.MediaControlResponse
+import dev.quantumbagel.autobahn.banners.BannerAccess
+import dev.quantumbagel.autobahn.banners.BannerReach
+import dev.quantumbagel.autobahn.banners.Shade
+import dev.quantumbagel.autobahn.display.DisplayPreferences
 
 /**
  * Media sessions through `:assistant-android`'s notification-access consent: its [MediaAccess] says whether access is
  * on, sends the transport commands and names the listener the session list is asked for with ([MediaAccess.listener]).
- * Nothing here reads, stores or forwards a notification.
+ * For missing artwork only, check the matching media notification while notification access is on.
  *
  * `MediaAccess` has no public way to list sessions with their metadata, so the list (title, app, state) is
  * read here with the same component.
@@ -23,6 +27,8 @@ class AndroidMediaSessions(
     private val last: LastMusic,
 ) : MediaSessionsPort {
     private val access = MediaAccess(context)
+    private val banners = BannerAccess(context)
+    private val preferences by lazy { DisplayPreferences.get(context) }
 
     override fun read(): MediaSnapshot {
         val listener = access.listener() ?: return MediaSnapshot(MediaConsent.NEEDS_ANDROID_SWITCH)
@@ -61,7 +67,7 @@ class AndroidMediaSessions(
             title = m?.getString(MediaMetadata.METADATA_KEY_TITLE)?.takeIf { it.isNotBlank() }
                 ?: m?.getString(MediaMetadata.METADATA_KEY_DISPLAY_TITLE)?.takeIf { it.isNotBlank() },
             playback = playback(state),
-            artwork = if (shown && m != null) MediaArtwork.read(m) else null,
+            artwork = if (shown) m?.let(MediaArtwork::read) ?: notificationArt(c) else null,
             artist = m?.words(MediaMetadata.METADATA_KEY_ARTIST) ?: m?.words(MediaMetadata.METADATA_KEY_ALBUM_ARTIST),
             album = m?.words(MediaMetadata.METADATA_KEY_ALBUM),
             lengthMs = m?.getLong(MediaMetadata.METADATA_KEY_DURATION)?.takeIf { it > 0 },
@@ -74,6 +80,15 @@ class AndroidMediaSessions(
             canPrevious = has(PlaybackState.ACTION_SKIP_TO_PREVIOUS),
         )
     }
+
+    private fun notificationArt(controller: MediaController): MediaArtwork? = runCatching {
+        val look = Shade.look ?: return null
+        if (banners.reach() != BannerReach.OPEN || preferences.profile(controller.packageName).muted) return null
+        look().firstNotNullOfOrNull { item ->
+            if (item.packageName != controller.packageName) null
+            else runCatching { MediaArtwork.read(context, item.notification, controller.sessionToken) }.getOrNull()
+        }
+    }.getOrNull()
 
     private fun MediaMetadata.words(key: String): String? = getString(key)?.takeIf { it.isNotBlank() }?.take(200)
 

@@ -1,9 +1,12 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package dev.quantumbagel.autobahn.media
 
+import android.app.Notification
 import android.graphics.Bitmap
 import android.graphics.Color
 import android.media.MediaMetadata
+import android.media.session.MediaSession as AndroidSession
+import androidx.test.platform.app.InstrumentationRegistry
 import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import org.junit.Assert.assertEquals
@@ -34,6 +37,24 @@ class MediaArtworkTest {
         album.eraseColor(Color.GREEN)
         assertEquals(Color.BLUE, image.getPixel(0, 0))
         assertNotEquals(cover, MediaArtwork.read(metadata))
+    }
+
+    @Test
+    fun backgroundArtMustComeFromTheSameMediaSession() {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val player = AndroidSession(context, "player")
+        val other = AndroidSession(context, "other")
+        try {
+            val notification = Notification.Builder(context, "music")
+                .setStyle(Notification.MediaStyle().setMediaSession(player.sessionToken))
+                .setLargeIcon(bitmap(360, 320, Color.BLUE)).build()
+            assertNull(MediaArtwork.read(context, notification, other.sessionToken))
+            val cover = requireNotNull(MediaArtwork.read(context, notification, player.sessionToken))
+            assertEquals(Color.BLUE, cover.image.asAndroidBitmap().getPixel(0, 0))
+        } finally {
+            player.release()
+            other.release()
+        }
     }
 
     @Test
