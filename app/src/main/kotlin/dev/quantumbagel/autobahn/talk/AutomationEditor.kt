@@ -37,11 +37,14 @@ data class EditorUi(
     val opened: RuleDraft = draft,
     /** What is wrong with its parts, or worth knowing about them. */
     val hints: List<PartHint> = emptyList(),
+    /** The exact stored version this draft began from, or null for a new rule. */
+    val original: AutomationRule? = null,
+    val conflict: String? = null,
+    val removed: List<String> = emptyList(),
 ) {
     val changed: Boolean get() = draft != opened
 
-    /** Complete, and nothing in it is refused here: it can be saved, and is on then. */
-    val ready: Boolean get() = preview?.problems?.isEmpty() == true
+    val ready: Boolean get() = conflict == null && preview?.problems?.isEmpty() == true
 
     fun hints(part: String): List<PartHint> = hints.filter { it.part == part || it.part.startsWith("$part.") }
 }
@@ -59,28 +62,28 @@ class AutomationEditor(
 ) {
     fun start(template: RuleDraft): EditorUi = shown(EditorUi(template.copy(ruleId = null)))
 
-    fun edit(id: String): EditorUi? = engine.rule(id)?.let { shown(EditorUi(RuleDraft.of(it))) }
+    fun edit(id: String): EditorUi? = engine.rule(id)?.let { shown(EditorUi(RuleDraft.of(it), original = it)) }
 
     fun change(ui: EditorUi, draft: RuleDraft): EditorUi = shown(ui.copy(draft = draft.copy(ruleId = ui.draft.ruleId)))
 
-    /**
-     * [ui] over the rules as they are now: its rule may have been paused or approved since. One whose rule is gone would be
-     * a new rule; without changes there is nothing left of it.
-     */
-    fun refreshed(ui: EditorUi): EditorUi? {
-        val id = ui.draft.ruleId
-        if (id == null || engine.rule(id) != null) return shown(ui)
-        return if (ui.changed) shown(ui.copy(draft = ui.draft.copy(ruleId = null))) else null
+    /** Keep conflicting work available to read. Never reinterpret an edit as a new rule. */
+    fun refreshed(ui: EditorUi): EditorUi = shown(ui)
+
+    private fun conflict(ui: EditorUi): String? {
+        val id = ui.draft.ruleId ?: return null
+        val stored = engine.rule(id) ?: return "This automation was deleted. Discard this draft to start a new one."
+        return if (stored === ui.original) null else "This automation changed elsewhere. Discard this draft and reopen it to edit the latest version."
     }
 
     /** What [save] came to: the editor to keep open (null when it is done) and what to tell the person. */
     data class Saved(val editor: EditorUi?, val change: PageChange)
 
     /**
-     * Stores the draft and turns it on, for [fingerprint], the draft the person has in front of them. A rule that could be
+     * Stores and approves the draft, keeping a paused rule paused, for [fingerprint], the draft the person has in front of them. A rule that could be
      * stored but not turned on stays open as the stored rule, so a second try does not make a copy.
      */
     fun save(ui: EditorUi, fingerprint: String): Saved {
+        conflict(ui)?.let { return Saved(shown(ui), PageChange.Refused(it)) }
         val rule = rule(ui) ?: return Saved(ui, PageChange.Refused(INCOMPLETE))
         if (rule.fingerprint != fingerprint) return Saved(shown(ui), PageChange.Refused(STALE))
         if (!ui.ready) return Saved(shown(ui), PageChange.Refused(ui.preview?.problems.orEmpty().joinToString(" ")))
@@ -91,16 +94,22 @@ class AutomationEditor(
         // A change that makes the rules stricter may hold without being saved; the page says that and offers Retry.
         val inEffect = stored is RuleChange.Changed || (stored is RuleChange.NotSaved && stored.inEffect)
         if (!inEffect) return Saved(ui, AutomationsModel.outcome(stored, again))
-        val kept = shown(ui.copy(draft = ui.draft.copy(ruleId = rule.id), opened = ui.draft.copy(ruleId = rule.id)))
+        val draft = ui.draft.copy(ruleId = rule.id)
+        val kept = shown(ui.copy(draft = draft, opened = draft, original = engine.rule(rule.id)))
         if (stored !is RuleChange.Changed) return Saved(kept, AutomationsModel.outcome(stored, again))
-        val on = AutomationsModel.turnOn(engine, rule.id, fingerprint, again)
-        return Saved(kept.takeIf { on != PageChange.Done }, on)
+        val approved = if (stored.rule.isApproved) PageChange.Done else AutomationsModel.outcome(engine.approve(rule.id, fingerprint), again)
+        return Saved(kept.takeIf { approved != PageChange.Done }, approved)
     }
 
     private fun shown(ui: EditorUi): EditorUi {
         val named = ui.copy(suggestedName = suggestion(ui.draft))
         val rule = rule(named)
-        return named.copy(preview = rule?.let { units().say(engine.preview(it)) }, hints = hints(ui.draft, rule))
+        val old = ui.original
+        val removed = if (rule == null || old == null) emptyList() else units().say(engine.preview(old)).removedBy(old, rule)
+        return named.copy(
+            preview = rule?.let { units().say(engine.preview(it)) }, hints = hints(ui.draft, rule),
+            conflict = conflict(ui), removed = removed,
+        )
     }
 
     /** What an action or a reading needs is said as soon as it was chosen, also while the [rule] still lacks something. */
@@ -122,7 +131,7 @@ class AutomationEditor(
     private fun rule(ui: EditorUi): AutomationRule? {
         val name = ui.draft.name.ifBlank { ui.suggestedName }
         val id = ui.draft.ruleId ?: RuleDraft.newId(name, engine.rules().mapTo(HashSet()) { it.id })
-        val stored = ui.draft.ruleId?.let(engine::rule)
+        val stored = ui.original
         return ui.draft.rule(id, ui.suggestedName)?.copy(approval = stored?.approval, paused = stored?.paused == true)
     }
 

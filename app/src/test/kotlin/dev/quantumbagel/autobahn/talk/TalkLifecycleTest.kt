@@ -637,7 +637,7 @@ class TalkLifecycleTest {
         override fun abort() = Unit
     }
 
-    private object CarVoice : PcmSynthesizer {
+    internal object CarVoice : PcmSynthesizer {
         override val available = true
         override fun synthesize(text: String, voice: String?) =
             flowOf(PcmChunk.Format(PcmFormat(24_000, 1)), PcmChunk.Data(ByteArray(2)), PcmChunk.Said(text.length))
@@ -699,7 +699,7 @@ class TalkLifecycleTest {
             val question = r.runtime.talk.value.confirmation
             r.leave()
             r.step()
-            assertEquals("$how: closed is silent", how == "off screen", r.voice.speaking)
+            assertFalse("$how: a hidden question stops speaking", r.voice.speaking)
             r.testScheduler.advanceTimeBy(50_000)
             r.step()
             assertEquals(how, question, r.runtime.talk.value.confirmation)
@@ -736,7 +736,7 @@ class TalkLifecycleTest {
         car.home.phoneLocked = true
         car.testScheduler.advanceTimeBy(5_000)
         car.step()
-        assertNotNull("it is on the car's display", car.runtime.talk.value.confirmation)
+        assertNull("a phone question doesn't follow you into the car", car.runtime.talk.value.confirmation)
 
         // Asked in the car, it is no business of the phone's lock, whether apps go on there or not, and also once Talk is closed.
         for (goesOn in listOf(true, false)) {

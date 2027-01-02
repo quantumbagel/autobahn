@@ -22,8 +22,14 @@
     <string name="automation_when">When</string>
     <string name="automation_only_if">Only if</string>
     <string name="automation_do">Do</string>
-    <!-- Saves it and turns it on. -->
     <string name="automation_save">Save</string>
+    <string name="automation_save_paused">Save and keep paused</string>
+    <string name="automation_review">Save these changes?</string>
+    <string name="automation_removed">These parts will change or go away.</string>
+    <string name="automation_instead">After you save</string>
+    <string name="automation_replace_place">Choose a saved place again. The original destination is unavailable.</string>
+    <string name="automation_car_unavailable">The car display didn’t open in time.</string>
+    <string name="automation_stopped">The automation stopped or the car disconnected.</string>
     <string name="automation_needs_music">Needs access to your music</string>
     <string name="automation_has_music">Access to your music is allowed</string>
     <string name="automation_discard">Discard</string>
@@ -92,5 +98,5 @@
     <string name="automation_more_apps">Search to see more apps.</string>
 
     <string name="automation_once">Only once</string>
-    <string name="automation_once_detail">Pauses itself after it has run.</string>
+    <string name="automation_once_detail">It tries once, then pauses, even if an action fails. A missed time also pauses it.</string>
 </resources>

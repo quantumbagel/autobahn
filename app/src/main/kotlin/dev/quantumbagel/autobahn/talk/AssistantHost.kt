@@ -285,11 +285,16 @@ class AssistantHost(
         }
     }
 
-    /** What is asked next is about [display]. Not [always]: unless a question waits, which stays about the display it came up on. */
-    private fun askFrom(display: TalkSurfaceKind, always: Boolean = true) =
-        runtime.onDisplayChanged({ tapped[display] }) { questionWaits ->
-            (asked != display && (always || !questionWaits)).also { if (it) asked = display }
+    /** The view may read the conversation only after the previous display's session has been cleared. */
+    private val ready = MutableStateFlow<TalkSurfaceKind?>(null)
+    val conversationOn = ready.asStateFlow()
+
+    private fun askFrom(display: TalkSurfaceKind) {
+        if (ready.value != display) ready.value = null
+        runtime.onDisplayChanged({ tapped[display] }, ready = { ready.value = display }) {
+            (asked != display).also { if (it) asked = display }
         }
+    }
 
     private fun executorOn(display: TalkSurfaceKind) = ScreenEditorActionExecutor(capability) { displays.getValue(display) }
 
@@ -307,17 +312,17 @@ class AssistantHost(
 
     private val lines = RunLines(
         editorScope, controller, car, ::automationsOnCar, automationPorts, automationText, units,
-        retry = { onCar, pane -> windowAppsOn(if (onCar) TalkSurfaceKind.CAR else TalkSurfaceKind.PHONE)?.retry(pane) }, staysMs = automationStaysMs,
+        retry = { onCar, pane -> windowAppsOn(if (onCar) TalkSurfaceKind.CAR else TalkSurfaceKind.PHONE)?.retry(pane) }, staysMs = automationStaysMs, changed = ::refreshAutomationsIfShown,
     )
 
-    // Music and routes are about neither display, so they are taken out before one is chosen.
+    // Keep the display that received the trigger, even while the car is still connecting.
     private val executor = lines.watching(
         AutomationActions(
             DisplayActionExecutor(
                 phone = executorOn(TalkSurfaceKind.PHONE), car = executorOn(TalkSurfaceKind.CAR), carConnected = ::automationsOnCar,
                 awaitCar = car::awaitOpened, carWords = { displayWords(TalkSurfaceKind.CAR) },
             ),
-            automationPorts, automationText, journal, lines::musicCame,
+            automationPorts, automationText, journal,
         ),
     )
 
@@ -516,29 +521,35 @@ class AssistantHost(
     /** A button beside the line about an automation that ran. */
     fun onRanPress(id: Long, what: RanPress) = lines.press(id, what)
 
+    fun onRanVisible(id: Long, visible: Boolean) = lines.visible(id, visible)
+
     /** Rail Talk, the car's voice key, or the Talk sheet: opens Talk on [surface] and starts listening if it can. */
     fun openTalk(surface: TalkSurfaceKind) {
+        askFrom(surface)
         opened.value = surface
-        follow()
         runtime.onTalkIntent(TalkIntent.Talk)
     }
 
     /** Opens Talk on the phone with [words] in its text field, or only with what can be said. It doesn't listen until somebody presses Talk. */
     fun writeTalk(words: String) {
+        askFrom(TalkSurfaceKind.PHONE)
         opened.value = TalkSurfaceKind.PHONE
-        follow()
         runtime.onTalkIntent(TalkIntent.Write(words))
     }
 
-    /** What is asked next is about the display Talk is open on. A question that waits can be answered on either. */
-    private fun follow() {
-        opened.value?.let { askFrom(it, always = false) }
+    /** A lock or trust change also clears closed questions and the last spoken answer. */
+    fun endPrivateTalk(surface: TalkSurfaceKind) {
+        if (opened.value == surface || opened.value == null && asked == surface) {
+            ready.value = null
+            opened.value = null
+            runtime.onTalkIntent(TalkIntent.End)
+        }
     }
 
     /**
      * The way Talk is closed: its Close control, Back on the phone, the car's Back key, the car surface going away.
      * Close is Stop: the running turn is cancelled, a spoken reply stops, capture is released, the conversation stays. A
-     * question that waits stays too, and is there again when Talk is opened on either display.
+     * question that waits may be resumed on the same display.
      * Talk is marked closed first, so from then on nothing can open the microphone ([captureAllowed]).
      */
     fun closeTalk() {
@@ -574,8 +585,6 @@ class AssistantHost(
     private fun captureAllowed(): Boolean = opened.value?.let(::isOnScreen) == true
 
     fun onTalkIntent(intent: TalkIntent) {
-        // The first request after a question that was answered on the other display.
-        if (intent == TalkIntent.Talk || intent is TalkIntent.Send || intent is TalkIntent.Pick || intent is TalkIntent.Press) follow()
         runtime.onTalkIntent(intent)
     }
 

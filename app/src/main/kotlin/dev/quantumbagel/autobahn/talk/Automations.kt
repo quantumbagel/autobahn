@@ -15,6 +15,7 @@ import dev.quantumbagel.autobahn.vehicle.automation.RuleBookRest
 import dev.quantumbagel.autobahn.vehicle.automation.RuleChange
 import dev.quantumbagel.autobahn.vehicle.automation.RuleExplanation
 import dev.quantumbagel.autobahn.vehicle.automation.RulePreview
+import dev.quantumbagel.autobahn.vehicle.automation.RunStatus
 import dev.quantumbagel.autobahn.vehicle.automation.StoreFailure
 import dev.quantumbagel.autobahn.vehicle.automation.StoreFiles
 import dev.quantumbagel.autobahn.vehicle.automation.Trigger
@@ -205,7 +206,7 @@ class AutomationsModel(
                 preview = preview,
                 rule = rule,
                 now = explanation?.let { waitingFor(rule, it) }.orEmpty().map(units::say),
-                lastRun = last?.let { PastRun(it.wallMs, units.say(it.sentence), it.status.carriedOut) },
+                lastRun = last?.let { PastRun(it.wallMs, units.say(it.sentence), it.status == RunStatus.EXECUTED) },
                 trouble = preview.problems.firstOrNull() ?: last?.takeIf {
                     explanation.outcome == Outcome.FAILED && rule.isActive && it.ruleRevision == rule.revision
                 }?.let { units.say(it.sentence) },

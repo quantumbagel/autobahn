@@ -43,6 +43,7 @@ import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import dev.quantumbagel.autobahn.R
 import dev.quantumbagel.autobahn.app.AppContainer
 import dev.quantumbagel.autobahn.banners.phoneCalls
@@ -75,6 +76,10 @@ internal fun RanCard(container: AppContainer, ui: HomeUiState, workspace: Worksp
     LaunchedEffect(there) { there.animateTo(1f, tween(180)) }
     val ringing by phoneCalls.ringing.collectAsState()
     if (talking || ringing != null || ui.sheetFor(workspace.car) != null || workspace.center || workspace.bannerDetail) return
+    LifecycleResumeEffect(line) {
+        container.assistant.onRanVisible(line.id, true)
+        onPauseOrDispose { container.assistant.onRanVisible(line.id, false) }
+    }
     val edge = LocalRailEdge.current
     val reading by container.spokenMessages.reader.state.collectAsState()
     key(line.id) {
