@@ -3,6 +3,7 @@ package dev.quantumbagel.autobahn.ui
 
 import androidx.annotation.StringRes
 import dev.quantumbagel.autobahn.R
+import dev.quantumbagel.autobahn.car.identity.IdentityStatus
 import dev.quantumbagel.autobahn.car.service.ConnectionStep
 import dev.quantumbagel.autobahn.car.service.ForegroundRefusal
 import dev.quantumbagel.autobahn.car.service.Phase
@@ -11,6 +12,8 @@ import dev.quantumbagel.autobahn.car.service.brokenAt
 import dev.quantumbagel.autobahn.car.usb.PreflightFacts
 import dev.quantumbagel.autobahn.car.usb.UsbExplainer
 import dev.quantumbagel.autobahn.car.usb.UsbObservation
+import dev.quantumbagel.autobahn.car.wireless.WirelessStage
+import dev.quantumbagel.autobahn.car.wireless.WirelessStatus
 import dev.quantumbagel.autobahn.carlink.CarKeysFor
 import dev.quantumbagel.autobahn.carlink.CarLinkPhase
 import dev.quantumbagel.autobahn.carlink.CarStatus
@@ -125,6 +128,27 @@ internal fun hungUpOrUnplugged(state: ProjectionState, cable: Cable?): Boolean {
     val end = (state.link as? LinkState.Ended)?.diagnosis ?: return false
     val before = end.stage?.let { it < SessionStage.DISPLAY } == true
     return end.code == DiagnosisCode.DETACHED && before && state.brokenAt != null && cable == Cable.NONE
+}
+
+/** What the latest connection tells us about the certificate that's on the phone now. */
+internal enum class CertificateUse { SAVED, REFUSED, REPLACED, ACCEPTED }
+
+internal fun certificateUse(state: ProjectionState, wireless: WirelessStatus?, stored: IdentityStatus?): CertificateUse? {
+    if (stored !is IdentityStatus.Ready) return null
+    // Before the wireless session starts, the projection can still describe a previous car.
+    val stage = if (wireless?.active == true) wireless.stage else wireless?.failure
+    if (stage != null && stage != WirelessStage.SESSION || wireless?.active == true && !state.link.isLive) return CertificateUse.SAVED
+    val used = state.certificateImportedAtMs
+    val same = used == stored.metadata.importedAt.toEpochMilli()
+    if (state.link is LinkState.Streaming && same) return CertificateUse.ACCEPTED
+    val end = (state.link as? LinkState.Ended)?.diagnosis ?: return CertificateUse.SAVED
+    return when {
+        end.code == DiagnosisCode.NO_IDENTITY -> CertificateUse.REPLACED
+        // If the two sides couldn't agree on encryption, the car never checked the certificate.
+        end.code != DiagnosisCode.IDENTITY_REJECTED || end.cause?.what == Cause.What.TLS_FAILED_HERE -> CertificateUse.SAVED
+        used != null && !same -> CertificateUse.REPLACED
+        else -> CertificateUse.REFUSED
+    }
 }
 
 /** What the connection's card offers to press. */

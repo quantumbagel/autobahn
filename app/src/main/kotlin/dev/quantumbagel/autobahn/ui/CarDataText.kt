@@ -1,11 +1,46 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package dev.quantumbagel.autobahn.ui
 
+import androidx.annotation.StringRes
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.res.stringResource
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.quantumbagel.autobahn.R
+import dev.quantumbagel.autobahn.app.AppContainer
+import dev.quantumbagel.autobahn.carlink.CarLinkPhase
 import dev.quantumbagel.autobahn.drive.CarDataLine
+import dev.quantumbagel.autobahn.drive.CarDataPresenter
+import dev.quantumbagel.autobahn.vehicle.automation.AutomationRule
+import dev.quantumbagel.autobahn.vehicle.automation.CarState
+import dev.quantumbagel.autobahn.vehicle.automation.Condition
+import dev.quantumbagel.autobahn.vehicle.automation.Trigger
+import dev.quantumbagel.autobahn.vehicle.policy.GearExplanation
 import dev.quantumbagel.autobahn.vehicle.policy.GearHoldCode
+
+/** Connection details explain a missed automation only while the car can't confirm Park. */
+@Composable
+internal fun parkAutomationWarning(container: AppContainer, gear: GearExplanation? = null): String? {
+    if (container.safeStart || container.car.state.collectAsStateWithLifecycle().value.phase != CarLinkPhase.CONNECTED) return null
+    val current = gear ?: container.vehicleFeed.frames.collectAsStateWithLifecycle().value.view.gear
+    val ended = CarDataPresenter.lines(current).firstOrNull() as? CarDataLine.HoldEnded ?: return null
+    val automations by container.assistant.automations.collectAsStateWithLifecycle()
+    LaunchedEffect(container) { container.assistant.refreshAutomations() }
+    return parkWarning(ended, automations.rules.map { it.rule })?.let { stringResource(it) }
+}
+
+@StringRes
+internal fun parkWarning(ended: CarDataLine.HoldEnded, rules: List<AutomationRule>): Int? {
+    // A start-of-drive rule also needs Park before it can fire again.
+    val affected = rules.any { rule ->
+        rule.isActive && (rule.trigger is Trigger.BecameParked || rule.trigger is Trigger.StartedDriving ||
+                rule.conditions.any { it is Condition.While && it.state == CarState.PARKED })
+    }
+    if (!affected) return null
+    return if (ended.code == GearHoldCode.NOT_HELD_GEAR_NOT_REESTABLISHED) R.string.car_park_automation_returned
+    else R.string.car_park_automation_lost
+}
 
 /**
  * One [CarDataLine] in plain words, for the Car page. `:vehicle`'s full sentences stay among a car's technical details.

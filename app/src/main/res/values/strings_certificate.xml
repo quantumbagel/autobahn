@@ -7,7 +7,7 @@
 
     <!-- State and any next step or warning. -->
     <string name="certificate_state_none">Not set up</string>
-    <string name="certificate_state_ready">Ready</string>
+    <string name="certificate_state_ready">Certificate saved</string>
     <!-- Under the title of the row, also once that day has passed. %1$s: a date -->
     <string name="certificate_valid_until">Valid until %1$s</string>
     <string name="identity_expiring">Expires soon</string>

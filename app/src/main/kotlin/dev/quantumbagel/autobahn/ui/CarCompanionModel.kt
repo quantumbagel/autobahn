@@ -18,6 +18,14 @@ internal enum class CompanionLink { NONE, CONNECTING, WAITING, CONNECTED, RECONN
 
 internal enum class CompanionTransport { USB, WIRELESS, SIMULATED }
 
+/** The route to Car stays visible even if Android gave the cable to another app and we saw no failure. */
+@StringRes
+internal fun companionCarAction(use: CertificateUse?): Int = when (use) {
+    null -> R.string.companion_certificate
+    CertificateUse.REFUSED -> R.string.car_try_certificate
+    else -> R.string.car_usb_help
+}
+
 /** [wirelessActive]: wireless setup owns the connection before the projection itself has a live link. */
 internal fun companionLink(phase: Phase, wirelessActive: Boolean): CompanionLink = when (phase) {
     Phase.IDLE, Phase.ENDED -> if (wirelessActive) CompanionLink.CONNECTING else CompanionLink.NONE
@@ -103,11 +111,14 @@ internal data class CompanionWords(@param:StringRes val status: Int, @param:Stri
  */
 internal fun companionWords(
     link: CompanionLink, phase: Phase, transport: CompanionTransport, wireless: WirelessStatus, black: Boolean = false, lasts: Boolean = black,
+    online: Boolean? = null,
 ): CompanionWords = when {
     link == CompanionLink.NONE -> CompanionWords(R.string.car_companion_none)
     black && !lasts -> CompanionWords(R.string.car_phase_connecting)
     black && link == CompanionLink.WAITING -> CompanionWords(R.string.car_black, R.string.car_black_next)
     black && link == CompanionLink.CONNECTED -> CompanionWords(R.string.car_black, R.string.car_black_stays)
+    link == CompanionLink.CONNECTED && transport == CompanionTransport.WIRELESS && online == false ->
+        CompanionWords(R.string.car_companion_wireless, R.string.car_wireless_offline)
     link == CompanionLink.WAITING -> CompanionWords(R.string.car_phase_car_screen_detail)
     link != CompanionLink.CONNECTING -> CompanionWords(companionStatus(link, phase, transport))
     // Android may ask here, so it is more than a step to wait for.

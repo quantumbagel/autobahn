@@ -4,6 +4,7 @@ package dev.quantumbagel.autobahn.ui
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
+import dev.quantumbagel.autobahn.car.identity.IdentityStatus
 import dev.quantumbagel.autobahn.car.service.ConnectionStep
 import dev.quantumbagel.autobahn.car.service.Phase
 import dev.quantumbagel.autobahn.car.service.ProjectionState
@@ -24,8 +25,13 @@ internal data class LinkLook(val done: Float, val there: Boolean, val broken: Co
 /** What is done of the line when everything before [step] worked. */
 internal fun upTo(step: ConnectionStep): Float = step.ordinal.toFloat() / ConnectionStep.entries.size
 
+/** A failure with the old certificate belongs in history once another one has been saved. */
+internal fun linkLook(projection: ProjectionState, wireless: WirelessStatus?, certificate: IdentityStatus?): LinkLook =
+    if (certificateUse(projection, wireless, certificate) == CertificateUse.REPLACED) LinkLook(0f, there = true)
+    else linkLook(projection, wireless, certificate is IdentityStatus.Ready)
+
 /** The line goes on with the steps the connection really takes. It is whole only while the car shows our picture. */
-internal fun linkLook(projection: ProjectionState, wireless: WirelessStatus?, certificate: Boolean?): LinkLook {
+internal fun linkLook(projection: ProjectionState, wireless: WirelessStatus?, certificate: Boolean): LinkLook {
     val session = when (projection.phase) {
         Phase.IDLE, Phase.ENDED, Phase.STOPPING -> 0f
         Phase.WAITING_FOR_CAR -> 0.15f
@@ -46,7 +52,7 @@ internal fun linkLook(projection: ProjectionState, wireless: WirelessStatus?, ce
         WirelessStage.SESSION -> maxOf(0.5f, session)
     }
     val broken = if (live) null else brokenAt(projection, wireless)
-    return LinkLook(if (live) done else broken?.let(::upTo) ?: 0f, there = live || certificate == true || broken != null, broken)
+    return LinkLook(if (live) done else broken?.let(::upTo) ?: 0f, there = live || certificate || broken != null, broken)
 }
 
 /** Where the last connection stopped, a wireless setup that never became one included. */

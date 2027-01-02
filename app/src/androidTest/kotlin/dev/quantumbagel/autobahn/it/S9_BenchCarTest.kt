@@ -5,6 +5,7 @@ import android.app.Activity
 import android.os.SystemClock
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import dev.quantumbagel.autobahn.R
+import dev.quantumbagel.autobahn.assistant.bridge.ScreenEditorActionExecutor
 import dev.quantumbagel.autobahn.car.service.SurfacePhase
 import dev.quantumbagel.autobahn.carlink.CarKeysFor
 import dev.quantumbagel.autobahn.carlink.CarLinkPhase
@@ -17,6 +18,12 @@ import dev.quantumbagel.autobahn.home.EditIntent
 import dev.quantumbagel.autobahn.home.OnDisplay
 import dev.quantumbagel.autobahn.it.Device.observe
 import dev.quantumbagel.autobahn.link.message.SensorBatch
+import dev.quantumbagel.autobahn.link.message.SensorError
+import dev.quantumbagel.autobahn.link.message.SensorType
+import dev.quantumbagel.autobahn.talk.AutomationIntent
+import dev.quantumbagel.autobahn.vehicle.automation.ActionSpec
+import dev.quantumbagel.autobahn.vehicle.automation.RuleDraft
+import dev.quantumbagel.autobahn.vehicle.automation.Trigger
 import dev.quantumbagel.autobahn.vehicle.policy.DrivingDecision
 import dev.quantumbagel.autobahn.vehicle.policy.GearDeliverySetting
 import dev.quantumbagel.autobahn.vehicle.policy.SensorLossReason
@@ -202,5 +209,55 @@ class S9_BenchCarTest {
         Device.scrollTo(activity, lostText)
         observe(name, "car page texts", Device.texts().filter { it.contains("sensor") || it.contains("Park") })
         scenario.close()
+    }
+
+    @Test
+    fun t3_theCarPageExplainsLostMovementUntilTheCarReportsParkAgain() {
+        val scenario = Device.launch()
+        val activity = Device.activity(scenario)
+        val host = Device.container.assistant
+        val draft = RuleDraft(
+            name = "S9 parking", trigger = Trigger.BecameParked(),
+            actions = listOf(ActionSpec(ScreenEditorActionExecutor.OPEN_APP, mapOf("package" to Device.CLOCK_APP))),
+        )
+        // The bench stays parked throughout. There is no drive to arm this rule.
+        var added: String? = null
+        try {
+            Device.await("automations loaded") { !host.automations.value.loading }
+            check(host.automations.value.editor == null)
+            host.onAutomationIntent(AutomationIntent.New(draft))
+            Device.await("parking rule preview") { host.automations.value.editor?.ready == true }
+            val preview = checkNotNull(host.automations.value.editor?.preview)
+            check(host.automations.value.rules.none { it.id == preview.ruleId })
+            added = preview.ruleId
+            host.onAutomationIntent(AutomationIntent.SaveDraft(preview.fingerprint))
+            Device.await("parking rule enabled") { host.automations.value.rules.any { it.id == preview.ruleId && it.rule.isActive } }
+            val sim = connect()
+            openCarPage(activity)
+            send(sim, parked)
+            Device.await("held Park", 10_000) { monitor.recheck().gear.held }
+            runBlocking {
+                for (sensor in listOf(SensorType.DRIVING_STATUS, SensorType.SPEED)) {
+                    val error = SensorError(sensor, 1)
+                    sim.sendMessage(HeadUnitProfile.WIDE.sensorService, error.id, error.encode())
+                }
+            }
+            val lost = Device.string(R.string.car_park_automation_lost)
+            val back = Device.string(R.string.car_park_automation_returned)
+            Device.scrollTo(activity, lost)
+            send(sim, SensorBatch(speedE3 = listOf(0)))
+            Device.scrollTo(activity, back)
+            send(sim, parked)
+            Device.await("new Park clears the warning") {
+                monitor.decision.value is DrivingDecision.VerifiedPark && Device.node(lost) == null && Device.node(back) == null
+            }
+        } finally {
+            added?.let { id ->
+                host.onAutomationIntent(AutomationIntent.Delete(id))
+                Device.await("test rule removed") { host.automations.value.rules.none { it.id == id } }
+            }
+            if (host.automations.value.editor?.draft == draft) host.onAutomationIntent(AutomationIntent.DiscardDraft)
+            scenario.close()
+        }
     }
 }

@@ -87,7 +87,6 @@ import dev.quantumbagel.autobahn.drive.CarDataLine
 import dev.quantumbagel.autobahn.drive.CarDataPresenter
 import dev.quantumbagel.autobahn.drive.GearDeliveryView
 import dev.quantumbagel.autobahn.home.CarScreenIntent
-import dev.quantumbagel.autobahn.link.state.Cause
 import dev.quantumbagel.autobahn.link.state.DiagnosisCode
 import dev.quantumbagel.autobahn.link.state.LinkState
 import dev.quantumbagel.autobahn.onboarding.rememberNotificationPermission
@@ -136,16 +135,20 @@ fun CarScreenContent(container: AppContainer, onReport: () -> Unit, onOpenAppWin
 
     val wireless by WirelessProjection.state.collectAsState()
     val connecting = live || wireless.active
-    val wirelessStatus = wireless.takeIf { it.active || (!live && !source.simulated && it.failure != null) }
-    val certificate = container.certificate.collectAsState().value?.let { it is IdentityStatus.Ready }
-    val canChoose = offersWireless(certificate == true, source.simulated, connecting)
+    val stored by container.certificate.collectAsState()
+    val certificate = stored is IdentityStatus.Ready
+    val use = certificateUse(projection, wireless, stored)
+    val replaced = use == CertificateUse.REPLACED
+    val refused = use == CertificateUse.REFUSED
+    val wirelessStatus = wireless.takeIf { it.active || (!live && !source.simulated && !replaced && it.failure != null) }
+    val canChoose = offersWireless(certificate, source.simulated, connecting)
     val picker = remember(canChoose, wireless) { mutableStateOf<WirelessPicker?>(null) }
     val picking = picker.value != null
     val tried = remember { mutableStateOf<KnownCar?>(null) }
     val known by remember(context) { WirelessProjection.known(context) }.cars.collectAsState()
 
     // USB checks and advice do not apply while choosing a wireless car or bringing up its link.
-    val usb = if (!live && wirelessStatus == null && !picking && !source.simulated) usbNow(phase) else null
+    val usb = if (!connecting && !picking && !source.simulated) usbNow(phase) else null
     val cable = usb?.let { Cable.of(it.facts, used = carriedASession(projection.usb) && !it.fresh) }
 
     // How this car's gear is treated, re-read on every vehicle frame (once a second): the hold changes with time. Kept
@@ -164,16 +167,10 @@ fun CarScreenContent(container: AppContainer, onReport: () -> Unit, onOpenAppWin
 
     // A wireless setup that never became a session leaves the shared state with what an earlier one ended with.
     val told = wirelessStatus == null || wirelessStatus.failure == WirelessStage.SESSION
-    var replaced by remember(projection.generation) { mutableStateOf(false) }
-    val refused = told && !connecting && !replaced &&
-            (projection.link as? LinkState.Ended)?.diagnosis?.let {
-                // Without an encryption both know, nobody looked at the certificate.
-                it.code == DiagnosisCode.IDENTITY_REJECTED && it.cause?.what != Cause.What.TLS_FAILED_HERE
-            } == true
     val noCar = foundNoCar(projection)
     // One main action on the page: what the last connection stopped at, else the cable that is in, else a wireless car.
     val ways = if (connecting) Ways() else waysOn(
-        brokenAt(projection, wirelessStatus).takeUnless { replaced }, refused, certificate == true, cable,
+        brokenAt(projection, wirelessStatus).takeUnless { replaced }, refused, certificate, cable,
         retry = cable?.connects == true || source.simulated, wireless = wirelessStatus != null, noCar,
     )
     val choosing = remember { mutableStateOf(false) }
@@ -187,7 +184,7 @@ fun CarScreenContent(container: AppContainer, onReport: () -> Unit, onOpenAppWin
 
     SectionTitle(stringResource(R.string.car_link_title))
     if (!picking) {
-        ConnectionStatus(projection, wirelessStatus, source.simulated, certificate, cable, wirelessCar = known.isNotEmpty(), replaced) {
+        ConnectionStatus(projection, wirelessStatus, source.simulated, stored, cable, wirelessCar = known.isNotEmpty(), replaced) {
             if (connecting) StopButton(phase, wireless.active) {
                 // Read now: a cable can replace a simulated session at any moment.
                 if (container.carSources.value.simulated) container.developer?.stopSimulated?.invoke()
@@ -207,7 +204,7 @@ fun CarScreenContent(container: AppContainer, onReport: () -> Unit, onOpenAppWin
         }
         if (connecting && wireless.active) CableOffer()
     }
-    if (status.phase == CarLinkPhase.CONNECTED) LostCarData(gear)
+    if (status.phase == CarLinkPhase.CONNECTED) LostCarData(container, gear)
     if (notifications.showDenied(connecting)) {
         ListRow(
             title = stringResource(R.string.car_notifications_off_title),
@@ -219,17 +216,17 @@ fun CarScreenContent(container: AppContainer, onReport: () -> Unit, onOpenAppWin
     }
     if (canChoose) {
         WirelessSetup(
-            container, picker, retry = wirelessStatus != null && !refused, main = ways.main == null && certificate == true,
+            container, picker, retry = wirelessStatus != null && !refused, main = ways.main == null,
             problem = wirelessStatus?.problem, tried = tried,
         )
     }
-    if (certificate == true && !connecting && !picking) {
+    if (certificate && !connecting && !picking) {
         ConnectionHelp(
             usb?.lines.orEmpty(), if (told && !replaced) otherSteps(projection, cable) else emptyList(),
             onFind = find.takeUnless { ways.main == Way.CONNECT || Way.TRY_AGAIN in listOf(ways.main, ways.other) },
         )
     }
-    CertificateSetup(container, choosing, onStored = { replaced = true })
+    CertificateSetup(container, choosing, accepted = !source.simulated && use == CertificateUse.ACCEPTED)
 
     val appWindows by container.windows.mode.collectAsState()
     if (appWindows !is ModeState.On) AppWindowsRow(appWindows, onOpenAppWindows)
@@ -359,13 +356,13 @@ private fun ConnectionStatus(
     projection: ProjectionState,
     wireless: WirelessStatus?,
     simulated: Boolean,
-    certificate: Boolean?,
+    certificate: IdentityStatus?,
     cable: Cable?,
     wirelessCar: Boolean,
     replaced: Boolean,
     action: @Composable () -> Unit,
 ) {
-    val link = linkLook(projection, wireless, certificate).let { if (replaced && it.broken != null) it.copy(done = 0f, broken = null) else it }
+    val link = linkLook(projection, wireless, certificate)
     val view = CarScreenPresenter.status(projection)
     val failure = CarScreenPresenter.diagnosis(projection)
     val setup = wireless?.let { wirelessDetail(it, projection.phase) }
@@ -405,8 +402,9 @@ private fun ConnectionStatus(
                 view.headline == CarHeadline.DISCONNECTING -> R.string.car_phase_stopping_detail
                 else -> null
             }
+            val offline = if (wirelessInternet(wireless) == false) stringResource(R.string.car_wireless_offline) else null
             ConnectionCard(
-                link, stringResource(title), listOfNotNull(line?.let { stringResource(it) }), warning = touchOff,
+                link, stringResource(title), listOfNotNull(line?.let { stringResource(it) }, offline), warning = touchOff,
                 steps = if (projection.phase == Phase.PROJECTING) { { Milestones(null, broken = false, wireless != null) } } else null, action = action,
             )
         }
@@ -432,7 +430,7 @@ private fun ConnectionStatus(
 
         else -> {
             val step = when {
-                certificate == false -> R.string.car_needs_certificate
+                certificate != null && certificate !is IdentityStatus.Ready -> R.string.car_needs_certificate
                 cable == Cable.NONE && wirelessCar -> R.string.car_idle_wireless
                 else -> cable?.let(::cableStep)
             }
@@ -467,11 +465,14 @@ private fun StopButton(phase: Phase, wirelessActive: Boolean, onStop: () -> Unit
     )
 }
 
-/** The car stopped sending its data, or has gone quiet while Park is kept: automations wait, so it is not folded away. */
+/** Keep a lost sensor channel, a quiet car or a missed Park automation in view. */
 @Composable
-private fun LostCarData(gear: MutableState<GearDeliveryView?>) {
-    val problem = gear.value?.explanation?.let(::carDataProblem) ?: return
-    StatusRow(stringResource(R.string.gear_title), stringResource(R.string.car_data_stopped), carDataText(problem), ready = false)
+private fun LostCarData(container: AppContainer, gear: MutableState<GearDeliveryView?>) {
+    val explanation = gear.value?.explanation ?: return
+    val problem = carDataProblem(explanation)
+    val detail = if (problem != null) carDataText(problem) else parkAutomationWarning(container, explanation) ?: return
+    val state = if (problem != null) R.string.car_data_stopped else R.string.car_park_waiting
+    StatusRow(stringResource(R.string.gear_title), stringResource(state), detail, ready = false)
 }
 
 private fun carDataProblem(g: GearExplanation): CarDataLine? =

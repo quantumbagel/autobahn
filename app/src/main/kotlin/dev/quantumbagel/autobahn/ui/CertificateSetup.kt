@@ -71,10 +71,10 @@ private enum class ImportWay { PKCS12, PEM }
  * away, and without a usable one all of it is open. Emits its rows into the caller's column.
  *
  * [choosing] is true while the person picks one to import. A page that offers that elsewhere sets it, and this comes into sight.
- * [onStored] is called once another one is stored.
+ * [accepted] is true only while the connected car is using the stored certificate.
  */
 @Composable
-fun CertificateSetup(container: AppContainer, choosing: MutableState<Boolean> = remember { mutableStateOf(false) }, onStored: () -> Unit = {}) {
+fun CertificateSetup(container: AppContainer, choosing: MutableState<Boolean> = remember { mutableStateOf(false) }, accepted: Boolean = false) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val vault by produceState<IdentityVault?>(null) { value = withContext(Dispatchers.IO) { container.identityVault } }
@@ -141,7 +141,6 @@ fun CertificateSetup(container: AppContainer, choosing: MutableState<Boolean> = 
                 importing = false
                 way = null
                 opened = null
-                onStored()
             }
         }
     }
@@ -160,10 +159,7 @@ fun CertificateSetup(container: AppContainer, choosing: MutableState<Boolean> = 
             val result = withContext(Dispatchers.IO) { CertificateWords.created(v.create()) }
             note = result
             busy = false
-            if (result.ok) {
-                opened = null
-                onStored()
-            }
+            if (result.ok) opened = null
         }
     }
 
@@ -173,7 +169,7 @@ fun CertificateSetup(container: AppContainer, choosing: MutableState<Boolean> = 
     val place = remember { BringIntoViewRequester() }
     LaunchedEffect(importing) { if (importing) place.bringIntoView() }
     Paper(Modifier.bringIntoViewRequester(place)) {
-        CertificateRow(status, open) {
+        CertificateRow(status, open, accepted) {
             opened = it
             // What was typed or chosen does not wait out of sight.
             if (!it && !busy) cancelImport()
@@ -182,7 +178,6 @@ fun CertificateSetup(container: AppContainer, choosing: MutableState<Boolean> = 
         if (open) Folded {
             if (importing && !busy) BackHandler { cancelImport() }
             if (!ready) Body(stringResource(R.string.car_certificate_lead))
-            if ((status as? IdentityStatus.Ready)?.metadata?.madeHere == true) Note(stringResource(R.string.certificate_own_ready))
             if (busy) {
                 Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.heightIn(min = Dash.TARGET)) {
                     CircularProgressIndicator(Modifier.size(24.dp), strokeWidth = 2.dp)
@@ -356,17 +351,22 @@ private fun FileRow(@StringRes title: Int, chosen: Boolean, onPick: () -> Unit) 
 
 /** The certificate, until when it is valid and its state in a word, which opens the rest. A warning stands below it whether open or not. */
 @Composable
-private fun CertificateRow(status: IdentityStatus, open: Boolean, onOpen: (Boolean) -> Unit) {
+private fun CertificateRow(status: IdentityStatus, open: Boolean, accepted: Boolean, onOpen: (Boolean) -> Unit) {
     val line = CertificateWords.line(status)
     val palette = LocalPalette.current
     val calm = status is IdentityStatus.Ready && !status.expiringSoon
     val until = CertificateWords.validUntil(status)?.let { stringResource(R.string.certificate_valid_until, it) }
-    FoldRow(stringResource(R.string.car_identity_title), open, onOpen, detail = until, icon = R.drawable.ic_key, state = {
-        Text(
-            stringResource(line.state), style = if (calm) MaterialTheme.typography.bodyMedium else MaterialTheme.typography.titleSmall,
-            color = (if (calm) palette.onSurfaceMuted else palette.warning).toColor(),
-        )
+    val title = when {
+        !calm -> R.string.car_identity_title
+        accepted -> R.string.car_certificate_accepted
+        else -> line.state
+    }
+    FoldRow(stringResource(title), open, onOpen, detail = until, icon = R.drawable.ic_key, state = if (calm) null else {
+        { Text(stringResource(line.state), style = MaterialTheme.typography.titleSmall, color = palette.warning.toColor()) }
     })
+    if ((status as? IdentityStatus.Ready)?.metadata?.madeHere == true) {
+        Body(stringResource(R.string.certificate_own_ready), Modifier.padding(horizontal = Dash.space4, vertical = Dash.space2))
+    }
     if (calm) return
     val plural = line.detailPlural
     val warning = if (plural != null && line.count > 0) pluralStringResource(plural, line.count, line.count)
