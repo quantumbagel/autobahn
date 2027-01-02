@@ -9,7 +9,7 @@
     <!-- Main page -->
     <string name="assistant_ui_provider_summary">%1$s · %2$s</string>
     <string name="assistant_ui_enter_key_again">The saved key can’t be opened. Enter it again.</string>
-    <string name="assistant_ui_turn_on_untested">The last test failed. Check Provider and key first.</string>
+    <string name="assistant_ui_turn_on_untested">This setup hasn’t passed a test. If you turn it on, Talk will send requests to %1$s using %2$s.</string>
     <plurals name="assistant_ui_memory_summary">
         <item quantity="one">%1$d thing remembered</item>
         <item quantity="other">%1$d things remembered</item>
@@ -18,7 +18,7 @@
     <!-- Provider and key -->
     <string name="assistant_ui_paste_empty">There’s no text to paste. Copy the key first.</string>
     <string name="assistant_ui_need_key">Enter a key to continue.</string>
-    <string name="assistant_ui_test_sends">The test sends one short message to %1$s. Charges may apply. With each request, your layout and saved memories go there, too.</string>
+    <string name="assistant_ui_test_sends">The test sends “ping” and a sample tool to %1$s. Charges may apply.</string>
 
 
     <!-- Voice -->

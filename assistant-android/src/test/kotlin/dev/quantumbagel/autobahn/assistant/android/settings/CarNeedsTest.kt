@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package dev.quantumbagel.autobahn.assistant.android.settings
 
+import android.Manifest
 import dev.quantumbagel.autobahn.assistant.android.control.ControlReasons
 import dev.quantumbagel.autobahn.assistant.android.control.ServiceLink
 import dev.quantumbagel.autobahn.assistant.android.control.ServiceState
@@ -21,8 +22,10 @@ class CarNeedsTest {
         override fun offer() {
             went += "offer"
         }
-        override fun open() {
+        var failure: Int? = null
+        override fun open(): Int? {
             went += "switch"
+            return failure
         }
     }
 
@@ -56,6 +59,42 @@ class CarNeedsTest {
         needs.returned()
         assertEquals(listOf(NeedStep.READY, NeedStep.READY), steps())
         assertEquals(listOf("app info", "switch", "app info", "switch"), phone.went)
+        phone.on = false
+        assertEquals("revoking a working grant is a fresh choice", NeedStep.SWITCH, steps().last())
+    }
+
+    @Test
+    fun anUpgradeStillAsksForBothLocationsAfterAnApproximateAnswerOrADowngrade() {
+        val coarse = Manifest.permission.ACCESS_COARSE_LOCATION
+        val fine = Manifest.permission.ACCESS_FINE_LOCATION
+        val pair = listOf(coarse, fine)
+        val allowed = mutableSetOf(coarse)
+        val needs = CarNeeds(listOf(CarNeed("location", 1, 2, pair)), permitted = allowed::contains)
+        fun row() = needs.rows().single()
+
+        assertTrue(row().upgradingLocation)
+        assertEquals(pair, row().request)
+        needs.answered(setOf(fine))
+        assertEquals(NeedStep.REFUSED, row().step)
+        allowed += fine
+        assertEquals(NeedStep.READY, row().step)
+        allowed -= fine
+        assertEquals(NeedStep.ASK, row().step)
+        assertEquals(pair, row().request)
+    }
+
+    @Test
+    fun aMissingSettingsActivityDoesNotCountAsAVisitOrHideRecoveryInstructions() {
+        val phone = Phone().apply { failure = 42 }
+        val needs = CarNeeds(listOf(CarNeed("notifications", 1, 2, switch = phone))) { false }
+        needs.press("notifications") { error("no visit yet") }
+        needs.returned()
+        assertEquals(NeedStep.SWITCH to 42, needs.rows().single().let { it.step to it.openFailure })
+        phone.failure = null
+        needs.press("notifications") { error("retry the switch") }
+        phone.on = true
+        needs.returned()
+        assertEquals(NeedStep.READY to null, needs.rows().single().let { it.step to it.openFailure })
     }
 
     @Test
@@ -92,7 +131,7 @@ class CarNeedsTest {
         val link = ServiceLink({ listed }, { connected }) { testScheduler.currentTime }
         val phone = object : AndroidSwitch {
             override fun on() = link.state() != ServiceState.OFF
-            override fun open() = Unit
+            override fun open(): Int? = null
             override val how: Int? = null
             override val restricted = true
             override val stuck get() = link.state() == ServiceState.STUCK

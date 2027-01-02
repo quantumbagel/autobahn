@@ -34,7 +34,8 @@ sentence by sentence.
 In **Settings → Assistant**, pick a service and paste its key. **Save, test and turn on** sends one small request with
 a tool in it. That way a model that can't use tools fails right there. Only a good test, or a first answer, counts as set up
 (`isSetUp`). `settings/ModelChoices.kt` has the models we
-suggest.
+suggest. You can review sharing before the test. Talk stays off during a provider change and after
+a failed test. You can still review privacy choices and delete recordings without a key.
 
 Keys are encrypted with Android's Keystore (`provider/CredentialVault.kt`) and opened only for the moment of a
 request. A key belongs to the address it was entered for, and it's removed if that changes. Plain `http` works only in
@@ -54,7 +55,8 @@ ourselves when you've finished speaking (`SpeechDetector`). Its numbers haven't 
 fall back to the phone's microphone.
 
 The microphone only opens while Talk is on screen, and every way of closing Talk releases it. Closing also stops
-what's running, but a question that waits for you is still there next time. `TalkIntent` lists all the ways.
+speech. A pending question can wait for you on the same display. Switching between phone and car
+clears the conversation and its pending actions before showing Talk on the new display.
 
 ## Using other apps
 
@@ -62,7 +64,8 @@ what's running, but a question that waits for you is still there next time. `Tal
 allowed, and never while Android asks for a permission. A touch of yours in the same app ends it.
 
 Some apps show a button but don't offer a click. In one of our windows we then tap it like a finger would. An app that
-draws everything itself is sent to the model as a picture, if the user shares that app's screen.
+draws everything itself can be shared as a picture with separate permission. The person makes that tap.
+Older grants didn’t record how they were obtained, so the first use after upgrading needs a fresh choice.
 
 ## Searching the web
 
@@ -105,7 +108,8 @@ countries the tool says that it has no source, and never that there are no warni
 
 **Record what happens** writes a file per conversation, to find out why something went wrong. It's off by default. The
 files have everything that was said and shown, except Autobahn's own keys, and stay on the phone until somebody shares
-them. They go after 14 days or 100 MB. [tools/assistant_log.py](../tools/README.md#reading-a-recording) turns one into
+them. Stop recording and review a file before sharing. If even one byte changes, the review needs
+to start again. The files go after 14 days or 100 MB. [tools/assistant_log.py](../tools/README.md#reading-a-recording) turns one into
 a readable timeline.
 
 ## Test it

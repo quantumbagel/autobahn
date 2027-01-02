@@ -229,12 +229,14 @@ class ChunkedSpeechOutput(private val engine: ChunkEngine) : SpeechOutput {
         current = mine
         val parts = SpeechChunks.sentences(text, engine.maxInputLength.coerceAtLeast(1))
         val ended = java.util.concurrent.atomic.AtomicBoolean(false)
+        val next = java.util.concurrent.atomic.AtomicInteger()
         val end = { if (ended.compareAndSet(false, true)) onDone() }
         if (parts.isEmpty()) return end()
         parts.forEachIndexed { i, part ->
             val last = i == parts.lastIndex
             val accepted = engine.speakChunk(part.text, voice, first = i == 0, whole = text) { completed ->
-                if (completed && !ended.get()) onHeard(part.end)
+                // A late or missing earlier callback mustn't let the last chunk certify the entire warning.
+                if (completed && !ended.get() && next.compareAndSet(i, i + 1)) onHeard(part.end)
                 if (!completed && !last && current === mine) stop()
                 if (last || !completed) end()
             }

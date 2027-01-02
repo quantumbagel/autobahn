@@ -3,10 +3,7 @@
 <!-- What Android has to allow before the phone can stay in a pocket: the host's page Settings, Setup, and the way there. -->
 <resources>
     <string name="assistant_setup_page">Setup</string>
-    <plurals name="assistant_setup_page_waiting">
-        <item quantity="one">%1$d thing isn’t allowed yet</item>
-        <item quantity="other">%1$d things aren’t allowed yet</item>
-    </plurals>
+    <string name="assistant_setup_permissions">Choose Android permissions for the features you use. You can type without a microphone.</string>
 
     <!-- One row per feature: what it is, and what it’s for, in two lines beside a button at the most. -->
     <string name="assistant_need_microphone">Talk</string>

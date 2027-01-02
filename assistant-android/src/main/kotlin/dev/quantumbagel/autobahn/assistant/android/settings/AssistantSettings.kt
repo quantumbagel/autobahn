@@ -154,6 +154,14 @@ class AssistantSettingsStore(private val kv: KeyValueStore) {
     }.toSet()
 
     private fun load(): AssistantSettings {
+        // Earlier versions stored both permissions for an ordinary music request. Their origin wasn't recorded.
+        // Keep explicit withdrawals. An old grant needs a fresh yes, even under "Don't ask".
+        val old = loadGrants(LEGACY_GRANT)
+        val grants = loadGrants(GRANT)
+        val off = loadGrants(WITHDRAWN).toMutableMap()
+        for ((pkg, legacy) in old) {
+            off[pkg] = off[pkg].orEmpty() + legacy - grants[pkg].orEmpty()
+        }
         return AssistantSettings(
             enabled = kv.get(ENABLED) == "true",
             provider = ProviderSettings(
@@ -165,8 +173,8 @@ class AssistantSettingsStore(private val kv: KeyValueStore) {
             tested = (kv.get(TESTED) ?: kv.get(ENABLED).takeIf { it == "true" } ?: kv.get(ASKED)) == "true",
             webSearch = WebSearch.entries.firstOrNull { it.name == kv.get(SEARCH) } ?: WebSearch.AI_KEY,
             searchEndpoint = kv.get(SEARCH_ENDPOINT).orEmpty(),
-            grants = loadGrants(GRANT),
-            withdrawn = loadGrants(WITHDRAWN),
+            grants = grants,
+            withdrawn = off.filterValues { it.isNotEmpty() },
             asking = loadAsking(),
             onPhone = loadOnPhone(),
             sounds = kv.get(SOUNDS) != "false",
@@ -190,6 +198,7 @@ class AssistantSettingsStore(private val kv: KeyValueStore) {
         kv.put(SEARCH_ENDPOINT, s.searchEndpoint.ifBlank { null })
         saveGrants(GRANT, s.grants)
         saveGrants(WITHDRAWN, s.withdrawn)
+        saveGrants(LEGACY_GRANT, emptyMap())
         ConsequenceKind.entries.forEach { kv.put(ASKING + it.name, s.asking.byKind[it]?.name) }
         kv.put(ASKING_EVERYTHING, "true".takeIf { s.asking.everything })
         PrivateData.entries.forEach { kv.put(ON_PHONE + it.name, if (it in s.onPhone) "true" else null) }
@@ -208,7 +217,8 @@ class AssistantSettingsStore(private val kv: KeyValueStore) {
         private const val VOICE = "provider.voice"
         private const val SEARCH = "search.by"
         private const val SEARCH_ENDPOINT = "search.endpoint"
-        private const val GRANT = "grant."
+        private const val LEGACY_GRANT = "grant."
+        private const val GRANT = "consent.v2."
         private const val WITHDRAWN = "withdrawn."
         private const val ASKING = "asking."
         private const val ASKING_EVERYTHING = "asking.everything"

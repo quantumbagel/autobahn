@@ -31,6 +31,7 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
@@ -90,7 +91,7 @@ import kotlinx.coroutines.delay
  * Each thing has one place: what Android allows is on the host's Setup, what goes where on Privacy. What it may do in which app is on the
  * app's own page, among the host's settings.
  * [onTry] opens Talk with a sentence in its text field, or with none for a first question; null where there is no Talk to go to.
- * The main page lists them in the order of [SETTINGS_ORDER]. Each page says what is sent where once, at the control it concerns.
+ * [PERSONAL_SETTINGS] stay available even before setup and after a key is removed.
  */
 @Composable
 fun AssistantSettingsScreen(
@@ -103,6 +104,7 @@ fun AssistantSettingsScreen(
 ) {
     // Android's switches, the speech engine's voices or Talk may have changed what these pages show.
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { onIntent(SettingsIntent.Refresh) }
+    DisposableEffect(Unit) { onDispose { onIntent(SettingsIntent.CancelTest) } }
     val toMain = { onIntent(SettingsIntent.Open(SettingsPage.MAIN)) }
     // Android's Back does what the arrow does. The handler added last is asked first, and a host may add its own after this
     // screen in the same composition, so this one waits until that is done.
@@ -138,11 +140,9 @@ fun AssistantSettingsScreen(
     }
 }
 
-/** The main page's rows: first what it is good for and what it takes to work, then what it may do, then who gets to know what, and what it knows. */
-private val SETTINGS_ORDER: List<SettingsPage> = listOf(
-    SettingsPage.SAYINGS, SettingsPage.PROVIDER, SettingsPage.SEARCH, SettingsPage.VOICE, SettingsPage.ASKING,
-    SettingsPage.PRIVACY, SettingsPage.MEMORY,
-)
+// No provider is needed to change these choices or remove what was kept on the phone.
+private val PERSONAL_SETTINGS = listOf(SettingsPage.PRIVACY, SettingsPage.MEMORY, SettingsPage.ASKING)
+private val SETTINGS_ORDER = listOf(SettingsPage.SAYINGS, SettingsPage.PROVIDER, SettingsPage.SEARCH, SettingsPage.VOICE)
 
 @Composable
 private fun SettingsPageFrame(
@@ -475,20 +475,23 @@ internal fun CredentialBlock(
 @Composable
 private fun MainPage(state: AssistantSettingsUiState, onIntent: (SettingsIntent) -> Unit, onTry: ((String) -> Unit)?) {
     val s = state.settings
-    // A test that runs or failed keeps the form here, with what it said, also when the assistant was on before.
-    val unfinished = state.testing || state.testResult.let { it != null && it != ConnectionTestResult.Ok }
-    val settingUp = !state.isSetUp || unfinished
+    val settingUp = !state.isSetUp
+    @Composable
+    fun PageLinks(pages: List<SettingsPage>) {
+        pages.forEach { page ->
+            if (page == SettingsPage.PROVIDER && settingUp) return@forEach
+            val row = pageRow(page, state) ?: return@forEach
+            NavRow(row.title, row.detail, page, onIntent, row.warning)
+        }
+    }
     Column {
         // Whatever is wrong with its setup, an assistant that is on can be turned off.
-        if (s.enabled || state.taskConfigured && !unfinished) Rows {
+        if (s.enabled || state.isSetUp) Rows {
             SwitchRow(
                 stringResource(R.string.assistant_settings_switch),
-                stringResource(
-                    if (!s.enabled && state.lastTestFailure != null) R.string.assistant_ui_turn_on_untested
-                    else R.string.assistant_models_switch_detail
-                ),
+                stringResource(R.string.assistant_models_switch_detail),
                 s.enabled,
-            ) { onIntent(SettingsIntent.SetEnabled(it)) }
+            ) { onIntent(ModelPageAction(state.modelRevision, SettingsIntent.SetEnabled(it))) }
         }
         Announced {
             if (s.enabled && state.testResult == ConnectionTestResult.Ok) Note(stringResource(R.string.assistant_setup_done), Modifier.padding(top = 12.dp))
@@ -499,27 +502,22 @@ private fun MainPage(state: AssistantSettingsUiState, onIntent: (SettingsIntent)
         onTry?.let { BigButton(stringResource(R.string.assistant_first_question), { it("") }, Modifier.fillMaxWidth(), primary = true) }
     }
     if (settingUp) {
+        Rows { PageLinks(PERSONAL_SETTINGS) }
         AssistantSetup(state) { onIntent(ModelPageAction(state.modelRevision, it)) }
+        Section(stringResource(R.string.assistant_setup_rest))
     }
-    // Before the first provider there is nothing to set, and nothing kept that somebody may want to delete.
-    if (!state.taskConfigured && state.memory.isEmpty() && state.peopleNames.isEmpty() && state.recordings.isEmpty()) return
-    if (settingUp) Section(stringResource(R.string.assistant_setup_rest))
     Rows {
-        if (s.enabled) SetupRow(state, onIntent)
-        SETTINGS_ORDER.forEach { page ->
-            if (page == SettingsPage.PROVIDER && settingUp) return@forEach
-            val row = pageRow(page, state) ?: return@forEach
-            NavRow(row.title, row.detail, page, onIntent, row.warning)
-        }
+        if (s.enabled && state.needsWaiting.isNotEmpty()) SetupRow(state, onIntent)
+        PageLinks(SETTINGS_ORDER)
+        if (!settingUp) PageLinks(PERSONAL_SETTINGS)
     }
 }
 
-/** The way to the host's Setup while Android hasn't allowed something the person could use. There nobody asks in the car. */
+/** Android permissions are optional. Only the features that use them need them. */
 @Composable
 private fun SetupRow(state: AssistantSettingsUiState, onIntent: (SettingsIntent) -> Unit) {
-    val waiting = state.needsWaiting.size
-    if (waiting > 0) NavRow(
-        stringResource(R.string.assistant_setup_page), pluralStringResource(R.plurals.assistant_setup_page_waiting, waiting, waiting),
+    NavRow(
+        stringResource(R.string.assistant_setup_page), stringResource(R.string.assistant_setup_permissions),
         warning = state.assistedControl == ServiceState.STUCK,
     ) { onIntent(SettingsIntent.SetUp(OwnPage.SETUP)) }
 }

@@ -188,9 +188,9 @@ sealed interface TalkIntent {
     data object Reword : TalkIntent
 
     /** A button on a card. */
-    data class Press(val action: CardAction) : TalkIntent
+    data class Press(val action: CardAction, val aloud: Boolean = false) : TalkIntent
 
-    data class Pick(val candidate: Candidate) : TalkIntent
+    data class Pick(val candidate: Candidate, val aloud: Boolean = false) : TalkIntent
 
     data object DismissNotice : TalkIntent
 }
@@ -218,27 +218,13 @@ object TalkReducer {
         ),
     )
 
-    fun replyDelta(s: TalkUiState, delta: String): TalkUiState {
-        val last = s.entries.lastOrNull()
-        return if (last is ConversationEntry.Reply && last.streaming) {
-            s.copy(entries = s.entries.dropLast(1) + last.copy(text = last.text + delta))
-        } else {
-            s.copy(
-                entries = s.entries + ConversationEntry.Reply(s.nextId, delta, null, emptyList(), true),
-                nextId = s.nextId + 1
-            )
-        }
-    }
-
     fun turnFinished(s: TalkUiState, outcome: TurnOutcome, selection: Selection?): TalkUiState {
         // A turn cut off by End reports after End cleared the conversation: nothing of it comes back.
         if (outcome.status == TurnStatus.ENDED) return s.copy(busy = false)
         val text = outcome.clarification?.question ?: outcome.reply
         var next = s.nextId
-        val streamingLast = s.entries.lastOrNull() as? ConversationEntry.Reply
-        val base = if (streamingLast?.streaming == true) s.entries.dropLast(1) else s.entries
         val reply = ConversationEntry.Reply(
-            streamingLast?.takeIf { it.streaming }?.id ?: next++, text, outcome.status, outcome.report, false,
+            next++, text, outcome.status, outcome.report, false,
             navigation = outcome.executions.lastNotNullOrNull { navigationShown(it.result) },
             failure = outcome.failure,
             seen = outcome.executions.filter { it.onlyLooked && (it.result.shown != null || text.isNotBlank()) }.map { it.result.message }.toSet(),
@@ -253,7 +239,7 @@ object TalkReducer {
         val current = kept.mapNotNull { it.card.about }.toSet()
         // What was taken back is no longer so, and has nothing left to undo.
         val gone = outcome.executions.flatMap { it.result.gone }.toSet()
-        val entries = base.filterNot { it is ConversationEntry.Shown && (it.shown.card.about in current || it.shown.resultId in gone) } + reply +
+        val entries = s.entries.filterNot { it is ConversationEntry.Shown && (it.shown.card.about in current || it.shown.resultId in gone) } + reply +
                 kept.map { ConversationEntry.Shown(next++, it) }
         return bounded(
             select(
@@ -290,6 +276,7 @@ object TalkReducer {
         s.copy(
             entries = emptyList(), clarification = null, confirmation = null, busy = false,
             notice = null, hiddenEarlier = 0, failure = null, again = null,
+            hearing = null, settled = false, write = null, controlling = null, examples = emptyList(),
         )
 
     fun stopped(s: TalkUiState): TalkUiState = confirmation(s, null).copy(busy = false)

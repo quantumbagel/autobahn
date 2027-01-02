@@ -187,7 +187,7 @@
 
     <!-- Settings: memory -->
     <string name="assistant_memory_intro">The assistant remembers what you ask it to. Your AI provider gets all of it with each request.</string>
-    <string name="assistant_memory_empty">Nothing remembered.</string>
+    <string name="assistant_memory_empty">No saved preferences.</string>
     <string name="assistant_ways_about">Also the names, and the steps that worked in apps, which it keeps to be quicker. Those stay on this phone and have none of your words in them.</string>
     <string name="assistant_memory_forget">Forget</string>
     <string name="assistant_memory_forget_all">Forget everything</string>
@@ -202,5 +202,5 @@
     <!-- Android\'s own settings lists name the app -->
     <string name="media_access_service_label">Autobahn media</string>
     <string name="assisted_control_service_label">Autobahn assisted control</string>
-    <string name="assisted_control_service_description">Lets the Autobahn assistant use apps you allowed, on this phone\'s screen and in Autobahn\'s windows. It stops when you touch the app, always asks before it pays, and leaves permission prompts to you.</string>
+    <string name="assisted_control_service_description">Lets the Autobahn assistant use apps you allowed, on this phone\'s screen and in Autobahn\'s windows. It stops when you touch the app and asks before pressing a payment button it recognizes. You handle permission prompts.</string>
 </resources>

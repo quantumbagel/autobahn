@@ -250,7 +250,7 @@ class CredentialVaultTest {
                 override fun restrictedSettingsLikely() = false
             },
             object : SystemScreens {
-                override fun notificationAccess() = Unit
+                override fun notificationAccess() = false
                 override fun accessibility() = Unit
                 override fun appInfo() = Unit
             },

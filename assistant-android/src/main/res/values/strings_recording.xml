@@ -4,20 +4,26 @@
 <resources>
     <string name="assistant_recording_title">Record what happens</string>
     <string name="assistant_recording_switch">Record</string>
-    <string name="assistant_recording_switch_detail">To find out what went wrong</string>
+    <string name="assistant_recording_switch_detail">Stays on until you turn it off, even if you remove your key or turn off the assistant.</string>
     <string name="assistant_recording_what">While this is on, Autobahn writes down every step of the assistant: what you say, what it answers and does, what your AI provider gets and sends back, and what apps show. Names, messages, addresses, login codes, card numbers and a password you say stand there as they were, also what you keep from your AI provider. Sound, pictures and your key are not in it.</string>
     <string name="assistant_recording_where">Recordings stay on this phone until you share them. While it records, Autobahn deletes those older than %1$d days, and the oldest once they take up more than %2$s.</string>
     <string name="assistant_recording_full">The recording ended, because your phone has hardly any room left. Make some room, then turn it on again.</string>
     <string name="assistant_recording_failed">The recording ended, because it couldn’t be saved. Turn it on again to go on.</string>
 
-    <!-- What there is. A row's title is when it began; a tap shares it. -->
+    <!-- A tap opens the file on this phone. Only Share opens Android’s chooser. -->
     <plurals name="assistant_recording_kept">
         <item quantity="one">%1$d recording since %2$s, %3$s</item>
         <item quantity="other">%1$d recordings since %2$s, %3$s</item>
     </plurals>
-    <string name="assistant_recording_share">Share a recording</string>
-    <string name="assistant_recording_share_note">Each is one conversation. Look through it before you give it to anybody.</string>
-    <string name="assistant_recording_share_one">%1$s. Share</string>
+    <string name="assistant_recording_review">Review recordings</string>
+    <string name="assistant_recording_share_note">Tap a recording to read it on this phone. Long conversations can span several files.</string>
+    <string name="assistant_recording_review_one">Review recording from %1$s</string>
+    <string name="assistant_recording_loading">Opening recording…</string>
+    <string name="assistant_recording_unavailable">Couldn’t open the full recording. It may have changed or be too large to show.</string>
+    <string name="assistant_recording_changed">The recording changed. Open it again before sharing.</string>
+    <string name="assistant_recording_stop_first">Turn off Record before sharing so the file can’t change while you review it.</string>
+    <string name="assistant_recording_whole">Sharing sends this entire file, including any private details in it.</string>
+    <string name="assistant_recording_share">Share file</string>
     <string name="assistant_recording_delete">Delete recordings</string>
     <string name="assistant_recording_more">Show more</string>
     <string name="assistant_recording_delete_title">Delete all recordings?</string>
@@ -27,4 +33,8 @@
     <!-- How it stands, in a row. -->
     <string name="assistant_recording_on">On</string>
     <string name="assistant_recording_ended">Ended by itself</string>
+    <plurals name="assistant_recording_saved">
+        <item quantity="one">Off. %1$d recording saved</item>
+        <item quantity="other">Off. %1$d recordings saved</item>
+    </plurals>
 </resources>

@@ -6,6 +6,7 @@ import dev.quantumbagel.autobahn.assistant.android.control.ServiceState
 import dev.quantumbagel.autobahn.assistant.android.journal.Recording
 import dev.quantumbagel.autobahn.assistant.android.journal.RecordingProblem
 import dev.quantumbagel.autobahn.assistant.android.journal.Recordings
+import dev.quantumbagel.autobahn.assistant.android.journal.ReviewedRecording
 import dev.quantumbagel.autobahn.assistant.android.provider.ConnectionTestResult
 import dev.quantumbagel.autobahn.assistant.android.provider.CredentialVault
 import dev.quantumbagel.autobahn.assistant.android.provider.EndpointCheck
@@ -54,7 +55,8 @@ data class SearchCheck(val kind: SearchKind, val count: Int, val elapsedMs: Long
  * off in the manifest: Android lists the one from the first time its screen is opened here, and the other from [offerAccessibility] on.
  */
 interface SystemScreens {
-    fun notificationAccess()
+    /** Offers the music-only listener. False if Android couldn't open either notification access page. */
+    fun notificationAccess(): Boolean
 
     fun offerAccessibility() = Unit
 
@@ -112,8 +114,9 @@ data class AssistantSettingsUiState(
     val peopleNames: List<Pair<String, String>> = emptyList(),
     /** Forget everything left something behind. */
     val forgetAllFailed: Boolean = false,
-    /** Newest first. Read only for the Recording page; empty on every other. */
+    /** Newest first. Read only for the Privacy page. */
     val recordings: List<Recording> = emptyList(),
+    val recordingChanged: Boolean = false,
     /** Why the recording ended by itself. */
     val recordingProblem: RecordingProblem? = null,
     val taskAddressBlocked: Boolean = false,
@@ -128,6 +131,9 @@ sealed interface SettingsIntent {
     data class Open(val page: SettingsPage, val recordings: Boolean = false) : SettingsIntent
 
     data class SetEnabled(val on: Boolean) : SettingsIntent
+
+    /** The settings screen went away during setup, including Back from the main page. */
+    data object CancelTest : SettingsIntent
 
     data class SetEndpoint(val field: EndpointField, val url: String) : SettingsIntent
 
@@ -173,7 +179,7 @@ sealed interface SettingsIntent {
 
     data object DeleteRecordings : SettingsIntent
 
-    data class ShareRecording(val id: String) : SettingsIntent
+    data class ShareRecording(val reviewed: ReviewedRecording) : SettingsIntent
 
     /** Looks again at what can change outside these pages: Android's switches, after returning from its settings. */
     data object Refresh : SettingsIntent
@@ -277,7 +283,7 @@ class SettingsController(
                     val opened = it.copy(
                         page = intent.page, atRecordings = intent.recordings, credentialProblem = null, taskAddressBlocked = false,
                         endpointProblems = it.endpointProblems - EndpointField.PROVIDER,
-                        forgetFailed = false, forgetAllFailed = false,
+                        forgetFailed = false, forgetAllFailed = false, recordingChanged = false,
                     )
                     // Talk or Android's settings may have changed something since.
                     snapshot(opened)
@@ -291,6 +297,7 @@ class SettingsController(
             is SettingsIntent.SetWebSearch -> change { it.copy(webSearch = intent.by) }
             is SettingsIntent.TestSearch -> runProbe(intent.kind)
             is SettingsIntent.SetEnabled -> change { it.copy(enabled = intent.on) }
+            SettingsIntent.CancelTest -> if (state.value.testing) cancelProbe()
             is SettingsIntent.SetEndpoint -> setEndpoint(intent.field, intent.url)
             is SettingsIntent.Connect -> connect(intent.endpoint.trim(), intent.model.trim(), intent.key.trim())
             is SettingsIntent.SetSounds -> change { it.copy(sounds = intent.on) }
@@ -298,8 +305,11 @@ class SettingsController(
                 change { it.copy(speechLanguage = intent.tag) }
             }
             is SettingsIntent.SetModel -> {
+                val model = intent.model.trim()
+                if (model == store.state.value.provider.model) return
+                if (state.value.taskConfigured || store.state.value.tested) pauseProvider()
                 mutable.update { it.copy(lastTestFailure = null) }
-                change { it.copy(provider = it.provider.copy(model = intent.model.trim())) }
+                change { it.copy(provider = it.provider.copy(model = model), tested = false) }
             }
 
             is SettingsIntent.SetCredential -> {
@@ -309,6 +319,9 @@ class SettingsController(
                 ) return
                 val address = store.state.value.searchEndpoint.takeIf { intent.field == CredentialField.SEARCH_TOKEN }
                 if (address != null && !EndpointPolicy.isAllowed(address)) return
+                if (intent.field == CredentialField.PROVIDER_KEY && CredentialVault.problem(intent.text.trim()) == null &&
+                    (state.value.taskConfigured || store.state.value.tested)
+                ) pauseProvider()
                 val problem = saveKey(intent.field, intent.text)
                 mutable.update {
                     it.copy(
@@ -324,8 +337,8 @@ class SettingsController(
             }
 
             is SettingsIntent.RemoveCredential -> {
+                if (intent.field == CredentialField.PROVIDER_KEY) pauseProvider()
                 vaults.getValue(intent.field).remove()
-                if (intent.field == CredentialField.PROVIDER_KEY) store.update { it.copy(tested = false) }
                 mutable.update {
                     it.copy(
                         credentialProblem = it.credentialProblem?.takeUnless { p -> p.first == intent.field },
@@ -339,10 +352,6 @@ class SettingsController(
 
             is SettingsIntent.SetVoice -> change { it.copy(provider = it.provider.copy(voice = intent.voice)) }
             is SettingsIntent.SetGrant -> {
-                // Reading an app's screen is part of using it. Whoever turned that off for the app keeps it off.
-                if (intent.on && intent.grant == Grant.CONTROL && !store.grantStore.withdrawn(intent.packageName, Grant.SHARE_SCREEN)) {
-                    store.setGrant(intent.packageName, Grant.SHARE_SCREEN, true, permissions())
-                }
                 store.setGrant(intent.packageName, intent.grant, intent.on, permissions())
                 refresh()
                 onChanged(store.state.value)
@@ -353,7 +362,16 @@ class SettingsController(
             is SettingsIntent.SetSharing -> change { it.copy(onPhone = if (intent.on) it.onPhone - intent.kind else it.onPhone + intent.kind) }
             is SettingsIntent.SetRecording -> change { it.copy(record = intent.on) }
             SettingsIntent.DeleteRecordings -> recordings?.deleteAll { scope.launch { refresh() } }
-            is SettingsIntent.ShareRecording -> recordings?.share(intent.id)
+            is SettingsIntent.ShareRecording -> {
+                // The journal appends while recording, including one last entry when it stops.
+                if (state.value.page != SettingsPage.PRIVACY) return
+                refresh()
+                val changed = store.state.value.record || intent.reviewed.recording !in state.value.recordings
+                mutable.update { it.copy(recordingChanged = changed) }
+                if (!changed) recordings?.share(intent.reviewed) {
+                    scope.launch { mutable.update { snapshot(it).copy(recordingChanged = true) } }
+                }
+            }
             SettingsIntent.Refresh -> {
                 needs.returned()
                 refresh()
@@ -387,6 +405,11 @@ class SettingsController(
         onChanged(store.state.value)
     }
 
+    /** Stop the old session before replacing its target or key. A cancelled or failed test leaves Talk off. */
+    private fun pauseProvider() {
+        if (store.state.value.let { it.enabled || it.tested }) change { it.copy(enabled = false, tested = false) }
+    }
+
     /** The address is on disk before its key, or a restart could find the new key beside the old address and send it there. */
     private fun saveKey(field: CredentialField, text: String): SecretProblem? =
         if (field != CredentialField.TAVILY_KEY && !store.flush()) SecretProblem.STORAGE else try {
@@ -418,6 +441,7 @@ class SettingsController(
         }
         problems(keyProblem)
         if (addressProblem != null || keyProblem != null || model.isEmpty()) return
+        pauseProvider()
         if (moves) {
             vault.remove()
             if (vault.state.value != VaultState.Empty) {
@@ -429,12 +453,8 @@ class SettingsController(
         if (key.isNotEmpty() || store.state.value.provider.let { it.endpoint != address || it.model != model }) {
             mutable.update { it.copy(lastTestFailure = null) }
         }
-        store.update {
-            it.copy(
-                provider = it.provider.copy(endpoint = address, model = model),
-                tested = it.tested && key.isEmpty() && it.provider.endpoint.trim() == address,
-            )
-        }
+        clearSharingForNewAddress(address)
+        store.update { it.copy(provider = it.provider.copy(endpoint = address, model = model)) }
         if (key.isNotEmpty()) {
             val stored = saveKey(CredentialField.PROVIDER_KEY, key)
             if (stored != null) {
@@ -459,6 +479,16 @@ class SettingsController(
                 )
             }
             if (result == ConnectionTestResult.Ok) change { it.copy(enabled = true, tested = true) }
+        }
+    }
+
+    /** A screen grant names the receiving provider. A new address needs its own yes. */
+    private fun clearSharingForNewAddress(address: String) {
+        val before = store.state.value
+        if (before.provider.endpoint.trim() == address) return
+        val live = permissions()
+        for ((pkg, grants) in before.grants) {
+            if (Grant.SHARE_SCREEN in grants) store.setGrant(pkg, Grant.SHARE_SCREEN, false, live)
         }
     }
 
@@ -493,7 +523,10 @@ class SettingsController(
                 return onChanged(store.state.value)
             }
         }
-        if (field == EndpointField.PROVIDER) mutable.update { it.copy(lastTestFailure = null) }
+        if (field == EndpointField.PROVIDER) {
+            clearSharingForNewAddress(t)
+            mutable.update { it.copy(lastTestFailure = null) }
+        }
         change {
             when (field) {
                 EndpointField.PROVIDER -> it.copy(provider = it.provider.copy(endpoint = t), tested = it.tested && it.provider.endpoint.trim() == t)

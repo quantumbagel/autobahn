@@ -8,12 +8,13 @@ import dev.quantumbagel.autobahn.assistant.select.SelectOutcome
 import dev.quantumbagel.autobahn.assistant.session.AssistantSession
 import dev.quantumbagel.autobahn.assistant.session.Subscription
 import dev.quantumbagel.autobahn.assistant.session.UserInput
+import dev.quantumbagel.autobahn.assistant.tool.Card
 import dev.quantumbagel.autobahn.assistant.tool.WhatToSay
 import dev.quantumbagel.autobahn.assistant.tools.AppActionTool
 import dev.quantumbagel.autobahn.assistant.voice.MicState
+import dev.quantumbagel.autobahn.core.screen.PaneId
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -52,17 +53,8 @@ class TalkController(
         mutable.updateAndGet { it.copy(mic = session.mic?.state?.value ?: it.mic) }
 
     init {
-        // Added listeners, so the session's single onTurn / onReplyText slots stay free for the app.
-        // Streamed text is batched: one state update per [FLUSH_MS] at most, not a copy of the list per token.
-        subscriptions += session.addReplyTextListener { delta ->
-            pendingText += delta
-            if (flush == null) flush = scope.launch {
-                delay(FLUSH_MS)
-                flushText()
-            }
-        }
+        // A model can claim success before asking for an action. Publish the checked turn, never those deltas.
         subscriptions += session.addTurnListener { outcome ->
-            flushText()
             mutable.update { TalkReducer.turnFinished(it, outcome, session.selection.selected) }
             refreshRun()
         }
@@ -186,9 +178,6 @@ class TalkController(
             TalkIntent.Silence -> if (session.pendingConfirmations == 0) session.mic?.interruptReply()
 
             TalkIntent.End -> {
-                flush?.cancel()
-                flush = null
-                pendingText.clear()
                 confirmations.decline()
                 session.end()
                 mutable.update { TalkReducer.ended(it) }
@@ -208,19 +197,25 @@ class TalkController(
             is TalkIntent.Hold -> confirmations.hold(intent.confirmationId)
             is TalkIntent.Edit -> confirmations.typed(intent.confirmationId, intent.text)
             is TalkIntent.Press -> if (!ready) needsSetup() else {
+                // An event queued on a superseded card, or on another display, no longer has a target.
+                if (mutable.value.entries.none { entry ->
+                        val card = (entry as? ConversationEntry.Shown)?.shown?.card ?: return@none false
+                        card.action === intent.action || (card.shape as? Card.Rows)?.rows?.any { it.action === intent.action } == true
+                    }) return
                 mutable.update { TalkReducer.youSaid(it, intent.action.label, InputMode.TYPED) }
-                session.startTurn(UserInput.Pressed(intent.action))
+                session.startTurn(UserInput.Pressed(intent.action, aloud = intent.aloud))
             }
             is TalkIntent.Pick -> {
+                val asked = mutable.value.clarification ?: return
+                if (asked.candidates.none { it === intent.candidate }) return
                 val found = session.selection.findItem(intent.candidate.ref)
-                val asked = mutable.value.clarification
                 if (found != null) tap(found.first.resultId, found.second.id)
-                val place = if (asked?.onPhone != true) -1 else found?.let { (set, item) -> set.items.indexOf(item) }
+                val place = if (!asked.onPhone) -1 else found?.let { (set, item) -> set.items.indexOf(item) }
                     ?: asked.candidates.indexOf(intent.candidate)
                 // Of two apps with one name the words have to say which. What tells people or places apart stays on the screen.
                 val app = intent.candidate.detail?.takeIf { intent.candidate.ref == "app:$it" }
                 val name = intent.candidate.label + app?.let { " ($it)" }.orEmpty()
-                send(intent.candidate.label, ready, if (place < 0) name else ReferenceResolver.wordsFor(place))
+                send(intent.candidate.label, ready, if (place < 0) name else ReferenceResolver.wordsFor(place), aloud = intent.aloud)
             }
 
             TalkIntent.DismissNotice -> mutable.update { it.copy(notice = null) }
@@ -232,20 +227,19 @@ class TalkController(
         released = true
     }
 
-    private val pendingText = ArrayList<String>()
-    private var flush: Job? = null
-
-    private fun flushText() {
-        flush?.cancel()
-        flush = null
-        if (pendingText.isEmpty()) return
-        val text = pendingText.joinToString("")
-        pendingText.clear()
-        mutable.update { TalkReducer.replyDelta(it, text) }
+    /** A new display starts without the last display's results, draft or pending question. */
+    internal fun displayChanged(tapped: PaneId?) {
+        released = true
+        confirmations.decline()
+        session.displayChanged(tapped)
+        mutable.update { TalkReducer.ended(it).copy(mic = session.mic?.state?.value ?: MicState.OFF) }
+        suggest()
     }
 
+    private var suggestions: Job? = null
+
     fun close() {
-        flush?.cancel()
+        suggestions?.cancel()
         watchers.forEach { it.cancel() }
         subscriptions.forEach { it.close() }
         subscriptions.clear()
@@ -254,8 +248,6 @@ class TalkController(
     internal companion object {
         val IDLE = setOf(MicState.OFF, MicState.ERROR, MicState.MUTED_BY_POLICY)
 
-        /** Streamed reply text reaches the screen at most this often. */
-        private const val FLUSH_MS = 50L
         private const val MOST_EXAMPLES = 4
     }
 
@@ -285,9 +277,12 @@ class TalkController(
     /** What can be said now, while nothing was: it can be another thing each time Talk opens. */
     private fun suggest() {
         if (mutable.value.entries.isNotEmpty()) return
-        scope.launch {
+        suggestions?.cancel()
+        // The speech disclosure should be visible even if finding examples takes a while.
+        mutable.update { it.copy(firstTime = firstTime()) }
+        suggestions = scope.launch {
             val now = WhatToSay.now(session.registry.all, MOST_EXAMPLES)
-            mutable.update { it.copy(examples = now, firstTime = firstTime()) }
+            mutable.update { it.copy(examples = now) }
         }
     }
 
