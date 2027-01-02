@@ -212,7 +212,10 @@ class RecoveryTest {
         assertEquals("only the question", 1, r.audio.spoken.size)
         r.session.answer("yes")
         settle(1_600)
-        assertEquals("This takes a moment.", r.audio.spoken.last())
+        assertTrue("an app command starts with the same quiet sound", r.audio.waiting)
+        assertEquals("only the question so far", 1, r.audio.spoken.size)
+        settle(9_000)
+        assertEquals("Still working on it.", r.audio.spoken.last())
 
         // The setting is off: silence, as before.
         r.session.stop()
@@ -1049,6 +1052,16 @@ class RecoveryTest {
         assertEquals("No route was started. Unlock your phone, then ask again.", out.exec("navigate").result.message)
         assertTrue(r.navigation.requests.isEmpty())
         assertTrue("nothing to ask about what can't be done", r.confirmations.asked.isEmpty())
+    }
+
+    @Test
+    fun aVerifiedWindowChangeDoesNotReadItsAcknowledgmentAloud() = runTest {
+        val provider = ScriptedProvider(listOf(step(call("window_place", "app" to "Moonfin")), say("Done.")))
+        val r = rig(screen = listOf("app:com.example.tunes"), provider = provider)
+        r.hears("open Moonfin")
+        settle(1_000)
+        assertTrue(r.editor.live.layout.panes.any { (it.content as? PaneContent.App)?.packageName == "com.example.moonfin" })
+        assertTrue(r.audio.spoken.toString(), r.audio.spoken.isEmpty())
     }
 
     @Test
