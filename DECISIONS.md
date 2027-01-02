@@ -81,6 +81,10 @@ another set along the way doesn't save a reorder, so one Undo puts everything ba
 The gap between two previews belongs to neither set. Dropping an app there starts a set in that
 spot. **New set** offers the same gaps so you can choose a position without dragging.
 
+Closing the set view while you hold an app over a preview gives you more room to place it.
+The set under your finger fills the screen. We save the destination and the placement together
+when you let go, so cancelling leaves both sets alone.
+
 Android's app category gives us a starting point. Only games pause by default. You can change the
 rule for a whole category or make an exception for one app, even when Android didn't classify it.
 Checking whether a video was playing when its window opened missed playback that started later.

@@ -375,6 +375,29 @@ class DeskTest {
     }
 
     @Test
+    fun closingThePickerWhileCarryingAnAppKeepsTheSetUnderTheFinger() {
+        val glides = Glides().apply { scale = 0f }
+        val plan = FarPlan(rules.room.area, DockPosition.START)
+        val strip = Strip(glides).apply { follow(listOf(1, 2), 2, false); afar(plan) }
+        val app = PaneId("mail")
+        val hand = Carry(glides, PaneContent.App("com.example.mail"), app, rules,
+            mapOf(1 to start, 2 to rules.standing(LayoutNode.Leaf(maps))), 870.0, 210.0, false)
+        hand.move(195.0, 115.0)
+        hand.aim = hand.over(strip, plan, emptyList())
+        assertEquals(1, hand.aim?.set)
+        strip.near(placingIn = hand.aim?.set)
+        assertEquals(Spot(plan.content.x, plan.content.y, 1.0), strip.spot(1, plan))
+        hand.move(1110.0, 225.0)
+        val full = hand.over(strip, plan, listOf(RectDp(1000.0, 180.0, 150.0, 100.0)))!!
+        assertEquals("the hidden New set button and the old set can't take the drop", 1, full.set)
+        assertTrue(full.next!!.tree.leaves().containsAll(listOf(maps, music, app)))
+        assertEquals("the preview stays up at full size", true, strip.away)
+        assertEquals("no visit before the drop", 2, strip.current)
+        strip.follow(listOf(1, 2), 1, true)
+        assertTrue(!strip.away)
+    }
+
+    @Test
     fun theAppsStayInSightUntilThereIsAWindow() {
         val strip = Strip(Desk().glides)
         strip.follow(listOf(1), 1, animate = false)

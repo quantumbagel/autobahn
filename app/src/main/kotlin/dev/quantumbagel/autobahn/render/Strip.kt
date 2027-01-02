@@ -122,8 +122,9 @@ internal class Strip(private val glides: Glides) {
     var current by mutableStateOf(1)
         private set
 
-    /** The next set to come on screen is there at once: its window has come by itself. */
-    var atOnce = false
+    /** A set expanded under a held app. The document stays put until the drop is accepted. */
+    var placingIn by mutableStateOf<Int?>(null)
+        private set
 
     /** Where it is going, until the document says so too. */
     private var going: Int? = null
@@ -150,7 +151,7 @@ internal class Strip(private val glides: Glides) {
     var leaving by mutableStateOf(false)
         private set
 
-    val away: Boolean by derivedStateOf { zoom.value > 0.0005 || zoom.target > 0 || abs(focus.value - index(current)) > 0.0005 }
+    val away: Boolean by derivedStateOf { placingIn != null || zoom.value > 0.0005 || zoom.target > 0 || abs(focus.value - index(current)) > 0.0005 }
 
     /** Seen from afar, or about to be. */
     val open: Boolean by derivedStateOf { zoom.target > 0.5 }
@@ -158,6 +159,9 @@ internal class Strip(private val glides: Glides) {
 
     /** The empty dashboard shows the grid too, but its edge still opens apps. */
     val setsOpen: Boolean get() = open && !bare
+
+    /** Back dismisses the grid, then cancels a placement still in progress. */
+    val handlesBack: Boolean get() = setsOpen || placingIn != null
 
     /** Position of the icon that launched this app, until the grid has gone. */
     var opening: Pair<String, RectDp>? by mutableStateOf(null)
@@ -204,7 +208,7 @@ internal class Strip(private val glides: Glides) {
         if (dropped != null) lifted = null
         val to = ids.indexOf(now)
         when {
-            !known || !animate || (atOnce && now != was) -> focus.set(to.toDouble())
+            !known || !animate || placingIn != null -> focus.set(to.toDouble())
             // It was on its way there already.
             now == said -> Unit
             now == was || was !in ids || calm -> {
@@ -216,7 +220,7 @@ internal class Strip(private val glides: Glides) {
             else -> slide(was, now, 0.0)
         }
         known = true
-        atOnce = false
+        placingIn = null
     }
 
     /** What has faded out is gone. */
@@ -253,6 +257,7 @@ internal class Strip(private val glides: Glides) {
     }
 
     fun afar(plan: FarPlan, speed: Double = 0.0) {
+        placingIn = null
         opening = null
         picking = false
         leaving = false
@@ -284,7 +289,8 @@ internal class Strip(private val glides: Glides) {
         if (now && !animate) zoom.set(1.0) else near()
     }
 
-    fun near(speed: Double = 0.0) {
+    fun near(speed: Double = 0.0, placingIn: Int? = null) {
+        this.placingIn = placingIn
         picking = false
         val to = if (bare) 1.0 else 0.0
         zoom.to(to, speed, Glide.arrival(zoom.value, to, speed))
@@ -363,10 +369,11 @@ internal class Strip(private val glides: Glides) {
         val more = if (hand != null) 0.04 * hand.up.value else 0.0
         val l = plan.long * s
         val t = plan.cross * s
+        val centre = placingIn?.let { index(it).toDouble() } ?: focus.value
         val off = if (hand != null) slot(key, plan) + hand.along.value else FarPlan.LEAD + stand(key) * plan.pitch - roll.value
         val r = plan.at(
             u = mix(0.0, FarPlan.INSET, z) + (hand?.across?.value ?: 0.0) - l * more / 2,
-            v = mix((stand(key) - focus.value) * plan.far, off, z) - t * more / 2,
+            v = mix((stand(key) - centre) * plan.far, off, z) - t * more / 2,
             l = l * (1 + more), t = t * (1 + more),
         )
         return Spot(r.x + aside(plan) * z, r.y, s * (1 + more))

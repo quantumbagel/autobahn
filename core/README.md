@@ -44,6 +44,8 @@ current set. If it won't fit, it opens in its own set without evicting a neighbo
 
 `EditOp.NewSet.before` names the set just after the chosen gap. A drop can move a window out of its
 old set and create the new one in a single edit. One Undo restores both the groups and their order.
+If the user expands a set during a drag, `EditOp.Arrange.visit` makes it current as part of the drop.
+The preview needs no edit of its own.
 
 Pushing a window away and `EditOp.TakeOut` remove the same membership. The app stays open, listed
 in `SetShelf.resting` if no other set uses it. `CloseApp` removes the app everywhere on that display.

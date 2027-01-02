@@ -705,13 +705,21 @@ internal fun HandIcon(carry: Carry, images: DashboardImages, words: Pair<String,
         Modifier.layoutId(RectDp(0.0, 0.0, bounds.right, above)).clearAndSetSemantics { }.graphicsLayer {
             alpha = carry.on.value.toFloat()
             translationX = ((carry.x.value - 30) * density).toFloat()
-            translationY = ((carry.y.value - 30) * density).toFloat()
+            translationY = ((carry.y.value - 30).coerceAtLeast(bounds.y) * density).toFloat()
         },
         horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.Top,
     ) {
         ContentIcon(carry.content, images, 60.dp)
         if (words != null && carry.held) Column(
-            Modifier.padding(top = 4.dp).clip(RoundedCornerShape(14.dp)).background(palette.background.toColor()).padding(horizontal = 14.dp, vertical = 8.dp).widthIn(max = 280.dp),
+            Modifier.graphicsLayer {
+                // The label normally starts 40 dp to the right of the finger. Flip it beside the far edge.
+                val right = (carry.x.value + 40) * density
+                val left = (carry.x.value - 40) * density - size.width
+                val limit = bounds.right * density - size.width
+                val start = if (right <= limit) right else left.coerceAtLeast(bounds.x * density).coerceAtMost(limit)
+                translationX = (start - right).toFloat()
+            }.padding(top = 4.dp).clip(RoundedCornerShape(14.dp)).background(palette.background.toColor())
+                .padding(horizontal = 14.dp, vertical = 8.dp).widthIn(max = 280.dp),
         ) {
             Text(words.first, style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.SemiBold), color = palette.onSurface.toColor(), maxLines = 1)
             words.second?.let { Text(it, style = MaterialTheme.typography.bodyMedium, color = palette.onSurfaceMuted.toColor(), maxLines = 1) }
