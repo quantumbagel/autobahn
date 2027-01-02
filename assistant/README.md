@@ -91,7 +91,17 @@ with Undo on it if your tool `TakesBack`.
 Then add a conversation to the [scenarios](src/test/kotlin/dev/quantumbagel/autobahn/assistant/scenario/). If the
 results can hold somebody else's words, try them in `UntrustedContentTest` too.
 
+## Opening apps
+
+“Open Maps” uses the same planner as a tap. If the set is full, Maps gets a set of its own.
+“Hide Maps” removes it from this set and leaves it open. “Close Maps” closes it across this display.
+Give the window tool a position or a set only when someone asks for one. A verified change you can already see or hear can finish quietly. The reply stays in Talk.
+Questions, failures and unverified handoffs still get a spoken answer.
+
 ## Using other apps
+
+When Talk sounds are on, a voice request gets a quiet cue after 1.5 seconds. After another nine seconds the
+assistant says it's still working. An app command follows the same timing as any other request.
 
 `app_action` works an app the way you would, by the names of its buttons. The model sends the whole way at once ("tap
 Search", "type Skylark", "tap Skylark"), because every extra request takes a second or two. `StepWalk` goes through

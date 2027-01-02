@@ -54,6 +54,7 @@ class CarInput(private val timeline: LinkTimeline, private val screen: () -> Car
             return
         }
         events.forEach { dispatch(s, origin, it, timing, receivedNs) }
+        s.touched()
     }
 
     /** Focus lost, detach or stop: an open gesture is cancelled so no view keeps a pressed state. */

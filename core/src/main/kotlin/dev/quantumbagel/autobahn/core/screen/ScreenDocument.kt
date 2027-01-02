@@ -80,7 +80,7 @@ data class ScreenLayout(
 
     /** This layout with [id]'s content replaced. */
     fun withContent(id: PaneId, content: PaneContent): ScreenLayout =
-        copy(panes = panes.map { if (it.id == id) it.copy(content = content) else it })
+        copy(panes = panes.map { if (it.id == id && it.content != content) Pane(id, content) else it })
 
     companion object {
         /** A screen of one pane. */

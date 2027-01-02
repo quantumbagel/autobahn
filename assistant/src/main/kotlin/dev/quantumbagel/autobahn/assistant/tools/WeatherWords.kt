@@ -6,6 +6,7 @@ import dev.quantumbagel.autobahn.assistant.port.WeatherDay
 import dev.quantumbagel.autobahn.assistant.port.WeatherHour
 import dev.quantumbagel.autobahn.assistant.port.WeatherWarning
 import dev.quantumbagel.autobahn.vehicle.signals.SignalUnit
+import dev.quantumbagel.autobahn.vehicle.signals.UnitSystem
 import dev.quantumbagel.autobahn.vehicle.signals.Units
 import java.time.DayOfWeek
 import java.time.Instant
@@ -178,7 +179,8 @@ internal class WeatherWords(private val units: Units, private val forecast: Fore
         return if (units.hour24 || at.minute != 0) said else said.replaceFirst(":00", "")
     }
 
-    fun degrees(celsius: Double): String = "${units.convert(celsius, SignalUnit.CELSIUS).roundToInt()}\u00b0"
+    fun degrees(celsius: Double): String =
+        "${units.convert(celsius, SignalUnit.CELSIUS).roundToInt()}${if (units.system == UnitSystem.FREEDOM) units.symbol(SignalUnit.CELSIUS) else "\u00b0"}"
 
     fun lowHigh(span: WeatherSpan, between: String = " to "): String {
         val low = span.days.minOfOrNull { it.low } ?: span.hours.minOf { it.temperature }

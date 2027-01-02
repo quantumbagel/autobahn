@@ -343,6 +343,17 @@ data class ServiceDiscoveryResponse(
     val microphone: ServiceDescriptor? get() = services.firstOrNull { it.mediaSource?.codecType == CodecType.AUDIO_PCM }
     val sensors: ServiceDescriptor? get() = services.firstOrNull { it.sensorSource != null }
 
+    /** Where the car shows what plays, turns and calls by itself. Their fields are 9, 8 and 10. */
+    val playbackStatus: ServiceDescriptor? get() = offering(9)
+    val navigationStatus: ServiceDescriptor? get() = offering(8)
+    val phoneStatus: ServiceDescriptor? get() = offering(10)
+
+    /** The least time between two updates of a turn, as the car asks for it. */
+    val turnMillis: Int
+        get() = navigationStatus?.let { s -> runCatching { Fields(s.otherFields.toByteArray()).message(8) { Fields(it).int(1) } }.getOrNull() } ?: 0
+
+    private fun offering(field: Int) = services.firstOrNull { s -> runCatching { field in s.otherFieldNumbers }.getOrDefault(false) }
+
     /**
      * Service ids and which identity parts are present, never the car's text (it says which car the person drives;
      * see [HeadUnitIdentity]), so a log line of this or of a `CarEvent.ServicesDiscovered` is safe.

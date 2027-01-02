@@ -41,11 +41,18 @@ internal class Hands(
     val members: Map<Int, List<Member>>,
     val glides: Glides,
     val tick: () -> Unit,
+    val remove: (Int) -> Unit,
 ) {
     fun mostRows(): Double {
         if (!strip.listing) return run.tall
         val (apps, columns) = rows
         return (kotlin.math.ceil(apps.size / columns.toDouble()) * run.listed - run.view.height).coerceAtLeast(0.0)
+    }
+
+    /** The edge control an inward swipe starts on. */
+    fun pullAt(x: Double, y: Double): EdgePlace? {
+        if (strip.setsOpen) return null
+        return places.entries.firstOrNull { (_, r) -> x >= r.x && x < r.right && y >= r.y && y < r.bottom }?.key
     }
 
     /** The app under a finger, in the run or in the list. */
@@ -57,7 +64,7 @@ internal class Hands(
             if (x < v.x || x > v.right) return null
             val wide = v.width / columns
             val column = ((x - v.x) / wide).toInt().coerceIn(0, columns - 1)
-            if (x - v.x - column * wide > wide - AppRun.SHUT) return null
+            if (x - v.x - column * wide > wide - AppRun.CLOSE) return null
             return apps.getOrNull(((y - v.y + strip.rows.value) / run.listed).toInt() * columns + column)
         }
         if (x > run.until(strip.run.value, plan)) return null
@@ -71,7 +78,7 @@ internal class Hands(
         for (key in strip.order) {
             val spot = strip.spot(key, plan)
             val all = members[key].orEmpty()
-            plan.iconCells(all.size, strip.order.size > 1).forEachIndexed { i, r -> if (x - spot.x in r.x..r.right && y - spot.y in r.y..r.bottom) return key to all[i] }
+            plan.iconCells(all.size, strip.order.size > 1 || all.size > 1).forEachIndexed { i, r -> if (x - spot.x in r.x..r.right && y - spot.y in r.y..r.bottom) return key to all[i] }
         }
         return null
     }
@@ -81,11 +88,14 @@ internal class Hands(
         x >= spot.x && y >= spot.y && x < spot.x + plan.content.width * spot.scale && y < spot.y + plan.content.height * spot.scale
     }
 
+    /** Dragging the only app by its icon has the same effect as dragging its picture. */
+    fun loneIcon(key: Int): Boolean = strip.order.size == 1 && members[key]?.size == 1
+
     /** Near the first or the last set in sight the strip moves on by itself. True when it did. */
     fun rollBy(x: Double, y: Double, seconds: Double): Boolean {
         val at = if (plan.upright) y - plan.content.y else x - plan.content.x
         val push = if (at < NEAR) at - NEAR else if (at > plan.cross - NEAR) at - plan.cross + NEAR else 0.0
-        val to = (strip.roll.value + push * 9 * seconds).coerceIn(0.0, strip.most(plan))
+        val to = (strip.roll.value + push * 9 * seconds).coerceIn(0.0, strip.most(plan, carrying = true))
         if (push == 0.0 || to == strip.roll.value) return false
         strip.roll.set(to)
         return true
@@ -116,6 +126,7 @@ internal fun Modifier.setHands(hands: Hands): Modifier {
             val onEdge = x0 >= hands.edge.x && x0 < hands.edge.right && y0 >= hands.edge.y && y0 < hands.edge.bottom
             val far = strip.zoom.value > 0.02
             if (!far && !onEdge) return@awaitEachGesture
+            val edgePlace = if (onEdge) hands.pullAt(x0, y0) else null
             val pace = Pace().apply { add(down.uptimeMillis, down.position.x, down.position.y) }
             var hold: Hold? = null
             // What was thrown is stopped by a touch, and that is all the touch does.
@@ -127,8 +138,12 @@ internal fun Modifier.setHands(hands: Hands): Modifier {
             val inRows = y0 >= hands.run.view.y - hands.run.head && y0 < hands.run.view.bottom
             val app = if (strip.open && !onEdge && !strip.picking) hands.appAt(x0, y0) else null
             val icon = if (strip.open && !onEdge && app == null && !strip.picking) hands.iconAt(x0, y0) else null
-            val set = if (strip.open && !onEdge && app == null && icon == null) hands.setAt(x0, y0) else null
-            var lifts = hold == null && (app != null || icon != null || (set != null && strip.order.size > 1))
+            val set = when {
+                !strip.open || strip.bare || strip.picking || onEdge || app != null -> null
+                icon != null -> icon.first.takeIf(hands::loneIcon)
+                else -> hands.setAt(x0, y0)
+            }
+            var lifts = hold == null && (app != null || icon != null || set != null)
             var from = 0.0
             var startX = x0
             var startY = y0
@@ -139,6 +154,10 @@ internal fun Modifier.setHands(hands: Hands): Modifier {
             val patience = if (app != null || icon != null) HOLD_APP_MS else HOLD_SET_MS
             var latest = down.uptimeMillis
             var done = false
+            fun lift(key: Int) {
+                from = strip.slot(key, plan)
+                strip.lifted = Lifted(hands.glides, key, strip.order).also { it.up.to(1.0) }
+            }
             try {
                 while (true) {
                     val change = if (lifts) withTimeoutOrNull((patience - (latest - down.uptimeMillis)).coerceAtLeast(1)) { next(down.id) } else next(down.id)
@@ -148,12 +167,11 @@ internal fun Modifier.setHands(hands: Hands): Modifier {
                         lifts = false
                         if (app != null) {
                             carry = hands.take(app, x, y, null)?.also { hold = Hold.APP }
+                        } else if (set != null) {
+                            lift(set)
+                            hold = Hold.SET
                         } else if (icon != null) {
                             carry = hands.take(DeskApp(icon.second.content, "", open = true), x, y, icon.first)?.also { hold = Hold.APP }
-                        } else if (set != null) {
-                            strip.lifted = Lifted(hands.glides, set, strip.order).also { it.up.to(1.0) }
-                            from = strip.slot(set, plan)
-                            hold = Hold.SET
                         }
                         if (hold != null) hands.tick()
                         startX = x
@@ -172,13 +190,14 @@ internal fun Modifier.setHands(hands: Hands): Modifier {
                         lifts = false
                         val across = abs(plan.inward(dx, dy)) >= abs(plan.along(dx, dy))
                         hold = when {
-                            onEdge && !far && across -> if (plan.inward(dx, dy) < 0) null else {
-                                val place = hands.places.entries.firstOrNull { (_, r) -> x0 >= r.x && x0 < r.right && y0 >= r.y && y0 < r.bottom }?.key
-                                pull = place?.let(hands.pull)
-                                if (pull != null) Hold.PULL else if (place != null && hands.out(place)) Hold.PAGE else null
+                            // A direct drag into Apps removes a set. Holding first still allows reordering along the strip.
+                            set != null && across && plan.inward(dx, dy) > 0 -> Hold.SET
+                            edgePlace != null && across -> if (plan.inward(dx, dy) < 0) null else {
+                                pull = hands.pull(edgePlace)
+                                if (pull != null) Hold.PULL else if (hands.out(edgePlace)) Hold.PAGE else null
                             }
 
-                            onEdge && !far -> if (strip.order.size > 1) Hold.SETS else null
+                            onEdge && !far -> if (!across && strip.order.size > 1) Hold.SETS else null
                             !onEdge && abs(dx) > abs(dy) && (plan.upright || inRows) -> if (strip.listing || hands.run.grid) null else Hold.RUN
                             !onEdge && inRows && x0 >= hands.run.view.x && !across -> if (strip.listing) Hold.ROWS else null
                             // Apps that all fit have nothing to scroll, and a pull there closes the view as beside them.
@@ -191,6 +210,12 @@ internal fun Modifier.setHands(hands: Hands): Modifier {
                         startX = x
                         startY = y
                         when (hold) {
+                            Hold.SET -> {
+                                lift(checkNotNull(set))
+                                startX = x0
+                                startY = y0
+                                hands.tick()
+                            }
                             Hold.SETS -> strip.focus.let { from = it.value; it.set(it.value) }
                             Hold.PULL, Hold.PAGE -> hands.tick()
                             Hold.RUN -> strip.run.let { from = it.value; it.set(it.value) }
@@ -210,7 +235,7 @@ internal fun Modifier.setHands(hands: Hands): Modifier {
                         Hold.ROWS -> strip.rows.set(soft(from - (y - startY), hands.mostRows(), 120.0))
                         Hold.ROLL -> strip.roll.set(soft(from - along, strip.most(plan), 120.0))
                         Hold.ZOOM -> strip.zoom.set((from + by / plan.reach).coerceIn(0.0, 1.0))
-                        Hold.SET -> strip.lifted?.let { carrySet(hands, it, from + along, by) }
+                        Hold.SET -> strip.lifted?.let { carrySet(hands, it, from + along, by, x, y) }
                         Hold.APP -> carry?.let { it.move(x, y); hands.carried(it) }
                         Hold.STOPPED, Hold.PAGE, null -> Unit
                     }
@@ -280,26 +305,39 @@ private fun Glide.fling(speed: Double, most: Double) {
     to((value + Arranger.projected(speed) * 0.5).coerceIn(0.0, most), speed)
 }
 
-private fun carrySet(hands: Hands, lifted: Lifted, along: Double, across: Double) {
+internal fun carrySet(hands: Hands, lifted: Lifted, along: Double, across: Double, x: Double, y: Double) {
     val strip = hands.strip
+    val area = hands.run.area
+    val removing = across >= 24 && x in area.x..area.right && y in area.y..area.bottom
+    if (removing != lifted.removing) {
+        lifted.removing = removing
+        hands.tick()
+    }
     val at = (along - FarPlan.LEAD + strip.roll.value) / hands.plan.pitch
-    if (abs(at - strip.index(lifted.key)) > 0.55) {
+    if (!removing && strip.order.size > 1 && abs(at - strip.index(lifted.key)) > 0.55) {
         strip.reorder(lifted.key, Math.round(at).toInt())
         hands.tick()
     }
     lifted.along.set(along - strip.slot(lifted.key, hands.plan))
-    lifted.across.set(Glide.rubber(across, 40.0))
+    lifted.across.set(if (across < 0) Glide.rubber(across, 40.0) else across)
 }
 
-private fun dropSet(hands: Hands, lifted: Lifted, speed: Double, cancelled: Boolean) {
+internal fun dropSet(hands: Hands, lifted: Lifted, speed: Double, cancelled: Boolean) {
     val strip = hands.strip
     val plan = hands.plan
     val key = lifted.key
     val at = lifted.along.value + strip.slot(key, plan)
-    if (cancelled) strip.reorder(key, lifted.before.indexOf(key))
+    if (cancelled || lifted.removing) strip.reorder(key, lifted.before.indexOf(key))
     // Thrown, it goes on as far as it would have slid.
     else strip.reorder(key, Math.round((at - FarPlan.LEAD + strip.roll.value + Arranger.projected(speed) * 0.4) / plan.pitch).toInt())
     lifted.held = false
+    if (!cancelled && lifted.removing) {
+        // While the edit lands, leave the preview where the finger let go, out of the strip.
+        lifted.up.to(0.0)
+        hands.remove(key)
+        return
+    }
+    lifted.removing = false
     lifted.along.set(at - strip.slot(key, plan))
     lifted.along.to(0.0, if (cancelled) 0.0 else speed)
     lifted.across.to(0.0)

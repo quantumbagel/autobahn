@@ -3,6 +3,7 @@
 
 package dev.quantumbagel.autobahn.panes
 
+import dev.quantumbagel.autobahn.prefs.AppPrefs
 import dev.quantumbagel.autobahn.windows.LostReason
 import dev.quantumbagel.autobahn.windows.ModeState
 import dev.quantumbagel.autobahn.windows.shizuku.ShizukuController
@@ -77,10 +78,10 @@ class WindowTurnOnTest {
     }
 
     @Test
-    fun startsAgainOnlyForSomebodyWhoTurnedItOnAndHasThePageInFront() = runTest {
+    fun waitsForSetupToBeVisibleAndRespectsTurnOff() = runTest {
         page(Kept(false))
         wait()
-        assertEquals("never turned on", 0, shizuku.starts)
+        assertEquals("turned off", 0, shizuku.starts)
 
         val behind = page(Kept(true), inFront = false)
         wait()
@@ -88,6 +89,16 @@ class WindowTurnOnTest {
 
         behind.inFront(true)
         wait(1_000)
+        assertEquals(1, shizuku.starts)
+    }
+
+    @Test
+    fun anExistingShizukuGrantNeedsNoExtraPressOnFirstOpen() = runTest {
+        val turnOn = page(Kept(AppPrefs().keepAppWindowsOn), inFront = false)
+        turnOn.inFront(true, onCar = true)
+        turnOn.inFront(true)
+        turnOn.inFront(false)
+        wait(WindowTurnOn.RECONNECT_MS + 1)
         assertEquals(1, shizuku.starts)
     }
 

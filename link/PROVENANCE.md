@@ -172,6 +172,37 @@ code, schemas or test vectors were copied, and the tests use synthetic streams.
 The [wireless bootstrap choices](../DECISIONS.md#projection) are Autobahn's own. See the [README](README.md) for the
 bounded field view, duplicate and truncation checks, frame limits and redaction.
 
-**Uncertain:** we have no transcript of this setup from a car, so the versions, channel policy, identity fields, timing
-and ordering a car requires are unknown. Autobahn has no proactive pings, phone-originated start, alternative adapter
-order, setup extensions or network fallback; a receiver requiring any of these may not proceed.
+On 1 January 2027 we tried answers on our own 2026 Honda Accord, which asks for version 4.1. It hung up within 0.2
+seconds unless the version answer had a serial (field 3), and a device ID (field 6, then 1) alone didn't help. It never
+started by itself. After an empty start request from the phone it answered −6 (not yet), 0 with its address, or −4
+(already started), and it offered security mode 40 (WPA2 and WPA3 together). We sent the device ID and a ping every
+second too, and haven't tried without them. What these fields and codes mean comes from
+[AARE's tables](https://github.com/prototux/AARE/tree/641432555605df0f00dc1f5af25329965b5cd5dc/aap/src/main/proto/aap_protobuf/aaw)
+and [notes](https://github.com/prototux/AARE/blob/641432555605df0f00dc1f5af25329965b5cd5dc/docs/research/gearhead-notes.md#32-wireless-bluetooth-rfcomm--wi-fi)
+(GPLv3), which cite Google's app. No code was copied.
+
+**Uncertain:** that's one car. Autobahn has no alternative adapter order, setup extensions or network fallback; a
+receiver requiring any of these may not proceed.
+
+## What plays, turns and calls (services 9, 8 and 10), 2027-01-01
+
+Ids, fields and values are from the tables and notes of AARE that are linked [above](#phone-side-wireless-setup-wpp-2026-12-20).
+No code was copied. They say that a car on protocol 1.6 or later reads the newer messages for turns (0x8006, 0x8007), an
+older one only 0x8004 and 0x8005, and that it gets one kind and never both.
+
+Our 2026 Honda Accord offers services 8 and 9 and not 10. It asks for a second between two turns and for turns of type 2,
+which we read as arrows that the car draws itself. Covers showed behind its wheel on 1 January 2027. Its Android Auto logo
+flashes at each new cover, much less with 64 pixels than with 128 or 256.
+
+A real route in Google Maps showed the right direction there, without the distance. We had sent "0.2" with unit 4, whole miles.
+Tenths have units of their own, 3 and 5, and we send those now.
+
+**Uncertain:** whether the distance shows with them. The tables number the player's state 1 stopped, 2 playing, 3 paused. The
+notes on Google's app say 1 playing, 2 paused, 3 stopped. We send the former.
+
+## Sound of the phone's apps, 2027-01-01
+
+Seen on our 2026 Honda Accord, by cable: its sound window was 24 messages. With 960 frames in a message, the same stream
+number each time and no end to waiting for an answer, it played about half a second and then nothing. With 2,048 frames, a
+new number for each start and a wait of 200 ms at most, it confirmed 97 of the first 100 and went on. We changed these
+together and don't know which one mattered.

@@ -20,6 +20,7 @@ import dev.quantumbagel.autobahn.core.screen.freshId
 import dev.quantumbagel.autobahn.core.screen.openPanes
 import dev.quantumbagel.autobahn.core.screen.paneIdFor
 import dev.quantumbagel.autobahn.core.screen.replacing
+import dev.quantumbagel.autobahn.core.screen.rememberSplits
 import dev.quantumbagel.autobahn.core.screen.rested
 import dev.quantumbagel.autobahn.core.screen.pathOf
 import dev.quantumbagel.autobahn.core.screen.reweighted
@@ -67,6 +68,15 @@ internal class EditPlanner(
         displays: List<DisplayProfile> = listOf(profile),
         fits: (ScreenDocument) -> Boolean = { true },
     ): Plan {
+        val result = candidate(op, live, profile, defaults, displays, fits)
+        if (result !is Plan.Ready || op == EditOp.Reset || op is EditOp.ReplaceScreen) return result
+        return result.copy(document = result.document.rememberSplits(live))
+    }
+
+    private fun candidate(
+        op: EditOp, live: ScreenDocument, profile: DisplayProfile, defaults: () -> ScreenDocument,
+        displays: List<DisplayProfile>, fits: (ScreenDocument) -> Boolean,
+    ): Plan {
         val layout = live.layout
         val shape = profile.shape
         return when (op) {
@@ -78,10 +88,10 @@ internal class EditPlanner(
 
             is EditOp.Arrange -> {
                 val set = op.set ?: live.sets.current
-                live.arranged(set, op.root, op.new, op.ground, shape, op.tuck)
-                    ?.let { doc -> if (op.moved != null && op.from != null && op.from != set) doc.takenOut(op.moved, op.from) ?: doc else doc }
-                    ?.let { doc -> if (op.visit && set != doc.sets.current) doc.visiting(set) else doc }?.let { Plan.Ready(it) }
-                    ?: Plan.Refused("That set isn't there anymore.")
+                live.arranged(set, op.root, op.new, op.ground, shape)
+                    ?.let { doc ->
+                        if (op.moved != null && op.from != null && op.from != set) doc.takenOut(op.moved, op.from) else doc
+                    }?.let { Plan.Ready(it) } ?: Plan.Refused("That set isn't there anymore.")
             }
 
             is EditOp.TakeOut -> live.takenOut(op.pane, op.set)?.let { Plan.Ready(it) } ?: Plan.Refused("That's the only window here.")
@@ -96,7 +106,13 @@ internal class EditPlanner(
                 val pane = Pane(live.paneIdFor(op.content), op.content)
                 val own = live.allSets.firstOrNull { set -> set.members.singleOrNull()?.id == pane.id }
                 when {
-                    own == null -> Plan.Ready(live.withSet(ScreenLayout.single(pane), pane.id, op.shown).let { doc -> op.from?.let { doc.takenOut(pane.id, it) } ?: doc })
+                    own == null -> {
+                        val created = live.withSet(ScreenLayout.single(pane), pane.id, op.shown, op.before)
+                            ?: return Plan.Refused("That set isn't there anymore.")
+                        val placed = if (op.from == null) created else created.takenOut(pane.id, op.from)
+                            ?: return Plan.Refused("That window isn't in this set.")
+                        Plan.Ready(placed)
+                    }
                     own.id == live.sets.current || !op.shown -> Plan.Refused("It already has a set of its own.")
                     else -> Plan.Ready(live.visiting(own.id)!!, step = false)
                 }
@@ -114,7 +130,7 @@ internal class EditPlanner(
 
             is EditOp.AddPane -> addPane(op, live, profile, displays, fits)
             is EditOp.ClosePane -> ifPane(live, op.pane) {
-                val doc = if ((live.sets.others.isNotEmpty() || live.sets.tucked.isNotEmpty()) && layout.content(op.pane) is PaneContent.App) {
+                val doc = if (live.sets.others.isNotEmpty() && layout.content(op.pane) is PaneContent.App) {
                     // An app is one app: closed here it is closed in every set.
                     live.closing(op.pane)
                 } else if (layout.panes.singleOrNull()?.id == op.pane) {
@@ -164,7 +180,7 @@ internal class EditPlanner(
             EditOp.UseDefaultDock -> Plan.Ready(live.copy(rail = live.rail.copy(autoDock = true)))
 
             is EditOp.SetTheme -> Plan.Ready(live.copy(theme = op.theme))
-            is EditOp.ReplaceScreen -> Plan.Ready(live.copy(layout = op.layout, fullscreen = null, sets = live.sets.copy(tucked = emptyList())))
+            is EditOp.ReplaceScreen -> Plan.Ready(live.copy(layout = op.layout, fullscreen = null, sets = live.sets.copy(splits = emptyList())))
 
             EditOp.Reset -> Plan.Ready(defaults().copy(revision = live.revision))
             EditOp.Undo, is EditOp.RestoreRevision -> error("planned by ScreenEditor")
@@ -203,10 +219,8 @@ internal class EditPlanner(
     ): Plan {
         val layout = live.layout
         if (op.beside != null && layout.content(op.beside) == null) return Plan.Refused("That window isn't in this set.")
-        // An app is one app, whichever set it is in. Asked for by itself it is gone to; beside something here, it comes here too.
+        // An app can be a member of more than one set while sharing a single running task.
         val known = live.paneIdFor(op.content).takeIf { id -> id !in layout.ids && live.openPanes.any { it.id == id } }
-        val home = known?.takeIf { op.beside == null }?.let { id -> live.sets.others.firstOrNull { id in it.layout.ids } }
-        if (home != null) return Plan.Ready(live.visiting(home.id)!!, step = false)
         val id = known ?: live.freshId()
         if (layout.content(id) != null) return Plan.Refused("There's already a window with that id.")
         // Every arrangement the document has gets the pane, so each keeps every pane.

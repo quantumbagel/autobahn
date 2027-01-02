@@ -425,6 +425,9 @@ class AutomationScenarioTest {
         val (fast, told) = written("trigger" to "signal_crossed", "signal" to "speed", "above" to "50", play, units = UnitSystem.US)
         assertEquals(80.4672, (fast!!.trigger as Trigger.SignalCrossed).threshold, 1e-9)
         assertTrue(told, "When the speed rises above 50 mph" in told)
+        val (soaring, eagles) = written("trigger" to "signal_crossed", "signal" to "speed", "above" to "2500", play, units = UnitSystem.FREEDOM)
+        assertEquals(100.0, (soaring!!.trigger as Trigger.SignalCrossed).threshold, 1e-9)
+        assertTrue(eagles, "When the speed rises above 2,500 eagles per cheeseburger" in eagles)
 
         // Said in the wrong place, it is not left out: the rule would do more than they asked.
         for (args in listOf(arrayOf<Pair<String, Any?>>("signal" to "fuel_level", "below" to "15 %"), arrayOf<Pair<String, Any?>>("time" to "18:00"))) {

@@ -12,7 +12,7 @@ import kotlinx.coroutines.CoroutineScope
  * Undo on the edge, for a few seconds after something opened, closed or changed place: from revision [at], which is on screen, back to
  * [before]. Sizes and going to another set are not offered, and any other change ends it.
  */
-data class UndoOffer(val before: Long, val at: Long)
+data class UndoOffer(val before: Long, val at: Long, val closedSets: Int = 0)
 
 /**
  * Everything one display draws, immutable: there is one of these for the phone and one for the car. [document] is the live
@@ -33,6 +33,8 @@ data class HomeUiState(
     val notice: Notice? = null,
     val storeNotice: Notice? = null,
     val undoAvailable: Boolean = false,
+    /** One step back from an explicit set switch. Back itself never queues a return trip. */
+    val returnSet: Int? = null,
     /** What can be taken back on the edge at this moment. */
     val offer: UndoOffer? = null,
     /** What an automation did on this display, for a few seconds. */
@@ -68,6 +70,15 @@ data class HomeUiState(
     /** The app of [pane] runs on the other display than this state's own ([onCar]). */
     fun runsElsewhere(pane: PaneId, onCar: Boolean): Boolean =
         appContext(onPhone = !onCar).let { !it.liveHere || pane in it.elsewhere }
+
+    /** The same target for the Back icon and the key. Never send Back into a hidden window. */
+    val backApp: AppPaneSlot?
+        get() {
+            val doc = document ?: return null
+            val id = focusedApp ?: return null
+            if (id !in doc.layout.ids || doc.fullscreen?.let { it != id } == true || id in appsElsewhere) return null
+            return appPanes[id]
+        }
 
     /** The sheet as the car display ([onCar]) or the phone shows it: only the one it was opened from. */
     fun sheetFor(onCar: Boolean): Sheet? = sheet?.takeIf { sheetOnCar == onCar }

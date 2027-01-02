@@ -56,7 +56,7 @@ fun HomeScreen(
 ) {
     val send: (HomeIntent) -> Unit = remember(container) { { container.controller.onIntent(it) } }
     // Declared first, so it is asked last: Android's Back goes to the app that was touched last when nothing of ours is over it.
-    BackHandler(ui.focusedApp != null) { send(ShellIntent.Back) }
+    BackHandler(ui.backApp != null || ui.returnSet != null || ui.document?.fullscreen != null) { send(ShellIntent.Back) }
     val talkOpen by container.assistant.openOn.collectAsStateWithLifecycle()
     val frame = workspaceFrame(container, ui, false, talkOpen == TalkSurfaceKind.PHONE, send)
     val onIntent = frame.send
@@ -95,7 +95,7 @@ fun HomeScreen(
                     container, ui, frame,
                     // While the car display runs the apps, the phone says where they are.
                     DashboardState(doc, palette, ui.appContext(onPhone = true).copy(elsewhereLabel = destination)),
-                    profile, talking, Modifier.fillMaxSize(), onOpenCompanion,
+                    profile, talking, Modifier.fillMaxSize(), onOpenCompanion, onOpenSettings,
                 )
                 RanCard(container, ui, frame.workspace, talking)
                 if (ui.sheetFor(onCar = false) == null && !talking) Box(Modifier.fillMaxSize().padding(LocalRailEdge.current.room())) {

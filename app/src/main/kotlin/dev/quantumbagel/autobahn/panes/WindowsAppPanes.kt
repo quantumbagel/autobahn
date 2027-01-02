@@ -90,10 +90,12 @@ class AppPaneControllers(private val main: Handler = Handler(Looper.getMainLoope
         controllers[number]?.lastOrNull { !it.isShownElsewhere }
 
     /** For a notification tap, only target an unambiguous, confirmed app display. Called on Main. */
-    fun displayFor(packageName: String): Int? = controllers.keys.mapNotNull { number ->
+    fun displayFor(packageName: String): Int? = controllers.keys.mapNotNull { displayFor(it, packageName) }.singleOrNull()
+
+    fun displayFor(number: Int, packageName: String): Int? {
         val state = showing(number)?.state as? dev.quantumbagel.autobahn.windows.pane.PaneState.Interactive
-        state?.takeIf { it.component.substringBefore('/') == packageName && it.displayId > 0 }?.displayId
-    }.singleOrNull()
+        return state?.takeIf { it.component.substringBefore('/') == packageName && it.displayId > 0 }?.displayId
+    }
 
     override fun back(number: Int) {
         main.post { showing(number)?.back() }

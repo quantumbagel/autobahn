@@ -96,6 +96,9 @@ other. Besides `apps` and `interrupt` there are `sets`, `panels`, `settings`, `l
 `divider` alone with `--display wide`, and `layout` last and not on `phone`. `car` needs `scrcpy`. All need `ffmpeg`
 and an emulator image named `headfake`, or the name you give with `--avd`.
 
+The setup opens Clock and Files and keeps the split before each journey that needs one.
+For a fresh simulated car it declines access while locked.
+
 It **deletes Autobahn's data** on that emulator, and refuses anything that isn't one. Do look at the pictures: a run
 that passes only shows that the buttons were there. How smooth it is on a phone, an emulator can't tell you. The films
 can show other people's apps, so keep them out of Git.

@@ -24,4 +24,6 @@
     <string name="units_us_detail">mph, miles, °F</string>
     <string name="units_uk">UK</string>
     <string name="units_uk_detail">mph, miles, °C</string>
+    <string name="units_freedom">Freedom</string>
+    <string name="units_freedom_detail" formatted="false">Eagles per cheeseburger, eagles, % cooked</string>
 </resources>

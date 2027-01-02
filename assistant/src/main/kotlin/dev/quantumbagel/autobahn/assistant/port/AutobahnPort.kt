@@ -7,7 +7,7 @@ package dev.quantumbagel.autobahn.assistant.port
  */
 enum class OwnSetting(val says: String, vararg val values: String) {
     THEME("the theme", "auto", "day", "night", "high_contrast"),
-    BUTTONS_SIDE("the side Autobahn's edge is on", "left", "right", "automatic"),
+    BUTTONS_SIDE("the side Autobahn's edge is on", "left", "right", "bottom", "automatic"),
     TEXT_SIZE("the text size", "standard", "large", "larger", "largest"),
     UNITS("the units", "automatic", "miles", "kilometers", "us", "uk"),
     KEEP_SCREEN_ON("the switch that keeps the screen on", "on", "off"),

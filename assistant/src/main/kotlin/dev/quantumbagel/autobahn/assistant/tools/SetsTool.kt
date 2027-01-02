@@ -80,7 +80,9 @@ class SetsTool(host: DashboardHost, log: EditLog) : EditTool(host, log) {
 
             "close" -> {
                 val set = args.set("set") ?: host.editor.live.sets.current
-                if (sets.size < 2) return ctx.no(ResultStatus.REJECTED, "It's the only set, so it stays. You can close its apps.")
+                if (sets.size == 1 && sets.single().members.size < 2) {
+                    return ctx.no(ResultStatus.REJECTED, "There's only one window. You can close the app.")
+                }
                 val names = sets.first { it.id == set }.said()
                 if (log.closesTooMuch(ctx, said = false)) return ctx.no(ResultStatus.REJECTED, "Only one thing was to be closed, so the set stays.")
                 val here = set == host.editor.live.sets.current

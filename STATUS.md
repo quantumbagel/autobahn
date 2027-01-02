@@ -2,9 +2,9 @@
 
 # Status
 
-Autobahn is pre-alpha. It has run on one tablet (a Samsung Galaxy Tab S11 with Android 17) and on emulators with
-Android 13 to 17, always with a simulated car. It had one short try on a phone and none in a car. [What's been
-tested](docs/TESTED.md) has the details and numbers.
+Autobahn is pre-alpha. We've tried it on a Samsung Galaxy Tab S11 with Android 17, including an hour in
+a parked Honda Accord. We've also tried it briefly on a phone and on emulators with Android 13 to 17.
+[What's been tested](docs/TESTED.md) has the details and numbers.
 
 ## What works
 
@@ -14,6 +14,7 @@ On the tablet, with real apps:
 - The assistant understood a synthetic voice, and one person in a quiet room. It opened and arranged apps, paused and
   resumed music, started and ended a route, and played an episode in a media app.
 - The picture for a simulated car ran at 1080p with 60 frames a second.
+- Installing a signed update over an earlier build kept Shizuku access and App windows started again.
 
 Only on an emulator so far:
 
@@ -25,9 +26,10 @@ Only on an emulator so far:
 
 ## What nobody has tried
 
-- A real car, over a cable or wirelessly. We don't know which cars accept which certificate, whether their signals
-  tell us when you park, or how well their microphones and speakers work with the assistant.
-- Phones by any maker, and what an hour's drive does to their battery and temperature.
+- More than one real car. A parked 2026 Honda Accord [showed the picture and played music](docs/TESTED.md#in-a-real-car). We
+  don't know which other cars accept which certificate, whether their signals tell us when you park, or how well their
+  microphones and speakers work with the assistant.
+- A range of phones, and what an hour's drive does to their battery and temperature.
 - Talking to it over road noise or music, or while the phone rings.
 - The weather, saving places, what the assistant remembers and its questions about your car, outside of automated
   tests.
@@ -43,7 +45,8 @@ just worked.
 
 - Production cars will probably refuse a certificate that isn't theirs, such as one made on the phone. We don't have
   one we could ship.
-- App windows stops whenever the phone restarts or Autobahn is updated. You have to start it again.
+- After a restart, start Shizuku again. If you use a computer for App windows, rerun the command after
+  each restart and update.
 - Apps in the car stop when the phone locks. Autobahn keeps the screen on while the car shows it, so this happens when
   you turn the screen off yourself. We have a way around it, but on an emulator it sometimes left the phone [stuck
   behind its lock screen](DECISIONS.md#4-locked-phones), so it's switched off.

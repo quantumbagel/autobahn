@@ -11,6 +11,7 @@ import android.os.IBinder
 import android.os.Looper
 import android.os.SystemClock
 import android.os.Parcel
+import android.os.ParcelFileDescriptor
 import android.os.RemoteException
 import android.util.Log
 import dev.quantumbagel.autobahn.windows.companion.RequestRules
@@ -34,6 +35,7 @@ import dev.quantumbagel.autobahn.windows.wire.CarMay
 import dev.quantumbagel.autobahn.windows.wire.LockBar
 import dev.quantumbagel.autobahn.windows.wire.WhileLocked
 import dev.quantumbagel.autobahn.windows.wire.Wire
+import java.io.InputStream
 import kotlinx.coroutines.channels.BufferOverflow
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -220,6 +222,20 @@ class WindowHost private constructor(private val appContext: Context) {
     } catch (e: RuntimeException) {
         Log.w(TAG, "accessibility service: $e")
         false
+    }
+
+    /**
+     * What the phone's apps play, as 16-bit PCM for the car. Until it is closed the phone's own speaker is silent. Blocks;
+     * not on the main thread. Music stays off the Bluetooth of the car at [carBluetooth] meanwhile. Null: no companion, or this Android doesn't let it.
+     */
+    fun carSound(sampleRate: Int, channels: Int, carBluetooth: String? = null): InputStream? = try {
+        companion?.carSound(sampleRate, channels, carBluetooth)?.let { ParcelFileDescriptor.AutoCloseInputStream(it) }
+    } catch (e: RemoteException) {
+        Log.w(TAG, "car sound: $e")
+        null
+    } catch (e: RuntimeException) {
+        Log.w(TAG, "car sound: $e")
+        null
     }
 
     /** The companion's word about the connected car: whether its windows' apps go on, and what keeps the phone closed beyond its lock. */

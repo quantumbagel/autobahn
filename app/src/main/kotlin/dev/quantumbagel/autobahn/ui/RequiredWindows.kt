@@ -18,6 +18,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -78,13 +79,19 @@ internal fun startsAgain(mode: ModeState, prefs: AppPrefs?): Boolean =
  */
 @Composable
 internal fun RequiredOnPhone(container: AppContainer, mode: ModeState) {
-    val starting by container.windowTurnOn.starting.collectAsState(false)
+    val turnOn = container.windowTurnOn
+    DisposableEffect(turnOn) {
+        turnOn.inFront(true, onCar = true)
+        onDispose { turnOn.inFront(false, onCar = true) }
+    }
+    val starting by turnOn.starting.collectAsState()
+    val reconnecting by turnOn.startingItself.collectAsState()
     val palette = LocalPalette.current
     val car = LocalInputModeManager.current as? CarInputMode
     val before = remember { car?.asked }
     val exit = remember { FocusRequester() }
     if (car?.asked != before) FocusSurface(exit)
-    val comes = starting || mode is ModeState.Connecting
+    val comes = starting || reconnecting || mode is ModeState.Connecting
     Box(Modifier.fillMaxSize().padding(Dash.space6), contentAlignment = Alignment.Center) {
         Column(Modifier.widthIn(max = 720.dp), Arrangement.spacedBy(Dash.space3), Alignment.CenterHorizontally) {
             Text(

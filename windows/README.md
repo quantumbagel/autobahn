@@ -27,12 +27,12 @@ tries once more by itself. After that it's `Failed`, and a new try needs a new g
 
 ## Turning it on
 
-The first start is always the user's. Both ways run the same program.
+Both ways run the same program. Shizuku needs your permission first.
 
 With [Shizuku](https://shizuku.rikka.app), on the phone alone: start Shizuku with wireless debugging or adb, then
 follow the page in Autobahn. We refuse a Shizuku that runs as root. `ShizukuController` has this route, and
-`ui/HelperRoad.kt` decides which stops of it are done. `:app` draws them with its road line. After that,
-`WindowTurnOn` in `:app` can start the companion again by itself, until somebody taps **Turn off**.
+`ui/HelperRoad.kt` decides which stops of it are done. With permission in place, `WindowTurnOn` in `:app`
+starts the companion automatically when either display shows setup, until somebody taps **Turn off**.
 
 ### From a computer
 
@@ -102,6 +102,9 @@ About windows:
   because the phone may be awake again by the time we hear of it.
 - When the phone turns, Android recreates the activity. The pane waits a few seconds for its new view, and the app
   doesn't notice. Keep the same pane number and generation.
+- Call `AppPaneController.finishPlacement` after a prepared edit lands or is cancelled. A window that kept its size
+  gets no resize event, so its picture would otherwise stay until the timeout. When the new frame is ready,
+  the old one disappears immediately. Fading between two layouts showed the text twice.
 - A size nobody announced, like when the phone turns, is covered in the same frame by `ResizeCover`, with the app's last
   picture or its icon. Until that goes, `AppPaneView.paneState` says `Settling`, because a touch wouldn't reach the app.
 - Showing the same pane and generation in a second place moves the app there, with its state.

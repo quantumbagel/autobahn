@@ -6,6 +6,7 @@ import android.hardware.display.VirtualDisplay
 import android.os.Binder
 import android.os.Bundle
 import android.os.Parcel
+import android.os.ParcelFileDescriptor
 import android.os.Process
 import android.os.RemoteException
 import android.os.SystemClock
@@ -1014,6 +1015,17 @@ internal class CompanionServer(
         return Wire.OK
     }
 
+    private val bluetooth = CarBluetooth(CarBluetooth.System(platform.context), log)
+    private val sound = CarSound(platform.context, bluetooth, log)
+
+    override fun carSound(sampleRate: Int, channels: Int, carBluetooth: String?): ParcelFileDescriptor? {
+        if (sampleRate !in 8_000..48_000 || channels !in 1..2) {
+            log("bad request: sound at $sampleRate Hz with $channels channels")
+            return null
+        }
+        return sound.open(sampleRate, channels, carBluetooth?.takeIf(CarBluetooth.ADDRESS::matches))
+    }
+
     private val repair by lazy { ServiceRepair(platform.accessibility) }
 
     override fun reconnectAccessibility(service: String?): Boolean {
@@ -1504,6 +1516,7 @@ internal class CompanionServer(
     fun shutdown(reason: String) {
         if (stopping) return
         stopping = true
+        sound.close()
         releaseAll(notify = true)
         try {
             events?.onCompanionExiting(reason)

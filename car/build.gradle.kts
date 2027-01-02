@@ -53,6 +53,7 @@ dependencies {
     debugImplementation(project(":headunit-sim"))
 
     testImplementation(libs.junit)
+    testImplementation(libs.bouncycastle.provider)
     testImplementation(libs.kotlinx.coroutines.test)
 
     androidTestImplementation(project(":headunit-sim"))

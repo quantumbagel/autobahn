@@ -166,6 +166,7 @@ class AssistantHost(
     private val ringing: () -> Boolean = { false },
     /** It rings, or a call goes on: Talk listens then and says nothing. */
     private val calling: () -> Boolean = ringing,
+    private val carSoundMixed: () -> Boolean = { false },
     /** Messages in the phone's notifications, and its calls, for when the person asks. */
     private val messages: MessagesPort? = null,
     private val calls: CallsPort? = null,
@@ -391,6 +392,7 @@ class AssistantHost(
             player = player,
             ringing = ringing,
             calling = calling,
+            carSoundMixed = carSoundMixed,
             messages = messages,
             calls = calls,
             phoneLock = lockOn { asked },

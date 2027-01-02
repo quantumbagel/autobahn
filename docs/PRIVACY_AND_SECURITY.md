@@ -36,8 +36,10 @@ Autobahn itself never sends sound to the internet.
 
 ### Your car
 
-While it's connected, by cable or its own Wi-Fi, your car gets the picture of the dashboard and what the assistant
-says. It sends back touches, its microphone, and readings such as speed, gear, fuel and temperature. Autobahn can't
+While it's connected, by cable or its own Wi-Fi, your car gets the picture of the dashboard, the sound of your apps and
+what the assistant says. If the car has its own place for it, such as the display behind the wheel, it also gets the
+song with its cover, your next turn and arrival, and who's calling. A car that may not be used yet, because the phone is
+locked, gets none of those three. Your car sends back touches, its microphone, and readings such as speed, gear, fuel and temperature. Autobahn can't
 check [who the car really is](#the-car-isnt-verified).
 
 The phone companion shows the last car's layout with app icons. If you choose a photo, Autobahn keeps a smaller
@@ -143,16 +145,19 @@ process from the same APK that runs as the **adb shell user**. That's the user a
 can start apps on displays it made, touch them, and move or close them. No normal app can do that, and Autobahn can't
 be used without it.
 
-You start it yourself, through Shizuku or from a computer. It runs until you turn it off or the phone restarts.
+You can allow Autobahn in Shizuku or start the helper from a computer. It runs until you turn it off or the phone restarts.
 
 What we do to keep it small:
 
 - It only answers Autobahn. It checks the caller every time, and it ends itself when Autobahn is updated or removed.
 - It only acts on windows that Autobahn made, and has no way to run other commands.
-- It grants no permissions and records nothing.
+- It grants no permissions. While a car is connected it passes the sound of your apps on to Autobahn, for the car. Calls
+  and alarms aren't part of that, and none of it is saved.
 - It decides by itself what it opens. Settings, permission questions, installers and other system screens are refused,
   even if Autobahn asks for them.
-- It changes one setting. If Android loses the connection to Autobahn's accessibility service after an update, the
+- It changes two settings. While your apps' sound goes to the car, it turns off **Audio** for that car in Android's
+  Bluetooth settings, because cars pause music that arrives twice. It turns it on again afterwards. If the phone restarts
+  in between, that happens the next time the helper starts. And if Android loses the connection to Autobahn's accessibility service after an update, the
   helper turns the service off and on again. It never does that if you've turned it off.
 
 What's left:
@@ -163,8 +168,8 @@ What's left:
 - The ways to start it are open to others too. With USB debugging on, a computer that you've allowed can do anything
   that `adb` can. An app that you allow in Shizuku gets the same rights as the helper.
 
-Once you've turned it on, Autobahn can start it again through Shizuku when you open the setup page. It never does that
-in the background or after you've turned it off.
+If Shizuku is running and you've granted access, Autobahn starts the helper automatically when setup is on the
+phone or car display. It never does that in the background or after you've turned it off.
 
 **To turn it off,** go to Settings → Setup → App windows and tap **Turn off**. Restarting the phone or running
 `adb shell pkill autobahn-appwin` also ends it, but then Autobahn may start it again through Shizuku.
@@ -201,8 +206,13 @@ switch, and it's off at first. Android's permission for it is broad: it lets Aut
 **How much a message shows** is up to you, in Settings → Apps: **Only the app**, which is the default, **Who wrote**,
 or **All of it**. Passengers can see it. While the phone is locked, a car that you didn't allow shows only the app.
 
-Notifications stay in memory and are never written to a file. To hide one app, turn off **Show its alerts** on its
-page. The assistant won't read its messages then either. **Show notifications** turns off all of it.
+If a player leaves the cover out of the song details, Autobahn can use the picture in that player's media
+notification. It checks that the notification belongs to the same playback session.
+
+Notifications stay in memory and are never written to a file. Turn off **Show its alerts** on an app's
+page to hide its messages. The assistant won't read them then either. **Show calls and directions**
+controls that app's ongoing calls and turns separately. Apps muted before this choice was added keep
+both off. **Show notifications** turns off all of it.
 
 **Hear it** reads a message aloud with a voice on the phone, and no AI provider gets it. A reply you dictate there
 isn't sent until you've seen it and tapped **Send**.
@@ -374,7 +384,8 @@ can't see that. Don't allow a receiver that runs published software, because its
 isn't running, Autobahn doesn't notice Lockdown, and an allowed car keeps the assistant and messages.
 
 For wireless, the car sends its Wi-Fi password over Bluetooth. Autobahn uses it for that connection and doesn't save
-it. **Pair a new car** makes your phone visible as `Autobahn Wireless` to nearby Bluetooth devices for up to two
+it. Newer cars want to know which phone is calling, so Autobahn sends a random number that it made up once. Every car
+you connect to wirelessly gets the same one. Your phone's own serial number stays private. **Pair a new car** makes your phone visible as `Autobahn Wireless` to nearby Bluetooth devices for up to two
 minutes.
 
 ## What's in a problem report

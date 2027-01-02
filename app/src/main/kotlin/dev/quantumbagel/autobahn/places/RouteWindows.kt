@@ -7,6 +7,7 @@ import dev.quantumbagel.autobahn.assistant.port.NavDestination
 import dev.quantumbagel.autobahn.assistant.port.NavigationResponse
 import dev.quantumbagel.autobahn.assistant.port.NavigationShown
 import dev.quantumbagel.autobahn.core.pane.PaneState
+import dev.quantumbagel.autobahn.core.screen.openPanes
 import dev.quantumbagel.autobahn.home.HomeUiState
 import kotlin.coroutines.CoroutineContext
 import kotlinx.coroutines.flow.Flow
@@ -16,7 +17,7 @@ import kotlinx.coroutines.withTimeoutOrNull
 
 /** An app running in a window. [ready]: it is on screen and takes touches. [away]: its window is in another set. */
 internal data class AppWindow(
-    val packageName: String, val number: Int, val generation: Int, val ready: Boolean, val away: Boolean = false,
+    val packageName: String, val number: Int, val generation: Int, val ready: Boolean, val away: Boolean = false, val failed: Boolean = false,
 )
 
 /** The windows one display shows now, in the layout's order. [large]: the one that fills the display, if one does. */
@@ -30,11 +31,15 @@ internal fun shownWindows(ui: HomeUiState, onCar: Boolean): ShownWindows {
     val document = ui.document
     val apps = ui.appContext(onPhone = !onCar)
     if (!ui.appWindowsOn || !apps.liveHere || (onCar && !ui.appsOnCar) || document == null) return ShownWindows()
-    val seen = document.layout.panes.map { it.id }
+    val seen = document.fullscreen?.let(::listOf) ?: document.layout.ids
+    // Closed panes can still have a running display during Undo. They aren't navigation targets.
     return ShownWindows(
-        ui.appPanes.values.filter { it.pane !in apps.elsewhere }.sortedBy { it.pane !in seen }.map {
+        document.openPanes.mapNotNull { ui.appPanes[it.id] }.filter { it.pane !in apps.elsewhere }.sortedBy { it.pane !in seen }.map {
             val away = it.pane !in seen
-            AppWindow(it.content.packageName, it.number, it.generation, ready = it.state == PaneState.INTERACTIVE && !away, away)
+            AppWindow(
+                it.content.packageName, it.number, it.generation, ready = it.state == PaneState.INTERACTIVE && !away,
+                away = away, failed = it.state == PaneState.FAILED,
+            )
         },
         document.fullscreen?.let { ui.appPanes[it]?.content?.packageName },
     )
@@ -48,8 +53,8 @@ data class WindowRoute(val app: String, val route: Boolean) {
 }
 
 /**
- * "Go" in the window that shows a map, on the display that asked and in that display's own layout. The car opens one if
- * none is there, because the phone may be in a pocket. On the phone the place then opens on its own screen.
+ * Open a route on the display that asked. When a dashboard is in use, the host can supply a map to
+ * open in a window. A request outside the dashboard keeps the phone's normal map handoff.
  */
 internal class RouteWindows(
     private val shown: (onCar: Boolean) -> Flow<ShownWindows>,
@@ -60,8 +65,8 @@ internal class RouteWindows(
     private val open: suspend (number: Int, generation: Int, links: List<String>) -> Int?,
     /** Goes to the window, or opens the app in one. */
     private val restore: (packageName: String, onCar: Boolean) -> Unit,
-    /** The map app to open in the car when no window there has one; null while none can start there. */
-    private val instead: (apps: List<MapApp>) -> MapApp? = { null },
+    /** The map app to show when there is no matching window on this display. */
+    private val instead: (apps: List<MapApp>, onCar: Boolean) -> MapApp? = { _, _ -> null },
     private val main: CoroutineContext,
     /** The map app the person wants routes in, while no other one has a route. Reads a file, so not on the main thread. */
     private val wanted: () -> String? = { null },
@@ -76,13 +81,13 @@ internal class RouteWindows(
     suspend fun open(destination: NavDestination, preview: Boolean, onCar: Boolean): WindowRoute? {
         val apps = mapApps().associateBy { it.packageName }
         // Asks Android too, so not on the main thread.
-        val otherwise = if (onCar) instead(apps.values.toList())?.packageName else null
+        val otherwise = instead(apps.values.toList(), onCar)?.packageName
         val wanted = wanted()
         return withContext(main) {
             val now = shown(onCar)
             val there = choose(now.first(), apps, wanted)
             val chosen = there?.packageName ?: otherwise ?: return@withContext null
-            if (there == null || there.away) restore(chosen, onCar)
+            if (there == null || there.away || there.failed) restore(chosen, onCar)
             // Just added, restored or settling after a resize: a moment later it can take the place.
             val window = withTimeoutOrNull(READY_MS) {
                 now.first { s -> s.windows.any { it.packageName == chosen && it.ready } }
@@ -97,9 +102,10 @@ internal class RouteWindows(
     /** Of several map windows: the one with a route already, the large one, one that can guide, the first. Of a chosen app only its own. */
     private fun choose(shown: ShownWindows, apps: Map<String, MapApp>, wanted: String?): AppWindow? {
         val maps = shown.windows.filter { it.packageName in apps }
-        if (wanted != null && wanted in apps && guiding() == null) return maps.firstOrNull { it.packageName == wanted }
-        return maps.firstOrNull { it.packageName == guiding() }
-            ?: maps.firstOrNull { it.packageName == shown.large }
+        // A different map on screen mustn't steal a replacement route from the app that's guiding.
+        val preferred = guiding()?.takeIf { it in apps } ?: wanted?.takeIf { it in apps }
+        if (preferred != null) return maps.firstOrNull { it.packageName == preferred }
+        return maps.firstOrNull { it.packageName == shown.large }
             ?: maps.firstOrNull { apps.getValue(it.packageName).guides }
             ?: maps.firstOrNull()
     }

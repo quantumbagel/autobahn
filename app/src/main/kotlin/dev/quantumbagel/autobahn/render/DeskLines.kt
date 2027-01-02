@@ -8,6 +8,7 @@ import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -25,7 +26,11 @@ import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.positionChange
 import androidx.compose.ui.layout.layoutId
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.CustomAccessibilityAction
+import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.Role
+import dev.quantumbagel.autobahn.R
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.role
@@ -59,7 +64,13 @@ internal fun Desk.gapOf(line: Line): RectDp? {
     val to = if (row) after.minOf { it.x } else after.minOf { it.y }
     val gap = if (row) line.bounds.width else line.bounds.height
     val at = (from + to - gap) / 2
-    return if (row) line.bounds.copy(x = at) else line.bounds.copy(y = at)
+    // A perpendicular drag changes both ends, even if the gap itself hasn't moved along its axis.
+    fun start(r: RectDp) = if (row) r.y else r.x
+    fun end(r: RectDp) = if (row) r.bottom else r.right
+    val first = maxOf(before.minOf(::start), after.minOf(::start))
+    val last = minOf(before.maxOf(::end), after.maxOf(::end))
+    val length = (last - first).coerceAtLeast(0.0)
+    return if (row) RectDp(at, first, gap, length) else RectDp(first, at, length, gap)
 }
 
 /**
@@ -82,8 +93,10 @@ internal fun DeskLine(
     arranging: Boolean = false,
     /** What a screen reader says of where it stands. */
     state: String? = null,
+    nextSize: (() -> Unit)? = null,
 ) {
     val palette = LocalPalette.current
+    val resize = stringResource(R.string.desk_size)
     val row = line.axis == Axis.ROW
     val inwards = remember(rules) { rules.room.edge.axis == line.axis && !rules.room.edge.before }
     val now by rememberUpdatedState(Triple(rules, standing, line))
@@ -100,10 +113,18 @@ internal fun DeskLine(
     val grip = RectDp(centre.first - wide / 2, centre.second - wide / 2, wide, wide)
     val slit = if (row) RectDp(centre.first - SLIT / 2, b.y + CLEAR, SLIT, (b.height - 2 * CLEAR).coerceAtLeast(0.0))
     else RectDp(b.x + CLEAR, centre.second - SLIT / 2, (b.width - 2 * CLEAR).coerceAtLeast(0.0), SLIT)
-    val moved = Modifier.graphicsLayer {
-        val g = desk.gapOf(line) ?: b
-        translationX = ((g.x - b.x) * density).toFloat()
-        translationY = ((g.y - b.y) * density).toFloat()
+    val live by remember(desk, line) { derivedStateOf { desk.gapOf(line) ?: b } }
+    // Translate both targets by their centres. Stretch only the invisible strip, keeping the grip circular.
+    fun moved(strip: Boolean) = Modifier.graphicsLayer {
+        val g = live
+        translationX = ((g.x + g.width / 2 - centre.first) * density).toFloat()
+        translationY = ((g.y + g.height / 2 - centre.second) * density).toFloat()
+        if (strip) {
+            val length = (if (row) g.height else g.width) - 2 * CLEAR
+            val base = if (row) slit.height else slit.width
+            val scale = if (base > 0) (length.coerceAtLeast(0.0) / base).toFloat() else 1f
+            if (row) scaleY = scale else scaleX = scale
+        }
     }
     val hand = Modifier.pointerInput(enabled, row, inwards) {
         if (!enabled) return@pointerInput
@@ -145,21 +166,23 @@ internal fun DeskLine(
             }
         }
     }
-    Box(Modifier.layoutId(slit).then(moved).then(hand))
+    Box(Modifier.layoutId(slit).then(moved(strip = true)).then(hand))
     Box(
-        Modifier.layoutId(grip).then(moved).then(hand)
+        Modifier.layoutId(grip).then(moved(strip = false)).then(hand)
             .semantics {
                 contentDescription = label
                 state?.let { stateDescription = it }
                 role = Role.Button
                 onClick { tap(); true }
+                if (nextSize != null) customActions = listOf(CustomAccessibilityAction(resize) { nextSize(); true })
             }
-            .keyboardPress(RoundedCornerShape(12.dp), tap)
+            .then(if (nextSize != null) Modifier.keyboardPress(RoundedCornerShape(12.dp), onHold = nextSize, onPress = tap)
+                else Modifier.keyboardPress(RoundedCornerShape(12.dp), tap))
             .drawBehind {
                 if (shown <= 0.01f) return@drawBehind
-                val long = if (row) b.height else b.width
+                val long = if (row) live.height else live.width
                 val rested = if (line.main) 56.0 else 32.0
-                val length = (rested + (maxOf(56.0, long - 32) - rested) * hot * (if (held || arranging) 1f else 0.4f)).toFloat() * density
+                val length = (rested + (maxOf(56.0, long - 32) - rested) * hot * (if (held || arranging) 1f else 0.4f)).coerceAtMost(long).toFloat() * density
                 val thick = (if (line.main || hot > 0.5f) 4f else 3f) * density
                 val size = if (row) Size(thick, length) else Size(length, thick)
                 drawRoundRect(

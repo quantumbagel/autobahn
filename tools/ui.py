@@ -284,20 +284,27 @@ class Journey:
         return find(self.nodes, label) or self.missing(label)
 
     def point(self, target):
-        return center(self.box(target)) if isinstance(target, str) else target
+        if not isinstance(target, str):
+            return target
+        box = self.box(target)
+        x, y = center(box)
+        # Headfake puts its floating Back button over the outside half of the left edge.
+        if target == "Undo" and box[0] == 0:
+            x = box[2] * 4 // 5
+        return x, y
 
     def open_settings(self):
-        """Presses Autobahn's icon once it stands still: on the way in, it may be somewhere else by the time the tap arrives."""
+        """Wait for the shortcut to stand still. Older builds used Autobahn’s launcher icon."""
         deadline = time.monotonic() + 12
         last = None
         while (left := deadline - time.monotonic()) > 0:
-            self.wait("Autobahn", seconds=left)
-            if self.box("Autobahn") == last:
+            shortcut = self.wait("Car connection", "Autobahn", seconds=left)
+            if self.box(shortcut) == last:
                 if not self.companion_first:
                     return self.step("settings", "Autobahn", SETTINGS)
-                self.step("companion", "Autobahn", OPEN_PHONE)
+                self.step("companion", shortcut, OPEN_PHONE)
                 return self.step("settings", "Settings", SETTINGS)
-            last = self.box("Autobahn")
+            last = self.box(shortcut)
         raise RuntimeError(f"{self.folder}: the Autobahn icon kept moving")
 
     def shot(self, name):
@@ -408,7 +415,15 @@ def setup(j):
     for name, pkg in HOSTED.items():
         if name != "Clock":
             j.step("apps", "Apps", SETS, record=False)
-        j.step("open-" + name, name, "Apps", hosted=pkg, record=False)
+        # The Apps button is visible throughout the zoom. Wait for the divider before looking for Keep.
+        j.step("open-" + name, name, "Apps" if name == "Clock" else HOME, hosted=pkg, record=False)
+        if find(j.nodes, "Put " + name + " away"):
+            j.step("sets-" + name, "Apps", "Keep in set", record=False)
+            j.step("keep-" + name, "Keep in set", SETS, record=False)
+            j.step("kept-" + name, "Close", HOME, hosted=pkg, record=False)
+        elif find(j.nodes, "Keep in set"):
+            # Older builds offered Keep directly above the app.
+            j.step("keep-" + name, "Keep in set", HOME, hosted=pkg, record=False)
     j.wait(HOME)
 
 
@@ -482,12 +497,22 @@ def layout(j):
     j.step("resize", HOME, HOME, hold=450, end=(x + (w - x) // 3, y))
     if j.point(HOME)[0] <= x:
         raise RuntimeError("The line did not move right")
+    grip = j.point(HOME)
     j.step("arrange", HOME, "Done arranging")
-    j.step("size", "Next size", "Next size")
+    if find(j.nodes, "Next size"):
+        j.step("size", "Next size", "Next size")
+        grip = j.point("Next size")
+        arranging = "Next size"
+    else:
+        arranging = "Done arranging"
+        j.step("toggle", grip, HOME)
+        j.step("again", HOME, arranging)
     # One window onto the lower part of the other, and back with Undo.
     j.step("under", "Move Files", "Undo", hold=450, end=(j.point("Move Clock")[0], round(j.info["size"][1] * 0.9)))
-    j.step("undo", "Undo", "Next size")
+    j.step("undo", "Undo", arranging)
     j.step("done", "KEY_BACK", HOME)
+    if j.point(HOME) != grip:
+        raise RuntimeError("Undo didn't restore the divider. Check whether Undo expired before the tap.")
 
 
 def car(j):
@@ -518,7 +543,11 @@ def car(j):
         display = reply[0]
         if (display.width, display.height) != (1744, 720):
             raise RuntimeError(f"Unexpected car picture: {display}")
-        j.wait("Apps")
+        # A fresh simulated car may ask whether it can show personal information while locked.
+        if j.wait("Don't allow", "Apps") == "Don't allow":
+            x, y = j.point("Don't allow")
+            j.shell(f"input tap {x} {y}")
+            j.wait("Apps")
         if (send("pulse", "unknown") or (None,))[0] != display:
             raise RuntimeError("Simulated display changed before capture")
         record_pair(j, display)

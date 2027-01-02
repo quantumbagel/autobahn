@@ -49,7 +49,30 @@ object ScreenCodec {
         }
         val problems = ScreenRules.check(doc)
         if (problems.isNotEmpty()) return Parsed.Invalid("This layout can't be used. ${problems.first().detail}")
-        return Parsed.Ok(doc)
+        return Parsed.Ok(doc.upgradeWindows())
+    }
+
+    /** Older screens sometimes stored an entire split behind one temporary app. Recover the split
+     * and leave the covering app under Open. The obsolete flag on a visible window is ignored. */
+    private fun ScreenDocument.upgradeWindows(): ScreenDocument {
+        if (sets.tucked.isEmpty() && sets.others.none { it.tucked.isNotEmpty() }) return this
+        val away = mutableListOf<Pane>()
+        var full = fullscreen
+        fun migrate(set: AppSet): AppSet {
+            val covered = set.tucked.lastOrNull()?.takeIf { set.members.size == 1 && it.ids.toSet() == it.was.ids.toSet() }
+            for (item in set.tucked) {
+                if (item != covered) away += item.was.panes.filter { it.id in item.ids }
+            }
+            if (covered == null) return set.copy(tucked = emptyList())
+            away += set.members
+            if (set.id == sets.current) full = covered.fullscreen?.takeIf { it in covered.ids }
+            return AppSet(set.id, covered.was, covered.ground)
+        }
+        val current = migrate(AppSet(sets.current, layout, sets.ground, sets.tucked))
+        val others = sets.others.map(::migrate)
+        return copy(layout = current.layout, fullscreen = full, sets = sets.copy(
+            ground = current.ground, tucked = emptyList(), others = others,
+        )).rested(away)
     }
 }
 

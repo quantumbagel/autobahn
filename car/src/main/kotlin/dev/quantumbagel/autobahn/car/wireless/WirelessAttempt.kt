@@ -36,12 +36,13 @@ internal fun wirelessAttempt(context: Context, car: PairedCar, timeoutMillis: Lo
         check(car.device.bondState == BluetoothDevice.BOND_BONDED)
         val socket = own(car.device.createRfcommSocketToServiceRecord(PROJECTION_SERVICE))
         socket.connect()
-        WirelessSetup(socket.inputStream, socket.outputStream)
+        WirelessSetup(socket.inputStream, socket.outputStream, phoneIdentity(context))
     },
     join = { offer ->
         val wifi = own(CarWifi(context) { end(WirelessProblem.WIFI_LOST) })
         // Never fall back to a default route or redirect unrelated traffic (maps, assistant) to the car.
         val network = wifi.join(offer)
+        own(quickWifi(context))
         own(network.socketFactory.createSocket())
     },
 )
@@ -85,6 +86,15 @@ internal class WirelessAttempt(
                 try {
                     progress(WirelessStage.BLUETOOTH)
                     val setup = withContext(Dispatchers.IO) { radio() }
+                    // A car hangs up on a quiet phone, also while a person is still deciding here or in the car.
+                    val pings = owner.launch(Dispatchers.IO) {
+                        try {
+                            setup.keepAlive()
+                        } catch (_: IOException) {
+                            // The reader notices too, and says what it means.
+                        }
+                    }
+                    own(Closeable { pings.cancel() })
                     progress(WirelessStage.NEGOTIATING)
                     val offer = withContext(Dispatchers.IO) { setup.negotiate() }
                     // Keep answering the car while Android is waiting for the Wi-Fi approval dialog.
@@ -94,6 +104,7 @@ internal class WirelessAttempt(
                         } catch (_: Exception) {
                             // Rejection, restart or loss: never reuse a stale offer.
                         } finally {
+                            pings.cancel()
                             if (!synchronized(resources) { radioDone }) end(WirelessProblem.RADIO_LOST)
                         }
                     }

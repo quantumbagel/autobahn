@@ -38,13 +38,20 @@ Saved doesn't mean it worked. The app still has to appear, so whoever draws the 
 
 ## Sets and displays
 
-Windows that stand together are a set. An app exists once: it has the same `PaneId` in every set, and closing it
-closes it everywhere. Opening an app that's in another set takes you there, unless you asked for it beside something
-here.
+A set consists of the windows in its layout. An app has one `PaneId` across sets. Touch, voice,
+notification links and the edge use `SetPlans.going`. An app already open elsewhere can join the
+current set. If it won't fit, it opens in its own set without evicting a neighbour.
 
-A window that's put away stays in its set as `Tucked`, with the arrangement it came from, so `Arranger.broughtBack` can
-restore it. `EditOp.Arrange` says in `tuck` which of the windows that go are tucked. The others leave the set and rest,
-as after `EditOp.TakeOut`. A set always has one window that isn't tucked.
+`EditOp.NewSet.before` names the set just after the chosen gap. A drop can move a window out of its
+old set and create the new one in a single edit. One Undo restores both the groups and their order.
+
+Pushing a window away and `EditOp.TakeOut` remove the same membership. The app stays open, listed
+in `SetShelf.resting` if no other set uses it. `CloseApp` removes the app everywhere on that display.
+Removing the last window takes you to the previous set, its nearest neighbour or an empty dashboard.
+
+`SetShelf.splits` remembers recent arrangements for the same group of apps, including each orientation.
+It has no say in which apps are open. The file reader moves older hidden windows to Open and restores
+a split if an older version had covered it with one app. Ordinary splits keep all their visible members.
 
 The phone and each car have an editor, a history and an Undo of their own (`DisplayScreens`), so plugging in a car
 leaves the phone as it was. Only the theme is shared. A document can hold a different arrangement for upright, small

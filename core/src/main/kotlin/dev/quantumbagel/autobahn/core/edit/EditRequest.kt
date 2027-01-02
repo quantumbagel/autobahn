@@ -43,24 +43,17 @@ sealed interface EditOp {
         val side: Side = Side.END,
     ) : EditOp
 
-    /**
-     * The windows of [root], and only those, in [set] (the one on screen when null), as the active display's shape shows them. [new] is
-     * what windows show that aren't open yet, by the ids `ScreenDocument.paneIdFor` gives. Of the windows that go, those in [tuck] stay in
-     * the set, out of sight, and the others leave it and stay open. [moved] came out of set [from] and isn't there any more. With [visit]
-     * the set is on screen afterwards.
-     */
+    /** The complete result of a gesture. A window dragged from another set leaves [from] in the same edit. */
     data class Arrange(
         val root: LayoutNode,
         val new: Map<PaneId, PaneContent> = emptyMap(),
         val ground: PaneId? = null,
         val set: Int? = null,
-        val tuck: List<PaneId> = emptyList(),
         val moved: PaneId? = null,
         val from: Int? = null,
-        val visit: Boolean = false,
     ) : EditOp
 
-    /** [pane] out of [set], tucked or not. It stays open. A set it was alone in goes, unless that is the only one. */
+    /** Remove a window from just one set. Its app stays open. */
     data class TakeOut(val pane: PaneId, val set: Int) : EditOp
 
     /** Another set on screen. Not a step for Undo: nothing has changed but where you are. */
@@ -68,10 +61,12 @@ sealed interface EditOp {
         override val keepsMissingApps: Boolean get() = true
     }
 
-    /** A set of its own for [content], shown at once unless [shown] is false. If it has one already, that is the set. It leaves set [from]. */
-    data class NewSet(val content: PaneContent, val shown: Boolean = true, val from: Int? = null) : EditOp
+    /** [before] names the following set at a drop site. A set opened normally follows the current one. */
+    data class NewSet(
+        val content: PaneContent, val shown: Boolean = true, val from: Int? = null, val before: Int? = null,
+    ) : EditOp
 
-    /** Its apps stay open. The only set can't be closed. */
+    /** Its apps stay open. A single remaining app is closed with [CloseApp]. */
     data class CloseSet(val set: Int) : EditOp
 
     data class MoveSet(val set: Int, val to: Int) : EditOp

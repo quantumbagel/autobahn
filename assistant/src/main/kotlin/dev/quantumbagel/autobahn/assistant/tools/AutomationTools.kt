@@ -300,7 +300,11 @@ class AutomationProposeTool(
         val amount = number.replace(',', '.').replace('\u2212', '-').toDoubleOrNull() ?: return null
         val measured = host.signals[signal]?.unit ?: return amount.takeIf { unit.isEmpty() }
         val word = unit.lowercase().trim('.', ' ')
-        val given = if (word in setOf("", "\u00b0", "degrees")) host.units.system.reads(measured) else UNIT_WORDS.entries.firstOrNull { word in it.value }?.key
+        val own = host.units.system.reads(measured)
+        val given = if (word.isEmpty()) own else if (word in setOf("\u00b0", "degrees")) {
+            // Nobody counts how cooked it is in degrees.
+            if (own == PersonUnit.COOKED) PersonUnit.FAHRENHEIT else own
+        } else UNIT_WORDS.entries.firstOrNull { word in it.value }?.key
         return given?.takeIf { it.of == measured }?.toSignal(amount)
     }
 
@@ -520,6 +524,9 @@ class AutomationProposeTool(
             PersonUnit.MI to setOf("mi", "mile", "miles"),
             PersonUnit.CELSIUS to setOf("\u00b0c", "c", "celsius", "degrees celsius"),
             PersonUnit.FAHRENHEIT to setOf("\u00b0f", "f", "fahrenheit", "degrees fahrenheit"),
+            PersonUnit.EAGLES_PER_CHEESEBURGER to setOf("eagles per cheeseburger"),
+            PersonUnit.EAGLES to setOf("eagle", "eagles"),
+            PersonUnit.COOKED to setOf("% cooked", "percent cooked"),
         )
         val TRIGGERS = listOf(
             "became_parked", "started_driving", "car_connected", "car_disconnected", "time_of_day", "signal_crossed", "signal_on", "signal_off",

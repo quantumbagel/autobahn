@@ -113,6 +113,7 @@ import dev.quantumbagel.autobahn.home.Storage
 import dev.quantumbagel.autobahn.link.message.AudioConfig
 import dev.quantumbagel.autobahn.media.AndroidMediaSessions
 import dev.quantumbagel.autobahn.media.AndroidPhoneSound
+import dev.quantumbagel.autobahn.media.AppSound
 import dev.quantumbagel.autobahn.media.ConnectMusic
 import dev.quantumbagel.autobahn.media.LastMusic
 import dev.quantumbagel.autobahn.media.MediaConsent
@@ -129,6 +130,8 @@ import dev.quantumbagel.autobahn.panes.AppPaneTracker
 import dev.quantumbagel.autobahn.panes.CarWhileLocked
 import dev.quantumbagel.autobahn.panes.HelperSays
 import dev.quantumbagel.autobahn.panes.KeptApps
+import dev.quantumbagel.autobahn.panes.PlaybackWindows
+import dev.quantumbagel.autobahn.panes.pauseWhenHidden
 import dev.quantumbagel.autobahn.panes.MissingAppWindow
 import dev.quantumbagel.autobahn.panes.PhoneLock
 import dev.quantumbagel.autobahn.panes.PhoneLockWatch
@@ -171,11 +174,11 @@ import dev.quantumbagel.autobahn.talk.PhoneControls
 import dev.quantumbagel.autobahn.talk.TalkSurfaceKind
 import dev.quantumbagel.autobahn.assistant.android.ports.PermissionRequester
 import dev.quantumbagel.autobahn.assistant.port.PhoneSurroundings
+import dev.quantumbagel.autobahn.carlink.CarStatusFeed
 import dev.quantumbagel.autobahn.talk.WindowHand
 import dev.quantumbagel.autobahn.talk.WindowPictures
 import dev.quantumbagel.autobahn.theme.AndroidImages
 import dev.quantumbagel.autobahn.ui.AndroidPhone
-import dev.quantumbagel.autobahn.ui.AppHistory
 import dev.quantumbagel.autobahn.ui.CarDashboard
 import dev.quantumbagel.autobahn.ui.CarPictureHost
 import dev.quantumbagel.autobahn.ui.PhonePages
@@ -345,6 +348,7 @@ class AppContainer(
     val vehicleFeed: VehicleFeed = VehicleFeed(deviceMonitor, vehicleSimulated)
 
     /** Read only while an edge is drawn. */
+    private val appSound by lazy { AppSound(context, windows) { carSources.value.state.value.carMarks?.let { it.paired ?: it.bluetooth } } }
     val mediaFeed: MediaFeed by lazy { MediaFeed(mediaSessions, scope, Dispatchers.IO) }
 
     /** Play or pause, from the edge. */
@@ -399,7 +403,7 @@ class AppContainer(
     }
 
     private fun showApp(pkg: String, onCar: Boolean) {
-        sender(onCar)?.invoke(ShellIntent.OpenApp(pkg, apps.apps.value?.firstOrNull { it.packageName == pkg }?.label ?: pkg, asked = true))
+        sender(onCar)?.invoke(ShellIntent.OpenApp(pkg, apps.apps.value?.firstOrNull { it.packageName == pkg }?.label ?: pkg))
     }
 
     /** Web pages the assistant is asked to show, in a browser window on the phone. */
@@ -418,8 +422,9 @@ class AppContainer(
             guiding = ::guidingApp,
             open = windows::openLink,
             restore = ::showApp,
-            instead = { maps ->
-                if (phoneLock.hidesApps(onCar = true)) null
+            instead = { maps, onCar ->
+                val here = onCar || (phoneWorkspace.dashboardShown.value && !projecting())
+                if (!here || phoneLock.hidesApps(onCar)) null
                 else maps.firstOrNull { it.packageName == guidingApp() } ?: mapChoice.among(maps) ?: usualMap(maps)
             },
             main = Dispatchers.Main.immediate,
@@ -439,8 +444,8 @@ class AppContainer(
     private val routes: AppRoutes by lazy {
         AppRoutes(
             routeAhead, ::mapApps, mapChoice, usual = { maps -> routeWindows.taker(windowsForRoutes(), maps) ?: usualMap(maps) },
-            // A map app that is muted shows no route either.
-            sees = { bannerAccess.reach() != BannerReach.NONE && displayPreferences.profiles.value.none { (app, chosen) -> chosen.muted && RouteNotices.known(app) } },
+            // A hidden next turn cannot confirm a route. Muted messages do not hide directions.
+            sees = { bannerAccess.reach() != BannerReach.NONE && displayPreferences.profiles.value.none { (app, chosen) -> !chosen.showsOngoing && RouteNotices.known(app) } },
             hand = { packageName, link ->
                 val window = windowsForRoutes().windows.firstOrNull { it.packageName == packageName && it.ready }
                 when {
@@ -579,7 +584,11 @@ class AppContainer(
     /** The composed app panes' controllers, for Back and keyboard focus. */
     val appPaneControls: AppPaneControllers = AppPaneControllers()
     private var limitBackground = KeptApps.smallPhone(context)
-    internal val history = AppHistory()
+    internal val sleepingApps by lazy {
+        combine(apps.apps, displayPreferences.profiles, displayPreferences.pausedCategories) { installed, profiles, categories ->
+            pauseWhenHidden(installed.orEmpty(), profiles, categories)
+        }.stateIn(scope, SharingStarted.Eagerly, emptySet())
+    }
     internal val phoneWorkspace = Workspace(this, car = false)
     internal val carWorkspace = Workspace(this, car = true)
     private fun workspace(onCar: Boolean) = if (onCar) carWorkspace else phoneWorkspace
@@ -720,6 +729,18 @@ class AppContainer(
             windows.paneDeadlines = windows.paneDeadlines.copy(keepMillis = ASLEEP_MS)
             controller.apps.collectKept { windows.keepOnly(it) }
         }
+        // Suspending the display pauses a game. A background player can have a separate service, so address its own sessions too.
+        scope.launchKept {
+            val windows = combine(controller.state, controller.carState, phoneWorkspace.dashboardShown, carWorkspace.dashboardShown, PlaybackWindows.Companion::of)
+            var before: Pair<PlaybackWindows, Set<String>>? = null
+            windows.distinctUntilChanged().combine(sleepingApps) { shown, paused -> shown to paused }
+                .collectKept { current ->
+                    before?.let { (old, policy) ->
+                        current.first.pausedSince(old, current.second, policy).forEach { mediaTransport(it, Transport.PAUSE) }
+                    }
+                    before = current
+                }
+        }
         val keptApps = KeptApps(
             combine(controller.apps, windows.keptOutOfSight) { apps, kept -> apps.isNotEmpty() || kept > 0 },
             KeptApps.lowMemory(context), Dispatchers.IO, lowRam = limitBackground,
@@ -743,6 +764,11 @@ class AppContainer(
             combine(carWhileLocked.state, carSources.flatMapLatest { it.state }.map { it.phase to it.surface.phase }.distinctUntilChanged()) { now, (link, picture) ->
                 "car ${now.stay}: ${now.leave}, open ${now.open}${if (now.barred) ", barred" else ""}, link $link, picture $picture"
             }.distinctUntilChanged().collectKept { Log.i("Autobahn", it) }
+        }
+        scope.launchKept {
+            carSources.flatMapLatest { it.state }.map { it.otherServices }.distinctUntilChanged().collectKept {
+                if (it.isNotEmpty()) Log.i("Autobahn", "car offers services $it (8 turns, 9 what plays, 10 calls)")
+            }
         }
         // Taken back in the middle of a session, such as by Lockdown: what was being said there ends too.
         scope.launchKept {
@@ -978,6 +1004,7 @@ class AppContainer(
             // Also where the display shows no calls, or the calling app doesn't say what its notification is.
             ringing = { assistantCalls.ringing != null },
             calling = { assistantCalls.ringing != null || assistantCalls.going != null },
+            carSoundMixed = { appSound.flowing },
             messages = shadeMessages,
             calls = assistantCalls,
             freeMicrophone = { withContext(Dispatchers.Main.immediate) { spokenMessages.giveWay() } },
@@ -1157,6 +1184,13 @@ class AppContainer(
                 onFailure = problems::record,
                 locate = locationAccess.allowed,
                 onPictureFailure = recovery::carriedOn,
+                phoneSound = appSound,
+                status = CarStatusFeed(
+                    mediaFeed.state, routeAhead.turn, routeAhead.running, phoneCalls.ringing, phoneCalls.going,
+                    open = carWhileLocked.state.map { it.open == true },
+                    clockwise = carSources.flatMapLatest { it.state }.map { it.driverOnRight },
+                    elapsed = SystemClock::elapsedRealtime,
+                ).status(),
             ),
         )
         car.start()

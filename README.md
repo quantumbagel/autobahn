@@ -2,11 +2,12 @@
 
 # ![Autobahn](docs/autobahn-wordmark.svg)
 
-Autobahn is a solution to the lack of usability of Apple CarPlay and Android Auto. It runs on your Android phone or tablet, lets you
-split the screen between your apps and control them with your voice, and works seamlessly with or without your car supporting either.
+Autobahn puts your own Android apps side by side on a phone or tablet. You can keep your map beside your music,
+drag the line between them to resize them and use an optional voice assistant to control them.
 
-The project is currently in a pre-alpha state (see the [roadmap](ROADMAP.md) for planned features), and nobody has tried it in a real car
-yet. If you do, we would appreciate your [feedback or suggestions](https://github.com/quantumbagel/autobahn/issues/new/choose)!
+We're in pre-alpha. [Our goal](ROADMAP.md) is to bring that same dashboard to your car while your phone stays
+locked in your pocket. We've tried it in [one parked car](docs/TESTED.md#in-a-real-car). If you try it in yours, please
+[tell us how it went](https://github.com/quantumbagel/autobahn/issues/new/choose).
 
 ## What you need
 
@@ -25,12 +26,12 @@ certificate that the car accepts. Autobahn comes with neither.
 3. Choose **Open on this phone** to use your apps here, or **Set up a car** to connect a display. You don't need an
    account.
 
-To get back to the companion from your phone dashboard, tap the grid and choose **Autobahn**. Settings is in the
-top right. If you usually use this device as a dashboard, turn on **Settings → Display → Start in dashboard**.
+Tap the grid on your phone dashboard. The car button takes you back to the companion, and the sliders open Settings. If you usually use this device as a dashboard, turn on **Settings → Display → Start in dashboard**.
 You can still choose a different Android home app.
 
-To update, install the newer APK over the old one. Your sets, settings and key stay, but you have to start App windows
-again. Autobahn doesn't look for updates itself. To hear about them, open
+To update, install the newer APK over the old one. Your sets, settings and key stay. With Shizuku running and
+permission granted, App windows starts again automatically. If you use a computer, run the command below again.
+Autobahn doesn't look for updates itself. To hear about them, open
 [our page on GitHub](https://github.com/quantumbagel/autobahn), tap **Watch**, then **Custom**, and tick **Releases**.
 
 If you want to be sure that an APK is ours, run `apksigner verify --print-certs autobahn-<version>.apk`. It should show
@@ -52,8 +53,8 @@ it](docs/PRIVACY_AND_SECURITY.md#app-windows-mode-trust-model-and-how-to-turn-it
 
 **With Shizuku,** just follow the page in Autobahn. It takes you through three steps: get
 [Shizuku](https://shizuku.rikka.app), start it, and allow Autobahn. The first start takes a few minutes and needs Wi-Fi,
-because Shizuku has to be paired with your phone. If Shizuku is running, Autobahn starts the helper again by itself when
-you open it after an update. After a restart of the phone, start Shizuku first. You don't have to pair it again.
+because Shizuku has to be paired with your phone. Once you allow Autobahn, App windows starts automatically
+when you open Autobahn or connect a car. After a restart of the phone, start Shizuku first. You don't have to pair it again.
 
 **With a computer,** tap **Use a computer instead** in Autobahn to see how to turn on USB debugging. Connect the
 phone, allow the computer, and run this there. You can also share the command from that page:
@@ -67,15 +68,27 @@ Command Prompt, use the command that Autobahn shows you instead.
 
 ## First things to try
 
-- Tap the grid at the end of the edge, the narrow strip beside your windows, and choose an app. Do it again, and the
-  second app opens beside the first.
-- Drag the line between two windows to resize them. Tap it to rearrange them: take a window and drop it on a side of
-  another one.
-- Drop a window on the edge to put it away. It stays in its set, and pulling the line at the edge gets it back.
-- Apps that stand together are a set, and Autobahn remembers it. Swipe along the edge to go to another one, or tap the
-  grid and then **New set** to start one. There, the cross on a window takes its app out of the set.
-- If something on the edge has a short line beside it, such as a message or the next turn, you can pull it out as a
-  window.
+- Open two apps. They share the screen, and that's your first set. Swipe along the edge to change sets.
+  When you come back, your windows are where you left them.
+- Tap the grid to add another app, or drag it to choose where it goes. If a tap would crowd out a window,
+  the app opens in a set of its own.
+- Drag an app between two previews or past the last one to start a set there. You can also tap **New set**,
+  choose the **+** between previews, then pick an app.
+- Drag a divider to resize the windows. Tap it to arrange them, then drag a window beside another or onto
+  its middle to swap. Tap the divider again to finish.
+- To put a window away, push the divider all the way across it. The app leaves the set and stays under
+  **Apps → Open**. Choose it again to bring it back.
+- Tap **×** on a preview to close the app in every set on this display. To remove it from just one set,
+  tap the icon beside the preview and choose **Remove from this set**.
+- Drag a set into **Apps** to remove the group. Its apps stay under **Open**. Dragging the only remaining
+  window there closes it. You can undo either drop.
+- In **Settings → Apps → Pause when hidden**, choose which kinds of apps should pause when you switch sets.
+  Only games pause by default. To make an exception, choose an app and open **When hidden**.
+  You can also pin that app at the front of the grid.
+- Choose **Left**, **Right** or **Bottom** in Settings → Display. While a car is connected, you can choose its
+  button position separately.
+- Pull the player or the next turn out of the edge for a closer look. Tap or pull the clock for notifications.
+  You can hear or answer a message there, or open the conversation when the app provides a link.
 - Under Settings → Automations, have your music open whenever you park.
 
 Some apps ask for a permission first. You can't answer that inside a window, so tap **Open full screen**, answer there
@@ -122,7 +135,7 @@ Autobahn doesn't block apps, video or typing while you drive. You're responsible
 ## Where to go next
 
 - [Status](STATUS.md): what works, what's broken and what nobody has tried
-- [Roadmap](ROADMAP.md) and [changelog](CHANGELOG.md)
+- [What we're working toward](ROADMAP.md) and [what's changed](CHANGELOG.md)
 - [Privacy and security](docs/PRIVACY_AND_SECURITY.md): what leaves your phone, and who gets it
 - [Which apps work in a window](docs/COMPATIBILITY.md)
 - [Report a security problem](SECURITY.md)

@@ -17,7 +17,8 @@ In [the main package](src/main/kotlin/dev/quantumbagel/autobahn/link/):
 - `state/LinkController.kt` sits above it: plug in, detach, stop, reconnect. `LinkMachine.kt` has its rules as a pure
   function.
 - `message/` has every message, `wire/` the frames and a small protobuf reader.
-- `secure/` checks the user's certificate and does the TLS.
+- `secure/` checks the user's certificate and handles TLS. Pass an empty character array to
+  `IdentityImporter.fromPkcs12` for a file without a password.
 - `wireless/WirelessSetup.kt` is the talk over Bluetooth before a wireless session.
 
 `CarProjectionHost` in `:car` uses all of it.
@@ -42,7 +43,8 @@ takes.
 
 Wireless starts with a separate exchange over Bluetooth, in which the car names its Wi-Fi and address. Call
 `WirelessSetup.negotiate()` once. After that exactly one reader stays in `servePings()`, and you call `connected()`
-when the phone has joined the network. It takes frames of up to 4 KiB, refuses duplicate or cut-off fields, and hides
+when the phone has joined the network. Run `keepAlive()` beside them the whole time. Newer cars hang up on a phone that
+doesn't say who it is or goes quiet, and some wait until the phone asks them to start. It takes frames of up to 4 KiB, refuses duplicate or cut-off fields, and hides
 the Wi-Fi password in `toString()`. Don't log the properties themselves.
 
 ## Diagnosis codes

@@ -34,6 +34,10 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
 
+/** `Notification.EXTRA_SHORT_CRITICAL_TEXT`, which older versions don't have. */
+private const val SHORT_TEXT = "android.shortCriticalText"
+private const val SAMSUNG_SHORT_TEXT = "android.ongoingActivityNoti.primaryInfo"
+
 /**
  * Never keeps a Notification, RemoteViews or extras. As Android connects it, it goes once through what is there already, as if each
  * had just come but without a banner: a ringing phone, a running route and a message don't wait for Autobahn to start. After that only
@@ -71,8 +75,8 @@ class BannerListenerService : NotificationListenerService() {
         scope.launchKept {
             preferences.profiles.collectKept {
                 homeBanners.mute(::muted)
-                if (routeAhead.running.value?.let(::muted) == true) routeAhead.clear()
-                if (listOfNotNull(phoneCalls.ringing.value?.packageName, phoneCalls.going.value?.packageName).any(::muted)) phoneCalls.clear()
+                if (routeAhead.running.value?.let(::hideOngoing) == true) routeAhead.clear()
+                if (listOfNotNull(phoneCalls.ringing.value?.packageName, phoneCalls.going.value?.packageName).any(::hideOngoing)) phoneCalls.clear()
             }
         }
     }
@@ -175,7 +179,7 @@ class BannerListenerService : NotificationListenerService() {
         val notification = sbn.notification
         val rank = Ranking()
         val told = access.reach() != BannerReach.NONE &&
-                sbn.packageName != packageName && sbn.user == Process.myUserHandle() && personalProfile() && !muted(sbn.packageName)
+                sbn.packageName != packageName && sbn.user == Process.myUserHandle() && personalProfile() && !hideOngoing(sbn.packageName)
         val fromDialer = sbn.packageName == dialer()
         val state = if (told) notification.callState(fromDialer, sound?.mode ?: AudioManager.MODE_NORMAL) else null
         val phone = telecom.takeIf { fromDialer && it.controls }
@@ -198,12 +202,12 @@ class BannerListenerService : NotificationListenerService() {
         }
     }
 
-    /** Only a map app's ongoing notification is looked at, and only its three lines of text and its button that ends the route. */
+    /** Only a map app's ongoing notification is looked at, and only its lines of text and its button that ends the route. */
     private fun offerTurn(sbn: StatusBarNotification) {
         val pkg = sbn.packageName
         if (!RouteNotices.known(pkg)) return
         val notification = sbn.notification
-        val shown = access.reach() != BannerReach.NONE && sbn.user == Process.myUserHandle() && !muted(pkg) &&
+        val shown = access.reach() != BannerReach.NONE && sbn.user == Process.myUserHandle() && !hideOngoing(pkg) &&
                 personalProfile() && notification.flags and Notification.FLAG_ONGOING_EVENT != 0
         if (!shown) return routeAhead.end(sbn.key)
         fun words(name: String) = notification.extras.getCharSequence(name)?.toString()?.replace('\n', '|')
@@ -211,6 +215,8 @@ class BannerListenerService : NotificationListenerService() {
         val turn = RouteNotices.parse(
             RouteNotice(
                 pkg, words(Notification.EXTRA_TITLE), words(Notification.EXTRA_TEXT), words(Notification.EXTRA_SUB_TEXT),
+                // Android's own place for it, and Samsung's, which map apps fill instead on its devices.
+                short = words(SHORT_TEXT) ?: words(SAMSUNG_SHORT_TEXT),
             ),
         )
         // Map apps have other ongoing notifications too, such as a download: those are no route.
@@ -288,7 +294,9 @@ class BannerListenerService : NotificationListenerService() {
         }
     }
 
-    /** The person wants nothing of this app: no alert, no call, no next turn. */
+    /** Muting messages alone leaves the ongoing call or directions available. */
+    private fun hideOngoing(pkg: String) = !preferences.profile(pkg).showsOngoing
+
     private fun muted(pkg: String) = preferences.profile(pkg).muted
 
     private fun dialer(): String? = getSystemService(TelecomManager::class.java)?.defaultDialerPackage

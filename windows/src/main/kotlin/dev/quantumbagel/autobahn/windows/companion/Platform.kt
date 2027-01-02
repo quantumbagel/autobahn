@@ -609,7 +609,8 @@ internal class Platform private constructor(val context: Context) : PaneTouchscr
 
     /** Hands [link] to [component] on [displayId]. Returns Android's start result (negative = error). */
     fun openOnDisplay(component: ComponentName, link: String, displayId: Int): Int =
-        start(view(link).setComponent(component).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK), displayId)
+        // The launcher and route can resolve to the same activity. Deliver the new link even when its task is already in front.
+        start(view(link).setComponent(component).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP), displayId)
 
     /** Has [component] search for [words] on [displayId]. Returns Android's start result (negative = error). */
     fun searchOnDisplay(component: ComponentName, words: String, displayId: Int): Int =

@@ -42,6 +42,59 @@ sealed interface ReplyOutcome {
 
 class ReplyInterrupted(val reason: InterruptReason) : CancellationException("reply interrupted: $reason")
 
+/** The one stream to the car's speakers, which the apps' sound can hold for hours and a reply only borrows. */
+class CarSpeakers {
+    /** The apps' sound has them. A reply then neither asks for them nor gives them back. */
+    @Volatile
+    var held: Boolean = false
+
+    /** Where the held stream is, which must not go back in time. */
+    @Volatile
+    var micros: Long = 0
+
+    /** What a reply says while the apps' sound has the speakers. It is laid over that, piece by piece, as it goes out. */
+    private val over = Channel<ByteArray>(WAITING)
+
+    /** Waits for its turn. False: the speakers went away meanwhile. */
+    suspend fun layOver(piece: ByteArray): Boolean {
+        while (held) {
+            if (over.trySend(piece).isSuccess) return true
+            delay(5)
+        }
+        return false
+    }
+
+    /** All of it went out. False: the speakers went away before. */
+    suspend fun laidOver(): Boolean {
+        while (!over.isEmpty) if (held) delay(5) else return false
+        return true
+    }
+
+    fun silence() {
+        while (over.tryReceive().isSuccess) Unit
+    }
+
+    /** [apps] with the next piece of a reply over it, if there is one. Both are 16-bit. */
+    fun mixInto(apps: ByteArray) {
+        val reply = over.tryReceive().getOrNull() ?: return
+        for (i in 0 until minOf(apps.size, reply.size) - 1 step 2) {
+            val sum = (sample(apps, i) + sample(reply, i)).coerceIn(-32_768, 32_767)
+            apps[i] = sum.toByte()
+            apps[i + 1] = (sum shr 8).toByte()
+        }
+    }
+
+    private fun sample(b: ByteArray, at: Int) = (b[at].toInt() and 0xFF) or (b[at + 1].toInt() shl 8)
+
+    companion object {
+        /** Pieces of a reply that wait: enough never to run dry, little enough to stop at once. */
+        private const val WAITING = 4
+
+        /** Frames in one message. With less than half of it a Honda Accord of 2026 stopped confirming after half a second. */
+        const val PIECE_FRAMES = 2_048
+    }
+}
+
 /**
  * Reply/playback audio to the car: PCM in the car's media-sink [format] is sent on the session's audio sink after audio
  * focus is granted, honouring its acknowledgement window; once the car has had time to play what it buffered, the stream
@@ -51,7 +104,13 @@ class ReplyInterrupted(val reason: InterruptReason) : CancellationException("rep
  * (which ends as `Interrupted(NEWER_REPLY)` after its stream is stopped), and so do focus loss, [stop] and the session
  * ending. Byte counts in [ReplyOutcome] are of what was sent to the car, in the car's format.
  */
-class CarReplyAudio(private val session: CarSession, private val scope: CoroutineScope, val format: AudioConfig?) {
+class CarReplyAudio(
+    private val session: CarSession,
+    private val scope: CoroutineScope,
+    val format: AudioConfig?,
+    private val speakers: CarSpeakers = CarSpeakers(),
+    private val nanos: () -> Long = System::nanoTime,
+) {
     private class Reply(val job: Job, val reason: AtomicReference<InterruptReason?>) {
         /** The car gave this reply focus. Until then a loss is its answer to a request, and the session may ask once more. */
         @Volatile
@@ -89,7 +148,7 @@ class CarReplyAudio(private val session: CarSession, private val scope: Coroutin
         return source == f || PcmConverter.canConvert(source, f)
     }
 
-    /** Plays [pcm] (any chunking; it is re-cut into 20 ms messages) already in the car's format. */
+    /** Plays [pcm] (any chunking; it is re-cut into messages of [CarSpeakers.PIECE_FRAMES]) already in the car's format. */
     suspend fun play(pcm: Flow<ByteArray>): ReplyOutcome = play(pcm, null)
 
     /**
@@ -144,18 +203,29 @@ class CarReplyAudio(private val session: CarSession, private val scope: Coroutin
             started = true
             val frameBytes = (f.bitsPerSample / 8).coerceAtLeast(1) * f.channels.coerceAtLeast(1)
             val bytesPerSecond = f.sampleRate.toLong() * frameBytes
-            val chunk = ((bytesPerSecond / 50) / frameBytes * frameBytes).toInt().coerceAtLeast(frameBytes)
-            var playedAt = System.nanoTime()
+            val chunk = CarSpeakers.PIECE_FRAMES * frameBytes
+            val mixed = speakers.held
+            val base = System.nanoTime() / 1_000
+            var playedAt = nanos()
             converted.collect { block ->
                 var at = 0
                 while (at < block.size) {
                     val end = minOf(block.size, at + chunk)
                     val piece = block.copyOfRange(at, end)
-                    val ts = sent * 1_000_000 / bytesPerSecond
+                    if (mixed) {
+                        if (!speakers.layOver(piece)) throw ReplyInterrupted(InterruptReason.FOCUS_LOST)
+                        sent += piece.size
+                        at = end
+                        continue
+                    }
+                    // Whatever the car has already is heard, also after a stop.
+                    val ahead = (playedAt - nanos()) / 1_000_000 - AHEAD_MILLIS
+                    if (ahead > 0) delay(ahead)
+                    val ts = base + sent * 1_000_000 / bytesPerSecond
                     when (session.offerAudio(piece, ts)) {
                         AudioResult.Sent -> {
                             sent += piece.size
-                            playedAt = maxOf(playedAt, System.nanoTime()) + piece.size * 1_000_000_000L / bytesPerSecond
+                            playedAt = maxOf(playedAt, nanos()) + piece.size * 1_000_000_000L / bytesPerSecond
                         }
 
                         AudioResult.NotStarted -> throw ReplyInterrupted(InterruptReason.FOCUS_LOST)
@@ -166,7 +236,8 @@ class CarReplyAudio(private val session: CarSession, private val scope: Coroutin
             }
             // Packets go out faster than they are heard. Stopping now would cut the end off, and whoever waits for this
             // reply to open the microphone would let it hear the rest.
-            if (sent > 0) delay((playedAt - System.nanoTime()).coerceAtLeast(0) / 1_000_000 + CAR_BUFFER_MILLIS)
+            if (mixed && !speakers.laidOver()) throw ReplyInterrupted(InterruptReason.FOCUS_LOST)
+            if (sent > 0) delay((playedAt - nanos()).coerceAtLeast(0) / 1_000_000 + CAR_BUFFER_MILLIS)
             outcome.complete(ReplyOutcome.Completed(sent))
         } catch (e: CancellationException) {
             // Our own throw (focus lost, session ended) or a cancellation with a recorded reason.
@@ -174,11 +245,13 @@ class CarReplyAudio(private val session: CarSession, private val scope: Coroutin
             outcome.complete(ReplyOutcome.Interrupted(r, sent))
             if (e !is ReplyInterrupted || reason.get() != null) throw e
         } finally {
-            if (started) {
+            speakers.silence()
+            val giveBack = !speakers.held
+            if (started && giveBack) {
                 releasedAt = System.nanoTime()
                 releasePending = CompletableDeferred()
             }
-            session.stopAudio()
+            if (giveBack) session.stopAudio()
             _playing.value = false
             CarResources.replies.decrementAndGet()
         }
@@ -220,6 +293,9 @@ class CarReplyAudio(private val session: CarSession, private val scope: Coroutin
 
     private companion object {
         const val RELEASE_ANSWER_MILLIS = 500L
+
+        /** Enough to get over a hiccup. */
+        const val AHEAD_MILLIS = 250L
 
         /** Time a car may hold audio before its speakers play it. A guess on the safe side, not measured on a car. */
         const val CAR_BUFFER_MILLIS = 200L

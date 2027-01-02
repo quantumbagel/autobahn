@@ -32,20 +32,50 @@ The other packages: `panes/` has the windows with apps, `banners/` notifications
 
 Autobahn can't show apps without [App windows](../windows/README.md), so Home and the car's screen wait behind a setup
 page until it's on (`ui/RequiredWindows.kt`). The car's page says what's wrong and keeps Exit. Don't add a way around
-it, not even for tests. When you work on the app, expect to start the companion again after every install.
+it, not even for tests. With Shizuku running and permission granted, setup starts the helper on its own.
+After **Turn off**, it waits for you. If you use adb, start the companion again after every install.
 
 Anything that shows an app asks `home/Capabilities.kt` first. If it can't be shown, the user is told why and nothing
 changes.
 
 ## Opening Autobahn
 
-After setup, `ui/CarCompanion.kt` is the default. **Open on this phone** opens the dashboard, and the Autobahn
-icon under Apps brings you back. `ui/CarCompanionState.kt` keeps that choice while you visit Settings or rotate the
+After setup, `ui/CarCompanion.kt` is the default. **Open on this phone** opens the dashboard, and the car
+button at the top of Apps brings you back. The sliders beside it open Settings. `ui/CarCompanionState.kt` keeps that choice while you visit Settings or rotate the
 phone. Starting from Android Home or opting into **Start in dashboard** takes you straight to your apps.
 
 `ui/SavedDashboardPreview.kt` uses the car's layout and the shared solver to show app icons. Reading the preview
 must never open an app, write a layout or consume a recovery notice. A name and photo you choose in the companion
 belong to the display's key and stay on the phone.
+
+The phone and the connected car have separate button positions in Settings → Display. Changes for the car go
+through `OnDisplay`, just like a tap there. Back on the car shows the app it will reach, unless a panel is in front.
+
+Taps, edge pulls, voice and notification links use `SetPlans.going`. A window joins the current
+set wherever there's room. A full set stays together and the new app opens on its own. The grid
+doubles as the empty dashboard, so the edge still accepts pulls before you open a window.
+
+Pushing a window away and choosing **Remove from this set** do the same thing. The app stays open.
+A window that's open in several sets keeps the same task and its last surface size while it's out of sight.
+
+The grid starts with the apps you pinned in Settings, then the rest by name. Earlier launches never move
+the icons. Undo has its own space between the two groups of edge buttons.
+
+Under Apps, the × on each window closes the app. Tap the icon beside the set for its other actions.
+Drag the preview into Apps to remove the set, or to close the app if it's the last window. The target
+shows what will happen before you let go.
+
+While you drag an app or choose **New set**, each gap between previews shows a **+**. Both gestures
+use `Strip.gapBefore` and pass the ID of the following set to the editor. The gap takes priority over
+the extra touch area around either preview.
+
+In **Settings → Apps → Pause when hidden**, choose which Android app categories pause. Only games
+do by default. We group unclassified apps under **Other apps**. An app's **When hidden** choice wins
+until you pick **Use default** again.
+
+`panes/KeptApps.kt` applies the same choice to the app's display and its own media sessions. A change
+can pause an already hidden player. An app still visible on either display keeps running. Closing an
+app also asks its player to pause, even while Undo is available.
 
 ## The phone in your pocket
 
@@ -60,10 +90,15 @@ app's window should ask it.
 ## Notifications, messages and calls
 
 `BannerAccess` is the only place where the user says yes to notifications. That one yes covers alerts, calls, the next
-turn, music and the assistant's messages. Don't ask a second time elsewhere.
+turn, music and the assistant's messages. You can mute an app's messages separately from calls and directions.
+An app muted in an older version keeps both off.
 
 We don't keep messages. `ShadeMessages` looks at the notifications as they are, each time somebody asks. Opening one
-uses the link the app itself gave it, once. If that fails, we say so and don't open the app's start page instead.
+uses the link the app itself gave it, once. We reuse its window or open one as a tap would. If the
+link fails, we say so and don't try another one.
+
+For a background player without a cover in its metadata, we look for a picture in the notification for that exact
+media session. We only use embedded images. We never follow a link to fetch a cover.
 
 To say something nobody asked for, use `SpokenMessages.announcer`. It waits while somebody talks, listens or is on the
 phone, and turns the music down. Don't play sound next to it.

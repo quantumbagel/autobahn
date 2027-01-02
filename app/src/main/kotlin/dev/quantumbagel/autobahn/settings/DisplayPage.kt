@@ -6,7 +6,9 @@ import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLocale
@@ -20,6 +22,7 @@ import dev.quantumbagel.autobahn.display.UnitChoice
 import dev.quantumbagel.autobahn.home.EditIntent
 import dev.quantumbagel.autobahn.home.HomeIntent
 import dev.quantumbagel.autobahn.home.HomeUiState
+import dev.quantumbagel.autobahn.home.OnDisplay
 import dev.quantumbagel.autobahn.theme.LocalPalette
 import dev.quantumbagel.autobahn.theme.ThemeResolver
 import dev.quantumbagel.autobahn.ui.Body
@@ -52,12 +55,13 @@ internal fun DisplayPage(ui: HomeUiState, container: AppContainer, onIntent: (Ho
     ) { LettersPicture(TEXT_SCALES[it].first) }
     Note(stringResource(R.string.display_text_size_detail))
 
-    SectionTitle(stringResource(R.string.display_dock))
-    val look = LocalPalette.current.appearance
-    PictureChoices(
-        DOCKS.map { stringResource(it.second) }, DOCKS.indexOfFirst { it.first == doc.rail.dock.takeUnless { doc.rail.autoDock } },
-        { onIntent(DOCKS[it].first?.let(EditIntent::SetDock) ?: EditIntent.UseDefaultDock) },
-    ) { HomePicture(look, DOCKS[it].first ?: DockPosition.BOTTOM) }
+    val car by container.controller.carState.collectAsState()
+    if (car.document != null) {
+        SectionTitle(stringResource(R.string.display_dock_car))
+        DockChoices(car) { onIntent(OnDisplay(car.profile, it)) }
+    }
+    SectionTitle(stringResource(if (car.document == null) R.string.display_dock else R.string.display_dock_phone))
+    DockChoices(ui, onIntent)
     Note(stringResource(R.string.display_dock_detail))
 
     val screenOn by display.keepScreenOn.collectAsState()
@@ -84,17 +88,19 @@ internal fun DisplayPage(ui: HomeUiState, container: AppContainer, onIntent: (Ho
 private fun UnitSettings(display: DisplayPreferences) {
     val chosen by display.units.collectAsState()
     val region = UnitChoice.AUTOMATIC.units(LocalLocale.current.platformLocale).system
+    var found by remember { mutableStateOf(chosen == UnitChoice.FREEDOM) }
     FoldRow(
         stringResource(R.string.units_title), Modifier.selectableGroup(), value = stringResource(unitLabel(chosen)),
+        onTripleTap = { found = true },
     ) {
-        UnitChoice.entries.forEach { choice ->
+        UnitChoice.entries.filter { it != UnitChoice.FREEDOM || found || chosen == it }.forEach { choice ->
             ChoiceRow(
                 stringResource(unitLabel(choice)),
                 selected = choice == chosen,
                 detail = stringResource(
                     when (choice) {
                         UnitChoice.AUTOMATIC -> when (region) {
-                            UnitSystem.METRIC -> R.string.units_automatic_metric
+                            UnitSystem.METRIC, UnitSystem.FREEDOM -> R.string.units_automatic_metric
                             UnitSystem.US -> R.string.units_automatic_us
                             UnitSystem.UK -> R.string.units_automatic_uk
                         }
@@ -102,6 +108,7 @@ private fun UnitSettings(display: DisplayPreferences) {
                         UnitChoice.METRIC -> R.string.units_metric_detail
                         UnitChoice.US -> R.string.units_us_detail
                         UnitChoice.UK -> R.string.units_uk_detail
+                        UnitChoice.FREEDOM -> R.string.units_freedom_detail
                     },
                 ),
             ) { display.setUnits(choice) }
@@ -117,11 +124,22 @@ internal val TEXT_SCALES = listOf(
     1.5 to R.string.size_largest,
 )
 
-/** Null is Automatic: each display's shape decides, and in a car the driver's side. Only that puts the edge along the bottom. */
+@Composable
+private fun DockChoices(ui: HomeUiState, choose: (EditIntent) -> Unit) {
+    val rail = ui.document?.rail ?: return
+    val look = LocalPalette.current.appearance
+    val automatic = DockPosition.defaultFor(ui.profile.shape, ui.profile.driverOnRight)
+    PictureChoices(
+        DOCKS.map { stringResource(it.second) }, DOCKS.indexOfFirst { it.first == rail.dock.takeUnless { rail.autoDock } },
+        { choose(DOCKS[it].first?.let(EditIntent::SetDock) ?: EditIntent.UseDefaultDock) },
+    ) { HomePicture(look, DOCKS[it].first ?: automatic) }
+}
+
 private val DOCKS: List<Pair<DockPosition?, Int>> = listOf(
     null to R.string.dock_auto,
     DockPosition.START to R.string.dock_start,
     DockPosition.END to R.string.dock_end,
+    DockPosition.BOTTOM to R.string.dock_bottom,
 )
 
 @StringRes
@@ -138,4 +156,5 @@ private fun unitLabel(choice: UnitChoice): Int = when (choice) {
     UnitChoice.METRIC -> R.string.units_metric
     UnitChoice.US -> R.string.units_us
     UnitChoice.UK -> R.string.units_uk
+    UnitChoice.FREEDOM -> R.string.units_freedom
 }

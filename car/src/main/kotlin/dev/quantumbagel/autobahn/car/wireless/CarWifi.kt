@@ -7,6 +7,7 @@ import android.net.MacAddress
 import android.net.Network
 import android.net.NetworkCapabilities
 import android.net.NetworkRequest
+import android.net.wifi.WifiManager
 import android.net.wifi.WifiNetworkSpecifier
 import dev.quantumbagel.autobahn.link.wireless.WirelessOffer
 import kotlinx.coroutines.CancellationException
@@ -51,6 +52,18 @@ internal class CarWifi(context: Context, onLost: () -> Unit = {}) : Closeable {
     fun isActive(): Boolean = connection.isActive()
 
     override fun close() = connection.close()
+}
+
+/** Keeps the radio from sleeping between pictures, which would hold up the first touch after a still one. Android grants it while its screen is on. */
+internal fun quickWifi(context: Context): Closeable {
+    val lock = context.applicationContext.getSystemService(WifiManager::class.java)
+        ?.createWifiLock(WifiManager.WIFI_MODE_FULL_LOW_LATENCY, "autobahn:car")
+    try {
+        lock?.acquire()
+    } catch (_: RuntimeException) {
+        // Slower, and no reason to give up the connection.
+    }
+    return Closeable { if (lock?.isHeld == true) lock.release() }
 }
 
 /** The callback, cancellation and owner can all race, even before requestNetwork returns. Never hold the

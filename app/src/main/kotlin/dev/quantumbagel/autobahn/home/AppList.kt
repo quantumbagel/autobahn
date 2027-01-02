@@ -5,6 +5,7 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
+import android.content.pm.ApplicationInfo
 import android.content.pm.PackageManager
 import androidx.core.content.ContextCompat
 import kotlinx.coroutines.CoroutineDispatcher
@@ -81,8 +82,16 @@ class AppList(
                 .distinctBy { it.activityInfo.packageName }
                 .map { found ->
                     val name = found.activityInfo.packageName
-                    LaunchableApp(name, nameOf(found.loadLabel(pm), name))
+                    val category = found.activityInfo.applicationInfo.category
+                    LaunchableApp(name, nameOf(found.loadLabel(pm), name), categoryOf(category))
                 }
+        }
+
+        internal fun categoryOf(category: Int): AppCategory = when (category) {
+            ApplicationInfo.CATEGORY_GAME -> AppCategory.GAMES
+            ApplicationInfo.CATEGORY_AUDIO -> AppCategory.AUDIO
+            ApplicationInfo.CATEGORY_VIDEO -> AppCategory.VIDEO
+            else -> AppCategory.OTHER
         }
 
         internal fun nameOf(label: CharSequence?, packageName: String): String =

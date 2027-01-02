@@ -99,7 +99,7 @@
     <string name="car_wireless_denied">Wireless needs access to nearby devices.</string>
     <string name="car_wireless_rejected">Couldn\'t start wireless. Check permissions and stop any other car connection before trying again.</string>
     <string name="car_wireless_bluetooth">Connecting to your car over Bluetooth.</string>
-    <string name="car_wireless_negotiating">Getting connection details from your car.</string>
+    <string name="car_wireless_negotiating">Getting connection details from your car. If it asks about this phone, say yes.</string>
     <string name="car_wireless_wifi">Joining your car\'s Wi-Fi. Approve the connection if Android asks.</string>
     <string name="car_wireless_tcp">Opening the display connection over Wi-Fi.</string>
     <string name="car_wireless_failed">Wireless connection failed</string>

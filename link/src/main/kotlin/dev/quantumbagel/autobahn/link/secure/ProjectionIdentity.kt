@@ -182,8 +182,18 @@ class IdentityImporter(
         }
     }
 
-    /** A PKCS#12 file with its passphrase. The passphrase array is not modified; zero it after the call. */
+    /**
+     * A PKCS#12 file with its passphrase, empty for a file without one. The passphrase array is not modified; zero it
+     * after the call.
+     */
     fun fromPkcs12(bytes: ByteArray, passphrase: CharArray): IdentityResult {
+        val result = readPkcs12(bytes, passphrase)
+        val refused = (result as? IdentityResult.Rejected)?.problem == IdentityProblem.WrongPassphrase
+        // Android's reader refuses an empty password for an AES file. One NUL gives the same keys: HMAC pads with zeros.
+        return if (refused && passphrase.isEmpty()) readPkcs12(bytes, charArrayOf('\u0000')) else result
+    }
+
+    private fun readPkcs12(bytes: ByteArray, passphrase: CharArray): IdentityResult {
         val store = try {
             KeyStore.getInstance("PKCS12").apply { load(ByteArrayInputStream(bytes), passphrase) }
         } catch (e: IOException) {

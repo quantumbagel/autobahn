@@ -354,6 +354,8 @@ class CarProjectionService : Service() {
             history = ConnectionHistory.of(this),
             setup = { wireless?.facts },
             paired = { pairedWith },
+            phoneSound = config.phoneSound,
+            status = config.status,
         )
         host = h
         CarProjection.attach(h)

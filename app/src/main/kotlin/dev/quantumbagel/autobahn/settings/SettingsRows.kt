@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package dev.quantumbagel.autobahn.settings
 
+import android.os.SystemClock
 import androidx.annotation.DrawableRes
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -23,7 +24,10 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -116,12 +120,27 @@ internal fun FoldRow(
     value: String? = null,
     @DrawableRes icon: Int? = null,
     detail: String? = null,
+    /** Three quick taps. They always leave the row open. */
+    onTripleTap: (() -> Unit)? = null,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     var open by rememberSaveable { mutableStateOf(false) }
-    SettingRow(title, icon = icon, value = value, detail = detail, end = { ExpandMark(open) }) { open = !open }
+    var taps by remember { mutableIntStateOf(0) }
+    var tappedAt by remember { mutableLongStateOf(0) }
+    SettingRow(title, icon = icon, value = value, detail = detail, end = { ExpandMark(open) }) {
+        open = !open
+        val now = SystemClock.uptimeMillis()
+        taps = if (now - tappedAt <= QUICK_TAP_MS) taps + 1 else 1
+        tappedAt = now
+        if (taps == 3 && onTripleTap != null) {
+            open = true
+            onTripleTap()
+        }
+    }
     if (open) Column(modifier, verticalArrangement = Arrangement.spacedBy(1.dp), content = content)
 }
+
+private const val QUICK_TAP_MS = 500L
 
 /** A sentence among the rows of a [SettingsGroup], about those it stands with. */
 @Composable

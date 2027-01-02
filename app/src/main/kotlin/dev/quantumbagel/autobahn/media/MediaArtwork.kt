@@ -1,12 +1,19 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package dev.quantumbagel.autobahn.media
 
+import android.app.Notification
+import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Paint
 import android.graphics.Rect
+import android.graphics.drawable.AdaptiveIconDrawable
+import android.graphics.drawable.BitmapDrawable
+import android.graphics.drawable.Icon
 import android.media.MediaMetadata
+import android.media.session.MediaSession.Token
 import androidx.compose.ui.graphics.asImageBitmap
+import java.io.ByteArrayOutputStream
 
 /** An owned, software-backed cover for both the phone and car canvases. Never retain a publisher's bitmap. */
 class MediaArtwork private constructor(private val cover: Bitmap) {
@@ -18,8 +25,15 @@ class MediaArtwork private constructor(private val cover: Bitmap) {
 
     override fun hashCode(): Int = cover.width
 
+    /** For the car's own displays. Small: a Honda Accord of 2026 flashes a logo at each new cover, and for longer the bigger it is. */
+    fun jpeg(): ByteArray? = ByteArrayOutputStream().use { out ->
+        val small = if (cover.width <= CAR_EDGE) cover else Bitmap.createScaledBitmap(cover, CAR_EDGE, CAR_EDGE, true)
+        out.takeIf { small.compress(Bitmap.CompressFormat.JPEG, 85, it) }?.toByteArray()
+    }
+
     internal companion object {
         const val MAX_EDGE = 256
+        private const val CAR_EDGE = 64
         private const val MAX_SOURCE_BYTES = 32 * 1024 * 1024
         private val keys = listOf(
             MediaMetadata.METADATA_KEY_ALBUM_ART,
@@ -34,6 +48,17 @@ class MediaArtwork private constructor(private val cover: Bitmap) {
             } catch (_: RuntimeException) {
                 null
             }
+        }
+
+        /** Some background players put the cover only on their media notification. Never follow a URI or load another app's resources. */
+        fun read(context: Context, notification: Notification, token: Token): MediaArtwork? {
+            if (notification.extras.getParcelable(Notification.EXTRA_MEDIA_SESSION, Token::class.java) != token) return null
+            val icon = notification.getLargeIcon() ?: return null
+            if (icon.type != Icon.TYPE_BITMAP && icon.type != Icon.TYPE_ADAPTIVE_BITMAP) return null
+            val drawable = icon.loadDrawable(context)
+            val cover = if (drawable is AdaptiveIconDrawable) drawable.foreground else drawable
+            val bitmap = (cover as? BitmapDrawable)?.bitmap ?: return null
+            return if (bitmap.isRecycled) null else thumbnail(bitmap)
         }
 
         private fun thumbnail(source: Bitmap): MediaArtwork? {

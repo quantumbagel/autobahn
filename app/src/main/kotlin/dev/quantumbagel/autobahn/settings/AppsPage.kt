@@ -33,6 +33,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
@@ -52,6 +53,8 @@ import dev.quantumbagel.autobahn.banners.homeBanners
 import dev.quantumbagel.autobahn.display.AppProfile
 import dev.quantumbagel.autobahn.display.AppSize
 import dev.quantumbagel.autobahn.display.DisplayPreferences
+import dev.quantumbagel.autobahn.home.AppCategory
+import dev.quantumbagel.autobahn.home.AppList
 import dev.quantumbagel.autobahn.home.LaunchableApp
 import dev.quantumbagel.autobahn.onboarding.openAppInfo
 import dev.quantumbagel.autobahn.prefs.SettingsPage
@@ -70,7 +73,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.withContext
 
 /** Names that two apps have are found before the list is filtered: a search must not hide that they are two. */
-internal data class ListedApp(val packageName: String, val label: String, val duplicate: Boolean) {
+internal data class ListedApp(val packageName: String, val label: String, val duplicate: Boolean, val category: AppCategory = AppCategory.OTHER) {
     fun matches(query: String): Boolean =
         label.contains(query, ignoreCase = true) || packageName.contains(query, ignoreCase = true)
 }
@@ -81,7 +84,7 @@ internal fun listedApps(apps: List<LaunchableApp>): List<ListedApp> {
     val counts = apps.groupingBy { it.name().lowercase() }.eachCount()
     return apps.map { app ->
         val name = app.name()
-        ListedApp(app.packageName, name, counts.getValue(name.lowercase()) > 1)
+        ListedApp(app.packageName, name, counts.getValue(name.lowercase()) > 1, app.category)
     }
 }
 
@@ -131,7 +134,8 @@ private fun appsToList(container: AppContainer, also: Set<String>): List<ListedA
 
 /** Null when it is not on this phone any more. */
 private fun named(context: Context, pkg: String): LaunchableApp? = try {
-    LaunchableApp(pkg, context.packageManager.run { getApplicationLabel(getApplicationInfo(pkg, 0)) }.toString())
+    val info = context.packageManager.getApplicationInfo(pkg, 0)
+    LaunchableApp(pkg, context.packageManager.getApplicationLabel(info).toString(), AppList.categoryOf(info.category))
 } catch (_: PackageManager.NameNotFoundException) {
     null
 }
@@ -154,7 +158,10 @@ internal fun AppsPage(
         LazyColumn(
             Modifier.fillMaxWidth(), list, contentPadding = PaddingValues(horizontal = Dash.space4, vertical = Dash.space2),
         ) {
-            if (query.isEmpty()) item("notifications") { Box(Modifier.padding(bottom = Dash.space3)) { NotificationSettings(container) } }
+            if (query.isEmpty()) {
+                item("notifications") { Box(Modifier.padding(bottom = Dash.space3)) { NotificationSettings(container) } }
+                item("background") { BackgroundDefaults(choices.profiles) }
+            }
             item("find") {
                 Field(
                     search, { search = it.take(128) }, stringResource(R.string.apps_find), Modifier.fillMaxWidth().padding(bottom = Dash.space3),
@@ -205,11 +212,67 @@ private fun LazyListScope.appRows(apps: List<ListedApp>, choices: AppChoices, co
 /** Only what differs from the default, in the order of the app's page. */
 private fun summary(pkg: String, choices: AppChoices): List<Int> = buildList {
     val profile = choices.profile(pkg)
+    if (profile.pin != null) add(R.string.app_pinned)
+    if (!profile.showsOngoing) add(R.string.app_ongoing_off)
     if (profile.muted) add(R.string.app_muted) else if (profile.everyAlert) add(R.string.app_every)
+    profile.pauseWhenHidden?.let { add(if (it) R.string.app_pause_hidden else R.string.app_background_allowed) }
     if (profile.size != AppSize.AUTOMATIC) add(if (profile.size == AppSize.SMALLER) R.string.app_smaller else R.string.app_larger)
     val shares = choices.assistant.granted(pkg, Grant.SHARE_SCREEN)
     if (choices.assistant.granted(pkg, Grant.CONTROL)) add(if (shares) R.string.app_assistant_may else R.string.app_assistant_unshared)
     else if (shares) add(R.string.app_assistant_screen)
+}
+
+@StringRes
+private fun AppCategory.label(): Int = when (this) {
+    AppCategory.GAMES -> R.string.background_games
+    AppCategory.AUDIO -> R.string.background_audio
+    AppCategory.VIDEO -> R.string.background_video
+    AppCategory.OTHER -> R.string.background_other
+}
+
+@Composable
+private fun BackgroundDefaults(profiles: Map<String, AppProfile>) {
+    val context = LocalContext.current
+    val prefs = remember(context) { DisplayPreferences.get(context) }
+    val paused by prefs.pausedCategories.collectAsState()
+    val summary = when (paused.size) {
+        0 -> stringResource(R.string.background_none)
+        AppCategory.entries.size -> stringResource(R.string.background_all)
+        else -> AppCategory.entries.filter { it in paused }.map { stringResource(it.label()) }.joinToString()
+    }
+    val count = profiles.values.count { it.pauseWhenHidden != null }
+    val overrides = if (count == 0) null else pluralStringResource(R.plurals.background_overrides, count, count)
+    SettingsGroup(Modifier.padding(bottom = Dash.space3)) {
+        FoldRow(stringResource(R.string.app_pause_hidden), detail = listOfNotNull(summary, overrides).joinToString(" · ")) {
+            RowNote(stringResource(R.string.background_detail))
+            for (category in AppCategory.entries) {
+                SwitchRow(stringResource(category.label()), category in paused,
+                    detail = if (category == AppCategory.OTHER) stringResource(R.string.background_other_detail) else null,
+                ) { prefs.pauseCategory(category, it) }
+            }
+        }
+    }
+}
+
+@Composable
+private fun BackgroundChoice(app: ListedApp, profile: AppProfile, prefs: DisplayPreferences) {
+    val paused by prefs.pausedCategories.collectAsState()
+    val default = app.category in paused
+    val group = stringResource(app.category.label())
+    val pause = stringResource(R.string.background_pause)
+    val allow = stringResource(R.string.background_allow)
+    val selected = profile.pauseWhenHidden
+    fun set(choice: Boolean?) = prefs.updateProfile(app.packageName) { it.copy(pauseWhenHidden = choice) }
+    FoldRow(
+        stringResource(R.string.background_when_hidden), Modifier.selectableGroup(),
+        value = if (profile.pauses(default)) pause else allow,
+        detail = stringResource(if (selected == null) R.string.background_inherited else R.string.background_custom, group),
+    ) {
+        ChoiceRow(stringResource(R.string.background_default), selected == null, detail = if (default) pause else allow) { set(null) }
+        ChoiceRow(pause, selected == true) { set(true) }
+        ChoiceRow(allow, selected == false) { set(false) }
+        RowNote(stringResource(R.string.app_pause_hidden_detail))
+    }
 }
 
 /**
@@ -312,6 +375,9 @@ internal fun AppPage(container: AppContainer, title: String, packageName: String
             SwitchRow(stringResource(R.string.app_alerts), !profile.muted, detail = stringResource(R.string.app_alerts_detail)) { show ->
                 prefs.mute(packageName, !show)
             }
+            SwitchRow(stringResource(R.string.app_ongoing), profile.showsOngoing) { show ->
+                prefs.updateProfile(packageName) { it.copy(ongoing = show.takeUnless { on -> on == !it.muted }) }
+            }
             // Only where the app has sent one: for the others there is nothing to decide.
             if (profile.everyAlert || choices.undecided(packageName)) SwitchRow(
                 stringResource(R.string.app_alerts_every), profile.everyAlert, enabled = !profile.muted,
@@ -319,6 +385,11 @@ internal fun AppPage(container: AppContainer, title: String, packageName: String
             ) { on -> prefs.updateProfile(packageName) { it.copy(everyAlert = on) } }
         }
         if (!remember(context) { BannerAccess(context).on }) Note(stringResource(R.string.app_alerts_all_off))
+
+        SettingsGroup {
+            SwitchRow(stringResource(R.string.app_pin), profile.pin != null) { prefs.pin(packageName, it) }
+            BackgroundChoice(app, profile, prefs)
+        }
 
         SectionTitle(stringResource(R.string.app_size))
         StepGrid(

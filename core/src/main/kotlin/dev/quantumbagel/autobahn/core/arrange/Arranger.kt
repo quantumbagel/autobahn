@@ -157,19 +157,13 @@ class Arranger(val room: ArrangeRoom, private val least: (PaneId) -> DpSize = { 
     }
 
     /**
-     * Where an app goes that somebody asked for by name: as [seat], but not into less than it can be used in, and not in the place of another.
-     * Beside a single window there may be room the other way. Null when it takes a set of its own.
+     * Prefer a roomy position before trying a narrower split.
+     * Beside a single window there may be room the other way. Null if only a smaller window fits.
      */
     fun seatAsked(s: Standing, id: PaneId): Seat? {
         seat(s, id).takeIf { it.outcome !is Outcome.Instead && usable(it.next, id) }?.let { return it }
         val on = (s.tree as? Leaf)?.pane ?: return null
         return s.with(s.tree.beside(on, Side.END, id)).takeIf { fits(it) && usable(it, id) && usable(it, on) }?.let { Seat(it, Outcome.Beside(Side.END, listOf(on))) }
-    }
-
-    /** [id] where the largest window stands, and that one where [id] was. Null when it is the largest itself. */
-    fun enlarged(s: Standing, id: PaneId): Seat? {
-        val largest = places(s).maxByOrNull { it.value.size() }?.key?.takeIf { it != id } ?: return null
-        return Seat(s.with(s.tree.swapped(id, largest), ground = if (s.ground == largest) id else s.ground), Outcome.Swap(largest))
     }
 
     fun fits(s: Standing): Boolean = s.tree.leaves().size <= room.most && s.tree.fitsIn(areaOf(s.tree), least)

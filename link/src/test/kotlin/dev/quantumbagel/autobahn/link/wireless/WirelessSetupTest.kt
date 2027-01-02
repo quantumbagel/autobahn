@@ -2,6 +2,10 @@
 package dev.quantumbagel.autobahn.link.wireless
 
 import dev.quantumbagel.autobahn.link.wire.ProtoWriter
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -11,10 +15,13 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
+import java.io.DataInputStream
 import java.io.DataOutputStream
 import java.io.EOFException
 import java.io.IOException
 import java.io.OutputStream
+import java.io.PipedInputStream
+import java.io.PipedOutputStream
 import java.net.ProtocolException
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.FutureTask
@@ -155,7 +162,7 @@ class WirelessSetupTest {
             info(bssid = "zz:00:00:00:00:42"), info { int32(4, 8) }, info { string(3, mac); string(3, mac) },
             frame(3, ProtoWriter.encode { bytes(1, byteArrayOf(-64, -128)); string(2, phrase); int32(4, 8) }),
             frame(3, ProtoWriter.encode { string(1, name); string(2, phrase); fixed32(4, 8) })) +
-            listOf(null, 0L, 4L, 5L, 12L, 32L, 40L, 0x100000008L).map { info(mode = it) }
+            listOf(null, 0L, 4L, 5L, 12L, 32L, 0x100000008L).map { info(mode = it) }
         for (message in bad) {
             val error = assertThrows(ProtocolException::class.java) { setup(start() + message).negotiate() }
             for (value in listOf(phrase, name, mac)) assertFalse(error.stackTraceToString().contains(value))
@@ -256,5 +263,44 @@ class WirelessSetupTest {
         link.connected()
         task.get()
         assertArrayEquals(frame(2) + success + pong, out.toByteArray())
+    }
+
+    /** What a Honda Accord of 2026 did on 1 January 2027. Without a serial it hung up, and it never started by itself. */
+    @Test(timeout = 10_000)
+    fun aCarThatWantsToKnowThePhoneAndWaitsToBeAsked() = runBlocking {
+        val fromCar = PipedOutputStream()
+        val toCar = PipedInputStream(4096)
+        val link = WirelessSetup(PipedInputStream(fromCar, 4096), PipedOutputStream(toCar), PhoneIdentity("SERIAL", "id"))
+        val heard = DataInputStream(toCar)
+        fun next(): Pair<Int, ByteArray> {
+            val size = heard.readUnsignedShort()
+            return heard.readUnsignedShort() to ByteArray(size).also { heard.readFully(it) }
+        }
+        fun nextButPings() = generateSequence { next() }.first { it.first != 8 }
+        fun say(frame: ByteArray) = fromCar.run { write(frame); flush() }
+        val offer = async(Dispatchers.IO) { link.negotiate() }
+        val pings = launch(Dispatchers.IO) { link.keepAlive(everyMillis = 10) }
+
+        say(frame(4, ProtoWriter.encode { int32(1, 4); int32(2, 1); int32(3, 0); int32(4, 5180); int32(4, 5200); bytes(5, ByteArray(150)) }))
+        val (id, answer) = next()
+        assertEquals(5, id)
+        assertArrayEquals(ProtoWriter.encode {
+            int32(1, 4); int32(2, 1); string(3, "SERIAL"); int32(4, 0); int32(5, 0); bytes(6, ProtoWriter.encode { string(1, "id") })
+        }, answer)
+        assertEquals("a ping before anything else", 8, next().first)
+        for (notYet in listOf(-6, -4)) {
+            assertEquals(1 to 0, nextButPings().let { it.first to it.second.size })
+            repeat(70) { say(pong) }
+            say(frame(7, ProtoWriter.encode { int32(3, notYet) }))
+        }
+        assertEquals(1, nextButPings().first)
+        say(frame(7, ProtoWriter.encode { string(1, "192.168.1.1"); int32(2, 30515); int32(3, 0) }))
+        // It may be asked once more before its answer arrives.
+        assertEquals(2, generateSequence { nextButPings() }.first { it.first != 1 }.first)
+        say(info(bssid = mac, mode = 40))
+        assertEquals(30515, offer.await().port)
+        link.connected()
+        assertEquals("the car started nothing, so there is no start to answer", 6, nextButPings().first)
+        pings.cancel()
     }
 }

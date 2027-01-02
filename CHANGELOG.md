@@ -6,12 +6,57 @@ What's in each version, for the people who install it. The [README](README.md) t
 
 ## Unreleased
 
-- After App windows is ready, the phone opens on the companion. Tap **Open on this phone** for your dashboard.
-  To get back, tap the grid and choose **Autobahn**. Under Settings → Display, **Start in dashboard** skips this step.
-- See the last car's layout on your phone or choose your own name and photo for it. When you switch to the phone
+## 0.1.0-rc3 (2027-01-02)
+
+### Windows and sets
+
+- Drag an app between two set previews or past the last one to start a set there. You can also tap
+  **New set**, choose a **+** between previews and pick an app. A single app fills its preview.
+- Taps, voice requests, notifications and pulls from the edge open windows the same way. If there's
+  no room, the app gets its own set. Switch sets and come back to the same windows.
+- Push a window away to remove it from the set. It stays under **Apps → Open**. Put the same apps
+  together again and Autobahn remembers the split.
+- Tap **×** on a preview to close an app. Drag a preview into Apps to remove a set or close the last
+  window. The drop target tells you which will happen. You can undo either action.
+- Closing the last window takes you to the same place as closing the set.
+- Choose which apps pause under **Settings → Apps → Pause when hidden**. Only games pause by default.
+  For an exception, pick an app and open **When hidden**. Choose **Use default** to follow its category again.
+- Pin apps in Settings → Apps. The rest stay in alphabetical order.
+- Choose the left, right or bottom edge in Settings → Display. A connected car has its own choice.
+- Tap a divider again to finish arranging. In a grid of four windows, the other dividers stay centred
+  as you drag one across or up and down.
+- Windows can open in place without sliding across their neighbours. Windows that keep their size
+  let go of the old picture sooner.
+
+### Music, directions and messages
+
+- Pull the player out of the edge even with no apps open. A background player can show cover art
+  from its media notification.
+- Asking for a route brings a hidden map back into view. The edge shows an arrow for turns it
+  recognises, with the distance and unit together.
+- The player and next turn stay on the edge. Undo has its own spot. The clock always opens notifications.
+- Muting an app's messages leaves calls and directions alone. Older mute choices stay in effect.
+- Talk waits longer before speaking up during an app command. You can interrupt it as soon as it starts talking.
+
+### On your phone and in the car
+
+- Once you've allowed Autobahn in Shizuku, App windows starts automatically when either display needs it.
+  **Turn off** still keeps it off.
+- After setup, the phone opens on the companion. Tap **Open on this phone** for your dashboard.
+  To get back, tap the grid and choose the car button. **Start in dashboard** in Settings → Display skips this step.
+- See the last car's layout on your phone or choose a name and photo for it. When you switch to the phone
   during a car session, Autobahn asks before it disconnects.
-- On some Samsung tablets, games could stay at 60 Hz after you left Autobahn. The helper now asks Android to
-  lift that limit when it turns off a display.
+- On some Samsung tablets, games could stay at 60 Hz after you left Autobahn. The helper now asks
+  Android to lift that limit when it turns off a display.
+- You can import a certificate file that has no password. Leave the password empty.
+- Wireless setup now answers cars that ask which phone is calling, including the 2026 Honda Accord.
+  If your car asks about your phone, say yes.
+- Your apps can play through the car connection by cable or wirelessly. Autobahn turns off Bluetooth
+  music for that car while you're connected and restores it afterwards. Music plays quietly while you
+  talk to the assistant. Sound catches up with the picture after a hiccup.
+- If your car has a display for it, you can see the song, your next turn and who's calling there.
+  Back shows which app it goes to.
+- There's a surprise under Units in Settings → Display.
 
 ## 0.1.0-rc2 (2027-01-01)
 

@@ -2,6 +2,7 @@
 package dev.quantumbagel.autobahn.link.wireless
 
 import dev.quantumbagel.autobahn.link.wire.ProtoWriter
+import kotlinx.coroutines.delay
 import java.io.DataInputStream
 import java.io.EOFException
 import java.io.IOException
@@ -21,13 +22,24 @@ class WirelessOffer internal constructor(
     override fun toString(): String = "WirelessOffer(redacted)"
 }
 
+/** What a car knows this phone by. Some hang up on a phone that doesn't say. Made up by us, never the phone's own serial. */
+class PhoneIdentity(val serial: String, val id: String) {
+    override fun toString(): String = "PhoneIdentity(redacted)"
+}
+
 /** One phone-side WPP exchange on a caller-owned RFCOMM stream. One reader; writes may race with ping replies.
  * The caller bounds blocking I/O, closes both streams on cancellation and opens projection TCP separately. */
-class WirelessSetup(input: InputStream, private val output: OutputStream) {
+class WirelessSetup(input: InputStream, private val output: OutputStream, private val phone: PhoneIdentity? = null) {
     private val source = DataInputStream(input)
     private val writeLock = Any()
     private enum class Phase { NEW, NEGOTIATING, OFFERED, CONNECTED, FAILED }
     private var phase = Phase.NEW // guarded by writeLock; never hold this lock across a read
+
+    /** The car said version 4 or later: it wants to know the phone, and hear from it. */
+    @Volatile private var modern = false
+    @Volatile private var target: Endpoint? = null
+    @Volatile private var asked = false
+    @Volatile private var carStarted = false
 
     /** Blocks until both the endpoint and a WPA2-Personal network are known. No success is sent here. */
     fun negotiate(): WirelessOffer {
@@ -35,18 +47,32 @@ class WirelessSetup(input: InputStream, private val output: OutputStream) {
             check(phase == Phase.NEW)
             phase = Phase.NEGOTIATING
         }
-        var target: Endpoint? = null
         var network: NetworkInfo? = null
-        repeat(MAX_SETUP_FRAMES) {
+        var frames = 0
+        fun aim(next: Endpoint) {
+            if (target != null && target != next) throw ProtocolException("Wireless endpoint changed")
+            target = next
+            if (network == null) send(INFO_REQUEST, byteArrayOf())
+        }
+        while (frames++ < MAX_SETUP_FRAMES) {
             val received = readFrame { id, body ->
                 when (id) {
                     VERSION_REQUEST -> answerVersion(WppFields(body, 3))
                     START_REQUEST -> {
-                        val next = endpoint(WppFields(body, 2))
-                        if (target != null && target != next) throw ProtocolException("Wireless endpoint changed")
-                        target = next
-                        if (network == null) send(INFO_REQUEST, byteArrayOf())
+                        aim(endpoint(WppFields(body, 2)))
+                        carStarted = true
                     }
+                    START_RESPONSE -> if (asked) {
+                        val fields = WppFields(body, 3)
+                        when (fields.number(3) ?: SUCCESS.toLong()) {
+                            SUCCESS.toLong() -> aim(endpoint(fields))
+                            // Not ready, or the person hasn't said yes in the car: [keepAlive] asks again.
+                            NOT_YET_STARTED, ALREADY_STARTED -> Unit
+                            else -> throw ProtocolException("The car refused to start wireless")
+                        }
+                    }
+                    // One a second while the person decides in the car: no flood.
+                    PING_RESPONSE -> if (modern) frames--
                     INFO_RESPONSE -> {
                         if (network != null) throw ProtocolException("Repeated wireless network offer")
                         network = networkInfo(WppFields(body, 4))
@@ -67,13 +93,34 @@ class WirelessSetup(input: InputStream, private val output: OutputStream) {
         throw ProtocolException("Too many wireless setup frames")
     }
 
+    /**
+     * Beside the reader, from the first byte until the link ends. A car on version 4 or later can hang up after ten
+     * seconds without a ping, and may wait for the phone to ask before it starts. Others hear nothing from this.
+     */
+    suspend fun keepAlive(everyMillis: Long = PING_MILLIS) {
+        var pings = 0
+        while (true) {
+            delay(everyMillis)
+            val now = synchronized(writeLock) { phase }
+            if (now == Phase.FAILED) return
+            if (!modern) continue
+            send(PING_REQUEST, ProtoWriter.encode { varint(1, System.currentTimeMillis()) })
+            if (++pings % ASK_EVERY == 0 && target == null && now == Phase.NEGOTIATING) {
+                asked = true
+                send(START_REQUEST, byteArrayOf())
+            }
+        }
+    }
+
     /** After negotiate, run on the sole reader thread, including during Wi-Fi approval. Clean EOF returns normally. */
     fun servePings() {
         synchronized(writeLock) { check(phase == Phase.OFFERED || phase == Phase.CONNECTED) }
         try {
             while (true) {
-                val received = readFrame { id, _ ->
-                    if (id == VERSION_REQUEST || id == START_REQUEST || id == INFO_RESPONSE) {
+                val received = readFrame { id, body ->
+                    // Its own start can cross ours on the way.
+                    val sameStart = id == START_REQUEST && asked && endpoint(WppFields(body, 2)) == target
+                    if (!sameStart && (id == VERSION_REQUEST || id == START_REQUEST || id == INFO_RESPONSE)) {
                         throw ProtocolException("Wireless setup restarted")
                     }
                 }
@@ -90,7 +137,7 @@ class WirelessSetup(input: InputStream, private val output: OutputStream) {
         synchronized(writeLock) {
             check(phase == Phase.OFFERED)
             phase = Phase.CONNECTED
-            send(START_RESPONSE, ProtoWriter.encode { int32(3, SUCCESS) })
+            if (carStarted) send(START_RESPONSE, ProtoWriter.encode { int32(3, SUCCESS) })
             send(CONNECTION_STATUS, ProtoWriter.encode { int32(1, SUCCESS) })
         }
     }
@@ -119,11 +166,16 @@ class WirelessSetup(input: InputStream, private val output: OutputStream) {
             send(VERSION_RESPONSE, ProtoWriter.encode {
                 varint(1, major)
                 varint(2, minor)
+                // Version 1 knows none of this.
+                val known = phone.takeIf { compatible && major >= 4 }
+                if (known != null) string(3, known.serial)
                 int32(4, if (compatible) SUCCESS else NO_COMPATIBLE_VERSION)
                 if (compatible && channel != null) varint(5, channel)
+                if (known != null) bytes(6, ProtoWriter.encode { string(1, known.id) })
             })
         }
         if (!compatible) throw ProtocolException("Unsupported wireless setup version")
+        modern = major >= 4
     }
 
     private fun readFrame(handle: (Int, ByteArray) -> Unit): Boolean {
@@ -177,6 +229,10 @@ class WirelessSetup(input: InputStream, private val output: OutputStream) {
         const val SUCCESS = 0
         const val NO_COMPATIBLE_VERSION = -1
         const val NETWORK_UNAVAILABLE = -11
+        const val ALREADY_STARTED = -4L
+        const val NOT_YET_STARTED = -6L
+        const val PING_MILLIS = 1_000L
+        const val ASK_EVERY = 2
     }
 }
 
@@ -212,8 +268,8 @@ private class NetworkInfo(val ssid: String, val bssid: String?, val passphrase: 
 private val macFormat = Regex("[0-9a-fA-F]{2}(:[0-9a-fA-F]{2}){5}")
 
 private fun networkInfo(fields: WppFields): NetworkInfo {
-    // WPP's WPA2-Personal bit, not the in-session Wi-Fi service enum.
-    if (fields.number(4) != 8L) throw ProtocolException("Unsupported wireless security")
+    // WPP's own bits, not the in-session Wi-Fi service enum: WPA2-Personal, or WPA2 and WPA3 together. Both take WPA2.
+    if (fields.number(4) != 8L && fields.number(4) != 40L) throw ProtocolException("Unsupported wireless security")
     val ssid = fields.text(1, 1..32)
     val bssid = fields.text(3, 17..17)
     if (ssid == null || ssid.any { it.isISOControl() }) throw ProtocolException("Invalid wireless name")

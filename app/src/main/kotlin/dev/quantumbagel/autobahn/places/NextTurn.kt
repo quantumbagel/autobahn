@@ -12,7 +12,11 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 
 /** The words of a map app's ongoing notification, already plain and bounded. */
-internal data class RouteNotice(val packageName: String, val title: String?, val text: String?, val sub: String?)
+internal data class RouteNotice(
+    val packageName: String, val title: String?, val text: String?, val sub: String?,
+    /** The few characters for the status bar. */
+    val short: String? = null,
+)
 
 /**
  * The next turn as the map app words it. [turn] is what to do or, where the app does not say, the [road] alone. [eta] is
@@ -33,8 +37,10 @@ data class NextTurn(
 }
 
 /**
- * Reads [RouteNotice]s of the common map apps. All of them are taken to lead the title with the distance to the turn,
- * alone or followed by what to do, and to separate facts with a dot or a line:
+ * Reads [RouteNotice]s of the common map apps. Google Maps of January 2027, seen on a Galaxy Tab S11 with Android 17, says what
+ * to do in the title (`Head toward First Street`), how far it is in the status bar (`300 ft`) and `Arrive 10:45 AM` beside the
+ * app's name. The others, and Google Maps before, are taken to lead the title with the distance, alone or followed by what to do,
+ * and to separate facts with a dot or a line:
  *
  * | App | Title | Text | Beside the app's name |
  * | --- | --- | --- | --- |
@@ -42,7 +48,7 @@ data class NextTurn(
  * | OsmAnd | `200 m • Turn left` | the road, then `5.6 km • 12 min • 10:45` | |
  * | Organic Maps | `200 m` | the road | |
  *
- * These formats are **unconfirmed**: they were written down without a device. Whatever does not fit them gives null, and
+ * The formats in the table are **unconfirmed**: they were written down without a device. Whatever does not fit them gives null, and
  * Autobahn then shows nothing: rerouting, a search for satellites, another wording, another app.
  */
 internal object RouteNotices {
@@ -67,8 +73,9 @@ internal object RouteNotices {
         if (!known(notice.packageName)) return null
         val title = facts(notice.title)
         val led = title.firstOrNull()?.let(LEADING::matchEntire)
-        val distance = led?.groupValues?.get(1) ?: title.firstOrNull()?.takeIf(DISTANCE::matches) ?: return null
-        val said = (listOfNotNull(led?.groupValues?.get(2)) + title.drop(1)).filterNot(::isFigure).joinToString(" ")
+        val first = led?.groupValues?.get(1) ?: title.firstOrNull()?.takeIf(DISTANCE::matches)
+        val distance = first ?: facts(notice.short).firstOrNull(DISTANCE::matches) ?: return null
+        val said = (if (first == null) title else listOfNotNull(led?.groupValues?.get(2)) + title.drop(1)).filterNot(::isFigure).joinToString(" ")
         val rest = facts(notice.text) + facts(notice.sub)
         val road = facts(notice.text).firstOrNull { !isFigure(it) }
         if (said.isEmpty() && road == null) return null

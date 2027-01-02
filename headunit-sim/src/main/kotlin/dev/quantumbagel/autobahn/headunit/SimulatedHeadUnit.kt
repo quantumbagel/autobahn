@@ -215,6 +215,11 @@ class SimulatedHeadUnit(
     private var audioMessages = 0
     private var audioBytes = 0L
     private var audioStarted = false
+    private var audioNumber: Int? = null
+    private val toOthers = ArrayList<RawMessage>()
+
+    /** What came on the services that only keep it: what plays, turns and calls. */
+    fun toOtherServices(): List<RawMessage> = synchronized(lock) { toOthers.toList() }
 
     /** Hears each piece of sound as it arrives, in the format of the sound channel. */
     @Volatile
@@ -503,6 +508,7 @@ class SimulatedHeadUnit(
             profile.inputService -> onInput(m)
             profile.microphoneService -> onMicrophone(m)
             profile.sensorService -> onSensor(m)
+            else -> changed { toOthers += m }
         }
     }
 
@@ -583,7 +589,13 @@ class SimulatedHeadUnit(
             MediaId.SETUP -> if (!silent) {
                 send(MediaConfig(MediaConfig.READY, profile.behavior.audioAckWindow ?: profile.ackWindow, listOf(0)), m.channel)
             }
-            MediaId.START -> changed { audioStarted = true }
+            // As a Honda Accord of 2026 seems to: a stream that starts again under its old number isn't heard.
+            MediaId.START -> MediaStart.decode(m.body).sessionId.let { number ->
+                changed {
+                    audioStarted = number != audioNumber
+                    audioNumber = number
+                }
+            }
             MediaId.STOP -> changed { audioStarted = false }
             MediaId.DATA -> {
                 val d = MediaData.decode(m.body)

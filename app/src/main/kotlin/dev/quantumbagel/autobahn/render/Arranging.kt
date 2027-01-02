@@ -158,7 +158,7 @@ internal class HandleActions(
     val turn: (Int) -> Unit, val put: (PaneId, Move) -> Unit, val done: () -> Unit,
 )
 
-/** Over the windows while they are arranged: each has its app's icon in its middle, which is its handle, and beside it a cross that puts it away. */
+/** Over the windows while they are arranged: each has its app's icon in its middle, which is its handle, and beside it a button to put it away. */
 @Composable
 internal fun Handles(
     desk: Desk, places: Map<PaneId, RectDp>, content: RectDp, contents: (PaneId) -> PaneContent?, ways: (PaneId) -> List<Move>, words: (PaneId, Move) -> String,
@@ -246,7 +246,7 @@ private fun Handle(
             contentAlignment = Alignment.Center,
         ) {
             if (pressed) Box(Modifier.fillMaxSize().padding(6.dp).clip(RoundedCornerShape(14.dp)).background(palette.surfaceRaised.toColor()))
-            Icon(painterResource(R.drawable.ic_close), null, Modifier.size(22.dp), palette.onSurfaceMuted.toColor())
+            Icon(painterResource(R.drawable.ic_tuck), null, Modifier.size(22.dp), palette.onSurfaceMuted.toColor())
         }
     }
 }

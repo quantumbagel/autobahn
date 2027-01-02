@@ -143,6 +143,12 @@ class AndroidAssistantPlatform(
 
     private var calling: () -> Boolean = { false }
 
+    private var carSoundMixed: () -> Boolean = { false }
+
+    override fun bindCarSound(mixed: () -> Boolean) {
+        carSoundMixed = mixed
+    }
+
     override fun bindCalls(calling: () -> Boolean) {
         this.calling = calling
     }
@@ -258,7 +264,7 @@ class AndroidAssistantPlatform(
             AndroidMicPermission(context, permission),
             scope,
             poster,
-            CallFocus(AndroidAudioFocus(context)) { calling() },
+            CallFocus(AndroidAudioFocus(context, carSoundMixed)) { calling() },
             sounds(seam),
         )
     }

@@ -6,9 +6,9 @@ This module connects to the car over USB or Wi-Fi, turns Autobahn's own views in
 sound and the microphone back. [`:link`](../link/README.md) speaks the protocol. What to show on the screen comes from
 `:app`.
 
-It does need a certificate and key that your car accepts. Autobahn doesn't come with one. It can make one, but we know
-of no production car that takes it. Nobody has tried Autobahn in a real car yet, so numbers in the code that are about
-cars are often guesses. [TESTED.md](../docs/TESTED.md) has what was tried.
+It needs a certificate and key that your car accepts. Autobahn doesn't come with one. It can make one, but we know
+of no production car that takes it. If your certificate file has no password, leave that field empty.
+[TESTED.md](../docs/TESTED.md) covers what we've tried in a car and in the simulator.
 
 ## Start here
 

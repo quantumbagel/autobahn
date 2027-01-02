@@ -14,9 +14,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withTimeoutOrNull
 
 /** What the visible microphone indicator shows. */
 enum class MicState {
@@ -174,10 +172,6 @@ class Microphone(
 
     /** The work in progress was asked for by voice, so the person listens for its answer. */
     private var spokenRequest = false
-    private val long = MutableStateFlow(false)
-
-    /** A word was said in this request already. */
-    private var wordSaid = false
     private var company: Job? = null
 
     /** A short word that fills the wait plays, which isn't the reply. */
@@ -337,11 +331,6 @@ class Microphone(
         if (state.value == MicState.THINKING) move(MicState.THINKING)
     }
 
-    /** What the work in progress does now is known to take long. */
-    fun takesLong() {
-        long.value = true
-    }
-
     fun onAudio(event: AudioEvent) {
         note(event)
         when (event) {
@@ -387,8 +376,6 @@ class Microphone(
                     speechEndedAtMs = clock.nowMillis()
                     spokenRequest = true
                     questionOpen = false
-                    long.value = false
-                    wordSaid = false
                     move(MicState.THINKING)
                     onUtterance(listOf(event.transcript) + event.others)
                 }
@@ -602,24 +589,19 @@ class Microphone(
     }
 
     /**
-     * A person who looks at the road can't tell work from a fault. After [SILENT_MS] a quiet sound repeats. Instead of it a
-     * short word comes when that has gone on for [SOUND_MS], or at once where the work is known to be long, and again every
-     * [WORD_EVERY_MS]. Between the words it is silent: music isn't held down for minutes.
+     * Give every spoken request the same quiet cue. Operating an app can finish in a second or two.
+     * Only speak when the person has actually been waiting.
      */
     private suspend fun fillTheWait() {
         delay(SILENT_MS)
         if (!audio.fillsWaits) return
-        if (!long.value || wordSaid) {
-            audio.startWaiting()
-            withTimeoutOrNull(SOUND_MS) { long.first { it && !wordSaid } }
-            audio.stopWaiting()
-        }
+        audio.startWaiting()
+        delay(SOUND_MS)
+        audio.stopWaiting()
         while (audio.fillsWaits) {
             filling = true
-            val word = if (long.value && !wordSaid) TAKES_LONG else STILL_WORKING
-            noteSpeaking("filler", word)
-            audio.speak(word, voice())
-            wordSaid = true
+            noteSpeaking("filler", STILL_WORKING)
+            audio.speak(STILL_WORKING, voice())
             delay(WORD_EVERY_MS)
         }
     }
@@ -740,7 +722,6 @@ class Microphone(
 
         /** Replies that ask something, one after the other. After that the conversation waits for a press: it may be with the radio. */
         internal const val MOST_IN_A_ROW = 4
-        internal const val TAKES_LONG = "This takes a moment."
         internal const val STILL_WORKING = "Still working on it."
     }
 }

@@ -28,7 +28,10 @@
     <string name="size_largest">Largest</string>
 
     <string name="display_dock">Button position</string>
-    <string name="display_dock_detail">Automatic is at the bottom of an upright screen, or on the driver’s side in a car. Cars you’ve connected keep their own.</string>
+    <string name="display_dock_car">Buttons in this car</string>
+    <string name="display_dock_phone">Buttons on this device</string>
+    <string name="display_dock_detail">Automatic puts the buttons at the bottom in portrait and on the driver’s side in landscape. Connect a car to change its buttons here.</string>
+    <string name="dock_bottom">Bottom</string>
     <string name="dock_auto">Automatic</string>
     <string name="dock_start">Left</string>
     <string name="dock_end">Right</string>

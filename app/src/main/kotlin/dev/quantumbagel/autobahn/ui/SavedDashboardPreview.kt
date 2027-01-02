@@ -245,7 +245,6 @@ private fun Edge(container: AppContainer, solved: SolvedLayout) {
     Box(Modifier.layoutId(places.getValue(EdgePlace.NOW)).padding(horizontal = 4.dp), contentAlignment = Alignment.Center) {
         Words(time, 40f, FontWeight.Bold, LocalPalette.current.onSurface.toColor(), least = 16f)
     }
-    EdgeMark(R.drawable.ic_back, places.getValue(EdgePlace.LAST))
     if (talk) EdgeMark(R.drawable.ic_mic, places.getValue(EdgePlace.TALK))
     EdgeMark(R.drawable.ic_apps, places.getValue(EdgePlace.APPS))
 }

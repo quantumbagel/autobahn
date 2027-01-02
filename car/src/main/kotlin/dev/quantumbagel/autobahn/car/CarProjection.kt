@@ -6,6 +6,7 @@ import android.content.Context
 import androidx.compose.runtime.Composable
 import dev.quantumbagel.autobahn.car.audio.CarMicrophoneException
 import dev.quantumbagel.autobahn.car.audio.MicFrame
+import dev.quantumbagel.autobahn.car.audio.PhoneSound
 import dev.quantumbagel.autobahn.car.audio.ReplyOutcome
 import dev.quantumbagel.autobahn.car.identity.ProjectionIdentitySource
 import dev.quantumbagel.autobahn.car.input.CarKeyListener
@@ -22,6 +23,7 @@ import dev.quantumbagel.autobahn.car.usb.PreflightLine
 import dev.quantumbagel.autobahn.car.usb.UsbAccessoryPort
 import dev.quantumbagel.autobahn.car.usb.UsbExplainer
 import dev.quantumbagel.autobahn.link.message.AudioConfig
+import dev.quantumbagel.autobahn.link.message.CarStatus
 import dev.quantumbagel.autobahn.link.message.SensorBatch
 import dev.quantumbagel.autobahn.link.session.MicrophoneResult
 import dev.quantumbagel.autobahn.link.session.SensorChannelEvent
@@ -41,6 +43,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.emitAll
+import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -73,6 +76,10 @@ class CarProjectionConfig(
     val locate: StateFlow<Boolean> = MutableStateFlow(false),
     /** Drawing [CarUi.content] failed. Called on the main thread before it is drawn again, so its cause can be left out. */
     val onPictureFailure: (Throwable) -> Unit = {},
+    /** The sound of the phone's apps, to play in the car. Null: it stays where Android plays it. */
+    val phoneSound: PhoneSound? = null,
+    /** What the car's own displays show of the phone. Collected only while the car shows our picture. */
+    val status: Flow<CarStatus> = emptyFlow(),
 ) {
     companion object {
         /** `:link`'s defaults, pinging after [SessionTimeouts.LIVENESS_KEEPALIVE_MILLIS] of silence instead of 10 s. */

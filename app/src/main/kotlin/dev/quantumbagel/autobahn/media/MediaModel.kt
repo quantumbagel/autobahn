@@ -16,9 +16,21 @@ data class MediaSession(
     val canNext: Boolean = true,
     val canPrevious: Boolean = true,
     val artwork: MediaArtwork? = null,
+    val artist: String? = null,
+    val album: String? = null,
+    val lengthMs: Long? = null,
+    val played: PlayedTo? = null,
 ) {
     // Snapshots can be stringified too. Keep listening history out of diagnostics.
     override fun toString(): String = "MediaSession(playback=$playback)"
+}
+
+/** How far the player was at [measuredAtMs] of Android's clock since the start, and how fast it goes on. */
+data class PlayedTo(val positionMs: Long, val measuredAtMs: Long, val speed: Float) {
+    fun at(nowMs: Long, playing: Boolean, lengthMs: Long?): Long {
+        val gone = if (playing) ((nowMs - measuredAtMs).coerceAtLeast(0) * speed).toLong() else 0
+        return (positionMs + gone).coerceIn(0, lengthMs?.takeIf { it > 0 } ?: Long.MAX_VALUE)
+    }
 }
 
 /** One look at media: the consent and, only when granted, the active sessions (most recently active first). */

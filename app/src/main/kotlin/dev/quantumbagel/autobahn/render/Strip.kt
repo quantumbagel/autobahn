@@ -94,6 +94,7 @@ internal class Stand(glides: Glides, index: Int, shown: Boolean) {
 @Stable
 internal class Lifted(glides: Glides, val key: Int, val before: List<Int>) {
     var held by mutableStateOf(true)
+    var removing by mutableStateOf(false)
     val along = Glide(glides, 0.0, 0.3, 0.2)
     val across = Glide(glides, 0.0, 0.3, 0.2)
     val up = Glide(glides, 0.0, 0.2, 0.004)
@@ -138,6 +139,8 @@ internal class Strip(private val glides: Glides) {
 
     /** The next app pressed starts a set. */
     var picking by mutableStateOf(false)
+    /** The selected gap while picking an app for New set. Null uses the usual position. */
+    var insertBefore: Int? by mutableStateOf(null)
 
     /** Nothing is open, so there is nothing near to go back to: the apps stay in sight. */
     var bare by mutableStateOf(false)
@@ -153,11 +156,19 @@ internal class Strip(private val glides: Glides) {
     val open: Boolean by derivedStateOf { zoom.target > 0.5 }
     val seen: Boolean by derivedStateOf { zoom.value > 0.01 }
 
+    /** The empty dashboard shows the grid too, but its edge still opens apps. */
+    val setsOpen: Boolean get() = open && !bare
+
+    /** Position of the icon that launched this app, until the grid has gone. */
+    var opening: Pair<String, RectDp>? by mutableStateOf(null)
+
     fun index(key: Int): Int = order.indexOf(key)
 
     fun stand(key: Int): Double = leap?.takeIf { it.first == key }?.second?.toDouble() ?: stands[key]?.at?.value ?: index(key).toDouble()
 
-    fun shown(key: Int): Float = stands[key]?.on?.value?.toFloat() ?: 1f
+    private val dropped: Int? get() = lifted?.takeIf { !it.held && it.removing }?.key
+
+    fun shown(key: Int): Float = if (key == dropped) 0f else stands[key]?.on?.value?.toFloat() ?: 1f
 
     /** Every set there is a picture of, also those that are leaving. */
     val keys: List<Int> get() = order + stands.keys.filter { it !in order }
@@ -186,7 +197,11 @@ internal class Strip(private val glides: Glides) {
             }
             stands[id]?.on?.takeIf { it.target < 1 }?.to(1.0)
         }
-        for (id in stands.keys.filter { it !in ids }) if (calm && animate) stands[id]?.on?.to(0.0) else stands.remove(id)
+        // A set dropped into Apps has already left its place. Don't flash it there again for the fade.
+        for (id in stands.keys.filter { it !in ids }) {
+            if (id != dropped && calm && animate) stands[id]?.on?.to(0.0) else stands.remove(id)
+        }
+        if (dropped != null) lifted = null
         val to = ids.indexOf(now)
         when {
             !known || !animate || (atOnce && now != was) -> focus.set(to.toDouble())
@@ -210,6 +225,8 @@ internal class Strip(private val glides: Glides) {
         if (leap != null && !focus.moving) leap = null
         // It opens with all apps, which take longest to make: they are there before that.
         if (zoom.value == 0.0 && zoom.target == 0.0) {
+            opening = null
+            if (listing) rows.set(0.0)
             listing = false
             leaving = false
         }
@@ -236,6 +253,7 @@ internal class Strip(private val glides: Glides) {
     }
 
     fun afar(plan: FarPlan, speed: Double = 0.0) {
+        opening = null
         picking = false
         leaving = false
         begin(plan)
@@ -246,8 +264,10 @@ internal class Strip(private val glides: Glides) {
     fun begin(plan: FarPlan) {
         if (zoom.value >= 0.02) return
         roll.set(((index(current) - 1) * plan.pitch).coerceIn(0.0, most(plan)))
-        rows.set(0.0)
-        run.set(0.0)
+        if (listing) {
+            rows.set(0.0)
+            run.set(0.0)
+        }
         listing = false
     }
 
@@ -271,7 +291,9 @@ internal class Strip(private val glides: Glides) {
         if (!focus.moving && going == null) focus.to(index(current).toDouble())
     }
 
-    fun most(plan: FarPlan): Double = (order.size * plan.pitch - plan.cross).coerceAtLeast(0.0)
+    /** While carrying an app you can scroll one place farther, even when three sets fill the strip. */
+    fun most(plan: FarPlan, carrying: Boolean = false): Double =
+        ((order.size + if (carrying) 1 else 0) * plan.pitch - plan.cross).coerceAtLeast(0.0)
 
     /** Set [key] in sight. */
     fun show(key: Int, plan: FarPlan) {
@@ -310,6 +332,26 @@ internal class Strip(private val glides: Glides) {
         leap = null
         next.forEachIndexed { i, id -> stands[id]?.at?.let { if (id == key) it.set(i.toDouble()) else it.to(i.toDouble()) } }
         focus.set(index(current).toDouble())
+    }
+
+    /** The hit target and the insertion mark between two previews, identified by the set after it. */
+    fun gapBefore(key: Int, plan: FarPlan): RectDp? {
+        val i = index(key)
+        if (!open || i <= 0) return null
+        val middle = i * plan.pitch - roll.value
+        if (middle !in 0.0..plan.cross) return null
+        val size = minOf(48.0, plan.pitch * 0.32)
+        val rect = plan.at(FarPlan.INSET, middle - size / 2, plan.long * plan.small, size)
+        return rect.copy(x = rect.x + aside(plan))
+    }
+
+    /** Empty space after the last picture belongs to New set. Keep it clear of the app list. */
+    fun emptyTail(plan: FarPlan): RectDp? {
+        val start = order.size * plan.pitch - roll.value
+        if (start >= plan.cross || !open) return null
+        val depth = FarPlan.INSET + plan.small * plan.long + if (plan.upright) AppRun.ICONS + AppRun.SHUT + 24 else 64.0
+        val tail = plan.at(0.0, start, depth, plan.cross - start)
+        return tail.copy(x = tail.x + aside(plan))
     }
 
     fun slot(key: Int, plan: FarPlan): Double = FarPlan.LEAD + index(key) * plan.pitch - roll.value

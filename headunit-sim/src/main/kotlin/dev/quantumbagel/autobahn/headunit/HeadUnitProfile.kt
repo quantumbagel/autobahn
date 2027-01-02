@@ -179,8 +179,7 @@ data class HeadUnitProfile(
     }
 
     /**
-     * Services a real list carries and Autobahn leaves alone, each in a service field it does not read (6 to 14) or as
-     * a second audio sink; contents synthetic. Ids are clear of the profile's own.
+     * Services a real list carries beside picture, sound, touch and sensors, and a second audio sink; contents synthetic. Ids are clear of the profile's own.
      */
     private fun extraServices(): List<ServiceDescriptor> {
         fun other(id: Int, build: ProtoWriter.() -> Unit) = ServiceDescriptor(id, otherFields = ProtoWriter.encode(build).toBlob())
@@ -191,9 +190,10 @@ data class HeadUnitProfile(
             other(ids.next()) { message(6) { string(1, "02:00:00:00:00:01"); int32(2, 1); int32(2, 4) } },
             // A vendor extension: a made-up name and an opaque payload.
             other(ids.next()) { message(12) { string(1, "dev.example.simulated.extension"); bytes(2, ByteArray(12) { it.toByte() }) } },
-            // Media playback status-like and a navigation status-like service: empty messages.
+            // Where a car shows what plays, turns (every 500 ms at most) and calls by itself.
             other(ids.next()) { message(9) {} },
             other(ids.next()) { message(8) { int32(1, 500); int32(2, 1) } },
+            other(ids.next()) { message(10) {} },
             // A guidance speaker: an audio sink Autobahn does not use.
             ServiceDescriptor(
                 ids.next(),

@@ -3,6 +3,7 @@ package dev.quantumbagel.autobahn.banners
 
 import android.app.Notification
 import android.media.AudioManager
+import dev.quantumbagel.autobahn.display.DisplayPreferences
 import androidx.core.app.NotificationCompat
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
@@ -13,6 +14,22 @@ import org.junit.Test
 
 /** "Only calls for this drive." A message somebody waits for must be in the list all the same. */
 class OnlyCallsTest {
+    @Test
+    fun mutingMessagesLeavesDirectionsAloneAndRespectsOlderChoices() {
+        val stored = mutableMapOf("profile:com.example.old" to """{"muted":true}""")
+        fun prefs() = DisplayPreferences(stored.toMap()) { key, value -> if (value == null) stored.remove(key) else stored[key] = value }
+        val map = "com.example.map"
+        prefs().pin(map, true)
+        prefs().mute(map)
+        assertTrue(prefs().profile(map).muted)
+        assertTrue(prefs().profile(map).showsOngoing)
+        assertEquals(1, prefs().profile(map).pin)
+        assertFalse(prefs().profile("com.example.old").showsOngoing)
+        prefs().mute(map, false)
+        prefs().pin(map, false)
+        assertFalse("no choices left", "profile:$map" in stored)
+    }
+
     @Test
     fun messagesAreListedAndDontPopUpWhileAlarmsStillDo() = runTest {
         val slot = BannerSlot(backgroundScope) { testScheduler.currentTime }

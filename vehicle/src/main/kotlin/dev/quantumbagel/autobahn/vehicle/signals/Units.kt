@@ -24,6 +24,13 @@ enum class PersonUnit(val symbol: String, val of: SignalUnit, private val perUni
     CELSIUS("°C", SignalUnit.CELSIUS),
     FAHRENHEIT("°F", SignalUnit.CELSIUS, 5.0 / 9.0, zeroShift = -32.0),
     PERCENT("%", SignalUnit.PERCENT),
+
+    /** An eagle is its wingspan of 2 m, and a cheeseburger the 3 minutes it takes to eat one. */
+    EAGLES_PER_CHEESEBURGER("eagles per cheeseburger", SignalUnit.KM_PER_H, 0.04),
+    EAGLES("eagles", SignalUnit.KM, 0.002),
+
+    /** From a frozen patty at 0 °C to one that is safe to eat at 160 °F. */
+    COOKED("% cooked", SignalUnit.CELSIUS, (160 - 32) * 5.0 / 9.0 / 100),
     ;
 
     /** [amount] of this unit in the signal's own. */
@@ -38,6 +45,9 @@ enum class UnitSystem(private val speed: PersonUnit, private val distance: Perso
     METRIC(PersonUnit.KMH, PersonUnit.KM, PersonUnit.CELSIUS),
     US(PersonUnit.MPH, PersonUnit.MI, PersonUnit.FAHRENHEIT),
     UK(PersonUnit.MPH, PersonUnit.MI, PersonUnit.CELSIUS),
+
+    /** An Easter egg. No region has it. */
+    FREEDOM(PersonUnit.EAGLES_PER_CHEESEBURGER, PersonUnit.EAGLES, PersonUnit.COOKED),
     ;
 
     /** What something measured in [unit] is read in. */
@@ -125,7 +135,7 @@ data class Units(
         }.format(if (abs(amount - Math.rint(amount)) < 0.05) Math.rint(amount) + 0.0 else amount)
 
         private fun decimals(amount: Double, unit: PersonUnit): Int = when (unit) {
-            PersonUnit.KMH, PersonUnit.MPH, PersonUnit.FAHRENHEIT -> 0
+            PersonUnit.KMH, PersonUnit.MPH, PersonUnit.FAHRENHEIT, PersonUnit.EAGLES_PER_CHEESEBURGER, PersonUnit.EAGLES, PersonUnit.COOKED -> 0
             else -> if (abs(amount) >= 1000) 0 else 1
         }
 

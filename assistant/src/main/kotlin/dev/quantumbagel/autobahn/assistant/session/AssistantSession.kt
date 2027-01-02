@@ -300,12 +300,7 @@ class AssistantSession(
         val requestsPage = WEB_DESTINATION.containsMatchIn(input.text)
         val openCalls = LinkedHashMap<String, String>()
 
-        /** The turn operated an app, which takes longer than anything else a turn does. */
         var operatedApp = false
-            set(value) {
-                field = value
-                if (value) mic?.takesLong()
-            }
 
         /** The model's answer after the turn's budget was used up. */
         var lastWords: String? = null
@@ -434,10 +429,19 @@ class AssistantSession(
                 outcome.status == TurnStatus.BOUNDED -> task.lastWords ?: FailureWords.BOUNDED
                 else -> outcome.clarification?.let { "${OnPhone.told(outcome.executions)} ${it.aloud()}".trim() } ?: outcome.reply
             }
-            said = words
+            val asks = asks(outcome, words)
+            // Only suppress an acknowledgment. Keep questions, explanations, failures and unverified handoffs audible.
+            val simple = outcome.executions.singleOrNull()?.result
+            val visible = !asks && outcome.status == TurnStatus.COMPLETED && simple != null &&
+                    (simple.tool in setOf("window_place", "window_change", "window_close") &&
+                            simple.facts["outcome"] in WINDOW_ACKS ||
+                        simple.tool == "media_control" && simple.facts["action"] in PLAYBACK_ACKS) &&
+                    simple.status == ResultStatus.OK && simple.verified && simple.question == null &&
+                    (words == simple.message || words.trim().lowercase() in setOf("done.", "done", "okay.", "ok.", "all right."))
+            said = if (visible) "" else words
             saying = (history.lastOrNull() as? ModelMessage.Assistant)
                 ?.takeIf { it !== before && it.toolCalls.isEmpty() && it.text.isNotBlank() }
-            mic?.reply(words, voice, speak = input.aloud && !task.left, asks = asks(outcome, words))
+            mic?.reply(said, voice, speak = input.aloud && !task.left && !visible, asks = asks)
         } else if (outcome.cancelCause == CancelCause.PERMISSION_LOST) {
             // Nothing comes after it that would end the wait.
             mic?.reply("", null, speak = false)
@@ -1537,6 +1541,8 @@ class AssistantSession(
     private fun lifecycleTools(): List<LifecycleAware> = registry.all.filterIsInstance<LifecycleAware>()
 
     companion object {
+        private val WINDOW_ACKS = listOf("changed", "all_appeared").map(::JsonPrimitive).toSet()
+        private val PLAYBACK_ACKS = listOf("play", "pause", "next", "previous").map(::JsonPrimitive).toSet()
 
         // Recognize a requested destination, not an arbitrary URL mentioned in an answer or tool output.
         private val WEB_DESTINATION = Regex(

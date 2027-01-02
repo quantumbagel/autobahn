@@ -7,10 +7,10 @@ package dev.quantumbagel.autobahn.windows.wire
  */
 object Wire {
     /** Bumped whenever the AIDL interfaces or a key below change meaning. */
-    const val PROTOCOL = 10
+    const val PROTOCOL = 12
 
     /** Shown to the owner ("companion 1.0.0"). */
-    const val COMPANION_VERSION = "1.11.0"
+    const val COMPANION_VERSION = "1.13.0"
 
     /**
      * The companion's process name (`app_process --nice-name`, and its main thread's name), what `pkill` matches.

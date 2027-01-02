@@ -31,7 +31,7 @@ Opening Autobahn to connect a car shouldn't start the apps you last used on your
 the app icon opens the companion by default. You can start in the dashboard instead, which is useful on a mounted
 device. Choosing Autobahn as Android Home is a separate choice.
 
-The phone and car keep the same app picker. The phone's Autobahn icon returns to the companion. Arrange windows
+The phone and car keep the same app picker. Apps has a car button for the companion and a separate Settings button on the phone. Arrange windows
 on the dashboard itself. The preview uses the saved layout and icons so it doesn't run apps or show their private
 contents. A personal name or photo changes only how you recognise the car on this phone.
 
@@ -50,9 +50,10 @@ You can't use Autobahn without App windows. We want real apps that keep running 
 doesn't let an ordinary app host those, so there's a helper, and Home waits until it's connected. A shortcut or a
 picture of an app isn't the same.
 
-You start the helper yourself, through Shizuku or from a computer. It never starts at boot or in the background, and
-doesn't use root. Once you've turned it on, the setup page may start it again through Shizuku while you're looking at
-it, because tapping the same button after every update protected nobody. Turn off stays off.
+You allow Autobahn in Shizuku or start the helper from a computer. With Shizuku running and permission already
+granted, either display can start the helper when it shows setup. Asking for another tap there made it hard to
+start a drive with the phone in a pocket. The helper never starts at boot or in the background, and doesn't use
+root. Turn off stays off.
 
 Android 13 is the minimum. The shell user can't make trusted displays on Android 12, so every app failed there. An app
 that won't install is better than one that installs and can't do anything.
@@ -70,13 +71,32 @@ app, so there are no widgets or background pictures. That's calmer in a car and 
 Sets save themselves. Apps that stand together are a set, and leaving it is enough to keep it. We had saved layouts
 too, but that was a second idea for the same thing.
 
-An app can be in several sets, but it runs once. If you close it, it's closed in all of them. Closing a set closes no
-app.
+An app can be in several sets, but it runs once. The × on a window closes it in every set on that display.
+Tap the app icon beside the preview to take it out of just one set.
 
-An app you push into the edge stays in its set. It used to leave it, and then the line brought back whatever was put away
-last, from any set. Now each set remembers what's behind its edge and how it stood, also after a restart. An app leaves a
-set only when you take it out in the set view. Full screen is still a thing of its own, because Back ends it, but the
-windows behind it count as put away as soon as you change something.
+Drag the whole preview into Apps to remove the set and leave its apps open. If there's just one window in
+the only set, the same drag closes that app. The drop target names the action before you let go. Passing
+another set along the way doesn't save a reorder, so one Undo puts everything back.
+
+The gap between two previews belongs to neither set. Dropping an app there starts a set in that
+spot. **New set** offers the same gaps so you can choose a position without dragging.
+
+Android's app category gives us a starting point. Only games pause by default. You can change the
+rule for a whole category or make an exception for one app, even when Android didn't classify it.
+Checking whether a video was playing when its window opened missed playback that started later.
+Closing a player still asks it to pause. A general media key could stop the wrong player.
+
+A split tells you what belongs to a set. Two identical splits used to behave differently depending on
+how you opened the apps. Now a tap, a pull, a notification link and a voice request all open the same
+kind of window. You can switch sets and return without losing one. If there's no room, a new app gets
+a set of its own. An explicit request to put it in a particular full set leaves that set unchanged.
+
+Push Music away and it's out of this set. Its playback and its window in another set can carry on.
+We remember the sizes in case you put the same windows together again. Full screen is still reversible
+because the split behind it hasn't changed.
+
+With no windows, Apps is the dashboard. Pulling the player or a turn from the edge still works there.
+Notifications and Talk are panels over the windows. Listening to a message or replying leaves the set alone.
 
 Windows are arranged where they stand. We had a page with a drawing for every size, which covered a window and still
 couldn't put one under another. Dragging a line sets the sizes, so there's no list of them either.
@@ -84,15 +104,17 @@ couldn't put one under another. Dragging a line sets the sizes, so there's no li
 Every gesture has a button or a key that does the same, because a car may have only a knob.
 
 Phone and car have their own sets and Undo. A car opens the way you left it, and connecting one changes nothing on the
-phone.
+phone. You can move the buttons on either display from the phone while the car is connected.
 
-An app you ask for by name gets a window that's big enough to use, or a set of its own. If you tap it, it opens beside
-the others, since you can see where it goes.
+People learn where to reach for an app or a button. Pins come first, then the other apps in name order.
+Undo has a space of its own. The player and next turn stay available even when their apps are on screen,
+since the person may be browsing a playlist or searching the map.
 
 If an app can't be shown, its window says why. We don't add a message somewhere else that repeats it.
 
 One switch covers messages, calls, the next turn, reading messages aloud and what's playing. Android has only one
-permission for all of that, and five switches over it were hard to tell apart. You can still mute a single app.
+permission for all of that, and five switches over it were hard to tell apart. Muting one app's alerts leaves its
+calls and directions alone. For older choices we keep both off until the person changes them.
 
 ## Code
 
@@ -100,8 +122,8 @@ Each feature has one owner, and the modules with the rules don't know Android, s
 change to windows goes through one path, and phone and car share one renderer. See [how the code fits
 together](docs/ARCHITECTURE.md).
 
-There's no plugin system. A new assistant tool is a class and a line that registers it. MCP servers are
-[planned](ROADMAP.md) for everything that isn't ours.
+There's no plugin system. A new assistant tool is a class and a line that registers it. We plan to support
+[external tools](ROADMAP.md#connect-your-own-tools) through MCP and Android integrations.
 
 Apart from App windows, Home waits for nothing. Your windows load without a network, an AI provider, notification
 access or a certificate.
@@ -131,6 +153,16 @@ before it could.
 
 A connection that showed no picture counts as failed, even if you stopped it or the car just hung up. A first try in a
 car is hard to repeat, so the report has the details of each one.
+
+Your apps' sound goes to the car with the picture, and App windows' helper catches it. An app of our own would have to ask
+before every drive, and music apps can refuse it. Our Honda Accord pauses a player that it also hears of over Bluetooth,
+so music leaves the car's Bluetooth meanwhile. Calls stay there.
+
+Music goes on quietly while you talk to the assistant, and the answer is laid over it. That's what people know from other
+cars, though the assistant may understand a little less.
+
+A car with its own place for the song, the next turn or a call gets them. We only tell it what Autobahn's own picture
+would show. Turns come from your map app's notification, so a turn we can't read has no arrow.
 
 The picture starts when the car asks for it, and pauses while the car shows something else. There's no time limit for
 that, because a car may show its camera or radio for as long as it likes.
@@ -250,8 +282,9 @@ Elsewhere the assistant says that it has no official warnings and searches the w
 
 ## Privacy and releases
 
-There's no account, no ads, no analytics and no backup. You can make a set or an automation again in a minute. Android
-may copy a few harmless files to a new phone, but never keys, permissions or approvals.
+There's no account, no ads and no analytics. Today there's no backup, though Android may copy a few harmless files
+to a new phone. We want you to be able to [move your setup](ROADMAP.md#keep-control-of-your-data) yourself. Keys,
+permissions and approvals stay on the original phone.
 
 You send the problem report yourself. You read all of it first. It names your phone and car, because without them it
 wouldn't help anybody.
@@ -342,8 +375,9 @@ how long to keep the [record of past runs](vehicle/README.md) and files that cou
 
 ### 14. Back in the car
 
-On the car display, Back has the place that Last set has on the phone, because some apps have no way back of their
-own. We'll know if that's right once somebody has used it in a car.
+Some apps have no Back button of their own. On the car we keep one in the place of Last set. The app icon shows
+which window will get the press. A panel above it gets Back first, so we hide the app icon then. We still need
+to see how easy that is to follow in a car.
 
 ### 15. Predictive Back
 

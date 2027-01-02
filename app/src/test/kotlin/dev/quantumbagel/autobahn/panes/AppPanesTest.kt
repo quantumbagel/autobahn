@@ -14,6 +14,11 @@ import dev.quantumbagel.autobahn.core.screen.openPanes
 import dev.quantumbagel.autobahn.core.screen.paneIdFor
 import dev.quantumbagel.autobahn.home.AppPaneIntent
 import dev.quantumbagel.autobahn.home.EditIntent
+import dev.quantumbagel.autobahn.display.AppProfile
+import dev.quantumbagel.autobahn.display.DisplayPreferences
+import dev.quantumbagel.autobahn.home.AppCategory
+import dev.quantumbagel.autobahn.home.AppList
+import dev.quantumbagel.autobahn.home.LaunchableApp
 import dev.quantumbagel.autobahn.home.HomeController
 import dev.quantumbagel.autobahn.home.HomeFixture
 import dev.quantumbagel.autobahn.home.NoticeKind
@@ -112,6 +117,58 @@ class AppPanesTest {
     }
 
     @Test
+    fun switchingSetsPausesGamesButLeavesMusicAloneUnlessYouAsk() = runTest {
+        val game = "com.example.game"
+        val player = music.packageName
+        val f = HomeFixture(this, installed = setOf(game, player), appWindowsOn = true)
+        f.controller.start()
+        f.send(AppPaneIntent.Mode(true))
+        val apps = listOf(LaunchableApp(game, "Game", AppCategory.GAMES), LaunchableApp(player, "Music", AppCategory.AUDIO))
+        val movie = LaunchableApp("com.example.video", "Movie", AppCategory.VIDEO)
+        assertEquals("a video player can start before or after opening its window", setOf(game), pauseWhenHidden(apps + movie, emptyMap()))
+        assertEquals(setOf(game, movie.packageName), pauseWhenHidden(apps + movie, mapOf(movie.packageName to AppProfile(pauseWhenHidden = true))))
+        val other = LaunchableApp("com.example.other", "Other", AppList.categoryOf(-1))
+        val stored = mutableMapOf<String, String>()
+        fun prefs() = DisplayPreferences(stored.toMap()) { key, value -> if (value == null) stored.remove(key) else stored[key] = value }
+        fun paused() = prefs().let { pauseWhenHidden(apps + movie + other, it.profiles.value, it.pausedCategories.value) }
+        assertEquals(setOf(game), paused())
+        // Overrides can match today's default. Changing a category later still leaves them alone.
+        prefs().updateProfile(game) { it.copy(pauseWhenHidden = true) }
+        prefs().updateProfile(player) { it.copy(pauseWhenHidden = false) }
+        prefs().pauseCategory(AppCategory.GAMES, false)
+        prefs().pauseCategory(AppCategory.AUDIO, true)
+        prefs().pauseCategory(AppCategory.OTHER, true)
+        assertEquals(setOf(game, other.packageName), paused())
+        prefs().updateProfile(game) { it.copy(pauseWhenHidden = null) }
+        prefs().updateProfile(player) { it.copy(pauseWhenHidden = null) }
+        assertEquals(setOf(player, other.packageName), paused())
+        prefs().pauseCategory(AppCategory.VIDEO, true)
+        assertEquals(setOf(player, other.packageName, movie.packageName), paused())
+        val usual = pauseWhenHidden(apps, emptyMap())
+        val changed = pauseWhenHidden(apps, mapOf(game to AppProfile(pauseWhenHidden = false), player to AppProfile(pauseWhenHidden = true)))
+        fun now() = PlaybackWindows.of(f.state, f.onCar, phoneShown = true, carShown = f.car != null)
+        f.send(EditIntent.NewSet(PaneContent.App(game)), EditIntent.NewSet(music))
+        runCurrent()
+        val playing = now()
+        f.send(EditIntent.VisitSet(f.state.document!!.lastSet!!.id))
+        runCurrent()
+        val gaming = now()
+        assertTrue(gaming.pausedSince(playing, usual).isEmpty())
+        assertEquals(setOf(game), playing.pausedSince(gaming, usual))
+        assertEquals(setOf(player), gaming.pausedSince(playing, changed))
+        assertEquals("apply a new rule to an already hidden player", setOf(player), gaming.pausedSince(gaming, changed, usual))
+        assertTrue("never pause a visible player", playing.pausedSince(playing, changed, usual).isEmpty())
+        assertTrue(playing.pausedSince(gaming, changed).isEmpty())
+        f.connectCar()
+        runCurrent()
+        assertTrue("still visible on the car", now().pausedSince(gaming, usual).isEmpty())
+        f.disconnectCar()
+        f.send(EditIntent.CloseApp(f.state.document!!.paneIdFor(music)))
+        runCurrent()
+        assertEquals("Close also targets a background player", setOf(player), now().pausedSince(gaming, usual))
+    }
+
+    @Test
     fun aClosedAppGoesOnUntilUndoHasGoneAndOneAppRunsOnceInAllSets() = runTest {
         val f = home()
         val maps = PaneContent.App("com.example.maps", "Maps")
@@ -195,6 +252,33 @@ class AppPanesTest {
     }
 
     @Test
+    fun backReachesTheSelectedAppAndOnlyAnActualExitRemovesItsWindow() = runTest {
+        val f = home()
+        f.send(EditIntent.NewSet(music))
+        runCurrent()
+        val baseline = f.state.document!!.layout
+        val own = f.slot(baseline.ids.single())
+        f.event(HostState.FrameSeen(3), own)
+        f.event(HostState.AppConfirmed(3, "com.example.music/.Main"), own)
+        f.send(SurfaceIntent.AppPaneTouched(own.pane), ShellIntent.OpenApp("com.example.maps", "Maps"))
+        runCurrent()
+        assertNull("Back can't go to the old focus", f.state.backApp)
+        val map = f.slot(f.state.document!!.layout.panes.single { it.content == PaneContent.App("com.example.maps", "Maps") }.id)
+        f.event(HostState.FrameSeen(4), map)
+        f.event(HostState.AppConfirmed(4, "com.example.maps/.Main"), map)
+        f.send(SurfaceIntent.AppPaneTouched(map.pane), ShellIntent.Back)
+        runCurrent()
+        assertEquals(listOf("back ${map.number}"), f.appCalls)
+        f.send(AppPaneIntent.Event(PaneEvent.AppLeft(map.number, map.generation - 1, null)))
+        runCurrent()
+        assertEquals(2, f.state.document!!.layout.ids.size)
+        f.send(AppPaneIntent.Event(PaneEvent.AppLeft(map.number, map.generation, null)))
+        runCurrent()
+        assertEquals(baseline, f.state.document!!.layout)
+        assertEquals(own.pane, f.state.backApp?.pane)
+    }
+
+    @Test
     fun touchesMoveFocusAndBackGoesToTheFocusedAppPaneFirstHomeClearsIt() = runTest {
         val f = home()
         f.send(EditIntent.ChooseContent(clock, music))
@@ -225,12 +309,14 @@ class AppPanesTest {
 
         // From another set Back must not reach it. In its own set again, it is still the one that was touched last.
         val own = f.state.document!!.sets.current
-        f.send(EditIntent.NewSet(PaneContent.App("com.example.maps", "Maps")), ShellIntent.Back)
+        f.send(EditIntent.NewSet(PaneContent.App("com.example.maps", "Maps")))
         runCurrent()
         assertNull(f.state.focusedApp)
         assertEquals(1, f.appCalls.size)
-        f.send(EditIntent.VisitSet(own))
+        f.send(ShellIntent.Back)
         runCurrent()
+        assertEquals("Back returns to the set without sending a key into it", own, f.state.document!!.sets.current)
+        assertEquals(1, f.appCalls.size)
         assertEquals(clock, f.state.focusedApp)
 
         // Home always returns to Home: focus is cleared and Back no longer goes to the app.

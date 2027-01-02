@@ -47,6 +47,8 @@ internal class ScrollCapture(clock: ScrollClock = ScrollClock(System::nanoTime))
     private val afterDispatch = Distribution("dispatch return->next encoded picture")
     private val ptsGap = Distribution("picture PTS gap", gaps = true)
     private val pictureGap = Distribution("encoded picture gap", gaps = true)
+    private val age = Distribution("drawn->encoded picture (PTS to now)")
+    private val confirm = Distribution("slowest confirmation, each second")
     private val beforeOffer = Distribution("encoded->offer (includes pacing/config resend)")
     private val pacing = Distribution("pacer sleep (when requested)")
     private val offer = Distribution("sink.offer (includes possible ACK wait + write)")
@@ -130,7 +132,10 @@ internal class ScrollCapture(clock: ScrollClock = ScrollClock(System::nanoTime))
         lastAck = -1L
     }
 
-    /** After buffer release, before any pacing or offer. Only compare PTS with PTS, never with the phone clock. */
+    /**
+     * After buffer release, before any pacing or offer. Encoders usually keep the time a picture was drawn, on the phone's own
+     * clock. One that counts from somewhere else gives an [age] nobody would believe, which is left out.
+     */
     @Synchronized
     fun picture(ptsUs: Long) {
         val now = nowNs()
@@ -138,6 +143,7 @@ internal class ScrollCapture(clock: ScrollClock = ScrollClock(System::nanoTime))
             pictureGap.add(now - lastPicture)
             if (ptsUs > lastPtsUs) ptsGap.add((ptsUs - lastPtsUs) * 1_000)
         }
+        (now - ptsUs * 1_000).let { if (it in 0..MOST_AGE) age.add(it) }
         pictures++
         havePicture = true
         lastPicture = now
@@ -185,6 +191,12 @@ internal class ScrollCapture(clock: ScrollClock = ScrollClock(System::nanoTime))
         ackSamples++
     }
 
+    /** The longest the car took to confirm a picture in the last second, or null if none was under way. */
+    @Synchronized
+    fun confirmed(worstMs: Long?) {
+        if (worstMs != null) confirm.add(worstMs * MS)
+    }
+
     fun text(state: String): String = buildString {
         val metrics = synchronized(this@ScrollCapture) {
             appendLine("Car scroll timing: $state ${(nowNs() - started) / MS} ms; host Touch receipt, not wire or touch-to-glass")
@@ -196,7 +208,8 @@ internal class ScrollCapture(clock: ScrollClock = ScrollClock(System::nanoTime))
             val delta = if (ackIntervals == 0L) "n/a" else ackDelta.toString()
             appendLine("Video ACK units: sampledDelta=$delta samples=$ackSamples (~250 ms; may include configs; not RTT/display)")
             listOf(
-                mainQueue, toDispatch, dispatch, toPicture, afterDispatch, ptsGap, pictureGap, beforeOffer, pacing, offer, sentGap,
+                mainQueue, toDispatch, dispatch, toPicture, afterDispatch, ptsGap, pictureGap, age, beforeOffer, pacing, offer, sentGap,
+                confirm,
             ).map { it.snapshot() }
         }
         appendLine("ms (percentiles rounded up); picture gaps include idle, not necessarily drops")
@@ -205,6 +218,7 @@ internal class ScrollCapture(clock: ScrollClock = ScrollClock(System::nanoTime))
 }
 
 private const val MS = 1_000_000L
+private const val MOST_AGE = 2_000 * MS
 
 /** Fixed 1 ms buckets and an overflow bin; retain exact totals and worst case even on a long stall. */
 private data class Distribution(

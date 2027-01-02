@@ -82,6 +82,7 @@ class SimulatedCarDataTest {
         assertEquals("62 %", shown(Signals.FUEL_LEVEL, metric))
         assertEquals("7.5 °C", shown(Signals.OUTSIDE_TEMP, metric))
         assertEquals("in the person's units", "46 °F", shown(Signals.OUTSIDE_TEMP, UnitChoice.US.units(Locale.US)))
+        assertEquals("11 % cooked", shown(Signals.OUTSIDE_TEMP, UnitChoice.FREEDOM.units(Locale.US)))
         session.stop()
     }
 }
