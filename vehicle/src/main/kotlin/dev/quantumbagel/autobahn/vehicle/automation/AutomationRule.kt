@@ -134,6 +134,8 @@ data class AutomationRule(
     val revision: Int = 1,
     val paused: Boolean = false,
     val approval: Approval? = null,
+    /** A fresh identity on creation. Rules and records from before this field share the legacy null identity. */
+    val instanceId: String? = null,
 ) {
     /** A SHA-256 of the canonical definition. Equal definitions have equal fingerprints. */
     val fingerprint: String by lazy { fingerprintOf(this) }

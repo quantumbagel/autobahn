@@ -26,6 +26,31 @@ data class RulePreview(
     /** Why it can't be approved here, a sentence each: what is wrong with the rule, or an action this device lacks. */
     val problems: List<String> = emptyList(),
 ) {
+    /** What an edit would remove or relax. The old wording goes beside the proposed preview for review. */
+    fun removedBy(old: AutomationRule, next: AutomationRule): List<String> = buildList {
+        val span = next.conditions.filterIsInstance<Condition.Between>().singleOrNull()
+        val days = (next.trigger as? Trigger.TimeOfDay)?.days ?: span?.days.orEmpty()
+        fun addsDays(before: List<Int>) = before.isNotEmpty() && (days.isEmpty() || days.any { it !in before })
+        if (old.trigger is Trigger.TimeOfDay && addsDays(old.trigger.days)) add(trigger)
+        old.conditions.forEachIndexed { index, condition ->
+            val lost = when (condition) {
+                is Condition.Between -> addsDays(condition.days) || !condition.allDay && (
+                    span == null || span.fromMinute < condition.fromMinute || span.untilMinute > condition.untilMinute ||
+                            span.passesMidnight != condition.passesMidnight
+                )
+                is Condition.While -> condition !in next.conditions
+                is Condition.Level -> next.conditions.filterIsInstance<Condition.Level>().none {
+                    it.signal == condition.signal && it.direction == condition.direction &&
+                            if (it.direction == Trigger.Direction.ABOVE) it.level >= condition.level else it.level <= condition.level
+                }
+            }
+            if (lost) add(conditions[index])
+        }
+        val remaining = next.actions.toMutableList()
+        old.actions.forEachIndexed { index, action -> if (!remaining.remove(action)) add(actions[index]) }
+        if (old.once && !next.once) add(ONCE)
+    }
+
     /** The whole preview as readable text, one line each. */
     fun text(): String = buildString {
         val status = when (state) {
@@ -43,7 +68,7 @@ data class RulePreview(
     }.trimEnd()
 
     companion object {
-        const val ONCE: String = "Only once. Then it pauses itself."
+        const val ONCE: String = "It tries once, then pauses, even if an action fails."
     }
 }
 
@@ -125,7 +150,7 @@ object RulePreviewer {
         is Trigger.TimeOfDay -> "At ${RuleWords.time(trigger.minuteOfDay)} ${RuleWords.days(trigger.days)}"
     }
 
-    private const val AWAY = "Autobahn must be running or your car connected."
+    const val AWAY = "Autobahn must be running or your car connected. Missed times aren’t replayed when the app restarts."
 
     private fun seconds(ms: Long): String = RuleWords.number(ms / 1000.0) + " s"
 }

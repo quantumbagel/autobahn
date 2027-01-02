@@ -286,8 +286,25 @@ class ParkEdgeReplayTest {
         }
         assertEquals(HoldReason.RULE_CHANGED, run { it.engine.pause("on-park") }.second.holdReason)
         assertEquals(HoldReason.RULE_CHANGED, run { it.engine.delete("on-park") }.second.holdReason)
+        assertEquals(HoldReason.RULE_CHANGED, run(once = true) { it.engine.pause("on-park") }.second.holdReason)
         assertEquals(HoldReason.SESSION_ENDED, run { it.monitor.onLink(LinkEvent.SurfaceReleased("s1")) }.second.holdReason)
         assertEquals("one that runs once pauses itself and still does all of it", RunStatus.EXECUTED, run(once = true) { }.second.status)
+    }
+
+    @Test
+    fun waitingWorkBelongsToThisRunAndRecreatingTheRuleStartsWithNoHistory() = runTest {
+        val s = session("moving-between-trigger-and-execution")
+        s.runTo("edge")
+        val pending = s.recorder.calls.single().context
+        assertTrue(pending.current())
+        s.engine.pause("on-park")
+        s.engine.resume("on-park")
+        assertTrue("resuming mustn't revive queued playback", !pending.current())
+        s.engine.delete("on-park")
+        s.install(parkRule())
+        val replacement = s.explain("on-park")
+        assertEquals(Outcome.NEVER_FIRED, replacement.outcome)
+        replacement.assertLacks<Reason.CooldownActive>()
     }
 
     @Test

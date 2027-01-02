@@ -157,13 +157,14 @@ val RunRecord.sentence: String
             RunStatus.EXECUTED_REDUCED -> "Ran$because, but not completely.$after"
             RunStatus.CLAIMED, RunStatus.EXECUTING -> "Running now."
             RunStatus.PARTIAL -> "Stopped part way.$after"
-            RunStatus.FAILED -> "Didn't finish.$after"
+            RunStatus.FAILED -> "Tried but couldn't finish.$after"
             RunStatus.HELD_BACK -> when (holdReason) {
                 HoldReason.COOLDOWN -> "Skipped. It ran too recently."
                 HoldReason.INTERRUPTED -> "Stopped when the app restarted. This run won't repeat."
                 HoldReason.RULE_CHANGED -> "Skipped. The rule changed before it ran."
                 HoldReason.SESSION_ENDED -> "Skipped. The car disconnected first."
-                HoldReason.POLICY_RESTRICTED, HoldReason.CONDITION_FALSE, HoldReason.CONDITION_UNKNOWN, HoldReason.MISSED, null ->
+                HoldReason.MISSED -> "Missed its scheduled time.$after"
+                HoldReason.POLICY_RESTRICTED, HoldReason.CONDITION_FALSE, HoldReason.CONDITION_UNKNOWN, null ->
                     "Skipped.$after"
             }
         }
