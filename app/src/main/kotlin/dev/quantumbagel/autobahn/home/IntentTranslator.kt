@@ -14,7 +14,7 @@ class IntentTranslator(private val newRequestId: () -> String) {
     fun op(intent: EditIntent): EditOp = when (intent) {
         is EditIntent.ChooseContent -> EditOp.ReplaceContent(intent.pane, intent.content)
         is EditIntent.SwapPanes -> EditOp.SwapPanes(intent.first, intent.second)
-        is EditIntent.Arrange -> EditOp.Arrange(intent.root, intent.new, intent.ground, intent.set, intent.moved, intent.from)
+        is EditIntent.Arrange -> EditOp.Arrange(intent.root, intent.new, intent.ground, intent.set, intent.moved, intent.from, intent.visit)
         is EditIntent.TakeOut -> EditOp.TakeOut(intent.pane, intent.set)
         is EditIntent.VisitSet -> EditOp.VisitSet(intent.set)
         is EditIntent.NewSet -> EditOp.NewSet(intent.content, intent.shown, intent.from, intent.before)

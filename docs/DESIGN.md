@@ -163,6 +163,10 @@ Motion shows where something came from, and you never have to wait for it. What 
 spring in `render/Glide`: it keeps your speed, doesn't overshoot, and you can catch it at any time. Nothing loops or
 decorates.
 
+Give a window one starting point. When someone interrupts a launch, turn the window toward the
+set preview from where it is. On a jump between distant sets only the two endpoints should pass
+through the screen. A dismissed panel stops taking input as soon as its exit begins.
+
 Give everything its final size and place in the first frame, and move only the drawing. An app's picture is a separate
 Android surface behind the window, so crop it together with the window (`AppPaneController.crop`). Exit, a lost
 connection, and content that may no longer be shown disappear at once. If Android's animations are off, nothing moves.

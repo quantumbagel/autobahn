@@ -28,25 +28,60 @@ internal class PictureRules {
         private set
     private var askedAt = NEVER
 
-    fun restart() {
+    private var returning = false
+    private var previous: IntArray? = null
+    private var firstAt = NEVER
+    private var quietSince = NEVER
+    val comparing: Boolean get() = previous != null
+
+    fun restart(returning: Boolean = false) {
         started = false
         askedAt = NEVER
+        this.returning = returning
+        forgetFrame()
+    }
+
+    fun forgetFrame() {
+        previous = null
+        firstAt = NEVER
+        quietSince = NEVER
     }
 
     /** The question was answered. The pane has its first picture then, whatever it shows. */
     fun answered() {
+        forgetFrame()
         started = true
     }
 
+    /**
+     * A waking surface can already contain the app while Android or the app still scales it.
+     * Compare only the small brightness samples. A game in motion must never wait for a still scene.
+     */
+    private fun settled(pixels: IntArray, now: Long): Boolean {
+        if (firstAt == NEVER) firstAt = now
+        if (now - firstAt >= MAX_RETURN_MS) return true
+        val old = previous
+        val sample = CoverRules.brightness(pixels)
+        previous = sample
+        if (old == null || sample.indices.count { kotlin.math.abs(sample[it] - old[it]) > 10 } >= sample.size / 64) {
+            quietSince = now
+        }
+        return now - quietSince >= QUIET_MS
+    }
+
     /** [variance] and [luma] (0..255) of a copy taken [waited] ms after the look began. */
-    fun next(variance: Double, luma: Double, waited: Long, appOnTop: Boolean, now: Long): Next {
+    fun next(variance: Double, luma: Double, waited: Long, appOnTop: Boolean, now: Long, pixels: IntArray): Next {
         val plain = variance <= FrameWatcher.UNIFORM_LIMIT
         val dark = plain && luma <= DARK_LUMA
         if (!started) {
-            if (plain && (waited <= PLAIN_GRACE_MS || !appOnTop)) return Next.WAIT
+            if (plain) {
+                forgetFrame()
+                if (waited <= PLAIN_GRACE_MS || !appOnTop) return Next.WAIT
+            }
             if (dark && askedAt == NEVER) return ask(now)
             if (dark && now - askedAt < ANSWER_MS) return Next.WAIT
-            started = true
+            if (!plain && returning && !settled(pixels, now)) return Next.WAIT
+            answered()
             return Next.FIRST_FRAME
         }
         if (!dark) {
@@ -63,6 +98,8 @@ internal class PictureRules {
 
     companion object {
         private const val NEVER = Long.MIN_VALUE
+        private const val QUIET_MS = 40L
+        private const val MAX_RETURN_MS = 200L
 
         /** Some apps start with a plain screen; before this a plain picture is not taken for theirs. */
         const val PLAIN_GRACE_MS = 3_000L

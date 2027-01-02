@@ -62,7 +62,7 @@ internal class Carry(
         val hand: Arranger.Hand? = rules.take(now, id)
     }
 
-    private val within = HashMap<Int, Within?>()
+    private val pictures = HashMap<Int, Within?>()
 
     fun move(x: Double, y: Double) {
         fingerX = x
@@ -73,6 +73,13 @@ internal class Carry(
 
     /** What letting go here would do. [fresh] includes the New set button. */
     fun over(strip: Strip, plan: FarPlan, fresh: List<RectDp>): Aim? {
+        // Once the picker closes only the expanded set can receive the drop. The grid and
+        // neighbouring previews may still be passing under the finger on their way out.
+        strip.placingIn?.let { key ->
+            if (!plan.content.holds(fingerX, fingerY)) return null
+            return inPicture(key, strip.spot(key, plan), plan)
+        }
+        if (!strip.open) return null
         val moved = hypot(fingerX - fromX, fingerY - fromY)
         if ((far || from != null) && !armed && moved < if (far) 40 else 24) return null
         armed = true
@@ -85,29 +92,34 @@ internal class Carry(
         for (key in strip.order) {
             val spot = strip.spot(key, plan)
             val picture = RectDp(spot.x, spot.y, plan.content.width * spot.scale, plan.content.height * spot.scale)
-            if (!(picture.out(8.0).holds(fingerX, fingerY) || picture.inwards(plan, beside).holds(fingerX, fingerY))) continue
-            val here = within.getOrPut(key) { standings[key]?.let(::Within) } ?: return Aim(key)
-            val base = here.base ?: return Aim(key)
-            if (!picture.out(8.0).holds(fingerX, fingerY)) {
-                // On the icons beside it: wherever there is room. Back among those it came from, it stays.
-                if (key == from) return null
-                val seat = rules.seat(base, id)
-                if (seat.outcome is Outcome.Instead) return Aim(key, lack = Lack.Full(base.tree.leaves().size))
-                return Aim(key, seat.next, seat.outcome)
-            }
-            val hand = here.hand ?: return Aim(key)
-            val drop = hand.over(
-                plan.content.x + ((fingerX - spot.x) / spot.scale).coerceIn(1.0, plan.content.width - 1),
-                plan.content.y + ((fingerY - spot.y) / spot.scale).coerceIn(1.0, plan.content.height - 1),
-                aim?.takeIf { it.set == key }?.drop,
-            )
-            // A deliberate drop on the centre can replace a window. A failed attempt to split it cannot.
-            if (drop.outcome is Outcome.Instead && drop.lack != null) return Aim(key, lack = drop.lack)
-            return Aim(key, drop.next, drop.outcome, drop.lack, drop)
+            if (picture.out(8.0).holds(fingerX, fingerY)) return inPicture(key, spot, plan)
+            if (!picture.inwards(plan, beside).holds(fingerX, fingerY)) continue
+            // On the icons beside it: wherever there is room. Back among those it came from, it stays.
+            if (key == from) return null
+            val base = within(key)?.base ?: return Aim(key)
+            val seat = rules.seat(base, id)
+            if (seat.outcome is Outcome.Instead) return Aim(key, lack = Lack.Full(base.tree.leaves().size))
+            return Aim(key, seat.next, seat.outcome)
         }
         if (strip.emptyTail(plan)?.holds(fingerX, fingerY) == true) return Aim(null)
         // Out of its set, and into none.
         return if (from == null) null else Aim(from, standings[from]?.let { if (id in it.tree.leaves()) rules.without(it, id) else it }, out = true)
+    }
+
+    private fun within(key: Int): Within? = pictures.getOrPut(key) { standings[key]?.let(::Within) }
+
+    private fun inPicture(key: Int, spot: Spot, plan: FarPlan): Aim {
+        val here = within(key) ?: return Aim(key)
+        if (here.base == null) return Aim(key)
+        val hand = here.hand ?: return Aim(key)
+        val drop = hand.over(
+            plan.content.x + ((fingerX - spot.x) / spot.scale).coerceIn(1.0, plan.content.width - 1),
+            plan.content.y + ((fingerY - spot.y) / spot.scale).coerceIn(1.0, plan.content.height - 1),
+            aim?.takeIf { it.set == key }?.drop,
+        )
+        // A deliberate drop on the centre can replace a window. A failed attempt to split it cannot.
+        if (drop.outcome is Outcome.Instead && drop.lack != null) return Aim(key, lack = drop.lack)
+        return Aim(key, drop.next, drop.outcome, drop.lack, drop)
     }
 
     private fun RectDp.holds(px: Double, py: Double) = px in x..right && py in y..bottom

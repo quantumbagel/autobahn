@@ -74,6 +74,7 @@ import androidx.compose.ui.platform.LocalInputModeManager
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.paneTitle
@@ -98,6 +99,7 @@ import dev.quantumbagel.autobahn.render.EdgePlace
 import dev.quantumbagel.autobahn.render.FocusSurface
 import dev.quantumbagel.autobahn.render.LocalKeyFocus
 import dev.quantumbagel.autobahn.render.enter
+import dev.quantumbagel.autobahn.render.outOfReach
 import dev.quantumbagel.autobahn.theme.Dash
 import dev.quantumbagel.autobahn.theme.LocalPalette
 import dev.quantumbagel.autobahn.theme.labelLines
@@ -117,9 +119,9 @@ internal data class EdgeHost(
 
 internal val LocalEdgeHost = compositionLocalOf { EdgeHost() }
 
-/** How far a page is out, 0 to 1. There is one for as long as the display is shown, so a page can be caught on its way. */
-internal class PageSlide {
-    val at = Animatable(0f)
+/** How far a page is out, 0 to 1. Reopening it during its exit reverses the same movement. */
+internal class PageSlide(initiallyShown: Boolean = false) {
+    val at = Animatable(if (initiallyShown) 1f else 0f)
     val seen by derivedStateOf { at.value > 0.001f }
 }
 
@@ -137,18 +139,18 @@ internal fun EdgePage(
     most: Dp = PAGE_WIDTH, content: @Composable ColumnScope.() -> Unit,
 ) {
     LaunchedEffect(slide, shown, still) { if (still) slide.at.snapTo(if (shown) 1f else 0f) else slide.at.animateTo(if (shown) 1f else 0f, SLIDE) }
-    if (!shown && !slide.seen) return
+    if (!shown && (still || !slide.seen)) return
     val palette = LocalPalette.current
     val edge = LocalRailEdge.current
     val dock = edge.dock
     val focus = remember { FocusRequester() }
     if (shown) FocusSurface(focus)
-    if (asks != null) key(asks) { FocusSurface(focus, asks = true) }
+    if (shown && asks != null) key(asks) { FocusSurface(focus, asks = true) }
     // Without a knob's landing the first key after a touch would go to the windows, which are in sight around the card.
     val keys = LocalInputModeManager.current.inputMode == InputMode.Keyboard
     val touched = remember(shown) { !keys }
     var inside by remember { mutableStateOf(false) }
-    if (LocalKeyFocus.current == null) LaunchedEffect(keys) {
+    if (LocalKeyFocus.current == null) LaunchedEffect(keys, shown) {
         if (!shown || !keys || !touched || inside) return@LaunchedEffect
         withFrameNanos { }
         focus.enter()
@@ -171,20 +173,26 @@ internal fun EdgePage(
         val way = remember { floatArrayOf(1f) }
         // A focus that moves scrolls what it lands on into sight, and says so just as a finger would.
         val finger = remember { booleanArrayOf(false) }
-        fun push(by: Float) = scope.launch { slide.at.snapTo((slide.at.value + by * sign / way[0]).coerceIn(0f, 1f)) }
+        // A late drag or fling mustn't cancel the exit and leave a card hanging over the dashboard.
+        val active by rememberUpdatedState(shown)
+        fun push(by: Float) = scope.launch {
+            if (active) slide.at.snapTo((slide.at.value + by * sign / way[0]).coerceIn(0f, 1f))
+        }
         val letGo by rememberUpdatedState { speed: Float ->
             val toward = speed * sign / way[0]
-            if (slide.at.value + toward * 0.5f < 0.5f) close()
-            else scope.launch { slide.at.animateTo(1f, SLIDE, toward) }
+            if (active) {
+                if (slide.at.value + toward * 0.5f < 0.5f) close()
+                else scope.launch { if (active) slide.at.animateTo(1f, SLIDE, toward) }
+            }
         }
         // A list fills its card, so along the foot what it can't scroll any further pushes the card.
         val rest = remember(side) {
             object : NestedScrollConnection {
                 override fun onPreScroll(available: Offset, source: NestedScrollSource): Offset = take(available, source, slide.at.value < 1f && available.y * sign > 0)
                 override fun onPostScroll(consumed: Offset, available: Offset, source: NestedScrollSource): Offset = take(available, source, available.y * sign < 0)
-                override suspend fun onPreFling(available: Velocity): Velocity = if (side || slide.at.value == 1f) Velocity.Zero else available.also { letGo(it.y) }
+                override suspend fun onPreFling(available: Velocity): Velocity = if (!active || side || slide.at.value == 1f) Velocity.Zero else available.also { letGo(it.y) }
                 private fun take(by: Offset, source: NestedScrollSource, ours: Boolean): Offset =
-                    if (side || !ours || !finger[0] || source != NestedScrollSource.UserInput) Offset.Zero else Offset(0f, by.y).also { push(it.y) }
+                    if (!active || side || !ours || !finger[0] || source != NestedScrollSource.UserInput) Offset.Zero else Offset(0f, by.y).also { push(it.y) }
             }
         }
         if (shown) Box(
@@ -215,7 +223,7 @@ internal fun EdgePage(
                     if (side) translationX = by else translationY = by
                 }
                 .draggable(
-                    rememberDraggableState { push(it) }, if (side) Orientation.Horizontal else Orientation.Vertical, onDragStopped = { letGo(it) },
+                    rememberDraggableState { push(it) }, if (side) Orientation.Horizontal else Orientation.Vertical, enabled = shown, onDragStopped = { letGo(it) },
                 )
                 .nestedScroll(rest)
                 // Windows end at the field between them, and so does this. Along the rim of the display the field lies outside.
@@ -226,7 +234,16 @@ internal fun EdgePage(
                 )
                 .clip(RoundedCornerShape(16.dp))
                 .background(palette.surface.toColor())
-                .pointerInput(Unit) { awaitPointerEventScope { while (true) finger[0] = awaitPointerEvent(PointerEventPass.Initial).changes.any { it.pressed } } }
+                .pointerInput(Unit) {
+                    awaitPointerEventScope {
+                        while (true) {
+                            val changes = awaitPointerEvent(PointerEventPass.Initial).changes
+                            finger[0] = active && changes.any { it.pressed }
+                            if (!active) changes.forEach { it.consume() }
+                        }
+                    }
+                }
+                .then(if (shown) Modifier else Modifier.clearAndSetSemantics { }.outOfReach())
                 .semantics { paneTitle = title }
                 .testTag(tag)
                 .onFocusChanged { inside = it.hasFocus }.focusRequester(focus).focusGroup()

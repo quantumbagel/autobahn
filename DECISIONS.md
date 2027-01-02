@@ -65,6 +65,11 @@ details](docs/PRIVACY_AND_SECURITY.md#app-windows-mode-trust-model-and-how-to-tu
 
 ## Windows and sets
 
+Each window gets one entrance. A tap starts at the icon you pressed. A pull continues from your
+finger. Android can animate an app again inside the window, so we ask it to skip that step on launch.
+When a suspended app returns, a few frames may still be changing size. We keep its preview briefly,
+with a time limit so a moving game or video can come back too.
+
 The apps are the interface. Autobahn adds a narrow edge with six places and lines between windows. Every window is an
 app, so there are no widgets or background pictures. That's calmer in a car and less code.
 
@@ -80,6 +85,10 @@ another set along the way doesn't save a reorder, so one Undo puts everything ba
 
 The gap between two previews belongs to neither set. Dropping an app there starts a set in that
 spot. **New set** offers the same gaps so you can choose a position without dragging.
+
+Closing the set view while you hold an app over a preview gives you more room to place it.
+The set under your finger fills the screen. We save the destination and the placement together
+when you let go, so cancelling leaves both sets alone.
 
 Android's app category gives us a starting point. Only games pause by default. You can change the
 rule for a whole category or make an exception for one app, even when Android didn't classify it.

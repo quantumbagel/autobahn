@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
@@ -136,6 +137,9 @@ fun DeskSurface(
         desk.forget(sets.map { it.id })
         sets.associate { set -> set.id to plans.standing(doc, set, rules, profile)?.let { desk.standing(set.id, it) } }
     }
+    val shared = remember(sets) {
+        sets.flatMap { it.layout.ids }.groupingBy { it }.eachCount().filterValues { it > 1 }.keys
+    }
     val current = doc.sets.current
     val standing = standings[current]
     val send by rememberUpdatedState(onIntent)
@@ -179,27 +183,29 @@ fun DeskSurface(
     val standsNow by rememberUpdatedState(places)
     // Before the first frame that has the new document, so nothing is ever drawn where it no longer belongs.
     var pull by remember(desk) { mutableStateOf<Pull?>(null) }
-    remember(desk, doc.revision, places) {
-        val visited = strip.current != current && desk.ready && !strip.atOnce
+    val switchedSets = remember(desk, doc.revision, places) {
+        val visited = strip.current != current && desk.ready
+        val placed = strip.placingIn != null
         val fewer = sets.size < strip.order.size
-        strip.follow(sets.map { it.id }, current, !still)
+        val fromPull = pull?.let { !it.held && it.id in places } == true
+        strip.follow(sets.map { it.id }, current, !still, fromPull = fromPull)
         if (fewer && strip.roll.target > strip.most(plan)) strip.roll.to(strip.most(plan))
         // Home with nothing open is the apps to open.
         strip.empty(bare, animate = !still && desk.ready)
         // Another set stands as it stood. What moves is the strip.
-        desk.settle(places, animate = !still && desk.ready && !visited) { id, r ->
+        desk.settle(places, animate = !still && desk.ready && (!visited || fromPull) && !placed) { id, r ->
             // The set is already moving out of Apps. Sliding a window across it as well gives it a second origin.
             pull?.takeIf { it.id == id }?.rect ?: if (strip.away) r else model.rail.entering(r)
         }
-        pull?.takeIf { !it.held && it.id in places }?.let { pull = null }
-        doc.revision
+        if (fromPull) pull = null
+        visited
     }
     // A swap or a local edit can leave several windows exactly the same size. No resize event will come for those.
     LaunchedEffect(desk, doc.revision) {
         views.values.forEach { it.finishPlacement() }
     }
     // The apps lose their surfaces a moment after this. Nothing waits for it.
-    LifecycleEventEffect(Lifecycle.Event.ON_PAUSE) { scope.launch { pictures.take(views) { places[it]?.width } } }
+    LifecycleEventEffect(Lifecycle.Event.ON_PAUSE) { scope.launch { pictures.take(views, places, shared) } }
     val line = desk.run
     if (line != null && !line.held && !line.at.moving && desk.pending == null) SideEffect { desk.arrive(places) }
     val pending = desk.pending
@@ -226,13 +232,15 @@ fun DeskSurface(
             fun name(id: PaneId) = content[id]?.let(::named).orEmpty()
 
             /** The apps on screen, and those that [come], get another size behind a picture of the old one, which stays until they are ready. */
-            suspend fun hold(come: Collection<PaneId> = emptyList(), remembered: Boolean = true) = coroutineScope {
+            suspend fun hold(come: Collection<PaneId> = emptyList(), remembered: Boolean = true, hand: Taken? = null) = coroutineScope {
+                fun active() = hand == null || hand.held && arranging.taken === hand
+                if (!active()) return@coroutineScope
                 // What leaves now is seen again as it looked, when something brings it back.
-                if (remembered) launch { pictures.take(views) { places[it]?.width } }
+                if (remembered) launch { pictures.take(views, places, shared) }
                 views.toMap().map { (id, view) ->
                     // A picture that covers it already stays the one there is.
                     if (!view.isCovered) places[id]?.let { desk.pictured[id] = it } ?: desk.pictured.remove(id)
-                    async { if (id in places || id in come) view.prepareResize() }
+                    async { if (active() && (id in places || id in come)) view.prepareResize() }
                 }.awaitAll()
             }
 
@@ -249,26 +257,19 @@ fun DeskSurface(
             /** The set that is left goes along as a picture, so that is taken first. The movement doesn't wait for it. */
             fun visit(key: Int, speed: Double = 0.0) {
                 onReveal()
-                if (key == strip.current) return strip.near()
-                desk.arrive()
-                strip.visit(key, speed)
+                if (key != strip.current) desk.arrive()
+                val visit = strip.visit(key, speed) ?: return
                 scope.launch {
-                    pictures.take(views) { places[it]?.width }
-                    send(EditIntent.VisitSet(key))
+                    pictures.take(views, places, shared)
+                    if (strip.pending(visit)) send(EditIntent.VisitSet(key))
                 }
             }
 
             /** Open here unless New set was selected. */
-            fun open(app: PaneContent) {
+            fun open(app: PaneContent, origin: RectDp?) {
                 onReveal()
                 val id = doc.paneIdFor(app)
-                if (!strip.listing && (id !in places || strip.picking)) {
-                    run.cells.firstOrNull { it.app.key == app.key }?.let { cell ->
-                        val x = run.view.x + cell.x - run.by(strip.run.value, plan) + (run.cellWidth - run.icon) / 2
-                        val y = run.view.y + cell.y - (if (run.grid) strip.rows.value else 0.0) + 4
-                        strip.opening = app.key to RectDp(x, y, run.icon, run.icon)
-                    }
-                }
+                strip.opening = origin?.takeIf { id !in places || strip.picking }?.let { Strip.Opening(app.key, it) }
                 if (strip.picking) {
                     val alone = sets.firstOrNull { set -> set.members.singleOrNull()?.id == doc.paneIdFor(app) }
                     strip.picking = false
@@ -327,12 +328,30 @@ fun DeskSurface(
                 action(hand.content, hand.edit)
             }
 
+            var carry by remember(desk) { mutableStateOf<Carry?>(null) }
+            // From taking an app up until its windows stand still, the set on screen is a picture too.
+            var pictured by remember(desk) { mutableStateOf(false) }
+
+            fun cancelCarry(hand: Carry) {
+                hand.held = false
+                hand.aim = null
+                hand.on.to(0.0)
+                pictured = false
+                if (strip.placingIn != null) strip.near()
+            }
+
             fun see(on: Boolean) {
-                if (!on) return strip.near()
+                if (!on) {
+                    val hand = carry?.takeIf { it.held }
+                    val destination = hand?.aim?.takeIf { strip.open && !it.out }?.set
+                    if (hand != null && destination == null) cancelCarry(hand)
+                    if (strip.open) strip.near(placingIn = destination)
+                    return
+                }
                 onReveal()
                 desk.arrive()
                 strip.afar(plan)
-                scope.launch { pictures.take(views) { places[it]?.width } }
+                scope.launch { pictures.take(views, places, shared) }
             }
 
             /** Where the windows stand in [next]. A window by itself has all of the room, also where the line at the edge lies over it. */
@@ -362,6 +381,7 @@ fun DeskSurface(
                     if (arranging.sent !== move) return@launch
                     arranging.sent = null
                     desk.show(standsNow)
+                    views.values.forEach { it.finishPlacement() }
                 }
             }
 
@@ -383,7 +403,7 @@ fun DeskSurface(
                 hand.aim = to
                 show(hand.id, to)
                 haptics?.performHapticFeedback(HapticFeedbackType.SegmentTick)
-                scope.launch { hold(remembered = false) }
+                scope.launch { hold(remembered = false, hand = hand) }
             }
 
             /** A finger has a window, and no other finger does anything meanwhile. */
@@ -400,10 +420,11 @@ fun DeskSurface(
                 }
                 val (x0, y0) = arranging.handle(id) ?: (desk.pose(id) ?: places.getValue(id)).let { it.x + it.width / 2 to it.y + it.height / 2 }
                 arranging.swinging.remove(id)
-                arranging.taken = Taken(desk.glides, id, from, rules, doc.revision, x0, y0, byHand).also { it.x.to(x); it.y.to(y) }
+                val hand = Taken(desk.glides, id, from, rules, doc.revision, x0, y0, byHand).also { it.x.to(x); it.y.to(y) }
+                arranging.taken = hand
                 haptics?.performHapticFeedback(HapticFeedbackType.GestureThresholdActivate)
                 // The apps are covered by pictures of themselves while anything moves, at the size they have.
-                scope.launch { hold() }
+                scope.launch { hold(hand = hand) }
                 return true
             }
 
@@ -412,7 +433,7 @@ fun DeskSurface(
 
             LaunchedEffect(ask) { ask?.let { if (!it.open && arranging.on && !strip.open) stepOut() else see(it.open) } }
             val far by rememberUpdatedState(onFar)
-            LaunchedEffect(strip, arranging) { snapshotFlow { strip.setsOpen || arranging.on }.collect { far(it) } }
+            LaunchedEffect(strip, arranging) { snapshotFlow { strip.handlesBack || arranging.on }.collect { far(it) } }
             if (arranging.on && (strip.away || covered || standing?.tree !is LayoutNode.Split)) SideEffect { arranging.end() }
             arranging.taken?.let { hand ->
                 if (hand.held && (!arranging.on || hand.revision != doc.revision)) SideEffect { leave(hand) }
@@ -473,16 +494,13 @@ fun DeskSurface(
 
             if (!car) BackHandler(!covered && arranging.on) { stepOut() }
 
-            var carry by remember(desk) { mutableStateOf<Carry?>(null) }
-            // From taking an app up until its windows stand still, the set on screen is a picture too.
-            var pictured by remember(desk) { mutableStateOf(false) }
-            val plates = remember(desk) { mutableStateMapOf<Int, Plate>() }
+            val plates = remember(desk) { mutableMapOf<Int, Plate>() }
 
             /** [from]: out of this set, by its icon there. */
             fun take(app: DeskApp, x: Double, y: Double, from: Int? = null): Carry? {
                 if (strip.bare) return null
                 val pane = app.content
-                scope.launch { pictures.take(views) { places[it]?.width } }
+                scope.launch { pictures.take(views, places, shared) }
                 val far = strip.run.target > 0 && plan.upright
                 if (far) strip.run.to(0.0)
                 pictured = true
@@ -516,7 +534,7 @@ fun DeskSurface(
                 send(plans.arrange(doc, next, mapOf(id to app.content), key).copy(moved = id))
             }
 
-            if (!car) BackHandler(!covered && strip.setsOpen) { if (byKnob != null) byKnob = null else see(false) }
+            if (!car) BackHandler(!covered && strip.handlesBack) { if (byKnob != null) byKnob = null else see(false) }
             if (byKnob != null && !strip.open) SideEffect { byKnob = null }
 
             /** Remove a window from one set and keep its app open. */
@@ -529,9 +547,13 @@ fun DeskSurface(
             }
 
             fun drop(hand: Carry, cancelled: Boolean) {
-                hand.held = false
+                if (!hand.held) return
+                val expanded = strip.placingIn
                 val aim = hand.aim.takeUnless { cancelled }
-                hand.aim = null
+                if (expanded != null && (aim?.set != expanded || aim.next == null)) return cancelCarry(hand)
+                hand.held = false
+                // Retain the preview until the editor supplies the new layout, even for a quick release mid-zoom.
+                if (expanded == null) hand.aim = null else pictured = false
                 hand.on.to(0.0)
                 if (strip.roll.value > strip.most(plan)) strip.roll.to(strip.most(plan))
                 val next = aim?.next
@@ -557,10 +579,18 @@ fun DeskSurface(
                 plates[aim.set]?.settle(rules.places(next), !still)
                 scope.launch {
                     if (aim.set == current) hold(listOf(hand.id))
-                    send(plans.arrange(doc, next, mapOf(hand.id to hand.content), aim.set).copy(moved = hand.id, from = hand.from))
-                    // Its windows get their new size under the picture, which goes when they are ready.
-                    delay(if (aim.set == current && !still) SETTLED_MS else 0)
-                    pictured = false
+                    send(plans.arrange(doc, next, mapOf(hand.id to hand.content), aim.set).copy(
+                        moved = hand.id, from = hand.from, visit = expanded != null,
+                    ))
+                    if (expanded != null) {
+                        // An accepted edit clears placingIn in follow(). A refusal has no new document.
+                        delay(REFUSED_MS)
+                        if (carry === hand && strip.placingIn == expanded) cancelCarry(hand)
+                    } else {
+                        // Its windows get their new size under the picture, which goes when they are ready.
+                        delay(if (aim.set == current && !still) SETTLED_MS else 0)
+                        if (carry == null || carry === hand) pictured = false
+                    }
                 }
             }
 
@@ -580,17 +610,24 @@ fun DeskSurface(
                         remove = { removePreview(it) }, drop = ::drop, members = sets.associate { it.id to membersOf(it) }, glides = desk.glides, tick = { haptics?.performHapticFeedback(HapticFeedbackType.GestureThresholdActivate) },
                     )
                     val hand = carry
-                    val aim = hand?.aim
+                    val aim = hand?.aim?.takeIf { hand.held || strip.placingIn != null }
                     val lifted = strip.lifted
-                    if (hand != null) LaunchedEffect(hand) { rollWhile({ hand.held }) { seconds -> if (hands.rollBy(hand.fingerX, hand.fingerY, seconds)) hands.carried(hand) } }
-                    if (hand != null && !hand.held && !hand.on.moving) SideEffect { carry = null }
+                    if (hand != null) {
+                        LaunchedEffect(hand, strip.open) {
+                            rollWhile({ hand.held && strip.open }) { seconds ->
+                                if (hands.rollBy(hand.fingerX, hand.fingerY, seconds)) hands.carried(hand)
+                            }
+                        }
+                        if (!strip.open && strip.placingIn == null && hand.held) SideEffect { cancelCarry(hand) }
+                        if (!hand.held && !hand.on.moving && strip.placingIn == null) SideEffect { carry = null }
+                    }
                     if (lifted != null && !lifted.held && !lifted.moving) SideEffect { strip.lifted = null }
                     val away = strip.away
                     // A drawer has already followed the finger. Let the empty grid recede behind it
                     // without scaling the incoming window down to a set preview on release.
                     val fromEdge = strip.leaving && strip.opening == null
                     // A lone set has nothing to pass over. Keep its live windows, including a just-resized last app.
-                    val asPicture = pictured || (lifted != null && (sets.size > 1 || !lifted.held && lifted.removing))
+                    val asPicture = strip.placingIn != null || pictured || (lifted != null && (sets.size > 1 || !lifted.held && lifted.removing))
                     Desktop(Modifier.fillMaxSize().setHands(hands)) {
                         // What may be wanted next goes on out of sight, at the size it had.
                         val seen = remember(desk) { mutableMapOf<PaneId, PaneModel>() }
@@ -609,7 +646,7 @@ fun DeskSurface(
                         (parked + if (bare) emptyList() else model.panes).forEach { pane ->
                             key(pane.id.value) {
                                 DeskWindow(
-                                    pane, model, state, environment, desk, send, parked = pane in parked, last = { pictures[pane.id] },
+                                    pane, model, state, environment, desk, send, parked = pane in parked, switchedSets = switchedSets, last = { pictures[pane.id, pane.bounds] },
                                     far = if (away && !fromEdge) Far(strip, plan, covered = asPicture) else null,
                                 )
                             }
@@ -663,12 +700,18 @@ fun DeskSurface(
                                 if (key == current && !asPicture) continue
                                 val over = aim?.takeIf { it.set == key && it.next != null }
                                 val at = over?.next ?: standings[key]
-                                val plate = plates.getOrPut(key) { Plate(desk.glides) }
-                                remember(at, rules) {
-                                    at?.let { plate.settle(rules.places(it), !still && plate.poses.isNotEmpty() && lifted?.key != key) }
-                                    plate
-                                }
                                 key(key) {
+                                    // A returning preview starts at the current split, even if it was
+                                    // resized while the picker was closed. Only retarget a visible plate.
+                                    val plate = remember(desk) { Plate(desk.glides) }
+                                    DisposableEffect(plate) {
+                                        plates[key] = plate
+                                        onDispose { plates.remove(key) }
+                                    }
+                                    remember(at, rules) {
+                                        at?.let { plate.settle(rules.places(it), !still && plate.poses.isNotEmpty() && lifted?.key != key) }
+                                        plate
+                                    }
                                     SetPicture(
                                         plate, { if (it == hand?.id) hand.content else content[it] }, pictures, environment.images, plan, strip, key,
                                         mine = hand?.id?.takeIf { over != null },
@@ -703,7 +746,7 @@ fun DeskSurface(
                                 visit = { key -> byKnob?.let { put(it, key) } ?: visit(key) },
                                 closeSet = { removePreview(it) },
                                 closeWindow = { send(EditIntent.CloseApp(it, doc.revision)) },
-                                app = { open(it.content) },
+                                app = { app, origin -> open(app.content, origin) },
                                 takeOut = { key, id -> takeOut(key, id) },
                                 options = { key, id -> send(ShellIntent.OpenSheet(Sheet.Window(key, id, name(id), doc.revision))) },
                                 closeApp = { app -> send(EditIntent.CloseApp(doc.paneIdFor(app.content), doc.revision)) },
@@ -766,7 +809,7 @@ fun DeskSurface(
                             PulledWindow(out, environment.images, hint)
                         }
                         if (hand != null) HandIcon(hand, environment.images, wordsOf(aim, resources) { if (it == hand.id) named(hand.content) else name(it) }, model.content)
-                        val backToDesk = covered || strip.setsOpen || arranging.on
+                        val backToDesk = covered || strip.handlesBack || arranging.on
                         val buttons = edge.copy(
                             open = strip.setsOpen || edge.open,
                             back = edge.back && (backToDesk || edge.canReturn || edge.backApp != null || doc.fullscreen != null),
@@ -778,7 +821,7 @@ fun DeskSurface(
                             onPress = { place ->
                                 when (place) {
                                     EdgePlace.APPS -> if (edge.open) onEdge(place) else see(!strip.open)
-                                    EdgePlace.LAST -> if (!edge.back) doc.lastSet?.let { visit(it.id) } else if (strip.setsOpen && !covered) see(false) else onEdge(place)
+                                    EdgePlace.LAST -> if (!edge.back) doc.lastSet?.let { visit(it.id) } else if (strip.handlesBack && !covered) see(false) else onEdge(place)
                                     EdgePlace.TURN -> edge.turn?.let { action(PaneContent.App(it.packageName, it.label)) }
                                     EdgePlace.PLAY -> edge.playing?.takeIf { it.call }?.let { action(PaneContent.App(it.packageName, apps.names[it.packageName])) } ?: onEdge(place)
                                     EdgePlace.NOW, EdgePlace.TALK -> {

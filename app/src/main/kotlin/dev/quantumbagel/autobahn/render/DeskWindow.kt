@@ -2,8 +2,6 @@
 package dev.quantumbagel.autobahn.render
 
 import android.graphics.Rect as PixelRect
-import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
@@ -57,7 +55,6 @@ import dev.quantumbagel.autobahn.theme.LocalPalette
 import dev.quantumbagel.autobahn.theme.toColor
 import dev.quantumbagel.autobahn.windows.pane.AppPaneController
 import kotlin.math.roundToInt
-import kotlinx.coroutines.flow.collectLatest
 
 /**
  * How a window laid out at [home] is drawn where it is [now]. What the app shows keeps its size and, as far as its window lets it, its
@@ -104,6 +101,7 @@ internal fun DeskWindow(
     desk: Desk,
     send: (SurfaceIntent) -> Unit,
     parked: Boolean,
+    switchedSets: Boolean,
     far: Far? = null,
     /** How the app looked when it was last seen, to stand for it while it wakes. Asked while drawing. */
     last: () -> Pictures.Picture? = { null },
@@ -123,8 +121,6 @@ internal fun DeskWindow(
     // drawing: on the way back to the front a frame is drawn before anything is composed.
     val views = LocalResizeViews.current
     fun wakes() = views?.get(pane.id)?.isWaking == true
-    val asleep = remember(pane.id) { Animatable(0f) }
-    LaunchedEffect(pane.id, views) { snapshotFlow { wakes() }.collectLatest { if (it) asleep.snapTo(1f) else asleep.animateTo(0f, tween(120)) } }
 
     val palette = LocalPalette.current
     val density = LocalDensity.current.density
@@ -160,16 +156,7 @@ internal fun DeskWindow(
                     translationX = (d.shiftX * density).toFloat()
                     translationY = (d.shiftY * density).toFloat()
                 } else {
-                    val from = far.strip.opening?.takeIf { it.first == kind?.packageName }?.second
-                    val spot = if (from == null) far.strip.spot(far.strip.current, far.plan) else {
-                        // The grid and this window share one spring, including when the transition reverses.
-                        val z = far.strip.zoom.value.coerceIn(0.0, 1.0)
-                        val s = mix(1.0, minOf(from.width / d.home.width, from.height / d.home.height), z)
-                        val x = mix(d.home.x + d.home.width / 2, from.x + from.width / 2, z)
-                        val y = mix(d.home.y + d.home.height / 2, from.y + from.height / 2, z)
-                        Spot(x - (d.home.x - far.plan.content.x + d.home.width / 2) * s,
-                            y - (d.home.y - far.plan.content.y + d.home.height / 2) * s, s)
-                    }
+                    val spot = far.strip.windowSpot(kind?.packageName, d.home, far.plan)
                     val c = far.plan.content
                     transformOrigin = TransformOrigin(0f, 0f)
                     scaleX = spot.scale.toFloat()
@@ -190,8 +177,10 @@ internal fun DeskWindow(
                 val d = drawn()
                 keepPicture(d)
                 window(d, density, paper, if (desk.run == null && !desk.arranging.loose) field else paper, field, desk.shade(pane.id), model.widthDp, model.heightDp, round = far != null, palette.onSurface.toColor().takeIf { held && far == null }) {
-                    val left = if (wakes()) 1f else asleep.value
-                    if (left > 0f) last()?.let { still(Rect(Offset.Zero, size), it, left) }
+                    // A shared app can go from a narrow split to a whole set. Keep the same image
+                    // that was under the finger until Android has drawn the app at that size.
+                    val resizing = switchedSets && !parked && app?.show == AppPaneShow.LIVE && views?.get(pane.id)?.canShowResizePreview == true
+                    if (resizing || wakes()) last()?.let { still(Rect(Offset.Zero, size), it) }
                 }
             },
     ) {

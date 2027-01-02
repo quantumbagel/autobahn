@@ -70,6 +70,9 @@ import kotlinx.coroutines.delay
 @Composable
 internal fun RanCard(container: AppContainer, ui: HomeUiState, workspace: Workspace, talking: Boolean) {
     val line = ui.ran ?: return
+    // A call or a panel can cover the same result briefly. Its entrance belongs to the run.
+    val there = remember(line.id) { Animatable(if (surfaceStill()) 1f else 0f) }
+    LaunchedEffect(there) { there.animateTo(1f, tween(180)) }
     val ringing by phoneCalls.ringing.collectAsState()
     if (talking || ringing != null || ui.sheetFor(workspace.car) != null || workspace.center || workspace.bannerDetail) return
     val edge = LocalRailEdge.current
@@ -84,7 +87,11 @@ internal fun RanCard(container: AppContainer, ui: HomeUiState, workspace: Worksp
                 DockPosition.BOTTOM, null -> if (above) Alignment.TopCenter else Alignment.BottomCenter
             }
             val narrow = maxWidth < SIDE_BY_SIDE || LocalDensity.current.fontScale >= LARGE_TEXT_FROM
-            Card(container, line, line.pressAt(ui.document?.revision), narrow, Modifier.align(at)) { container.assistant.onRanPress(line.id, it) }
+            val position = Modifier.align(at).graphicsLayer {
+                alpha = there.value
+                translationY = (1f - there.value) * 24.dp.toPx()
+            }
+            Card(container, line, line.pressAt(ui.document?.revision), narrow, position) { container.assistant.onRanPress(line.id, it) }
         }
     }
 }
@@ -92,9 +99,6 @@ internal fun RanCard(container: AppContainer, ui: HomeUiState, workspace: Worksp
 @Composable
 private fun Card(container: AppContainer, line: RanLine, press: RanPress?, narrow: Boolean, modifier: Modifier, onPress: (RanPress) -> Unit) {
     val p = LocalPalette.current
-    // It comes up from the foot, and only the drawing moves.
-    val there = remember { Animatable(if (surfaceStill()) 1f else 0f) }
-    LaunchedEffect(there) { there.animateTo(1f, tween(180)) }
     // Turning to the button takes longer than reaching for it.
     val byKnob = LocalInputModeManager.current.inputMode == InputMode.Keyboard
     if (byKnob && press != null) LaunchedEffect(line.state) {
@@ -115,10 +119,7 @@ private fun Card(container: AppContainer, line: RanLine, press: RanPress?, narro
         )
     }
     Box(
-        modifier.widthIn(max = MOST).graphicsLayer {
-            alpha = there.value
-            translationY = (1f - there.value) * 24.dp.toPx()
-        }
+        modifier.widthIn(max = MOST)
             // Against a window of any color, as the windows stand against each other.
             .clip(RoundedCornerShape(28.dp)).background(p.background.toColor()).padding(Dash.space2)
             .clip(Dash.panel).background(p.surface.toColor()).edged(Dash.panel)

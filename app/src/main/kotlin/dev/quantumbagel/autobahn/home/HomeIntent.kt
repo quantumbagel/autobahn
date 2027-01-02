@@ -130,6 +130,8 @@ sealed interface EditIntent : HomeIntent {
         val shownRevision: Long,
         val moved: PaneId? = null,
         val from: Int? = null,
+        /** The destination filled the screen while the app was still in hand. */
+        val visit: Boolean = false,
     ) : ArrangeIntent
 
     /** An app out of one set, which goes with the last of them. It stays open. */

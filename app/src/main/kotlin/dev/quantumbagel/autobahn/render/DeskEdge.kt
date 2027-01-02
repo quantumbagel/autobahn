@@ -343,10 +343,10 @@ private fun Double.em() = androidx.compose.ui.unit.TextUnit(toFloat(), androidx.
 
 /** What a window holds, as an icon: the app's own, or for one of ours its mark on a square like theirs. */
 @Composable
-internal fun ContentIcon(content: PaneContent, images: DashboardImages, size: Dp) {
-    if (content is PaneContent.App) return AppFace(content.packageName, images, size)
+internal fun ContentIcon(content: PaneContent, images: DashboardImages, size: Dp, modifier: Modifier = Modifier) {
+    if (content is PaneContent.App) return AppFace(content.packageName, images, size, modifier)
     val palette = LocalPalette.current
-    Box(Modifier.size(size).clip(RoundedCornerShape(size / 4)).background(palette.accent.toColor()), contentAlignment = Alignment.Center) {
+    Box(modifier.size(size).clip(RoundedCornerShape(size / 4)).background(palette.accent.toColor()), contentAlignment = Alignment.Center) {
         Icon(painterResource(R.drawable.ic_window), null, Modifier.size(size * 0.56f), palette.onAccent.toColor())
     }
 }

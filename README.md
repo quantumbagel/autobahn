@@ -74,6 +74,8 @@ Command Prompt, use the command that Autobahn shows you instead.
   the app opens in a set of its own.
 - Drag an app between two previews or past the last one to start a set there. You can also tap **New set**,
   choose the **+** between previews, then pick an app.
+- For a closer look, hold an app over a set and close the set view with your other hand.
+  Keep dragging in the enlarged preview. Let go to place the app or press Back to cancel.
 - Drag a divider to resize the windows. Tap it to arrange them, then drag a window beside another or onto
   its middle to swap. Tap the divider again to finish.
 - To put a window away, push the divider all the way across it. The app leaves the set and stays under

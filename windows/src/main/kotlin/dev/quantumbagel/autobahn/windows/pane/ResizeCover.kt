@@ -9,6 +9,9 @@ import android.os.SystemClock
 import android.view.PixelCopy
 import android.view.SurfaceView
 import android.view.View
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import kotlin.coroutines.resume
 import kotlin.math.roundToInt
 import kotlinx.coroutines.CompletableDeferred
@@ -33,6 +36,10 @@ internal class ResizeCover(
     /** Nobody announced this size. The picture fills the window then: it has another shape, and there is no edit to follow. */
     private var unannounced = false
 
+    /** The set preview can keep drawing until the new surface is ready. Never use it after redaction. */
+    var allowPreview by mutableStateOf(false)
+        private set
+
     /** The app is covered and there is no picture of it to show, so the host shows its icon and name. */
     var faceless = false
         private set(value) {
@@ -54,31 +61,39 @@ internal class ResizeCover(
     var showing = false
         private set
 
-    private var preparing = 0
+    private var preparing: Int? = null
+
+    // The set thumbnail and the resize cover can be copied together. Arming a cover doesn't
+    // invalidate that thumbnail, but a different size, a new binding or redaction does.
+    private var sourceRevision = 0
 
     /**
      * Whether no new touch may reach the app: from the moment a resize is prepared until the cover starts to go. One that got in just
      * before the resize would give the app the focus, and the next one, on the cover, would take it back while Android changes the size.
      * Android 17 then waits 2 s before it finishes the change (seen on a tablet).
      */
-    val holdsTouches get() = preparing > 0 || showing
+    val holdsTouches get() = preparing != null || showing
 
     /** Finish the copy before the editor can cause a measure. Reuse a still covering an earlier resize,
      * never copy the intermediate buffers underneath it. Late callbacks own only their private bitmap. */
     suspend fun prepare() {
         if (!isAttachedToWindow || !source.isShown || host.cover != null) return
-        preparing++
+        if (showing) {
+            // A new gesture may reuse the cover before the previous finish runs. Leave
+            // the probe for a resize already in progress alone.
+            if (armed) epoch++
+            return
+        }
+        val mine = ++epoch
+        preparing = mine
         try {
-            cover()
+            cover(mine)
         } finally {
-            preparing--
+            if (preparing == mine) preparing = null
         }
     }
 
-    private suspend fun cover() {
-        // Keep the current probe alive until a real size change replaces it. Repeated previews don't resize the app.
-        if (showing) return
-        val mine = ++epoch
+    private suspend fun cover(mine: Int) {
         looking = null
         unannounced = false
         picture = null
@@ -94,13 +109,16 @@ internal class ResizeCover(
                     }
                 }
             }
-            if (epoch != mine || protected()) copy?.recycle() else {
+            if (epoch != mine) {
+                copy?.recycle()
+                return
+            }
+            if (protected()) copy?.recycle() else {
                 picture = copy
                 before = copy?.let(::small)
             }
             scale = (1 / factor).toFloat()
         }
-        if (epoch != mine) return
         armed = true
         // On a Presentation, the new surface transaction can beat the AndroidView's size callback.
         // Publish the opaque cover in the OLD geometry first, through the same live crop and scale.
@@ -122,6 +140,8 @@ internal class ResizeCover(
 
     /** The layout was applied or cancelled. Only release a preparation that never became a resize. */
     fun finishPlacement() {
+        // Back can arrive before PixelCopy. Don't let its late result cover the live app.
+        if (!showing && preparing != null) return clear()
         if (!armed) return
         val mine = epoch
         // AndroidView can lay out during draw. Its size callback invalidates this request before the next frame.
@@ -136,6 +156,7 @@ internal class ResizeCover(
     }
 
     override fun onSizeChanged(w: Int, h: Int, oldw: Int, oldh: Int) {
+        sourceRevision++
         val comes = !showing
         if (comes && !comes(w, h, oldw, oldh)) return
         epoch++
@@ -171,6 +192,7 @@ internal class ResizeCover(
         val mine = Any()
         looking = mine
         if (protected()) return noPicture(mine)
+        allowPreview = true
         // Turned by a quarter, the picture would be much enlarged and cut off. Only how bright the app was is of use then.
         if (turned()) {
             noPicture(mine)
@@ -281,14 +303,21 @@ internal class ResizeCover(
     }
 
     fun redact() {
+        sourceRevision++
+        if (!showing && preparing != null) {
+            preparing = null
+            epoch++
+        }
+        allowPreview = false
         picture = null
         looking = null
-        if (showing && unannounced) faceless = true
+        if (showing) faceless = true
         invalidate()
     }
 
     fun clear() {
         epoch++
+        preparing = null
         removeCallbacks(expire)
         armed = false
         showing = false
@@ -302,15 +331,24 @@ internal class ResizeCover(
 
     /** What the app shows now, no wider or higher than [longest], or null when it may not or cannot be copied, or shows nothing. */
     suspend fun picture(longest: Int): Bitmap? {
-        if (protected() || host.settledState !is PaneState.Interactive || host.cover != null) return null
+        // The companion can already report Interactive while the covered surface still has
+        // stretched or partly black frames. Keep the last good set picture in that case.
+        if (showing || protected() || host.settledState !is PaneState.Interactive || host.cover != null) return null
+        val revision = sourceRevision
         val factor = minOf(1.0, longest.toDouble() / maxOf(source.width, source.height, 1))
-        return withTimeoutOrNull(160) {
+        val image = withTimeoutOrNull<Bitmap?>(160) {
             suspendCancellableCoroutine { continuation ->
                 copy((source.width * factor).roundToInt(), (source.height * factor).roundToInt()) {
                     if (continuation.isActive) continuation.resume(it) else it?.recycle()
                 }
             }
-        }?.takeUnless { protected() || CoverRules.plain(small(it)) }
+        } ?: return null
+        if (revision != sourceRevision || protected() || host.cover != null || host.settledState !is PaneState.Interactive ||
+            CoverRules.plain(small(image))) {
+            image.recycle()
+            return null
+        }
+        return image
     }
 
     private fun copy(w: Int, h: Int, result: (Bitmap?) -> Unit) {

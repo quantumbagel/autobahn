@@ -236,7 +236,13 @@ internal fun Modifier.setHands(hands: Hands): Modifier {
                         Hold.ROLL -> strip.roll.set(soft(from - along, strip.most(plan), 120.0))
                         Hold.ZOOM -> strip.zoom.set((from + by / plan.reach).coerceIn(0.0, 1.0))
                         Hold.SET -> strip.lifted?.let { carrySet(hands, it, from + along, by, x, y) }
-                        Hold.APP -> carry?.let { it.move(x, y); hands.carried(it) }
+                        Hold.APP -> carry?.takeIf { it.held }?.let {
+                            // Lifting a stationary finger after the zoom accepts the placement already shown.
+                            if (strip.placingIn == null || x != it.fingerX || y != it.fingerY) {
+                                it.move(x, y)
+                                hands.carried(it)
+                            }
+                        }
                         Hold.STOPPED, Hold.PAGE, null -> Unit
                     }
                     if (hold != null) change.consume()

@@ -26,6 +26,9 @@ class AppPaneController {
      */
     val isWaking: Boolean get() = view?.isWaking == true
 
+    /** A window changing size between sets can keep its preview until its next usable frame. */
+    val canShowResizePreview: Boolean get() = view?.let { it.resizeCover.allowPreview && !it.isShownElsewhere && it.cover == null } == true
+
     /** The app is behind a picture of itself, from [prepareResize] until it has drawn itself at its new size. */
     val isCovered: Boolean get() = view?.resizeCover?.showing == true
 

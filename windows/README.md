@@ -97,6 +97,14 @@ About touch:
 
 About windows:
 
+- `Platform.startOnDisplay` asks Android to skip its launcher animation. Actions inside the app still
+  use the app's own transitions. The first visible buffer can be a splash, so we wait for the app's
+  window too.
+- After suspension, `FrameWatcher` compares small brightness samples while the window wakes. It
+  accepts 40 ms of little change or 200 ms of continuous motion after the first nonblank sample.
+  A fresh launch doesn't need this comparison. It's separate from waiting for a resize.
+- Cancelling a placement invalidates its pending copy. A set preview must never capture an unfinished
+  resize from underneath a cover.
 - `PaneEvent.AppLeft` has a reason. Only `CLOSED` means that the app is gone. With the others it's still there, and
   starting it again would lose its state. The companion says itself when only the phone's sleep or lock hides an app,
   because the phone may be awake again by the time we hear of it.
@@ -107,6 +115,8 @@ About windows:
   the old one disappears immediately. Fading between two layouts showed the text twice.
 - A size nobody announced, like when the phone turns, is covered in the same frame by `ResizeCover`, with the app's last
   picture or its icon. Until that goes, `AppPaneView.paneState` says `Settling`, because a touch wouldn't reach the app.
+  During a set switch, `canShowResizePreview` lets the dashboard keep the picture already on screen.
+  Redaction and the end of the resize both withdraw it.
 - Showing the same pane and generation in a second place moves the app there, with its state.
 - Apps can forbid being shown (`FLAG_SECURE`), as many banking apps do. Android paints them black and we can only say
   so. A player that protects just its video isn't noticed.

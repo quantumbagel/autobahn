@@ -89,6 +89,7 @@ internal class EditPlanner(
             is EditOp.Arrange -> {
                 val set = op.set ?: live.sets.current
                 live.arranged(set, op.root, op.new, op.ground, shape)
+                    ?.let { doc -> if (op.visit && set != doc.sets.current) doc.visiting(set) else doc }
                     ?.let { doc ->
                         if (op.moved != null && op.from != null && op.from != set) doc.takenOut(op.moved, op.from) else doc
                     }?.let { Plan.Ready(it) } ?: Plan.Refused("That set isn't there anymore.")

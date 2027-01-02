@@ -603,7 +603,9 @@ internal class Platform private constructor(val context: Context) : PaneTouchscr
         Intent(Intent.ACTION_MAIN)
             .addCategory(Intent.CATEGORY_LAUNCHER)
             .setComponent(component)
-            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_RESET_TASK_IF_NEEDED),
+            // The dashboard already animates the pane from its icon. A second task entrance
+            // moves the app inside that pane after its first frame is visible.
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_RESET_TASK_IF_NEEDED or Intent.FLAG_ACTIVITY_NO_ANIMATION),
         displayId,
     )
 

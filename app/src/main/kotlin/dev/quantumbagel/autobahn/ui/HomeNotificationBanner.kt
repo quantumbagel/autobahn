@@ -95,9 +95,10 @@ internal fun BoxScope.HomeNotificationBanner(
     if (lifecycle != Lifecycle.State.RESUMED) return
     val centerOpen = workspace.center
     val closeCenter = { workspace.center = false }
-    val slide = workspace.page
-    // A step into a notification and back doesn't lose the place in the list.
-    val list = remember(centerOpen) { LazyListState() }
+    // Leaving for Settings or Talk removes this panel. Never replay its exit on the way back.
+    val slide = remember(workspace) { PageSlide(initiallyShown = centerOpen) }
+    // Keep the same rows on screen through an interrupted close and while reading one of them.
+    val list = remember(centerOpen || slide.seen) { LazyListState() }
     DisposableEffect(workspace) { onDispose { workspace.bannerDetail = false } }
     var attached by remember { mutableStateOf(false) }
     DisposableEffect(Unit) {

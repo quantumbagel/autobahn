@@ -51,6 +51,8 @@ sealed interface EditOp {
         val set: Int? = null,
         val moved: PaneId? = null,
         val from: Int? = null,
+        /** The destination filled the screen while the app was still in hand. */
+        val visit: Boolean = false,
     ) : EditOp
 
     /** Remove a window from just one set. Its app stays open. */

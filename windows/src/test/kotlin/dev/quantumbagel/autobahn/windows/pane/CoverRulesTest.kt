@@ -50,14 +50,33 @@ class CoverRulesTest {
     }
 
     @Test
+    fun aReturningWindowWaitsOutTheZoomButNotAnEndlesslyMovingGame() {
+        val rules = PictureRules()
+        fun frame(ms: Long, width: Int): PictureRules.Next {
+            val pixels = IntArray(32 * 32) { if (it % 32 < width) 0xffeeeeee.toInt() else 0xff111111.toInt() }
+            return rules.next(PixelStats.lumaVariance(pixels), PixelStats.meanLuma(pixels), ms, true, ms, pixels)
+        }
+        assertEquals("cold launch", PictureRules.Next.FIRST_FRAME, frame(100, 20))
+        rules.restart(returning = true)
+        for (i in 0..4) assertEquals(PictureRules.Next.WAIT, frame(100L + 20 * i, 22 - i))
+        assertEquals(PictureRules.Next.WAIT, frame(200, 18))
+        assertEquals(PictureRules.Next.FIRST_FRAME, frame(220, 18))
+
+        rules.restart(returning = true)
+        assertTrue((0..10).any { frame(100L + 20 * it, 10 + it) == PictureRules.Next.FIRST_FRAME })
+    }
+
+    @Test
     fun anAppThatComesBackIsCoveredUntilItHasDrawnItselfAgain() {
         val pane = PaneMachine(1, 1, "a.map")
         fun says() = PaneSays.of(elsewhere = false, covered = false, on = true, failed = pane.state is PaneState.Failed, pane.state, pane.wasEverConfirmed)
         pane.start()
         pane.attached(7)
         assertEquals("the first time", PaneSays.STARTING, says())
-        pane.topReported("a.map/.Main", visible = true)
+        pane.topReported("a.map/.Main", visible = true, inputReady = false)
         pane.frameSeen()
+        assertEquals("Android's splash can be the first nonblank frame", PaneSays.STARTING, says())
+        pane.topReported("a.map/.Main", visible = true)
         assertEquals(PaneSays.NOTHING, says())
 
         pane.suspended()

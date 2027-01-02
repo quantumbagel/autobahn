@@ -369,6 +369,17 @@ class SetsTest {
         assertEquals(listOf("notes", "maps") to listOf("mail"), members(third) to members(second))
         e.run(EditOp.Undo)
         assertEquals(listOf("maps") to setOf("mail", "notes"), members(third) to members(second).toSet())
+
+        // Expanding the destination during a drag shows it and moves the window in the same edit.
+        val destination = e.live.layout.wide
+        e.run(EditOp.VisitSet(second))
+        val beforeDrop = e.live
+        e.run(EditOp.Arrange(row(leaf(id.value), destination), set = third, moved = id, from = second, visit = true))
+        assertEquals(third, e.live.sets.current)
+        assertEquals(listOf("notes", "maps") to listOf("mail"), e.shown() to members(second))
+        assertTrue(e.live.sameContentAs(editor().live))
+        e.run(EditOp.Undo)
+        assertTrue(beforeDrop.sameContentAs(e.live))
     }
 
     /** The assistant and automations say what to show, not where every window goes. An app stays one app for them too. */
