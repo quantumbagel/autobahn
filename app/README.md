@@ -75,6 +75,12 @@ you can't drop on a hidden button or scroll to a different set. Back cancels the
 
 A window shared between sets can change size during a swipe. `DeskWindow` keeps drawing the set
 preview while the live window catches up, as long as App windows still allows the picture.
+`Pictures` can keep a second size for up to four shared apps. Closing an app or protecting its
+screen clears both sizes. Locking the device or running low on memory clears every preview.
+
+`Strip` tracks the visit while we capture the outgoing windows. If you reverse the gesture, the
+old capture can't send you back again. Grid and Open launches use the icon's measured bounds.
+Returning from Settings or Talk starts with a fresh notification panel, so it can't replay an old exit.
 
 In **Settings → Apps → Pause when hidden**, choose which Android app categories pause. Only games
 do by default. We group unclassified apps under **Other apps**. An app's **When hidden** choice wins

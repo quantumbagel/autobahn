@@ -46,6 +46,26 @@ An empty cell means that nobody has tried it there.
 
 ## Dashboard and App windows
 
+On 2 January 2027 we compared `fd0e2177` with a working build on an Android 17 emulator. We recorded
+launches and set switches at normal speed and 5× slower. A test pattern shifted six pixels sideways
+after its first frame on one launch. With the change, Android reported that it skipped the task
+animation, and the pattern stayed centred as the window opened.
+
+We also tried a test app marked as a game that briefly zooms when it resumes. The returning preview
+covered that movement. We haven't confirmed the result with Brawl Stars. With the same app in two
+sets at different widths, switching back used the matching picture. A jump from the first set to
+the third kept the middle set out of sight.
+
+We reversed an app launch, opened an app from Open and cancelled a drag while arranging. The test
+app received the next tap. Opening notification settings and going back no longer showed the
+previous panel sliding off the screen.
+
+One emulator disconnected before the layout check. A second run spent 8.5 seconds reading the
+screen and missed Undo. The unchanged check passed on a fresh emulator after the build finished.
+
+We updated the Galaxy Tab S11 from `0.1.0-rc3-sets1` to `0.1.0-rc3-motion1` (100021). The installed
+APK matched the signed build and Shizuku reconnected App windows automatically.
+
 On 2 January 2027 we compared RC3 (`4c430b43`) with a working build on an Android 17 emulator.
 On RC3, pressing Back while dragging over another set could show a label for a window in one set
 while showing a different set underneath. With the change we tried Back and a second finger on

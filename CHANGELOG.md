@@ -6,6 +6,13 @@ What's in each version, for the people who install it. The [README](README.md) t
 
 ## Unreleased
 
+- Apps open from the icon you pressed. Autobahn asks Android to skip the second slide inside the window.
+- A paused app can finish its opening animation behind its preview when you return. Switching between
+  a narrow and a wide window reuses a preview of the right size when one is available.
+- **Last set** goes straight to the set you left. Reversing a swipe or cancelling a drag no longer
+  lets a late picture move the dashboard again.
+- Closing notifications keeps your place in the list until the panel is gone. Going back from
+  Settings no longer makes the old panel slide away again.
 - While holding an app over a set, close the set view to zoom in. Keep dragging to choose its
   place. Let go to save, or press Back again to cancel.
 - When the same app has a different size in the next set, its preview stays in place while it redraws.

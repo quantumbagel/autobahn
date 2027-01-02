@@ -65,6 +65,11 @@ details](docs/PRIVACY_AND_SECURITY.md#app-windows-mode-trust-model-and-how-to-tu
 
 ## Windows and sets
 
+Each window gets one entrance. A tap starts at the icon you pressed. A pull continues from your
+finger. Android can animate an app again inside the window, so we ask it to skip that step on launch.
+When a suspended app returns, a few frames may still be changing size. We keep its preview briefly,
+with a time limit so a moving game or video can come back too.
+
 The apps are the interface. Autobahn adds a narrow edge with six places and lines between windows. Every window is an
 app, so there are no widgets or background pictures. That's calmer in a car and less code.
 
